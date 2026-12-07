@@ -61,7 +61,8 @@ def main():
         args.update(line_cost=0.0, bc_start=1e-6, bc_end=1e-6, anneal_imitation_with_line=0)
     for kv in a.set:
         k, v = kv.split('=', 1)
-        args[k] = float(v) if v.replace('.', '', 1).replace('e', '', 1).replace('-', '', 1).isdigit() else v
+        args[k] = (int(v) if v.lstrip('-').isdigit() else
+                   float(v) if v.replace('.', '', 1).replace('e', '', 1).replace('-', '', 1).isdigit() else v)
         if k.endswith('_updates') and isinstance(args[k], float):
             args[k] = int(args[k])          # line_guidance.validate wants an int update count
     if a.override:
