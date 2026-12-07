@@ -174,6 +174,7 @@ def get_args():
                    help='per step x (|offset from the race line| - --line_margin)^2 (true pose; utils/env.py LINE_COST). '
                         '11/25 PPO 14 u20: open-space crashes were corner exits 0.35-0.4 m wide of the line')
     p.add_argument('--line_margin', type=float, default=0.2, help='[m] free offset from the race line')
+    p.add_argument('--line_corner_v', type=float, default=0.0, help='(12/07) > 0: line cost only where the plan speed is below this')
     p.add_argument('--line_cost_end', type=float, default=None,
                    help='Optional final reference-line cost; line guidance decreases after actor training begins')
     p.add_argument('--line_cost_decay_updates', type=int, default=40,
@@ -408,7 +409,7 @@ def env_config(args):
                 STRAIGHT_HEADING_COST=args.straight_heading_cost, STRAIGHT_OFFSET_COST=args.straight_offset_cost,
                 STRAIGHT_BACK=args.straight_back, STRAIGHT_ENTRY_RESET=bool(args.straight_entry_reset),
                 STRAIGHT_CURV=args.straight_curv, STRAIGHT_V_REF=args.straight_v_ref, SPEED_DEFICIT_COST=args.speed_deficit_cost,
-                SPEED_DEFICIT_SHARE=args.speed_deficit_share, CORNER_TIME_COST=args.get('corner_time_cost', 0.0), CORNER_V=args.get('corner_v', 4.0), CORNER_V_MIN=args.get('corner_v_min', 0.0), BAY_COST=args.bay_cost, LINE_COST=args.line_cost, LINE_MARGIN=args.line_margin, TIME_COST=args.time_cost, WALL_COST=args.wall_cost,
+                SPEED_DEFICIT_SHARE=args.speed_deficit_share, CORNER_TIME_COST=args.get('corner_time_cost', 0.0), CORNER_V=args.get('corner_v', 4.0), CORNER_V_MIN=args.get('corner_v_min', 0.0), BAY_COST=args.bay_cost, LINE_COST=args.line_cost, LINE_MARGIN=args.line_margin, LINE_CORNER_V=args.get('line_corner_v', 0.0), TIME_COST=args.time_cost, WALL_COST=args.wall_cost,
                 WALL_MARGIN=args.wall_margin, LAT_COST=args.lat_cost, LAT_GRIP_SHARE=args.lat_grip_share,
                 LAT_ACC_MODE=args.lat_acc_mode,
                 LAP_BONUS=args.lap_bonus, LAP_BONUS_REF_SCALE=args.lap_bonus_ref_scale, LAP_BONUS_SKIP_FIRST=bool(args.lap_bonus_skip_first), LAP_BONUS_SIGNED=bool(args.lap_bonus_signed), uncapped_prob=args.uncapped_prob,

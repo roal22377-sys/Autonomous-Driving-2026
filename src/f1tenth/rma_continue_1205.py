@@ -62,6 +62,8 @@ def main():
     for kv in a.set:
         k, v = kv.split('=', 1)
         args[k] = float(v) if v.replace('.', '', 1).replace('e', '', 1).replace('-', '', 1).isdigit() else v
+        if k.endswith('_updates') and isinstance(args[k], float):
+            args[k] = int(args[k])          # line_guidance.validate wants an int update count
     if a.override:
         args['sim_override'] = a.override
     if a.plain:
