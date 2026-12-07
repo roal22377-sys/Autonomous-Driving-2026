@@ -247,7 +247,11 @@ class GpuEvaluator:
         # (12/06) race courses: the 2025 final course copy (Course2025, fwd / rev; a training track) and wall-shifted
         # Qualify1202 variants (training tracks), plus the qualifier and the 2025 course with the worst-case car
         c25 = sorted(glob.glob(os.path.join(eroot, 'maps_hall', 'Course2025*.npz')))
-        qv = sorted(glob.glob(os.path.join(eroot, 'maps_real', 'Qualify1202_variants', '*.npz')))[::6]
+        qv = sorted(glob.glob(os.path.join(eroot, 'maps_real', 'Qualify1202_variants', '*.npz')))
+        # (12/07) F1_EVAL_RACE_NAMES: a fixed list of variant names, so track sets with different missing variants
+        # (installation_1205 vs _1207) evaluate the same race courses; default: every 6th variant
+        rn = [n.strip() for n in os.environ.get('F1_EVAL_RACE_NAMES', '').split(',') if n.strip()]
+        qv = [p for p in qv if os.path.basename(p) in rn] if rn else qv[::6]
         if c25 or qv:
             sets['race'] = (c25 + qv, 'eval', ((8.0, 'center'), (6.0, 'center')))
         if c25 or q:
