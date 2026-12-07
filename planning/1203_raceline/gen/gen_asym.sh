@@ -3,6 +3,7 @@
 #   left median 0.82 m, right 0.91 m), right 1.05 = R 0.95 m;
 #   accel / brake of the 12/04 car (4.3 / 4.5). 12/04 version: left 1.05, right 1.30, brake 3.0.
 #   gen_asym.sh LIST SET DELTA     clearance = family base + DELTA; tracks without a line are retried at -0.05 / -0.10 /
+#   env A_LAT (default 6.0; 12/07: 7.0 = 12/04 car lateral p90 at 2.5-3.5 m/s), WORKERS (default 10)
 #   -0.15 (>= 0.25 m); still none -> no file in the set, listed in fail_SET.txt (12/05: never the old line)
 set -u
 LIST=$(realpath $1); SET=$2; DELTA=$3
@@ -23,7 +24,7 @@ for f in sys.argv[1:]:
   [ $# -eq 0 ] && { echo "== $d clearance $c: all done before"; return; }
   [ -f $L/$name.log ] && mv $L/$name.log $L/$name.log.$(date +%H%M%S)
   echo "== $d clearance $c n $# $(date +%T)"
-  ~/venv/mlts/bin/python tools/mlts_raceline.py "$@" --out $O/$d --clearance $c --kmax_left 1.16 --kmax_right 1.05 --check_left 1.22 --check_right 1.10 --a_acc 4.3 --a_brake 4.5 --workers 10 > $L/$name.log 2>&1
+  ~/venv/mlts/bin/python tools/mlts_raceline.py "$@" --out $O/$d --clearance $c --kmax_left 1.16 --kmax_right 1.05 --check_left 1.22 --check_right 1.10 --a_lat ${A_LAT:-6.0} --a_acc 4.3 --a_brake 4.5 --workers ${WORKERS:-10} > $L/$name.log 2>&1
   cp $O/$d/report.json $L/$name.report.json; rm -f $O/$d/report.json; tail -1 $L/$name.log
 }
 for d in $(xargs -n1 dirname < $LIST | sort -u); do
