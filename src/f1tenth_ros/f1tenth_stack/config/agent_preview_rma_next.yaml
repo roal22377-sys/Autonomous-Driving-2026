@@ -1,3 +1,4 @@
+# 12/08: model results/rma_main1205/20/adapt/eval101M.pt (branch claude/1205-rma-car-sim, run 20; docs/CAR_RUN_1208.md).
 # 12/05: car config for the NEXT model (RMA9 continued on sim_override_1204_car.yaml, branch claude/1205-rma-car-sim).
 # That model is trained with steer_cmd_gain 1.0 / 1.0, so the car gain here is 1.0 on both sides (the 1203 models'
 # 0.866 needed 1.155). Set rma_ckpt to the chosen checkpoint. Do NOT use this file with RMA9 (left would steer less).
@@ -8,9 +9,9 @@
 # 12/04: per-lap ramp 6.0 -> +1.0 -> 8.0, full servo range (same steering as agent_preview_p39ramp.yaml).
 agent_node:
   ros__parameters:
-    name: rma
-    algo_idx: 9
-    rma_ckpt: results/rma/NEXT/adapt/CHOSEN.pt   # 12/05: set to the chosen checkpoint
+    name: rma_main1205
+    algo_idx: 20
+    rma_ckpt: results/rma_main1205/20/adapt/eval101M.pt   # 12/08: RMA9 continued 12/05-12/07 (lap bonus 120, corner line pull), docs/CAR_RUN_1208.md
     scan_topic: scan
     drive_topic: drive
     odom_topic: odom
