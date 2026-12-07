@@ -1,0 +1,93 @@
+# 12/07 BRAKE BRANCH = main run yaml with the brake range from the car logs (a_brake 4.5-6.0). Was:
+# 12/05 MAIN RUN (overnight): sim_override_1204_car.yaml + localization jumps matched to the car particle filter
+# (offline, 5 car logs, a3 0.25: 4.72 jumps > 0.4 m per min; RMA9 completion 95.6 -> 93.8 %, lap +0.1 %).
+# 12/05: the simulator matched to the 12/04 car (gpu-sim-car, RMA runs 1900 / 2001 / 2023 / 2304; servo link changed,
+# offset 0.5, full servo range, speed PID back to 0.006 / 0.006 / 0.0002, braking on). Same as sim_override_1203_rma.yaml
+# except the sim2real block below. Measured from the logs (particle-filter pose + wheel odometry):
+#   full-lock radius left 0.85 m at 1.9 m/s, right 0.92 m at 2.1 m/s (12/03 before the link change: left 0.93, right
+#     0.72) -> the ST model gives these with a wheel lock of ~0.44 (left) / ~0.40 (right) rad; sim had 0.45-0.50
+#   speed loop gain 3.9-4.2 /s (sim 3.0-4.5: kept)
+#   accel with a big lead: p50 4.1-4.5, p90 5.2-5.5 m/s^2 -> a_max 3.8-5.5
+#   decel with a big drop: p50 3.8-5.1, p90 6.3-7.2 m/s^2 (braking on) -> a_brake 3.5-6.0 (was 2.5-3.9)
+#   lateral acceleration p99 7.5-9.4 m/s^2 without sliding (12/03) -> mu x 1.0-1.25
+#   car command limits (agent_preview_rma9.yaml): slew 6 / 6 m/s per s + braking jerk 40 m/s^3
+#   policy commands 23-26 per second with the inline particle filter (40 in the sim) -> action_hold_prob 0.3
+#     (a skipped step keeps the previous command, no history entry). With agent_node loc_async (branch
+#     claude/1205-loc-async) the car runs every scan: lower this to ~0.05 for a model meant for that.
+#   steering calibration in the model (12/05): steer_cmd_gain left / right 1.0 / 1.0. The 12/04 car ran the 1203
+#     models' 0.866 (left) undone by agent yaml steer_gain_left 1.155 (net 1.000 / 1.012); a model trained with this
+#     override needs steer_gain_left 1.0 on the car. The wheel-lock ranges above already hold the left/right asymmetry.
+#   the preview's speed plan at the car's accel 4.3 / brake 4.5 (was 4.0 / 3.7): new trainings, not to resume one
+steer_cmd_gain_left: 1.0
+steer_cmd_gain_right: 1.0
+# More open-space rehearsal; known practice already completes consistently.
+# Sampling and localization noise only; observation/action definitions stay fixed.
+training_mix:
+  hall: 0.40
+  short: 0.30
+  regular: 0.15
+  open: 0.10
+  real: 0.05
+track_preview:
+  plan:                       # (12/05) race-line speed plan shown in the preview, at the 12/04 car's accel / brake
+    grip: 7.3575              # [m/s^2] mu 0.75 x g (unchanged)
+    grip_share: 0.8154943934760449
+    a_acc: 4.3                # was 4.0 (= sim2real.a_max_nominal)
+    a_brake: 4.5              # was 3.7 (= sim2real.a_brake_nominal)
+    v_min: 0.5
+    v_max: 8.0
+  noise:
+    xy_std: 0.05
+    yaw_std_deg: 1.0
+    corr_time: 0.5
+    jitter_xy: 0.01
+    jump_prob: 0.002          # (12/05 main run) car PF: 4.7 jumps > 0.4 m per min (was 0.0005 / 0.3 / 1.0)
+    jump_std: 0.4
+    jump_time: 0.7
+    lost_episode_prob: 0.25
+    lost_rate: 0.05
+    lost_len: [0.5, 4.0]
+    lost_full_prob: 0.03
+# every training episode at the race cap (8 m/s): the policy finds its own top speed.
+sim2real:
+  speed_gain:
+  - 3.0
+  - 4.5
+  speed_gain_nominal: 3.9
+  speed_cmd_scale:
+  - 0.98
+  - 1.03
+  speed_cmd_scale_nominal: 1.0
+  a_max:
+  - 3.8
+  - 5.5
+  a_max_nominal: 4.3
+  a_brake:                  # (12/07 brake branch) low end 3.5 -> 4.5: car logs 12/04 braking p90 4.7-6.1 m/s^2 in every run
+  - 4.5                     #   (1723/1731/1838 4.7-5.1, RMA 1900-2304 5.0-6.1); the car command limit slew 6 + jerk 40 caps it
+  - 6.0
+  a_brake_nominal: 4.5
+  mu_scale:
+  - 1.0
+  - 1.25
+  steer_left_max:
+  - 0.40
+  - 0.48
+  steer_left_max_nominal: 0.44
+  steer_right_max:
+  - 0.36
+  - 0.44
+  steer_right_max_nominal: 0.40
+  speed_slew_up: 6.0
+  speed_slew_down: 6.0
+  speed_jerk: 40.0
+  action_hold_prob: 0.0         # (12/05) car runs agent_node loc_async (policy every scan, as the sim): off. 0.3 = inline PF
+  # (12/05) 20 % of training episodes start on the race line 1.5-6 m before a tight corner (|k| > 0.8 1/m), moving at
+  # 0.6-1.0 x the plan speed there: the car spends ~30 % of a lap at full lock in hairpins, where it loses the time
+  approach_start_prob: 0.2
+  approach_speed: [0.6, 1.0]
+                                #   (train_rma_gpu still pushes phi history on held steps: keep 0 for RMA phases)
+speed_limit:
+  range:
+  - 4.0
+  - 8.0
+  uncapped_prob: 1.0
