@@ -170,6 +170,14 @@ tools/setup_mlts_env.sh
 - 측정(1 m 구간 3점 곡률) 최소 반경: 왼쪽 0.81 m, 오른쪽 0.89 m (몇몇 코스의 한 점, 검사 허용 오차 5 % 안).
 - 경로: `gen1203/sets/b_mlts` → `src/f1tenth/installation_1205` (codex-training 체크아웃, git 미포함). 학습: `F1_MAP_ROOTS` (`claude/1205-rma-car-sim`).
 
+## 11. 12/07: 코너링 접지 7.0으로 다시 생성 (`gen/results_1207`, 트랙 세트 `installation_1207`)
+
+- 근거(학습 터미널, 12/04 로그): 옆 가속 2.5–3.5 m/s에서 상위 10 % 6.9, 상위 1 % 8.5 m/s² → `--a_lat 7.0` (그 외 12/05와 같음).
+- 결과: 792 / 800 MLTS. 실패 8개 = Qualify1202 변형 역방향 v05, v08, v18, v20, v23, v27, v28, v30 (차체 모서리가 헤어핀 벽에 5–15 cm; 6.0에서는 5개).
+- Qualify1202_rev는 0.25 m에서 만들어짐 → 0.30 m 버전(왼쪽 R 0.94 m)을 `gen1203/qrev_c030/Qualify1202_rev_c030.npz`로 따로 둠 (학습 중 세트 파일 교체 금지 요청).
+- 계획 랩타임(같은 계산 가속 4.3 / 감속 4.5): 6.0 라인을 7.0으로 계산 −4.7 %, 7.0 라인 −4.8 % → 라인 모양 이득은 −0.1 %. 효과는 계획 속도의 접지에서 나옴.
+- expert 검증(참고, 같은 gate): 평가 2100 → 2270, 최악 2017 → 2119 / 2376. 큰 트랙 maps_gen 253 → 359, 오픈 43 → 66, 46 → 90; Qualify 변형 161 → 143. Qualify1202_rev는 둘 다 0 (오른쪽 조향 한계).
+
 ## 파일
 
 - `bench/`: 비교용 스크립트 (TUM `tumside.py`·`my_iqp.py`, MLTS `mlts_side.py`, ForzaETH `forza_side.py`, 검사 `ourside.py`, 그림, expert 추적 `dbg_exp.py`)

@@ -1,0 +1,11 @@
+tracks 800 with line 792 missing 8 {'mlts_1203': 792}
+left : min R 0.841 m, p1 R 0.847 m, over check 1.22x1.05: 0
+right: min R 0.893 m, p1 R 0.933 m, over check 1.10x1.05: 0
+missing maps_real/Qualify1202_variants/Qualify1202v05_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v08_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v18_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v20_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v23_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v27_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v28_rev.npz
+missing maps_real/Qualify1202_variants/Qualify1202v30_rev.npz

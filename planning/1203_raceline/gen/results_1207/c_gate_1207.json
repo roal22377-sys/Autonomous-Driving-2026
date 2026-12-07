@@ -1,0 +1,3962 @@
+[
+{
+"rel": "maps_gen/Austin.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Austin_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Austin_rev_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Austin_w110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/BrandsHatch_rev_w110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/BrandsHatch_rev_w115.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/BrandsHatch_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/BrandsHatch_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Budapest_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Budapest_rev_w109.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Budapest_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Budapest_w108.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Budapest_w112.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Catalunya.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Catalunya_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Catalunya_rev_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Catalunya_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Catalunya_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Catalunya_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Hockenheim_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Hockenheim_rev_w115.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Hockenheim_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Hockenheim_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_rev_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/IMS_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Melbourne_rev_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Melbourne_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Melbourne_rev_w111.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Melbourne_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MexicoCity.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MexicoCity_rev_w108.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_gen/MexicoCity_rev_w109.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MexicoCity_rev_w115.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_gen/MexicoCity_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MexicoCity_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Montreal.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_gen/Montreal_rev_w103.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Montreal_rev_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Montreal_rev_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Montreal_w103.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Montreal_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Montreal_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Monza_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Monza_rev_w115.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_gen/Monza_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Monza_w111.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MoscowRaceway.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/MoscowRaceway_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MoscowRaceway_rev_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/MoscowRaceway_w101.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/MoscowRaceway_w105.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/MoscowRaceway_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Nuerburgring_rev_w107.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_gen/Nuerburgring_rev_w114.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_gen/Nuerburgring_rev_w115.npz",
+"eval": 0,
+"worst": 2
+},
+{
+"rel": "maps_gen/Nuerburgring_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Nuerburgring_w109.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Oschersleben_rev_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Oschersleben_rev_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Oschersleben_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Oschersleben_w114.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sakhir_rev_w100.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_gen/Sakhir_rev_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sakhir_rev_w108.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sakhir_rev_w114.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_rev.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_rev_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_w110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/SaoPaulo_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sepang_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sepang_rev_w111.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sepang_rev_w114.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sepang_w109.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai_rev_w110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Shanghai_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone_rev_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone_rev_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone_rev_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Silverstone_w105.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Silverstone_w110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi_rev_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi_rev_w115.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Sochi_w115.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spa_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spa_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spa_w108.npz",
+"eval": 0,
+"worst": 1
+},
+{
+"rel": "maps_gen/Spa_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spielberg.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spielberg_rev_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spielberg_rev_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spielberg_rev_w112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Spielberg_w108.npz",
+"eval": 2,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina_rev_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina_rev_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/YasMarina_w111.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Zandvoort.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Zandvoort_rev_w113.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Zandvoort_w103.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Zandvoort_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Zandvoort_w105.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_gen/Zandvoort_w108.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_gen/Zandvoort_w111.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_hall/Course2025_rev_s57_w3025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Course2025_s57_w3025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1000_rev_s85_w1000.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1000_s85_w1000.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1001_rev_s60_w1001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1001_s60_w1001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1002_rev_s79_w1002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1002_s79_w1002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1003_rev_s86_w1003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1003_s86_w1003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1004_rev_s76_w1004.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_hall/Hall1004_s76_w1004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1005_rev_s97_w1005.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall1006_rev_s90_w1006.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1006_s90_w1006.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1007_rev_s97_w1007.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall1007_s97_w1007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1009_rev_s70_w1009.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1009_s70_w1009.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1010_rev_s74_w1010.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_hall/Hall1010_s74_w1010.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall1011_rev_s54_w1011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1011_s54_w1011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1012_rev_s51_w1012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1012_s51_w1012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1013_s91_w1013.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1014_rev_s61_w1014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1014_s61_w1014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1015_rev_s54_w1015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1015_s54_w1015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1016_rev_s80_w1016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1017_s98_w1017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1018_rev_s79_w1018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1018_s79_w1018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1019_rev_s83_w1019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1020_rev_s59_w1020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1020_s59_w1020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1021_rev_s97_w1021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1021_s97_w1021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1022_rev_s71_w1022.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall1022_s71_w1022.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall1023_rev_s97_w1023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1023_s97_w1023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1024_rev_s52_w1024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1024_s52_w1024.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_hall/Hall1025_rev_s69_w1025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1025_s69_w1025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1026_rev_s56_w1026.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_hall/Hall1026_s56_w1026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1027_rev_s64_w1027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1027_s64_w1027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall1028_s94_w1028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2000_rev_s54_w2000.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall2000_s54_w2000.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_hall/Hall2001_rev_s56_w2001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2001_s56_w2001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2002_rev_s65_w2002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2002_s65_w2002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2003_rev_s90_w2003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2003_s90_w2003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2004_rev_s100_w2004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2004_s100_w2004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2005_rev_s67_w2005.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2005_s67_w2005.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2006_rev_s70_w2006.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2006_s70_w2006.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2007_s75_w2007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2008_rev_s50_w2008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2008_s50_w2008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2009_rev_s57_w2009.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2009_s57_w2009.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_hall/Hall2010_rev_s78_w2010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2010_s78_w2010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2011_rev_s60_w2011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2011_s60_w2011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2012_rev_s84_w2012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2012_s84_w2012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2013_s75_w2013.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall2014_rev_s58_w2014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2014_s58_w2014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2015_rev_s53_w2015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2015_s53_w2015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2016_rev_s72_w2016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2016_s72_w2016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2017_rev_s83_w2017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2017_s83_w2017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2019_rev_s55_w2019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2019_s55_w2019.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_hall/Hall2020_rev_s85_w2020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2020_s85_w2020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2022_rev_s50_w2022.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2022_s50_w2022.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2023_rev_s55_w2023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2024_rev_s88_w2024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2024_s88_w2024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2025_s99_w2025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2026_rev_s63_w2026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2026_s63_w2026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2028_rev_s62_w2028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2028_s62_w2028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall2029_rev_s56_w2029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3000_rev_s54_w3000.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3000_s54_w3000.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3001_rev_s99_w3001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3001_s99_w3001.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3002_rev_s85_w3002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3002_s85_w3002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3003_rev_s87_w3003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3003_s87_w3003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3004_rev_s65_w3004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3004_s65_w3004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3005_rev_s99_w3005.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall3005_s99_w3005.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall3006_s89_w3006.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3007_rev_s55_w3007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3007_s55_w3007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3008_rev_s60_w3008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3008_s60_w3008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3009_rev_s90_w3009.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3009_s90_w3009.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3010_rev_s52_w3010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3010_s52_w3010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3011_rev_s93_w3011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3011_s93_w3011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3012_rev_s73_w3012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3015_rev_s52_w3015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3015_s52_w3015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3016_rev_s93_w3016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3016_s93_w3016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3017_rev_s79_w3017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3017_s79_w3017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3018_rev_s56_w3018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3018_s56_w3018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3019_rev_s82_w3019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3019_s82_w3019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3020_rev_s91_w3020.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall3021_rev_s60_w3021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3021_s60_w3021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3022_rev_s53_w3022.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3022_s53_w3022.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3023_rev_s51_w3023.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_hall/Hall3023_s51_w3023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3024_s85_w3024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3025_rev_s61_w3025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3025_s61_w3025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3026_rev_s89_w3026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3026_s89_w3026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3027_rev_s51_w3027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3027_s51_w3027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3028_rev_s52_w3028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3029_rev_s51_w3029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_hall/Hall3029_s51_w3029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Catalunya_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Catalunya_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/IMS_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/IMS_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/MexicoCity_rev_w901.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_open_test/big/MexicoCity_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Montreal_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Montreal_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/MoscowRaceway_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/MoscowRaceway_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/SaoPaulo_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/SaoPaulo_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Shanghai_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Shanghai_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Silverstone_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Silverstone_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Sochi_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Sochi_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/YasMarina_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/YasMarina_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Zandvoort_rev_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_test/big/Zandvoort_w901.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/BrandsHatch_rev_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/BrandsHatch_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Budapest_rev_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Budapest_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Budapest_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Catalunya_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Hockenheim_rev_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/IMS_rev_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/IMS_rev_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/IMS_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Melbourne_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/MexicoCity_rev_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Montreal_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Monza_rev_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Monza_rev_w203.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_open_train/Monza_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Monza_w201.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_open_train/Monza_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/MoscowRaceway_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Nuerburgring_rev_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Nuerburgring_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Oschersleben_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Oschersleben_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Sepang_rev_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Sepang_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Silverstone_rev_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Spa_rev_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Spielberg_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/Spielberg_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_open_train/YasMarina_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Practice1124.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Practice1124_rev.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Practice1126.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Practice1126_rev.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Practice1126b.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Practice1126b_rev.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v00.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v00_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v01.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v01_rev.npz",
+"eval": 2,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v02.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v02_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v03.npz",
+"eval": 1,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v03_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v04.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v04_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v05.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v06.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v06_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v07.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v07_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v08.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v09.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v09_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v10.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v10_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v11.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v11_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v12.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v12_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v13.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v13_rev.npz",
+"eval": 2,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v14.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v14_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v15.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v15_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v16.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v16_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v17.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v17_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v18.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v19.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v19_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v20.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v21.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v21_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v22.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v22_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v23.npz",
+"eval": 1,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v24.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v24_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v25.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v25_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v26.npz",
+"eval": 1,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v26_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v27.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v28.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v29.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v29_rev.npz",
+"eval": 2,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v30.npz",
+"eval": 3,
+"worst": 1
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v31.npz",
+"eval": 2,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v31_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v32.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v32_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v33.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v33_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v34.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v34_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v35.npz",
+"eval": 2,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v35_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v36.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v36_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v37.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v37_rev.npz",
+"eval": 1,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v38.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v38_rev.npz",
+"eval": 3,
+"worst": 0
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v39.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_real/Qualify1202_variants/Qualify1202v39_rev.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_short/IMS_rev_s90_w301.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/IMS_s90_w301.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand100_rev_s91_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand100_s91_w100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand101_rev_s97_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand101_s97_w101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand102_rev_s57_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand102_s57_w102.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand103_rev_s65_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand103_s65_w103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand104_rev_s91_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand104_s91_w104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand105_rev_s81_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand105_s81_w105.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand106_rev_s99_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand106_s99_w106.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand107_rev_s82_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand107_s82_w107.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand200_rev_s82_w200.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand201_rev_s99_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand201_s99_w201.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand202_rev_s67_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand202_s67_w202.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand203_rev_s89_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand203_s89_w203.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand204_rev_s76_w204.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand204_s76_w204.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand205_rev_s95_w205.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand205_s95_w205.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand206_rev_s93_w206.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand206_s93_w206.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand207_rev_s63_w207.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand207_s63_w207.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand300_rev_s83_w300.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand300_s83_w300.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand301_rev_s70_w301.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand301_s70_w301.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand302_rev_s87_w302.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand302_s87_w302.npz",
+"eval": 2,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand303_rev_s60_w303.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand303_s60_w303.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand304_rev_s78_w304.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand304_s78_w304.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand305_rev_s85_w305.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand305_s85_w305.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand306_rev_s52_w306.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand306_s52_w306.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand400_rev_s59_w400.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand400_s59_w400.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand401_rev_s84_w401.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand401_s84_w401.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand402_rev_s63_w402.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand402_s63_w402.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand403_rev_s58_w403.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand403_s58_w403.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand404_s65_w404.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand405_rev_s94_w405.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand405_s94_w405.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand406_rev_s53_w406.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand406_s53_w406.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand407_rev_s57_w407.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand407_s57_w407.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand500_rev_s78_w500.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand500_s78_w500.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand501_rev_s99_w501.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand501_s99_w501.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand502_rev_s56_w502.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand502_s56_w502.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand503_rev_s70_w503.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand503_s70_w503.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand504_rev_s50_w504.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand505_rev_s92_w505.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand505_s92_w505.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand506_s65_w506.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand507_rev_s63_w507.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand507_s63_w507.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand600_rev_s60_w600.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand600_s60_w600.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand601_rev_s91_w601.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand601_s91_w601.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand602_rev_s63_w602.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand602_s63_w602.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand603_rev_s59_w603.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand603_s59_w603.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand604_rev_s61_w604.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand604_s61_w604.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand605_rev_s55_w605.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand605_s55_w605.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand606_rev_s88_w606.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand606_s88_w606.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand607_rev_s82_w607.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand607_s82_w607.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand700_rev_s62_w700.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand701_rev_s96_w701.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand701_s96_w701.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_short/Rand702_rev_s56_w702.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand703_rev_s73_w703.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand703_s73_w703.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand704_rev_s69_w704.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand704_s69_w704.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand705_rev_s73_w705.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand705_s73_w705.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand706_rev_s50_w706.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand706_s50_w706.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_short/Rand707_rev_s81_w707.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_short/Rand707_s81_w707.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200008_rev_s69_w200008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200008_s69_w200008.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200014_rev_s44_w200014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200014_s44_w200014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200020_rev_s64_w200020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200020_s64_w200020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200026_rev_s52_w200026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200026_s52_w200026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200033_rev_s52_w200033.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200033_s52_w200033.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200042_rev_s48_w200042.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200042_s48_w200042.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200049_rev_s63_w200049.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200049_s63_w200049.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200057_rev_s56_w200057.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/eval/Ksty200057_s56_w200057.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200002_rev_s54_w200002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200002_s54_w200002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200003_rev_s51_w200003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200003_s51_w200003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200004_rev_s47_w200004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200004_s47_w200004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200007_rev_s50_w200007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200007_s50_w200007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200010_rev_s66_w200010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200010_s66_w200010.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200011_rev_s54_w200011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200011_s54_w200011.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200012_rev_s53_w200012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200012_s53_w200012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200013_rev_s48_w200013.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200013_s48_w200013.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200015_rev_s54_w200015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200015_s54_w200015.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200016_rev_s62_w200016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200016_s62_w200016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200018_rev_s51_w200018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200018_s51_w200018.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200019_rev_s50_w200019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200019_s50_w200019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200021_rev_s55_w200021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200021_s55_w200021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200023_rev_s48_w200023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200023_s48_w200023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200024_rev_s50_w200024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200024_s50_w200024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200025_rev_s56_w200025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200025_s56_w200025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200027_rev_s57_w200027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200027_s57_w200027.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200028_rev_s48_w200028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200028_s48_w200028.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200029_rev_s56_w200029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200029_s56_w200029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200031_rev_s57_w200031.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200031_s57_w200031.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200035_rev_s57_w200035.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200035_s57_w200035.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200036_rev_s56_w200036.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200036_s56_w200036.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200040_rev_s53_w200040.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200040_s53_w200040.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200041_rev_s63_w200041.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200041_s63_w200041.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200043_rev_s64_w200043.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200043_s64_w200043.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200045_rev_s55_w200045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200045_s55_w200045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200047_rev_s51_w200047.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200047_s51_w200047.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200048_rev_s56_w200048.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200048_s56_w200048.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200050_rev_s63_w200050.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200050_s63_w200050.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200051_rev_s53_w200051.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200051_s53_w200051.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200052_rev_s62_w200052.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200052_s62_w200052.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200053_rev_s63_w200053.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/c2025/train/Ksty200053_s63_w200053.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300021_rev_s52_w300021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300021_s52_w300021.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300037_rev_s57_w300037.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300037_s57_w300037.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300054_rev_s56_w300054.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300054_s56_w300054.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300066_rev_s52_w300066.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300066_s52_w300066.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300108_rev_s62_w300108.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300108_s62_w300108.npz",
+"eval": 1,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300121_rev_s49_w300121.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/eval/Rsty300121_s49_w300121.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300016_rev_s64_w300016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300016_s64_w300016.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300017_rev_s47_w300017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300017_s47_w300017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300019_rev_s56_w300019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300019_s56_w300019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300020_rev_s61_w300020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300020_s61_w300020.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300022_rev_s55_w300022.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300022_s55_w300022.npz",
+"eval": 0,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300023_rev_s57_w300023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300023_s57_w300023.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300024_rev_s52_w300024.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300024_s52_w300024.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300034_rev_s49_w300034.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300034_s49_w300034.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300043_rev_s55_w300043.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300043_s55_w300043.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300045_rev_s57_w300045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300045_s57_w300045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300048_rev_s67_w300048.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300048_s67_w300048.npz",
+"eval": 0,
+"worst": 0
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300050_rev_s51_w300050.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300050_s51_w300050.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300055_rev_s62_w300055.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300055_s62_w300055.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300057_rev_s66_w300057.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300057_s66_w300057.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300061_rev_s49_w300061.npz",
+"eval": 2,
+"worst": 1
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300061_s49_w300061.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300063_rev_s53_w300063.npz",
+"eval": 2,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300063_s53_w300063.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300083_rev_s55_w300083.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300083_s55_w300083.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300087_rev_s53_w300087.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300087_s53_w300087.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300090_rev_s58_w300090.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300090_s58_w300090.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300103_rev_s51_w300103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300103_s51_w300103.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300110_rev_s56_w300110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300110_s56_w300110.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300112_rev_s66_w300112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300112_s66_w300112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300117_rev_s55_w300117.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300117_s55_w300117.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300118_rev_s50_w300118.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/q1202/train/Rsty300118_s50_w300118.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100008_rev_s63_w100008.npz",
+"eval": 2,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100008_s63_w100008.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100025_rev_s60_w100025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100025_s60_w100025.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100039_rev_s76_w100039.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100039_s76_w100039.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100046_rev_s55_w100046.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100046_s55_w100046.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100055_rev_s53_w100055.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100055_s53_w100055.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100066_rev_s72_w100066.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100066_s72_w100066.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100083_rev_s58_w100083.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100083_s58_w100083.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100098_rev_s52_w100098.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100098_s52_w100098.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100114_rev_s62_w100114.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100114_s62_w100114.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100124_rev_s53_w100124.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100124_s53_w100124.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100136_rev_s46_w100136.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100136_s46_w100136.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100153_rev_s61_w100153.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100153_s61_w100153.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100174_rev_s55_w100174.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100174_s55_w100174.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100186_rev_s55_w100186.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/eval/Qsty100186_s55_w100186.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100002_rev_s58_w100002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100002_s58_w100002.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100003_rev_s58_w100003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100003_s58_w100003.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100004_rev_s46_w100004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100004_s46_w100004.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100007_rev_s67_w100007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100007_s67_w100007.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100012_rev_s50_w100012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100012_s50_w100012.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100014_rev_s57_w100014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100014_s57_w100014.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100017_rev_s51_w100017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100017_s51_w100017.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100019_rev_s64_w100019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100019_s64_w100019.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100026_rev_s63_w100026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100026_s63_w100026.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100029_rev_s62_w100029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100029_s62_w100029.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100030_rev_s55_w100030.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100030_s55_w100030.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100037_rev_s69_w100037.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100037_s69_w100037.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100040_rev_s53_w100040.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100040_s53_w100040.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100042_rev_s51_w100042.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100042_s51_w100042.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100044_rev_s55_w100044.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100044_s55_w100044.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100045_rev_s59_w100045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100045_s59_w100045.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100047_rev_s58_w100047.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100047_s58_w100047.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100051_rev_s58_w100051.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100051_s58_w100051.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100052_rev_s65_w100052.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100052_s65_w100052.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100054_rev_s65_w100054.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100054_s65_w100054.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100058_rev_s63_w100058.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100058_s63_w100058.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100059_rev_s63_w100059.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100059_s63_w100059.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100061_rev_s53_w100061.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100061_s53_w100061.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100062_rev_s58_w100062.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100062_s58_w100062.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100067_rev_s50_w100067.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100067_s50_w100067.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100068_rev_s68_w100068.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100068_s68_w100068.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100077_rev_s50_w100077.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100077_s50_w100077.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100082_rev_s48_w100082.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100082_s48_w100082.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100086_rev_s63_w100086.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100086_s63_w100086.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100087_rev_s56_w100087.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100087_s56_w100087.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100092_rev_s50_w100092.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100092_s50_w100092.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100096_rev_s48_w100096.npz",
+"eval": 1,
+"worst": 1
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100096_s48_w100096.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100100_rev_s55_w100100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100100_s55_w100100.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100101_rev_s58_w100101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100101_s58_w100101.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100104_rev_s49_w100104.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100104_s49_w100104.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100112_rev_s63_w100112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100112_s63_w100112.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100117_rev_s54_w100117.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100117_s54_w100117.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100119_rev_s66_w100119.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100119_s66_w100119.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100120_rev_s61_w100120.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100120_s61_w100120.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100122_rev_s59_w100122.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100122_s59_w100122.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100126_rev_s57_w100126.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100126_s57_w100126.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100129_rev_s60_w100129.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100129_s60_w100129.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100132_rev_s67_w100132.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100132_s67_w100132.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100134_rev_s48_w100134.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100134_s48_w100134.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100138_rev_s63_w100138.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100138_s63_w100138.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100145_rev_s61_w100145.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100145_s61_w100145.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100147_rev_s65_w100147.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100147_s65_w100147.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100152_rev_s57_w100152.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100152_s57_w100152.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100154_rev_s59_w100154.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100154_s59_w100154.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100164_rev_s63_w100164.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100164_s63_w100164.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100167_rev_s68_w100167.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100167_s68_w100167.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100170_rev_s53_w100170.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100170_s53_w100170.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100175_rev_s80_w100175.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100175_s80_w100175.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100176_rev_s58_w100176.npz",
+"eval": 3,
+"worst": 2
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100176_s58_w100176.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100180_rev_s71_w100180.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100180_s71_w100180.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100184_rev_s52_w100184.npz",
+"eval": 3,
+"worst": 3
+},
+{
+"rel": "maps_style_1203/qual/train/Qsty100184_s52_w100184.npz",
+"eval": 3,
+"worst": 3
+}
+]
