@@ -112,12 +112,33 @@ def reference_frame(ref, smooth, band=None):
                              width_no_kerbs_L=np.r_[WL, WL[0]], width_no_kerbs_R=np.r_[WR, WR[0]])), L
 
 
+# 12/09 steering-limited cornering (--steer_table): full-lock steady-circle radius [m] vs speed [m/s] of the car the
+# line is for. a_y(v) <= v^2 / R_lock(v): a turn tighter than the car can steer at that speed is not planned (the
+# 12/07 lines planned 2.46 m/s at R 0.86 m, the sim car's full-lock circle at 2.4 m/s is 0.92 m -> it slowed and ran
+# wide). Measured 12/09 (sim nominal, kv_test.py): right lock 0.40 (the tighter side, used for both turn directions).
+STEER_TABLES = {
+    'sim1209': ((0.0, 0.85), (0.8, 0.856), (1.2, 0.865), (1.6, 0.879), (2.0, 0.906), (2.4, 0.977), (2.8, 1.157),
+                (3.2, 1.446), (3.6, 1.80), (4.0, 2.2)),
+    # left lock 0.44 (sim nominal left): with --kmax_right as the geometric limit of the right side
+    'sim1209L': ((0.0, 0.775), (0.8, 0.778), (1.2, 0.786), (1.6, 0.800), (2.0, 0.829), (2.4, 0.915), (2.8, 1.124),
+                 (3.2, 1.427), (3.6, 1.78), (4.0, 2.2)),
+}
+
+
 def ggv_table(lim):
     import pandas as pd
     rows = []
-    for v in np.linspace(0.0, lim['v_max'] + 0.5, 6):
+    tab = STEER_TABLES.get(lim.get('steer') or '', None)
+    vs = np.linspace(0.0, lim['v_max'] + 0.5, 6) if tab is None else np.r_[np.arange(0.0, 4.01, 0.2), np.linspace(4.5, lim['v_max'] + 0.5, 6)]
+    for v in vs:
+        ay = lim['a_lat']
+        if tab is not None:
+            R = np.interp(v, [a for a, _ in tab], [b for _, b in tab], right=None)
+            if v > tab[-1][0]:
+                R = tab[-1][1] * (v / tab[-1][0]) ** 2
+            ay = float(np.clip(v * v / R, 0.3, lim['a_lat']))
         for t in np.linspace(-np.pi / 2, np.pi / 2, 37):
-            rows.append((v, (lim['a_acc'] if t > 0 else lim['a_brake']) * np.sin(t), lim['a_lat'] * np.cos(t)))
+            rows.append((v, (lim['a_acc'] if t > 0 else lim['a_brake']) * np.sin(t), ay * np.cos(t)))
     return pd.DataFrame(rows, columns=['V', 'ax', 'ay'])
 
 
@@ -312,10 +333,13 @@ def main():
     ap.add_argument('--kmax_right', type=float, default=None, help='[1/m] 12/05: 1.05 (R 0.95 m); 12/04 was 1.30')
     ap.add_argument('--check_left', type=float, default=1.18, help='[1/m] check limit left (measured full-lock circle, 12/05; 12/04 1.08)')
     ap.add_argument('--check_right', type=float, default=1.10, help='[1/m] check limit right (measured full-lock circle, 12/05; 12/04 CURV_LIMIT)')
+    ap.add_argument('--steer_table', default='', help='12/09: steering-limited cornering table (STEER_TABLES key, e.g. sim1209)')
     ap.add_argument('--recenter', action='store_true', help='also replace the centerline by the re-centred taut reference')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     lim = dict(LIMITS, a_lat=a.a_lat, a_acc=a.a_acc, a_brake=a.a_brake, v_max=a.v_max)
+    if a.steer_table:
+        lim['steer'] = a.steer_table
     km = (a.kmax_left, a.kmax_right, a.check_left, a.check_right) if a.kmax_left is not None else a.kmax
     jobs = [(t, a.clearance, lim, a.out, a.recenter, km) for t in a.tracks]
     rep = dict(limits=lim, clearance=a.clearance, kmax=km, tracks=[])
