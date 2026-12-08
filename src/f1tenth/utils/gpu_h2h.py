@@ -46,12 +46,16 @@ DEFAULT_H2H = dict(
     # that holds a gap (TRAILING)
     planner=True,
     ot_trigger=(3.0, 8.0),       # [m] start planning when the opponent is this close ahead (grows with closing speed)
-    ot_width=0.52,               # [m] lateral distance of the pass from the opponent's centre (2 half widths + margin)
+    ot_width=0.65,               # [m] lateral distance of the pass from the opponent's centre (2 half widths + margin)
     ot_ramp_in=3.0, ot_hold_before=1.0, ot_hold_after=1.5, ot_ramp_out=3.0,   # [m] offset profile around it
     free_margin=0.10,            # [m] wall clearance of the ego footprint on the pass (EDT >= half width + margin)
-    trail_gap=1.2,               # [m] gap held when trailing
-    trail_gain=1.0,              # [1/s] speed cap = opponent speed + gain x (gap - trail_gap)
     plan_alat=6.0,               # [m/s^2] speed limit on the offset path's extra curvature
+    # safe-following speed cap (whenever the planned path overlaps the opponent laterally): the ego can stop behind
+    # the opponent even if the opponent brakes at safe_a_opp, braking itself at safe_a_ego after safe_t_react
+    safe_gap=1.0,                # [m] centre-to-centre gap left at standstill (car length 0.6 + 0.4)
+    safe_a_ego=3.0, safe_a_opp=4.5, safe_t_react=0.2,
+    safe_range=10.0,             # [m] apply within this gap
+    safe_lat=0.45,               # [m] lateral overlap: |path offset - opponent offset| below this
 )
 GB, OT, TRAIL = 0, 1, 2
 
@@ -226,7 +230,7 @@ class GpuH2HEnv(GpuF1Env):
         ln = self.line
         ds = ln['ds'][tid]
         m = None
-        for du in (-1.0, 0.0, 1.0, 2.0):
+        for du in (-1.0, 0.0, 1.0, 2.0, 3.0, 4.0):
             x, y, h, _ = self._line_pose(tid, self.o_p[idx] + du / ds)
             px, py = x - off * torch.sin(h), y + off * torch.cos(h)
             d = self.bank.dt_lookup(tid, px, py)
@@ -288,10 +292,17 @@ class GpuH2HEnv(GpuF1Env):
             kv2 = kv / torch.clamp(1.0 - kv * dv[1], min=0.2) + (dv[2] - 2.0 * dv[1] + dv[0]) / (ds * ds)[:, None]
             vlim = torch.sqrt(c['plan_alat'] / torch.clamp(kv2.abs(), min=1e-3))
             vv = torch.where(ot[:, None], torch.minimum(vv, vlim), vv)
-        tr = mode == TRAIL
-        if bool(tr.any()):
-            cap = torch.clamp(self.o_v[idx] + c['trail_gain'] * (self.gap[idx] - c['trail_gap']), min=0.0)
-            vv = torch.where(tr[:, None], torch.minimum(vv, cap[:, None]), vv)
+        # safe following: stop behind the opponent if it brakes hard (RSS-style longitudinal distance)
+        g = self.gap[idx]
+        path_d = torch.where(ot, self.ot_d[idx], torch.zeros_like(g))
+        overlap = (path_d - self.o_d[idx]).abs() < c['safe_lat']
+        ahead = self.o_on[idx] & (g > 0.0) & (g < c['safe_range']) & overlap
+        if bool(ahead.any()):
+            ae, ao = c['safe_a_ego'], c['safe_a_opp']
+            vo = self.o_v[idx]
+            room = torch.clamp(g - c['safe_gap'] - vo * c['safe_t_react'], min=0.0)
+            vsafe = torch.sqrt(2.0 * ae * room + (ae / ao) * vo * vo)
+            vv = torch.where(ahead[:, None], torch.minimum(vv, vsafe[:, None]), vv)
         return e_y, e_psi, kk, vv
 
     # ------------------------------------------------------------------ LiDAR and contact

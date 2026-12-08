@@ -99,6 +99,9 @@ def rma_args():
                    help='global: one collision cost, adapted to the training-episode success (--crash_target, as run 3);\n'
                         'family: one per track family from crashes per lap (--family_targets; run 4 spiralled up)')
     p.add_argument('--crash_min', type=float, default=300.0)
+    p.add_argument('--h2h', default='',
+                   help='(12/09) head-to-head: one opponent car per env (utils/gpu_h2h.py), overrides of its DEFAULT_H2H as\n'
+                        'k=v pairs, ranges as lo:hi, e.g. prob=0.5,overtake_bonus=50,speed_scale=0.6:0.95; empty = off')
     p.add_argument('--device', default='cuda')
     a, rest = p.parse_known_args()
     return a, rest
@@ -136,6 +139,20 @@ class GpuRMS:
 # ----------------------------------------------------------------------------------------------------- environments
 def parse_kv(text):
     return {k: float(v) for k, v in (kv.split('=') for kv in text.split(',') if kv)}
+
+
+def parse_h2h(text):
+    '''--h2h: k=v pairs, lo:hi -> tuple, true/false -> bool'''
+    out = {}
+    for kv in (q for q in text.split(',') if q):
+        k, v = kv.split('=')
+        if ':' in v:
+            out[k] = tuple(float(q) for q in v.split(':'))
+        elif v.lower() in ('true', 'false'):
+            out[k] = v.lower() == 'true'
+        else:
+            out[k] = float(v)
+    return out
 
 
 def all_map_families(rotation=0):
@@ -203,8 +220,13 @@ def make_train_env(args, N, device, seed, bank=None, ra=None):
         tracks = TP.training_tracks(cfg['open_train'], cfg['real_train'], cfg['short_train'])
         fams, env_family = {'all': tracks}, np.zeros(N, int)
     rw = {k: v for k, v in cfg.items() if k not in ('open_train', 'real_train', 'short_train', 'uncapped_prob')}
+    kw = {}
+    if ra is not None and getattr(ra, 'h2h', ''):
+        from utils.gpu_h2h import GpuH2HEnv as GpuF1Env                # noqa: F811 (12/09 head-to-head)
+        kw['h2h'] = parse_h2h(ra.h2h)
+        print(f'[h2h] opponent cars: {kw["h2h"]}', flush=True)
     env = GpuF1Env(IL.get_args([]), fams, env_family, N, device, reward=rw, mode='train', obs_noise=True, seed=seed,
-                   bank=bank, workers=int(os.environ.get('F1_SIM_WORKERS', 0)) or max(1, min(24, os.cpu_count() or 1)))
+                   bank=bank, workers=int(os.environ.get('F1_SIM_WORKERS', 0)) or max(1, min(24, os.cpu_count() or 1)), **kw)
     # (12/05) F1_SIM_WORKERS: track-loading processes (~0.5 GB each; 24 ran a 16 GB PC out of memory)
     env.sl_cfg['uncapped_prob'] = cfg['uncapped_prob']
     return env
@@ -657,6 +679,7 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         ccE = cc_env()                                # collision cost of every env this iteration
         lap_acc = torch.zeros(N, dtype=F64, device=dev)       # laps driven (progress / track length) per env
         crash_acc = torch.zeros(N, dtype=F64, device=dev)
+        h2h_acc = torch.zeros(3, dtype=F64, device=dev)             # contacts, passes, steps with an opponent
         v_hi = torch.zeros(2, dtype=F64, device=dev)
         rows, dmom = [], torch.empty(T, 2, dtype=F64, device=dev)
         for t in range(T):
@@ -677,6 +700,10 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
             for k in TP.REWARD_KEYS:
                 comp[k] = comp.get(k, 0.0) + info[k].sum()
             lap_acc += info['forward_reward'] / env.PROGRESS_COEFF / env.bank.L[info['track']]
+            if 'h2h_contact' in info:
+                h2h_acc[0] += info['h2h_contact'].sum()
+                h2h_acc[1] += info['h2h_overtake'].sum()
+                h2h_acc[2] += env.o_on.sum()
             crash_acc += fail.double()
             ep_speed += priv[:, 2].double()
             ep_vmax = torch.maximum(ep_vmax, priv[:, 2].double())
@@ -859,6 +886,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
                    speed=mean_('speed'), vmax=mean_('vmax'), vmax_p90=float(np.quantile([d_['vmax'] for d_ in recent], 0.9)) if recent else float('nan'),
                    over6=float(v_hi[0]) / M, over75=float(v_hi[1]) / M,
                    episodes=len(rows and torch.cat(rows)), reward=rc, t_roll=t_roll, t_upd=t_upd)
+        if float(h2h_acc[2]) > 0:
+            row['h2h'] = dict(contacts=float(h2h_acc[0]), passes=float(h2h_acc[1]), opp_time=float(h2h_acc[2]) * env.dt)
         log.append(row)
         sps = M / (t_roll + t_upd)
         print(f'[it {it}/{n_iters}] {total / 1e6:.0f} M steps | ' + ('critic warm-up' if warm else
@@ -868,6 +897,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
               f' | top speed mean {row["vmax"]:.2f} p90 {row["vmax_p90"]:.2f} | time >6 m/s {row["over6"] * 100:.1f}% >7.5 {row["over75"] * 100:.2f}%'
               f' | per step: prog {rc["forward_reward"]:.2f} lat -{rc["lat_cost"]:.3f} crash -{rc["collision_cost"]:.2f}'
               f' | rollout {t_roll:.1f}s update {t_upd:.1f}s ({sps / 1e3:.0f} k steps/s, total {IL._hms(time.time() - T_START)})'
+              + (f' | h2h per 1000 s with an opponent: contacts {float(h2h_acc[0]) / max(float(h2h_acc[2]) * env.dt, 1e-9) * 1e3:.1f}'
+                 f' passes {float(h2h_acc[1]) / max(float(h2h_acc[2]) * env.dt, 1e-9) * 1e3:.1f}' if float(h2h_acc[2]) > 0 else '')
               + (f' | GPU mem peak {torch.cuda.max_memory_reserved() / 2**30:.1f} GB' if dev.type == 'cuda' else ''),
               flush=True)
         del B, S, E, C, A, LP, OM, ADV, R, REF, ZB

@@ -31,6 +31,8 @@ def main():
     ap.add_argument('--gap', type=float, nargs=2, default=(3.0, 10.0))
     ap.add_argument('--offset_prob', type=float, default=0.3)
     ap.add_argument('--seed', type=int, default=5)
+    ap.add_argument('--prob', type=float, default=1.0, help='share of runs with an opponent (0 = control)')
+    ap.add_argument('--trace', default='', help='save per-step traces (npz) to this path')
     ap.add_argument('--planner', type=int, default=1, help='hybrid local planner (overtake offset / trailing cap) in the preview')
     a = ap.parse_args()
     from train_ppo_s2r import merge_sim_override
@@ -57,7 +59,7 @@ def main():
     phi = None if teacher else c['phi_module'].to(dev).eval()
     H = 1 if teacher else int(c['hist'])
     N = a.n
-    h2h = dict(prob=1.0, gap_half_prob=0.0, gap_near=tuple(a.gap), speed_scale=tuple(a.scale), fast_prob=0.0,
+    h2h = dict(prob=a.prob, gap_half_prob=0.0, gap_near=tuple(a.gap), speed_scale=tuple(a.scale), fast_prob=0.0,
                offset_prob=a.offset_prob, planner=bool(a.planner))
     env = GpuH2HEnv(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward={}, mode='eval', obs_noise=True,
                     seed=a.seed, bank=bank, h2h=h2h)
@@ -87,6 +89,8 @@ def main():
                passes=torch.zeros(N), trail=torch.zeros(N), mind=torch.full((N,), 9.0), succ=torch.zeros(N, dtype=torch.bool),
                laps=torch.zeros(N), t_ot=torch.zeros(N), t_tr=torch.zeros(N))
     dt = env.dt
+    tr_keys = ('gap', 'free', 'v', 'ov', 'mode', 'otd', 'od', 'ey', 'live', 'contact', 'te', 'succ', 'stuck', 's')
+    trace = {k: [] for k in tr_keys}
     for t in range(a.steps):
         with torch.no_grad():
             z = enc(env.extrinsics()) if teacher else phi(hist)
@@ -107,14 +111,22 @@ def main():
         res['mind'] = torch.where(live.cpu(), torch.minimum(res['mind'], info['h2h_free'].cpu().float()), res['mind'])
         res['succ'] |= info['success'].cpu() & live.cpu()
         res['laps'] = torch.where(live.cpu(), info['lap_count'].cpu().float(), res['laps'])
+        if a.trace:
+            for k, v in (('gap', info['h2h_gap']), ('free', info['h2h_free']), ('v', env.state[:, 3]), ('ov', env.o_v),
+                         ('mode', info['h2h_mode']), ('otd', env.ot_d), ('od', env.o_d),
+                         ('ey', env.ey_line(torch.arange(N, device=dev))), ('live', live), ('contact', info['h2h_contact']),
+                         ('te', te), ('succ', info['success']), ('stuck', info['stuck']), ('s', env.progress)):
+                trace[k].append(v.detach().cpu().float().numpy().copy())
         done |= te | tr
         if bool(done.all()):
             break
+    if a.trace:
+        np.savez(a.trace, dt=dt, **{k: np.stack(v) for k, v in trace.items()})
     n = N
     print(f'   contact with the opponent {int(res["contact"].sum())}/{n} | wall crash {int(res["wall"].sum())}/{n} | '
           f'finished {int(res["succ"].sum())}/{n} | passes {int(res["passes"].sum())} (runs with >= 1: '
           f'{int((res["passes"] > 0).sum())}) | trailing (0-3 m behind) mean {float(res["trail"].mean()):.1f} s | '
-          f'closest free distance median {float(res["mind"].median()):.2f} m, min {float(res["mind"].min()):.2f} m | '
+          f'closest free distance median {float(res["mind"].median()) if a.prob > 0 else float("nan"):.2f} m | '
           f'planner {a.planner}: OVERTAKE {float(res["t_ot"].mean()):.1f} s, TRAIL {float(res["t_tr"].mean()):.1f} s per run', flush=True)
 
 
