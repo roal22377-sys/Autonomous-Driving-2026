@@ -258,6 +258,9 @@ class GpuEvaluator:
             sets['race_worst'] = ([p for p in q if p.endswith(('Qualify1202.npz', 'Qualify1202_rev.npz'))] + c25, 'worst',
                                   ((8.0, 'center'),))
         self.sets = {k: v for k, v in sets.items() if v[0]}
+        only = [k.strip() for k in os.environ.get('F1_EVAL_SETS', '').split(',') if k.strip()]
+        if only:                                     # (12/08) screening runs: only these sets (faster evaluations)
+            self.sets = {k: v for k, v in self.sets.items() if k in only}
         paths = sorted({os.path.abspath(p) for v in self.sets.values() for p in v[0]})
         pv = get_obs_config(IL.get_args([]))['preview']
         self.bank = GpuTrackBank(paths, pv if pv['enabled'] else None,
@@ -407,7 +410,14 @@ def main():
     # baseline: the start policy (teacher phase: z has zero weights -> exactly --init) / the teacher (student phase) /
     # the student = teacher pi + phi (adapt phase)
     t0 = time.time()
-    ev0 = evaluator.run(student_act, need_hist=ra.hist) if phi is not None else evaluator.run(teacher_act)
+    # (12/08) F1_BASELINE_CACHE: reuse the start policy's evaluation across branch runs from the same checkpoint
+    cache = os.environ.get('F1_BASELINE_CACHE', '')
+    if cache and os.path.isfile(cache):
+        ev0 = torch.load(cache, map_location='cpu', weights_only=False)
+    else:
+        ev0 = evaluator.run(student_act, need_hist=ra.hist) if phi is not None else evaluator.run(teacher_act)
+        if cache:
+            torch.save(ev0, cache)
     cprint(eval_line('baseline ' + {'teacher': ra.init, 'student': 'teacher', 'adapt': 'student'}[ra.phase], ev0, evaluator.vmax)
            + f' ({time.time() - t0:.0f} s)', color='cyan', bold=True)
     best = dict(ev=ev0, score=np.mean([v[0] for v in ev0.values()]), name='baseline')
