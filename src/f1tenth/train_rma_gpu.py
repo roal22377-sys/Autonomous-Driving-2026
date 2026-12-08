@@ -60,6 +60,8 @@ def rma_args():
     p.add_argument('--gpu_envs', type=int, default=32768)
     p.add_argument('--horizon', type=int, default=64, help='steps per env per iteration (batch = gpu_envs x horizon)')
     p.add_argument('--minibatches', type=int, default=8)
+    p.add_argument('--update_chunks', type=int, default=1,
+                   help='(12/08) split each PPO minibatch into this many gradient-accumulation chunks (same update, less GPU memory)')
     p.add_argument('--rma_epochs', type=int, default=5)
     p.add_argument('--desired_kl', type=float, default=0.01, help='KL-adaptive actor learning rate target')
     p.add_argument('--lr_min', type=float, default=1e-6)
@@ -418,7 +420,7 @@ def main():
         ev0 = evaluator.run(student_act, need_hist=ra.hist) if phi is not None else evaluator.run(teacher_act)
         if cache:
             torch.save(ev0, cache)
-    cprint(eval_line('baseline ' + {'teacher': ra.init, 'student': 'teacher', 'adapt': 'student'}[ra.phase], ev0, evaluator.vmax)
+    cprint(eval_line('baseline ' + {'teacher': ra.init, 'student': 'teacher', 'adapt': 'student'}[ra.phase], ev0, getattr(evaluator, 'vmax', {}))
            + f' ({time.time() - t0:.0f} s)', color='cyan', bold=True)
     best = dict(ev=ev0, score=np.mean([v[0] for v in ev0.values()]), name='baseline')
 
@@ -580,6 +582,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
             print(f'[maps] rotation {rotation}: ' + ', '.join(f'{k} {len(v)}' for k, v in fams_all.items())
                   + f' tracks ({time.time() - tsw:.0f} s)', flush=True)
         tr0 = time.time()
+        if dev.type == 'cuda':
+            torch.cuda.reset_peak_memory_stats()
         LV = torch.empty(T, sel.numel(), 5, dtype=F64, device=dev)
         # ---- schedules (in steps since the actor started; CPU-script updates of --n_steps steps for line guidance)
         steps_actor = 0 if actor_start is None else total - actor_start
@@ -664,10 +668,14 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         # ---- GAE (reward critic + crash critic, as train_ppo_s2r.py)
         tu0 = time.time()
         r_scale = float(np.sqrt(ret_rms.var[0] + 1e-8)) if args.ret_norm else 1.0
-        S = norm(B['obs']).reshape(M, -1)
+        # (12/08) memory: S is a view of C (no second copy), the raw/next observations are freed as soon as they are used
+        # (on the 8 GB card the update spilled into system memory over PCIe: 55 s per update)
         E = B['ext'].reshape(M, -1)
-        C = torch.cat([S, priv_rms.norm(B['priv']).reshape(M, -1), E], 1)
-        Cn = torch.cat([norm(B['nobs']).reshape(M, -1), priv_rms.norm(B['npriv']).reshape(M, -1), E], 1)
+        C = torch.cat([norm(B['obs']).reshape(M, -1), priv_rms.norm(B['priv']).reshape(M, -1), E], 1)
+        S = C[:, :args.obs_dim]
+        BCM = (B['obs'][..., -1].reshape(M) > 0.5).float() if (args.bc_lost_off and preview_on) else None
+        del B['obs']
+        Cn = torch.cat([norm(B.pop('nobs')).reshape(M, -1), priv_rms.norm(B.pop('npriv')).reshape(M, -1), E], 1)
 
         def values(x, net):
             with torch.no_grad():
@@ -698,7 +706,6 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         ADV = (ADV - ADV.mean()) / (ADV.std() + 1e-8)
         A, LP, OM = B['act'].reshape(M, 2), B['logp'].reshape(M), B['mean'].reshape(M, 2)
         ZB = B['z'].reshape(M, Z_DIM) if phi is not None else None
-        BCM = (B['obs'][..., -1].reshape(M) > 0.5).float() if (args.bc_lost_off and preview_on) else None
         with torch.no_grad():                         # BC teacher = the start policy (sees obs only)
             REF = torch.cat([ref(S[i:i + 262144]).mean for i in range(0, M, 262144)])
         old_std = torch.exp(torch.clamp(base.log_std.detach(), min=LOG_STD_MIN))
@@ -712,37 +719,42 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         for ep_ in range(ra.rma_epochs):
             perm = torch.randperm(M, device=dev)
             for i in range(0, M - mb + 1, mb):
-                idx = perm[i:i + mb]
-                cl = ((critic(C[idx]).squeeze(-1) - R[idx]) ** 2).mean()
+                idx_mb = perm[i:i + mb]
+                chunks = idx_mb.chunk(max(1, ra.update_chunks))   # (12/08) gradient accumulation: same gradient, less memory
+                wch = [c_.numel() / idx_mb.numel() for c_ in chunks]
                 opt_c.zero_grad()
-                cl.backward()
+                for idx, w_ in zip(chunks, wch):
+                    (((critic(C[idx]).squeeze(-1) - R[idx]) ** 2).mean() * w_).backward()
                 nn.utils.clip_grad_norm_(critic.parameters(), 1.0)
                 opt_c.step()
                 if ccritic is not None:
-                    ccl = ((ccritic(C[idx]).squeeze(-1) - RC[idx]) ** 2).mean()
                     opt_cc.zero_grad()
-                    ccl.backward()
+                    for idx, w_ in zip(chunks, wch):
+                        (((ccritic(C[idx]).squeeze(-1) - RC[idx]) ** 2).mean() * w_).backward()
                     nn.utils.clip_grad_norm_(ccritic.parameters(), 1.0)
                     opt_cc.step()
                 if warm:
                     continue
-                d = base(torch.cat([S[idx], enc(E[idx]) if phi is None else ZB[idx]], -1))
-                ratio = torch.exp(d.log_prob(A[idx]).sum(-1) - LP[idx])
-                pg = -torch.min(ratio * ADV[idx], torch.clamp(ratio, 1 - args.clip, 1 + args.clip) * ADV[idx]).mean()
-                t_mean = REF[idx]
-                m_ = BCM[idx][:, None] if BCM is not None else 1.0
-                w = 1.0 + args.bc_steer_weight * t_mean[:, 0].clamp(-1, 1) ** 2
-                bc = (((d.mean - t_mean) ** 2) * bc_dim * torch.stack([w, torch.ones_like(w)], -1) * m_).mean()
-                loss = pg + bc_w * bc
                 opt_a.zero_grad()
-                loss.backward()
+                kl_t = torch.zeros((), device=dev)
+                cf_t = torch.zeros((), device=dev)
+                for idx, w_ in zip(chunks, wch):
+                    d = base(torch.cat([S[idx], enc(E[idx]) if phi is None else ZB[idx]], -1))
+                    ratio = torch.exp(d.log_prob(A[idx]).sum(-1) - LP[idx])
+                    pg = -torch.min(ratio * ADV[idx], torch.clamp(ratio, 1 - args.clip, 1 + args.clip) * ADV[idx]).mean()
+                    t_mean = REF[idx]
+                    m_ = BCM[idx][:, None] if BCM is not None else 1.0
+                    w = 1.0 + args.bc_steer_weight * t_mean[:, 0].clamp(-1, 1) ** 2
+                    bc = (((d.mean - t_mean) ** 2) * bc_dim * torch.stack([w, torch.ones_like(w)], -1) * m_).mean()
+                    ((pg + bc_w * bc) * w_).backward()
+                    with torch.no_grad():
+                        ns = d.stddev
+                        kl_t += (torch.log(ns / old_std) + (old_std ** 2 + (OM[idx] - d.mean) ** 2) / (2 * ns ** 2) - 0.5).sum(-1).mean() * w_
+                        cf_t += ((ratio - 1).abs() > args.clip).float().mean() * w_
                 nn.utils.clip_grad_norm_(actor_params, 0.5)
                 opt_a.step()
-                with torch.no_grad():
-                    ns = d.stddev
-                    kl = (torch.log(ns / old_std) + (old_std ** 2 + (OM[idx] - d.mean) ** 2) / (2 * ns ** 2) - 0.5).sum(-1).mean()
-                    kl = float(kl)
-                    cfs.append(float(((ratio - 1).abs() > args.clip).float().mean()))
+                kl = float(kl_t)
+                cfs.append(float(cf_t))
                 kls.append(kl)
                 n_mb += 1
                 if kl > 2.0 * ra.desired_kl:          # KL-adaptive learning rate (large-batch PPO)
@@ -805,7 +817,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
               f'success {row["success"] * 100:.0f}% stuck {row["stuck"] * 100:.1f}% laps {row["laps"]:.2f} speed {row["speed"]:.2f}'
               f' | top speed mean {row["vmax"]:.2f} p90 {row["vmax_p90"]:.2f} | time >6 m/s {row["over6"] * 100:.1f}% >7.5 {row["over75"] * 100:.2f}%'
               f' | per step: prog {rc["forward_reward"]:.2f} lat -{rc["lat_cost"]:.3f} crash -{rc["collision_cost"]:.2f}'
-              f' | rollout {t_roll:.1f}s update {t_upd:.1f}s ({sps / 1e3:.0f} k steps/s, total {IL._hms(time.time() - T_START)})',
+              f' | rollout {t_roll:.1f}s update {t_upd:.1f}s ({sps / 1e3:.0f} k steps/s, total {IL._hms(time.time() - T_START)})'
+              + (f' | GPU mem peak {torch.cuda.max_memory_reserved() / 2**30:.1f} GB' if dev.type == 'cuda' else ''),
               flush=True)
         del B, S, E, C, A, LP, OM, ADV, R, REF, ZB
         if total >= next_eval or it == n_iters:
