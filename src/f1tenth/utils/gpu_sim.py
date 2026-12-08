@@ -1373,10 +1373,16 @@ class GpuF1Env:
         e_psi = torch.remainder(yaw - h + math.pi, 2 * math.pi) - math.pi
         kk = pv['k'][tid[:, None], (i[:, None] + pv['ck'][tid]) % npv[:, None]]
         vv = pv['v'][tid[:, None], (i[:, None] + pv['cv'][tid]) % npv[:, None]]
+        e_y, e_psi, kk, vv = self._preview_mod(idx, tid, i, e_y, e_psi, kk, vv)     # (12/09) head-to-head hook
         cap = self.speed_cap[idx]
         vv = torch.where((cap > 0)[:, None], torch.minimum(vv, cap[:, None]), vv)
         f = torch.cat([e_y[:, None], e_psi[:, None], kk, vv, torch.ones(n, 1, dtype=F64, device=dev)], 1).to(F32)
         return torch.where(valid[:, None], f, torch.zeros_like(f))
+
+    def _preview_mod(self, idx, tid, i, e_y, e_psi, kk, vv):
+        '''(12/09) hook for a local path on top of the race line (utils/gpu_h2h.py: overtaking offset, trailing speed
+        cap); i = the race-line index of the (noisy) pose. Unchanged here.'''
+        return e_y, e_psi, kk, vv
 
     # ------------------------------------------------------------------ reward helpers
     def _project_line(self, tid, x, y, hint=None, has_hint=None):
