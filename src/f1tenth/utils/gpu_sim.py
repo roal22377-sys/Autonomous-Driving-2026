@@ -548,6 +548,9 @@ class GpuF1Env:
         self.device = dev = torch.device(device)
         self.N = N = int(n_envs)
         self.mode, self.obs_noise = mode, bool(obs_noise)
+        # (12/08) mode 'mixed' (evaluation in one batch): worst_mask [N] bool, True = worst-case car, False = nominal
+        # car (as mode 'eval'); set it before reset()
+        self.worst_mask, self._wm = None, None
         self.gen = torch.Generator(device=dev)
         self.gen.manual_seed(int(seed))
         self.lidar_chunk = int(lidar_chunk)
@@ -726,7 +729,10 @@ class GpuF1Env:
             return lo_t + (hi_t - lo_t) * self._u(n)
         if self.mode == 'worst' and key in self.s2r and key in self.WORST_END:
             return torch.full((n,), float(self.s2r[key][self.WORST_END[key]]), dtype=F64, device=self.device)
-        return torch.full((n,), float(self.s2r.get(f'{key}_nominal', default)), dtype=F64, device=self.device)
+        nom = torch.full((n,), float(self.s2r.get(f'{key}_nominal', default)), dtype=F64, device=self.device)
+        if self.mode == 'mixed' and key in self.s2r and key in self.WORST_END:
+            return torch.where(self._wm, torch.full((n,), float(self.s2r[key][self.WORST_END[key]]), dtype=F64, device=self.device), nom)
+        return nom
 
     # ------------------------------------------------------------------ track rotation (12/05)
     def swap_tracks(self, families, workers=4):
@@ -794,6 +800,8 @@ class GpuF1Env:
         train = self.mode == 'train'
         hard = (self._u(n) < self.HARD_PROB) if (train and self.HARD_PROB > 0) else torch.zeros(n, dtype=torch.bool, device=dev)
         self.hard[idx] = hard
+        self._wm = (self.worst_mask[idx] if self.worst_mask is not None else torch.zeros(n, dtype=torch.bool, device=dev)) \
+            if self.mode == 'mixed' else None
         # observation noise parameters
         if self.obs_noise:
             sr = self.obs_cfg['speed']['scale_range']
@@ -802,6 +810,10 @@ class GpuF1Env:
             if self.mode == 'worst':
                 k = torch.full((n,), float(self.s2r.get('noise_scale', [1.0, 1.0])[self.WORST_END['noise_scale']]),
                                dtype=F64, device=dev)
+            elif self.mode == 'mixed':
+                ns = self.s2r.get('noise_scale', [1.0, 1.0])
+                k = torch.where(self._wm, torch.full((n,), float(ns[self.WORST_END['noise_scale']]), dtype=F64, device=dev),
+                                self._u(n, float(ns[0]), float(ns[1])))
             elif train and 'noise_scale' in self.s2r:
                 k = self._rand('noise_scale', 1.0, n, hard)
             else:
@@ -837,6 +849,8 @@ class GpuF1Env:
         mu = torch.full((n,), P['mu'], dtype=F64, device=dev)
         if self.mode in ('train', 'worst') and 'mu_scale' in self.s2r:
             mu = mu * self._rand('mu_scale', 1.0, n, hard)
+        elif self.mode == 'mixed' and 'mu_scale' in self.s2r:
+            mu = torch.where(self._wm, mu * self._rand('mu_scale', 1.0, n, hard), mu)
         self.mu[idx] = mu
         self.speed_gain[idx] = self._rand('speed_gain', 10.0, n, hard) if 'speed_gain' in self.s2r else 10.0
         self.C_Sf[idx] = P['C_Sf'] * self._rand('csf_scale', 1.0, n, hard) if 'csf_scale' in self.s2r else P['C_Sf']

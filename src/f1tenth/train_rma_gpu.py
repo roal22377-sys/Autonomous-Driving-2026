@@ -272,6 +272,8 @@ class GpuEvaluator:
 
     def run(self, act_fn, need_hist=0):
         '''act_fn(env, obs, hist) -> deterministic action [n, 2]. Returns {set: (success, lap, results)}'''
+        if os.environ.get('F1_EVAL_MERGE', '') == '1':
+            return self.run_merged(act_fn, need_hist)
         from utils.gpu_sim import GpuF1Env
         out = {}
         self.vmax = {}
@@ -313,6 +315,54 @@ class GpuEvaluator:
             k0 = [i for i, r in enumerate(rows) if (r[1], r[2]) == (settings[0][0], settings[0][1])]
             self.vmax[name] = float(np.mean(vm[k0])) if k0 else float('nan')
             out[name] = (float(np.mean(okc)), float(np.mean([r[2] for r in first])) if first else float('nan'), res)
+        return out
+
+    def run_merged(self, act_fn, need_hist=0):
+        '''(12/08, F1_EVAL_MERGE=1) every set in ONE batch (mode 'mixed': worst-case rows by mask), same per-set output.
+        The step loop is launch-bound (~30 ms per step at a few hundred envs), so one loop of the longest episode
+        instead of one loop per set is ~3x faster. Results differ from run() by the random draws only (noise, start).'''
+        from utils.gpu_sim import GpuF1Env
+        out, self.vmax = {}, {}
+        rows = []                                    # (set, track id, cap, start, worst)
+        for name, (tracks, mode, settings) in self.sets.items():
+            ids = [self.bank.paths.index(os.path.abspath(p)) for p in sorted(tracks)]
+            rows += [(name, t, cap, start, mode == 'worst') for cap, start in settings for t in ids]
+        n = len(rows)
+        mixed = any(r[4] for r in rows)
+        env = GpuF1Env(IL.get_args([]), {'all': self.bank.paths}, np.zeros(n, int), n, self.device, reward={},
+                       mode='mixed' if mixed else 'eval', obs_noise=True, seed=7, bank=self.bank)
+        env.worst_mask = torch.as_tensor([r[4] for r in rows], dtype=torch.bool, device=self.device)
+        env.fixed_cap[:] = torch.as_tensor([r[2] for r in rows], dtype=F64, device=self.device)
+        tid = torch.as_tensor([r[1] for r in rows], device=self.device)
+        sm = torch.as_tensor([0 if r[3] == 'center' else 2 for r in rows], device=self.device)
+        obs, _ = env.reset(tracks=tid, start_modes=sm)
+        hist = torch.zeros(n, need_hist, obs.shape[1] + 2, dtype=F32, device=self.device) if need_hist else None
+        done = torch.zeros(n, dtype=torch.bool, device=self.device)
+        ok = torch.zeros(n, dtype=torch.bool, device=self.device)
+        el = torch.zeros(n, dtype=F64, device=self.device)
+        vmax = torch.zeros(n, dtype=F64, device=self.device)
+        for _ in range(int(env.max_steps.max()) + 5):
+            with torch.no_grad():
+                a = act_fn(env, obs, hist)
+            obs2, _, _, te, tr, info = env.step(a)
+            vmax = torch.where(done, vmax, torch.maximum(vmax, info['final_priv'][:, 2].double()))
+            if hist is not None:
+                hist = torch.cat([hist[:, 1:], torch.cat([act_fn.norm(obs), a], 1)[:, None]], 1)
+            d = (te | tr) & ~done
+            ok = torch.where(d, info['success'], ok)
+            el = torch.where(d, info['elapsed'], el)
+            done |= te | tr
+            obs = obs2
+            if bool(done.all()):
+                break
+        okc, elc, vm = ok.cpu().numpy(), el.cpu().numpy(), vmax.cpu().numpy()
+        for name, (tracks, mode, settings) in self.sets.items():
+            ii = [i for i, r in enumerate(rows) if r[0] == name]
+            res = [(f'{self.bank.names[rows[i][1]][:-4]}@{rows[i][2]:g}/{rows[i][3]}', bool(okc[i]), float(elc[i])) for i in ii]
+            first = [r for r in res if r[0].endswith(f'@{settings[0][0]:g}/{settings[0][1]}') and r[1]]
+            k0 = [i for i in ii if (rows[i][2], rows[i][3]) == (settings[0][0], settings[0][1])]
+            self.vmax[name] = float(np.mean(vm[k0])) if k0 else float('nan')
+            out[name] = (float(np.mean(okc[ii])), float(np.mean([r[2] for r in first])) if first else float('nan'), res)
         return out
 
 
