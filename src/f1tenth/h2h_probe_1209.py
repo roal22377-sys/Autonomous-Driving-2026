@@ -22,7 +22,8 @@ TRACK = '/home/daehyeok/projects/Autonomous-Driving-2026-codex-training/src/f1te
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('ckpt')
-    ap.add_argument('--track', default=TRACK)
+    ap.add_argument('--track', nargs='+', default=[TRACK], help='one or more tracks (runs spread round-robin)')
+    ap.add_argument('--half', type=float, default=0.0, help='share of runs starting half a lap apart (the race start)')
     ap.add_argument('--override', default=RMA + 'configs/task/sim_override_1204_car_main.yaml')
     ap.add_argument('--n', type=int, default=32)
     ap.add_argument('--device', default='cpu')
@@ -33,7 +34,7 @@ def main():
     ap.add_argument('--seed', type=int, default=5)
     ap.add_argument('--prob', type=float, default=1.0, help='share of runs with an opponent (0 = control)')
     ap.add_argument('--trace', default='', help='save per-step traces (npz) to this path')
-    ap.add_argument('--planner', type=int, default=1, help='hybrid local planner (overtake offset / trailing cap) in the preview')
+    ap.add_argument('--planner', type=int, default=0, help='hybrid local planner (overtake offset / trailing cap) in the preview')
     a = ap.parse_args()
     from train_ppo_s2r import merge_sim_override
     tmp = '/tmp/h2h_probe_cfg'
@@ -51,7 +52,8 @@ def main():
     mu = torch.as_tensor(rms.mean, dtype=torch.float32, device=dev)
     sd = torch.sqrt(torch.as_tensor(rms.var, dtype=torch.float32, device=dev) + 1e-8)
     norm = lambda o: (o - mu) / sd        # noqa: E731
-    bank = GpuTrackBank([a.track], get_obs_config(args)['preview'], None, dev, workers=1, verbose=False)
+    bank = GpuTrackBank(list(a.track), get_obs_config(args)['preview'], None, dev, workers=1, verbose=False)
+    ntr = len(a.track)
     c = torch.load(a.ckpt, map_location='cpu', weights_only=False)
     teacher = c.get('phi_module') is None
     base = c['base_module'].to(dev).eval()
@@ -59,17 +61,18 @@ def main():
     phi = None if teacher else c['phi_module'].to(dev).eval()
     H = 1 if teacher else int(c['hist'])
     N = a.n
-    h2h = dict(prob=a.prob, gap_half_prob=0.0, gap_near=tuple(a.gap), speed_scale=tuple(a.scale), fast_prob=0.0,
+    h2h = dict(prob=a.prob, gap_half_prob=a.half, gap_near=tuple(a.gap), speed_scale=tuple(a.scale), fast_prob=0.0,
                offset_prob=a.offset_prob, planner=bool(a.planner))
     env = GpuH2HEnv(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward={}, mode='eval', obs_noise=True,
                     seed=a.seed, bank=bank, h2h=h2h)
     env.fixed_cap[:] = 8.0
-    obs, _ = env.reset(tracks=torch.zeros(N, dtype=torch.int64, device=dev),
+    tr_of = torch.arange(N, device=dev) % ntr
+    obs, _ = env.reset(tracks=tr_of,
                        start_modes=torch.zeros(N, dtype=torch.int64, device=dev))
     # one scan check: the opponent in the policy's LiDAR bins
     obs, _, _, _, _, _ = env.step(torch.zeros(N, 2))
     nb = env.n_bins
-    print(f'== planner {a.planner} | {a.ckpt} on {os.path.basename(a.track)}: {N} runs, opponent {a.scale[0]}-{a.scale[1]} x plan, '
+    print(f'== planner {a.planner} | {a.ckpt} on {",".join(os.path.basename(t) for t in a.track)}: {N} runs, half-lap starts {a.half}, opponent {a.scale[0]}-{a.scale[1]} x plan, '
           f'{a.gap[0]}-{a.gap[1]} m ahead, {nb} LiDAR bins', flush=True)
     i = int(torch.argmin(env.gap.abs() + (~env.o_on) * 1e9))
     with torch.no_grad():
@@ -87,7 +90,7 @@ def main():
     done = torch.zeros(N, dtype=torch.bool, device=dev)
     res = dict(contact=torch.zeros(N, dtype=torch.bool), wall=torch.zeros(N, dtype=torch.bool),
                passes=torch.zeros(N), trail=torch.zeros(N), mind=torch.full((N,), 9.0), succ=torch.zeros(N, dtype=torch.bool),
-               laps=torch.zeros(N), t_ot=torch.zeros(N), t_tr=torch.zeros(N))
+               laps=torch.zeros(N), t_ot=torch.zeros(N), t_tr=torch.zeros(N), time=torch.full((N,), float('nan')))
     dt = env.dt
     tr_keys = ('gap', 'free', 'v', 'ov', 'mode', 'otd', 'od', 'ey', 'live', 'contact', 'te', 'succ', 'stuck', 's')
     trace = {k: [] for k in tr_keys}
@@ -109,6 +112,8 @@ def main():
         res['t_ot'] += ((info['h2h_mode'] == 1).cpu() & live.cpu()).float() * dt
         res['t_tr'] += ((info['h2h_mode'] == 2).cpu() & live.cpu()).float() * dt
         res['mind'] = torch.where(live.cpu(), torch.minimum(res['mind'], info['h2h_free'].cpu().float()), res['mind'])
+        sn = info['success'].cpu() & live.cpu() & ~res['succ']
+        res['time'] = torch.where(sn, info['elapsed'].cpu().float(), res['time'])
         res['succ'] |= info['success'].cpu() & live.cpu()
         res['laps'] = torch.where(live.cpu(), info['lap_count'].cpu().float(), res['laps'])
         if a.trace:
@@ -128,6 +133,13 @@ def main():
           f'{int((res["passes"] > 0).sum())}) | trailing (0-3 m behind) mean {float(res["trail"].mean()):.1f} s | '
           f'closest free distance median {float(res["mind"].median()) if a.prob > 0 else float("nan"):.2f} m | '
           f'planner {a.planner}: OVERTAKE {float(res["t_ot"].mean()):.1f} s, TRAIL {float(res["t_tr"].mean()):.1f} s per run', flush=True)
+    if ntr > 1:
+        for k, t in enumerate(a.track):
+            m = (tr_of.cpu() == k)
+            tt = res['time'][m & res['succ']]
+            print(f'     {os.path.basename(t)}: contact {int(res["contact"][m].sum())}/{int(m.sum())} wall {int(res["wall"][m].sum())} '
+                  f'finished {int(res["succ"][m].sum())} (2 laps {float(tt.mean()) if tt.numel() else float("nan"):.1f} s) '
+                  f'passes {int(res["passes"][m].sum())}', flush=True)
 
 
 if __name__ == '__main__':
