@@ -52,7 +52,7 @@ agent_node:
     fallback_speed_limit: 4.0
     lost_switch: 0.3
     # 11/26 limit test: cap 4.0 -> +0.5 every 15 s of driving -> 8.0 (speed_limit above is then ignored; 0 = off)
-    speed_ramp_start: 6.0    # 12/08 task 2 (first session): 6 -> 7 -> 8 per lap; set back to 0.0 (fixed cap 8) after it
+    speed_ramp_start: 0.0    # 12/08 task 3: fixed cap 8 (task 2 ramp 6 -> 8 done in run_1208_1540)
     speed_ramp_step: 1.0
     speed_ramp_every: 15.0
     speed_ramp_max: 8.0      # 12/03: p39 commands ~cap - 0.4 on the longest straight (replay: cap 6 -> 5.6, cap 7 -> 6.5)
