@@ -1,4 +1,4 @@
-# 12/08 LONG TEACHER (car run 12/08): sim_override_1204_car_main.yaml + two changes from the 12/08 car logs.
+# 12/08 CAR-SETTINGS CANDIDATE (A/B only, NOT the round-2 default; user 12/08: adopt only if the sim lap does not get worse): car_main + two changes from the 12/08 car logs.
 # 1) LEFT-TURN UNDERSTEER (utils/gpu_sim.py csf_scale_left, new): front cornering stiffness x0.5-1.0 in left turns only.
 #    LiDAR-only scan matching, full-lock path radius at the LiDAR vs speed (1.4 / 1.8 m/s): left 12/04 0.80 / 0.84 m,
 #    12/08 0.85-0.86 / 0.92-0.96 m, right ~0.86-0.91 m both days. The ST model fits left lock ~0.46 with C_Sf x0.85 (12/04)
