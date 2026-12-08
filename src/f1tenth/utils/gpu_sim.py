@@ -531,7 +531,8 @@ class GpuF1Env:
     HARD_PROB, HARD_FRAC = 0.0, 0.4
     WORST_END = {'steer_delay': 1, 'speed_delay': 1, 'a_max': 0, 'a_brake': 0, 'mu_scale': 0, 'noise_scale': 1,
                  'speed_gain': 0, 'csf_scale': 0, 'speed_cmd_scale': 1,
-                 'steer_scale_left': 0, 'steer_scale_right': 0, 'steer_left_max': 0, 'steer_right_max': 0}
+                 'steer_scale_left': 0, 'steer_scale_right': 0, 'steer_left_max': 0, 'steer_right_max': 0,
+                 'loc_yaw_jitter': 1, 'csf_scale_left': 0}
     START_MAX_HEADING, START_MAX_OFFSET = 0.15, 0.5
     TRAIN_START_MIX = (('center', 0.25), ('raceline', 0.25), ('random', 0.5))
     PRIV_DIM = 15
@@ -676,7 +677,7 @@ class GpuF1Env:
         self.accel, self.sv = z64(), z64()        # last applied controls (RaceCar.accel / steer_angle_vel)
         self.a_lim = z64()                        # a_max the physics used this step (a_brake switching)
         # episode parameters
-        for k in ('steer_left_max', 'steer_right_max', 'scale_l', 'scale_r', 'a_acc', 'a_brake', 'mu', 'C_Sf',
+        for k in ('steer_left_max', 'steer_right_max', 'scale_l', 'scale_r', 'a_acc', 'a_brake', 'mu', 'C_Sf', 'C_Sf_L',
                   'speed_gain', 'speed_cmd_scale', 'speed_cap', 'speed_scale', 'n_std', 'n_drop', 'n_short', 'n_long',
                   'ref_lap'):
             setattr(self, k, z64())
@@ -706,6 +707,7 @@ class GpuF1Env:
         self.loc_off, self.loc_jump = z64(3), z64(2)
         self.jump_left, self.lost_left = z64(), z64()
         self.lost_ep, self.full_lost = zb(), zb()
+        self.yaw_jit = z64()      # 12/08 per-episode scale of the turn-rate dependent heading jitter (0 = off)
 
     # ------------------------------------------------------------------ random helpers
     def _u(self, n, lo=0.0, hi=1.0):
@@ -854,7 +856,13 @@ class GpuF1Env:
         self.mu[idx] = mu
         self.speed_gain[idx] = self._rand('speed_gain', 10.0, n, hard) if 'speed_gain' in self.s2r else 10.0
         self.C_Sf[idx] = P['C_Sf'] * self._rand('csf_scale', 1.0, n, hard) if 'csf_scale' in self.s2r else P['C_Sf']
+        # (12/08) front cornering stiffness in LEFT turns only (steer > 0): the car's left full-lock radius grows with
+        # speed (LiDAR scan matching: 12/04 ~x0.85, 12/08 ~x0.55-0.65 at lock ~0.46), right turns unchanged
+        self.C_Sf_L[idx] = (self.C_Sf[idx] * self._rand('csf_scale_left', 1.0, n, hard) if 'csf_scale_left' in self.s2r
+                            else self.C_Sf[idx])
         self.speed_cmd_scale[idx] = self._rand('speed_cmd_scale', 1.0, n, hard) if 'speed_cmd_scale' in self.s2r else 1.0
+        if 'loc_yaw_jitter' in self.s2r:   # (12/08) no draw when the key is absent: old configs keep their random stream
+            self.yaw_jit[idx] = self._rand('loc_yaw_jitter', 0.0, n, hard)
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
@@ -1060,6 +1068,8 @@ class GpuF1Env:
     def _dyn(self, x, u, prm):
         '''dynamic_models.vehicle_dynamics_st (constraints inside, kinematic below 0.5 m/s)'''
         mu, C_Sf, a_max = prm['mu'], prm['C_Sf'], prm['a_max']
+        if 'C_Sf_L' in prm:
+            C_Sf = torch.where(x[:, 2] > 0, prm['C_Sf_L'], C_Sf)
         P = self.P
         C_Sr, lf, lr, h, m, I = P['C_Sr'], P['lf'], P['lr'], P['h'], P['m'], P['I']
         s_min, s_max, sv_min, sv_max = P['s_min'], P['s_max'], P['sv_min'], P['sv_max']
@@ -1125,7 +1135,7 @@ class GpuF1Env:
 
     def _sim_step(self, idx, steer, speed):
         '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
-        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], a_max=self.a_lim[idx])
+        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
         P = self.P
         st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
         yaw = st[:, 4]
@@ -1335,6 +1345,19 @@ class GpuF1Env:
             x = x + off[:, 0] + jit[:, 0] + j[:, 0]
             y = y + off[:, 1] + jit[:, 1] + j[:, 1]
             yaw = yaw + off[:, 2]
+            if 'loc_yaw_jitter' in self.s2r and c.get('yaw_jitter_deg', 0.0) > 0:
+                # (12/08) car localization heading jitter vs LiDAR scan matching over 0.1 s: robust sd 3.2 deg on
+                # straights, 6.5 deg at full lock in the hairpins (12/04: 1.2 / 3.1), heavy tails (p95 24.7 deg at
+                # lock). White per step, sd = (yaw_jitter_deg + yaw_jitter_rate_deg * |yaw rate|) * episode scale, plus
+                # rare one-step glitches whose rate grows with the yaw rate.
+                r = st[:, 5].abs()
+                k = self.yaw_jit[idx]
+                sdj = torch.deg2rad((c['yaw_jitter_deg'] + c.get('yaw_jitter_rate_deg', 0.0) * r) * k)
+                e = self._normal(n, 1)[:, 0] * sdj
+                g = self._u(n) < c.get('yaw_glitch_rate', 0.0) * r * k
+                e = e + torch.where(g, self._normal(n, 1)[:, 0] * math.radians(c.get('yaw_glitch_deg', 0.0)),
+                                    torch.zeros_like(e))
+                yaw = yaw + e
             valid = (ll <= 0) & ~self.full_lost[idx]
         else:
             valid = torch.ones(n, dtype=torch.bool, device=dev)
@@ -1469,7 +1492,7 @@ class GpuF1Env:
         r['wall_cost'] = self.WALL_COST * torch.clamp(self.WALL_MARGIN - self.min_wall[idx], min=0.0)
         lat = self.lat_acc[idx]
         if self.LAT_ACC_MODE == 'path_normal':
-            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], a_max=self.a_lim[idx])
+            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
             f = self._dyn(st, torch.stack([self.sv[idx], self.accel[idx]], 1), prm)
             lat = st[:, 3].abs() * (f[:, 4] + f[:, 6])
         elif self.LAT_ACC_MODE != 'yaw_proxy':
@@ -1679,7 +1702,8 @@ class GpuF1Env:
         rng = lambda k, d: tuple(float(x) for x in s2r[k]) if k in s2r else (d, d)
         mu0 = P['mu']
         ranges = dict(mu=tuple(mu0 * x for x in rng('mu_scale', 1.0)), a_acc=rng('a_max', P['a_max']),
-                      a_brake=rng('a_brake', P['a_max']), speed_gain=rng('speed_gain', 10.0), csf=rng('csf_scale', 1.0),
+                      a_brake=rng('a_brake', P['a_max']), speed_gain=rng('speed_gain', 10.0),
+                      csf=rng('csf_scale_left' if 'csf_scale_left' in s2r else 'csf_scale', 1.0),
                       steer_delay=tuple(round(x / dt) for x in rng('steer_delay', 0.0)),
                       speed_delay=tuple(round(x / dt) for x in rng('speed_delay', 0.0)),
                       scale_l=rng('steer_scale_left', 1.0), scale_r=rng('steer_scale_right', 1.0),
@@ -1687,7 +1711,7 @@ class GpuF1Env:
                       speed_cmd_scale=rng('speed_cmd_scale', 1.0),
                       odom_scale=tuple(float(x) for x in self.obs_cfg['speed']['scale_range']))
         vals = dict(mu=self.mu[idx], a_acc=self.a_acc[idx], a_brake=self.a_brake[idx], speed_gain=self.speed_gain[idx],
-                    csf=self.C_Sf[idx] / P['C_Sf'], steer_delay=self.steer_delay[idx].to(F64),
+                    csf=(self.C_Sf_L[idx] if 'csf_scale_left' in s2r else self.C_Sf[idx]) / P['C_Sf'], steer_delay=self.steer_delay[idx].to(F64),
                     speed_delay=self.speed_delay[idx].to(F64), scale_l=self.scale_l[idx], scale_r=self.scale_r[idx],
                     steer_left_max=self.steer_left_max[idx], steer_right_max=self.steer_right_max[idx],
                     speed_cmd_scale=self.speed_cmd_scale[idx], odom_scale=self.speed_scale[idx])
