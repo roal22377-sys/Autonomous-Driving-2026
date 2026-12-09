@@ -35,7 +35,7 @@ F32 = torch.float32
 
 REWARD_KEYS_ALL = ('forward_reward', 'straight_heading_cost', 'straight_offset_cost', 'collision_cost', 'steer_cost',
                    'straight_cost', 'time_cost', 'wall_cost', 'lat_cost', 'lat_acc_reward', 'lat_acc_yaw_proxy',
-                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost')
+                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost', 'pace_reward')
 
 
 # ====================================================================================== per-track tables (CPU)
@@ -519,6 +519,7 @@ class GpuF1Env:
     PROGRESS_COEFF, COLLISION_COST, STEER_RATE_COST, TIME_COST = 10.0, 10.0, 0.0, 0.0
     WALL_COST, WALL_MARGIN, LAT_COST, LAT_GRIP_SHARE = 0.0, 0.30, 0.0, 0.8
     LAP_BONUS, LAP_BONUS_REF_SCALE, LAP_BONUS_SKIP_FIRST, LAP_BONUS_SIGNED = 0.0, 1.0, False, False
+    PACE_REWARD, PACE_SLACK, PACE_FLOOR = 0.0, 1.12, 0.25        # (12/09, from the teammate's 12/07 ppo-loc) dense lap-time reward
     STRAIGHT_STEER_COST, STRAIGHT_EMA_TIME, STRAIGHT_BACK, STRAIGHT_ENTRY_RESET, STRAIGHT_CURV = 0.0, 0.5, 0.0, False, 0.05
     BAY_COST, BAY_MARGIN, LINE_COST, LINE_MARGIN, LINE_CAP = 0.0, 0.10, 0.0, 0.20, 0.5
     LINE_CORNER_V = 0.0      # (12/07) > 0: race-line cost only where the plan speed is below this (corners)
@@ -1548,9 +1549,27 @@ class GpuF1Env:
             vl = ln['v'][tid, i]
             corner = torch.where((vl < self.CORNER_V) & (vl >= self.CORNER_V_MIN), torch.full_like(z, self.CORNER_TIME_COST), z)
         r['corner_cost'] = corner
+        # (12/09, ported from the teammate's ppo-loc 9d8b98c, utils/gpu_sim.py PACE_REWARD) dense lap-time reward:
+        # PACE_REWARD per second of race-line plan time gained, every step: PACE_REWARD x (PACE_SLACK x plan time of the
+        # distance made - dt). Over a lap it sums to the lap bonus PACE_REWARD x (PACE_SLACK x plan lap - lap time), but a
+        # brake point 0.1 s later pays at once instead of at the end of the lap (gamma 0.995 = a ~5 s horizon). Floor
+        # -PACE_FLOOR per step (a slow stretch must not make ending the episode at a wall pay). Off in hard episodes.
+        pace = z
+        if self.PACE_REWARD > 0:
+            ln = self.line
+            tid = self.tid[idx]
+            i = nearest_point(ln['xy'], ln['n'], tid, st[:, 0], st[:, 1])
+            plan_grip = float((self.preview_cfg.get('plan') or {}).get('grip', 0.0) or 0.0)
+            scale = torch.sqrt(torch.clamp(self.mu[idx] * 9.81 / plan_grip, max=1.2)) if plan_grip > 0 else torch.ones_like(z)
+            vp = ln['v'][tid, i] * scale
+            cap = self.speed_cap[idx]
+            vp = torch.clamp(torch.where(cap > 0, torch.minimum(vp, cap), vp), min=0.5)
+            gain_t = self.PACE_SLACK * torch.clamp(self.delta_s[idx], min=0.0) / vp - self.dt
+            pace = torch.where(self.hard[idx], z, torch.clamp(self.PACE_REWARD * gain_t, min=-self.PACE_FLOOR))
+        r['pace_reward'] = pace
         rew = (r['forward_reward'] - r['collision_cost'] - r['steer_cost'] - r['straight_cost'] - r['time_cost']
                - r['wall_cost'] - r['lat_cost'] - r['bay_cost'] - r['line_cost'] - r['deficit_cost'] + r['lap_bonus']
-               - r['corner_cost'])
+               - r['corner_cost'] + r['pace_reward'])
         return rew, r
 
     # ------------------------------------------------------------------ privileged state

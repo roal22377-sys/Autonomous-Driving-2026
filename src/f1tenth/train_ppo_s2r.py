@@ -195,6 +195,11 @@ def get_args():
     p.add_argument('--lap_bonus_ref_scale', type=float, default=1.0, help='x the ideal speed-table lap (12/02: 1.12 makes it reachable)')
     p.add_argument('--lap_bonus_skip_first', type=int, default=0, help='1 = no bonus for lap 1 (standing start)')
     p.add_argument('--lap_bonus_signed', type=int, default=0, help='1 = slower laps than the reference are charged too')
+    p.add_argument('--pace_reward', type=float, default=0.0,
+                   help='(12/09, from the teammate\'s 12/07 ppo-loc, GPU sim) dense lap-time reward per second of race-line plan '
+                        'time gained, every step (utils/gpu_sim.py PACE_REWARD); use with --lap_bonus 0')
+    p.add_argument('--pace_slack', type=float, default=1.12, help='plan time x this counts as par (as --lap_bonus_ref_scale)')
+    p.add_argument('--pace_floor', type=float, default=0.25, help='the pace reward is at least -this per step')
     p.add_argument('--speed_deficit_cost', type=float, default=0.0,
                    help='per step x max(0, share x race-line plan speed - speed) [m/s] (utils/env.py SPEED_DEFICIT_COST, 12/01)')
     p.add_argument('--speed_deficit_share', type=float, default=0.85)
@@ -412,7 +417,7 @@ def env_config(args):
                 SPEED_DEFICIT_SHARE=args.speed_deficit_share, CORNER_TIME_COST=args.get('corner_time_cost', 0.0), CORNER_V=args.get('corner_v', 4.0), CORNER_V_MIN=args.get('corner_v_min', 0.0), BAY_COST=args.bay_cost, LINE_COST=args.line_cost, LINE_MARGIN=args.line_margin, LINE_CORNER_V=args.get('line_corner_v', 0.0), TIME_COST=args.time_cost, WALL_COST=args.wall_cost,
                 WALL_MARGIN=args.wall_margin, LAT_COST=args.lat_cost, LAT_GRIP_SHARE=args.lat_grip_share,
                 LAT_ACC_MODE=args.lat_acc_mode,
-                LAP_BONUS=args.lap_bonus, LAP_BONUS_REF_SCALE=args.lap_bonus_ref_scale, LAP_BONUS_SKIP_FIRST=bool(args.lap_bonus_skip_first), LAP_BONUS_SIGNED=bool(args.lap_bonus_signed), uncapped_prob=args.uncapped_prob,
+                LAP_BONUS=args.lap_bonus, LAP_BONUS_REF_SCALE=args.lap_bonus_ref_scale, LAP_BONUS_SKIP_FIRST=bool(args.lap_bonus_skip_first), LAP_BONUS_SIGNED=bool(args.lap_bonus_signed), PACE_REWARD=args.get('pace_reward', 0.0), PACE_SLACK=args.get('pace_slack', 1.12), PACE_FLOOR=args.get('pace_floor', 0.25), uncapped_prob=args.uncapped_prob,
                 STUCK_TIME=args.stuck_time, STUCK_DIST=args.stuck_dist, BACKWARD_DIST=args.backward_dist,
                 HARD_PROB=args.hard_prob, HARD_FRAC=args.hard_frac, open_train=args.open_train_share > 0,
                 real_train=list(args.real_tracks) if args.real_train_share > 0 else [], short_train=args.short_share > 0)
