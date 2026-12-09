@@ -75,6 +75,9 @@ def rma_args():
     p.add_argument('--student_lr', type=float, default=3e-4)
     p.add_argument('--student_keep', type=float, default=0.125,
                    help='student: share of envs whose history is stored per step (memory: envs x hist x obs per step)')
+    p.add_argument('--student_act_w', type=float, default=0.0,
+                   help='student: + w x MSE between the action means of pi(obs, phi(h)) and pi(obs, z) (action matching,\n'
+                        '12/10: the plain z regression loses ~7 pt on new courses with a rotation-using teacher); 0 = z only')
     p.add_argument('--teacher_ckpt', default='best', help='student: teacher checkpoint in <save_dir>/teacher/ (best / last / file)')
     p.add_argument('--crash_target', type=float, default=0.0,
                    help='> 0: adapt the collision cost every --crash_every iterations so that the training-episode success\n'
@@ -946,6 +949,8 @@ def train_student(args, ra, env, evaluator, base, enc, norm, dev, best):
     D = args.obs_dim + 2
     phi = Adaptation(D, ra.z_dim, H).to(dev)
     opt = torch.optim.Adam(phi.parameters(), lr=ra.student_lr)
+    for prm in base.parameters():                  # (12/10) pi is frozen here; no grads into it from the action-matching loss
+        prm.requires_grad_(False)
     obs, _ = env.reset()
     hist = torch.zeros(N, H, D, dtype=F32, device=dev)
     total, it, next_eval = 0, 0, ra.eval_every_steps
@@ -957,7 +962,8 @@ def train_student(args, ra, env, evaluator, base, enc, norm, dev, best):
           f'per step (~{N * T * ra.student_keep * H * D * 2 / 1e9:.1f} GB)', flush=True)
     while it < n_iters:
         t0 = time.time()
-        X, Z = [], []
+        X, Z, O = [], [], []
+        act_w = float(getattr(ra, 'student_act_w', 0.0) or 0.0)
         for t in range(T):
             with torch.no_grad():
                 z = enc(env.extrinsics())
@@ -966,6 +972,8 @@ def train_student(args, ra, env, evaluator, base, enc, norm, dev, best):
             keep = torch.rand(N, device=dev) < ra.student_keep        # a subset per step (memory), stored as float16
             X.append(hist[keep].half())
             Z.append(z[keep])
+            if act_w > 0:
+                O.append(norm(obs)[keep].half())
             nobs, _, _, te, tr, info = env.step(a)
             done = te | tr
             step_feat = torch.cat([norm(obs), a], 1)
@@ -974,22 +982,32 @@ def train_student(args, ra, env, evaluator, base, enc, norm, dev, best):
             obs = nobs
         total += N * T
         X, Z = torch.cat(X), torch.cat(Z)
-        losses = []
+        O = torch.cat(O) if act_w > 0 else None
+        losses, alosses = [], []
         mbs = X.shape[0] // ra.minibatches
         for ep_ in range(ra.rma_epochs):
             perm = torch.randperm(X.shape[0], device=dev)
             for i in range(0, X.shape[0] - mbs + 1, mbs):
                 idx = perm[i:i + mbs]
-                l = ((phi(X[idx].float()) - Z[idx]) ** 2).mean()
+                zh_ = phi(X[idx].float())
+                l = ((zh_ - Z[idx]) ** 2).mean()
+                if act_w > 0:                     # (12/10) action matching through the frozen pi (only phi is optimised)
+                    o_ = O[idx].float()
+                    with torch.no_grad():
+                        a_t = base(torch.cat([o_, Z[idx]], -1)).mean
+                    la = ((base(torch.cat([o_, zh_], -1)).mean - a_t) ** 2).mean()
+                    alosses.append(la.item())
+                    l = l + act_w * la
                 opt.zero_grad()
                 l.backward()
                 nn.utils.clip_grad_norm_(phi.parameters(), 1.0)
                 opt.step()
                 losses.append(l.item())
         it += 1
-        del X, Z
-        log.append(dict(it=it, total=total, loss=float(np.mean(losses))))
+        del X, Z, O
+        log.append(dict(it=it, total=total, loss=float(np.mean(losses)), act_loss=float(np.mean(alosses)) if alosses else None))
         print(f'[student it {it}/{n_iters}] {total / 1e6:.0f} M steps | z regression {np.mean(losses[-ra.minibatches:]):.5f} '
+              + (f'| action mse {np.mean(alosses[-ra.minibatches:]):.6f} (w {act_w:g}) ' if alosses else '') +
               f'({time.time() - t0:.1f} s, total {IL._hms(time.time() - T_START)})', flush=True)
         if total >= next_eval or it == n_iters:
             next_eval += ra.eval_every_steps
