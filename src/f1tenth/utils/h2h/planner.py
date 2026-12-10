@@ -1,0 +1,225 @@
+'''
+H2H glue for agent_node (docs/H2H_PORT_DESIGN_1210.md A2): detection in the localization thread on the (scan, pose)
+pair of the particle filter, tracking + Spliner + state machine at every policy step on the preview's race line,
+the modified preview features, the trailing speed cap and a per-scan CSV log.
+
+    h2h = H2H(course_npz, mode='shadow' | 'active', laser_x=0.13, log_path=...)
+    h2h.detect(ranges, angles, pose, stamp)              # loc thread, right after the localization step (valid pose)
+    feat = h2h.step(feat, tp, i, ref, v, t)              # policy step, after the preview features (valid pose)
+    h2h.lost(t)                                          # policy step without a valid pose (nothing is modified)
+    h2h.v_cap                                            # [m/s] car speed cap or None (applied by the node if active)
+    h2h.write_log(act_before, act_after, applied)        # once per scan after the node's caps
+
+Shadow: everything is computed and logged, `step` returns the features unchanged and `active` is False (the node
+does not clamp). The algorithms come from ForzaETH race_stack (MIT, see the docstrings of detect / tracking /
+spliner / state_machine and src/f1tenth/third_party/ForzaETH_race_stack_LICENSE).
+'''
+import os
+import time
+from collections import deque
+
+import numpy as np
+
+from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
+from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT
+from utils.h2h.spliner import Spliner, SPLINE_DEFAULT
+from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB
+
+H2H_DEFAULT = dict(detect=DETECT_DEFAULT, track=TRACK_DEFAULT, spline=SPLINE_DEFAULT, sm=SM_DEFAULT)
+
+LOG_FIELDS = ('t valid pose_x pose_y pose_yaw ego_s ego_d ego_v det_stamp det_age det_ms det_x det_y det_yaw n_raw n_obs drops '
+              'align_dx align_dy align_dth align_ok cand n_tracks tracks opp_id opp_kind opp_s opp_d opp_vs opp_size '
+              'opp_visible gap closing mode side D c s_apex spl_valid reason path v_trail v_cap vlim_min step_ms '
+              'feat_before feat_after act_v_before act_v_after applied').split()
+
+
+def load_cfg(path):
+    '''optional yaml with overrides per block (detect / track / spline / sm)'''
+    cfg = {k: dict(v) for k, v in H2H_DEFAULT.items()}
+    if path:
+        from ruamel.yaml import YAML
+        user = YAML(typ='safe').load(open(path)) or {}
+        for blk, kv in user.items():
+            if blk not in cfg:
+                raise KeyError(f'h2h cfg {path}: unknown block {blk!r} (detect / track / spline / sm)')
+            for k, v in (kv or {}).items():
+                if k not in cfg[blk]:
+                    raise KeyError(f'h2h cfg {path}: unknown key {blk}.{k}')
+                cfg[blk][k] = tuple(v) if isinstance(v, list) and k != 'ot_sectors' else v
+    return cfg
+
+
+class H2H:
+    def __init__(self, course_npz, mode='shadow', cfg=None, laser_x=0.13, log_path=None, to_policy=None):
+        if mode not in ('shadow', 'active'):
+            raise ValueError(f"h2h mode {mode!r}: 'shadow' or 'active'")
+        cfg = cfg or {k: dict(v) for k, v in H2H_DEFAULT.items()}
+        self.cfg = cfg
+        self.mode, self.active = mode, mode == 'active'
+        self.laser_x = float(laser_x)
+        self.cmap = CourseMap(course_npz)
+        self.det = Detector(self.cmap, laser_x, cfg['detect'])
+        self.trk = Tracker(cfg['track'])
+        self.spl = Spliner(self.cmap, cfg['spline'])
+        self.sm = StateMachine(cfg['sm'])
+        self.to_policy = to_policy
+        self.frames = {}
+        self.lf = None
+        self.last_det, self.det_used = None, None
+        self.v_cap = None
+        self.res = None
+        self.row = None
+        self.stats = dict(steps=0, det=0, det_ms=deque(maxlen=20000), step_ms=deque(maxlen=20000), modes={GB: 0},
+                          trail_trig=0, ot_trig=0)
+        self.log_f = None
+        if log_path:
+            d = os.path.dirname(log_path)
+            if d:
+                os.makedirs(d, exist_ok=True)
+            self.log_f = open(log_path, 'w', buffering=1 << 16)
+            self.log_f.write(','.join(LOG_FIELDS) + '\n')
+            self.log_n = 0
+
+    # ------------------------------------------------------------------ loc thread
+    def detect(self, ranges, angles, pose, stamp):
+        t0 = time.perf_counter()
+        r = self.det.detect(ranges, angles, pose)
+        r['stamp'], r['pose'] = float(stamp), np.array(pose[:3], float)
+        r['ms'] = (time.perf_counter() - t0) * 1e3
+        self.last_det = r                   # one assignment: the policy thread takes the newest
+
+    # ------------------------------------------------------------------ policy step
+    def frame(self, tp):
+        lf = self.frames.get(id(tp))
+        if lf is None or lf.tp is not tp:
+            lf = LineFrame(tp, self.cmap)
+            self.frames[id(tp)] = lf
+        return lf
+
+    def reset(self):
+        self.trk.reset()
+        self.sm.reset()
+        self.v_cap = None
+
+    def _in_fov(self, lf, pose):
+        c = self.trk.cfg
+        lx, ly = pose[0] + self.laser_x * np.cos(pose[2]), pose[1] + self.laser_x * np.sin(pose[2])
+
+        def f(tr):
+            x, y = lf.xy_at(tr.x[0], tr.x[2])
+            x, y = float(x), float(y)
+            r = np.hypot(x - lx, y - ly)
+            b = np.arctan2(y - ly, x - lx) - pose[2]
+            b = (b + np.pi) % (2 * np.pi) - np.pi
+            return r < c['fov_range'] and abs(b) < c['fov_ang'] and self.cmap.ray_free(lx, ly, x, y)
+        return f
+
+    def lost(self, t, feat=None):
+        '''no valid pose: nothing modified, no cap (the simulator zeroes the preview then); tracks are kept'''
+        self.v_cap = None
+        self.res = None
+        self.row = dict(t=t, valid=0, feat_before=feat, feat_after=feat)
+        return feat
+
+    def step(self, feat, tp, i, ref, v, t):
+        t0 = time.perf_counter()
+        lf = self.frame(tp)
+        if lf is not self.lf:                    # first step or the course direction switched: new frame
+            if self.lf is not None:
+                self.reset()
+            self.lf = lf
+        s_e, d_e = lf.ego(ref[0], ref[1], i)
+        det = self.last_det
+        row = dict(t=t, valid=1, pose_x=ref[0], pose_y=ref[1], pose_yaw=ref[2], ego_s=s_e, ego_d=d_e, ego_v=v)
+        if det is not None:
+            row.update(det_stamp=det['stamp'], det_age=t - det['stamp'], det_ms=det['ms'], det_x=det['laser'][0],
+                       det_y=det['laser'][1], det_yaw=det['laser'][2], n_raw=det['n_raw'],
+                       n_obs=len(det['obs']), drops=' '.join(f'{k}{n}' for k, n in det['drops'].items() if n),
+                       align_dx=det['align'][0], align_dy=det['align'][1], align_dth=det['align'][2],
+                       align_ok=int(det['align_ok']),
+                       cand=';'.join(f'{x:.2f}:{y:.2f}:{n}:{sz:.2f}:{e:.2f}:{why}' for x, y, n, sz, e, why in det['cand']))
+        if det is not None and det['stamp'] != self.det_used:
+            self.det_used = det['stamp']
+            O = det['obs']
+            dets = np.zeros((0, 3))
+            if len(O):
+                s, d, j = lf.sd(O[:, 0], O[:, 1], i, back=2.0, fwd=12.0)
+                g = lf.gap(s, s_e)
+                c = self.trk.cfg
+                inside = (d <= lf.bl[j] + 0.3) & (d >= -lf.br[j] - 0.3)
+                m = (g >= c['view_back']) & (g <= c['view_fwd']) & inside
+                dets = np.column_stack([s[m], d[m], O[m, 2]])
+            self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']))
+            self.stats['det'] += 1
+            self.stats['det_ms'].append(det['ms'])
+        obs = []
+        for tr in self.trk.tracks:
+            if not tr.confirmed:
+                continue
+            s, d, vs, vd, kind = tr.report(t, lf.L)
+            obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
+                            gap=float(lf.gap(s, s_e))))
+        prev = self.sm.mode
+        res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
+        self.res = res
+        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, res['v_trail'], self.to_policy)
+        self.v_cap = res['v_trail']
+        st = self.stats
+        st['steps'] += 1
+        st['modes'][res['mode']] = st['modes'].get(res['mode'], 0) + 1
+        if res['mode'] != prev:
+            st['trail_trig'] += int(res['mode'] == 'TRAIL' and prev == GB)
+            st['ot_trig'] += int(res['mode'] == 'OT')
+        tg = res['target'] or res['cap_by'] or (min(obs, key=lambda o: abs(o['gap'])) if obs else None)
+        p = res['plan']
+        row.update(n_tracks=len(self.trk.tracks),
+                   tracks=';'.join(f"{tr.id}:{tr.x[0]:.2f}:{tr.x[2]:.2f}:{tr.x[1]:.2f}:{tr.x[3]:.2f}:"
+                                   f"{'n' if tr.static is None else ('s' if tr.static else 'd')}:{tr.P[0, 0]:.4f}:"
+                                   f"{int(tr.visible)}:{t - tr.t_first:.2f}:{int(tr.confirmed)}" for tr in self.trk.tracks[:6]),
+                   mode=res['mode'], reason=res['reason'], v_trail=res['v_trail'], v_cap=self.v_cap, vlim_min=vmin,
+                   path=int(res['path'] is not None), feat_before=feat, feat_after=f2)
+        if tg is not None:
+            row.update(opp_id=tg['id'], opp_kind=tg['kind'], opp_s=tg['s'], opp_d=tg['d'], opp_vs=tg['vs'],
+                       opp_size=tg['size'], opp_visible=int(tg['visible']), gap=tg['gap'], closing=v - tg['vs'])
+        if p is not None:
+            row.update(side=p['side'], D=p['D'], c=p['c'], s_apex=p['s_apex'], spl_valid=int(p['valid']))
+        ms = (time.perf_counter() - t0) * 1e3
+        row['step_ms'] = ms
+        st['step_ms'].append(ms)
+        self.row = row
+        return f2 if self.active else feat
+
+    # ------------------------------------------------------------------ log
+    def write_log(self, act_before=None, act_after=None, applied=False):
+        if self.log_f is None or self.row is None:
+            return
+        r = self.row
+        r['act_v_before'], r['act_v_after'], r['applied'] = act_before, act_after, int(bool(applied))
+
+        def fmt(k):
+            v = r.get(k)
+            if v is None:
+                return ''
+            if isinstance(v, (np.ndarray, list, tuple)):
+                return ' '.join(f'{float(q):.4g}' for q in v)
+            if isinstance(v, (float, np.floating)):
+                return f'{float(v):.4f}' if k in ('t', 'det_stamp') else f'{float(v):.4g}'
+            return str(v)
+        self.log_f.write(','.join(fmt(k) for k in LOG_FIELDS) + '\n')
+        self.row = None
+        self.log_n += 1
+        if self.log_n % 40 == 0:
+            self.log_f.flush()
+
+    def close(self):
+        if self.log_f is not None:
+            self.log_f.close()
+            self.log_f = None
+
+    def summary(self):
+        st = self.stats
+        dm, sm = np.array(list(st['det_ms']) or [0.0]), np.array(list(st['step_ms']) or [0.0])
+        return (f"h2h {self.mode}: {st['steps']} steps, {st['det']} detection frames, modes "
+                + ' '.join(f'{k} {n}' for k, n in st['modes'].items())
+                + f", GB->TRAIL {st['trail_trig']}, ->OT {st['ot_trig']}; detect median {np.median(dm):.2f} ms "
+                f"p99 {np.percentile(dm, 99):.2f}, step median {np.median(sm):.2f} ms p99 {np.percentile(sm, 99):.2f}")

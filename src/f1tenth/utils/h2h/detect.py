@@ -1,0 +1,275 @@
+'''
+Obstacle / opponent detection on one LiDAR scan (docs/H2H_PORT_DESIGN_1210.md, A1 detect.py).
+
+Ported from ForzaETH race_stack (github.com/ForzaETH/race_stack, branch ros2-humble, MIT License, Copyright (c) 2024
+ForzaETH, full text in src/f1tenth/third_party/ForzaETH_race_stack_LICENSE), perception/perception/detect.py:
+  - scans2ObsPointCloud: adaptive-breakpoint clustering, d_max = r sin(dphi) / sin(lambda - dphi) + 3 sigma with
+    lambda 10 deg, sigma 0.03 m; clusters with too few points or off the track dropped
+  - obsPointClouds2obsArray: L-shape rectangle fit (90 angle candidates, closeness criterion of the nearer edges)
+  - checkObstacles: size filter
+Changes (design A1):
+  - the pose is the localization's own pose of the same scan (particle filter + ICP) instead of a TF lookup, and
+    the ranges are the ones of that scan (ForzaETH reads self.scans.ranges[i], possibly a newer scan)
+  - on-track test: course map EDT at the cluster centre >= infl0 + infl_r * range (range-adaptive inflation) and
+    inside the centerline corridor (w_left / w_right of the course npz) instead of the race line's Frenet bounds
+  - minimum point count adaptive with the range: clip(0.10 / (r dphi), 3, 10) (a 12 cm box is 4-9 beams at 3-8 m)
+  - invalid ranges (inf / NaN / < 0.05 m) dropped; a gap of more than `skip` invalid beams breaks a cluster
+  - max size 0.6 m (box diagonal), max viewing range 8 m, clusters behind the laser dropped
+  - the centre of the fitted square keeps the visible (near) faces and extends away from the laser (ForzaETH takes
+    the rectangle midpoint of the visible points, which is up to half a size too close to the car)
+  - (addition, `align`) the scan is first aligned to the map's signed distance field (3 Gauss-Newton steps on the
+    wall points, rotation + translation): a 3-6 deg heading error of the pose moves a wall 0.16-0.5 m at 3-5 m,
+    which passes the inflation (design C1 "ghost obstacles"). The correction is logged; above align_max it is not used.
+  - numpy only per scan (scipy's distance_transform_edt / cKDTree once at init)
+'''
+import numpy as np
+
+DETECT_DEFAULT = dict(
+    lam_deg=10.0,          # breakpoint lambda [deg] (ForzaETH)
+    sigma=0.03,            # range noise [m] (ForzaETH)
+    skip=2,                # at most this many invalid beams inside one cluster
+    r_min=0.05, r_max=10.0,
+    max_view=8.0,          # [m] clusters farther from the laser are not considered (design: 8 m)
+    nmin_width=0.10,       # adaptive min points: clip(nmin_width / (r * dphi), nmin_lo, nmin_hi)
+    nmin_lo=3, nmin_hi=10,
+    max_size=0.6,          # [m] fitted side above this -> not an obstacle (box diagonal; ForzaETH code 0.5, yaml 1.0)
+    pre_extent=0.85,       # [m] first-last point distance above this -> dropped before the fit (cheap wall cut)
+    # [m], [m/m] centroid EDT must be >= infl0 + infl_r * range. Design 0.10; 12/08 shadow replay (run 1601, map of
+    # 12/02): false clusters at barrier ends / moved barriers have EDT median 0.20 (p10 0.14) at 2.4 m -> 0.20 keeps 27 %
+    # of them, and an obstacle near the race line (>= 0.35 m from the walls) still passes up to 7 m
+    infl0=0.20, infl_r=0.02,
+    ignore=(),             # map circles (x, y, r) [m] where clusters are not obstacles (persistent map differences,
+                           # from tools/h2h_shadow_report.py on clean shadow laps)
+    corridor_tol=0.0,      # [m] centre lateral offset may exceed w_left / w_right by this
+    behind_x=-0.2,         # [m] clusters with the centroid behind this (laser frame x) are dropped
+    n_theta=90,            # rectangle fit angle candidates over 90 deg
+    min_2pt=0.01,          # closeness criterion distance floor [m]
+    align=True,            # scan-to-map alignment before the on-track test (see the module docstring)
+    align_stride=4,        # every n-th beam for the alignment
+    align_r=8.0,           # [m] only beams up to this range
+    align_d=0.30,          # [m] points with |sdf| above this are not wall points (obstacles, unmapped things)
+    align_iters=4,
+    align_huber=0.05,      # [m]
+    align_max=(0.30, 0.15),  # [m, rad] corrections above this are not used (flagged in the log)
+)
+
+
+class CourseMap:
+    '''course npz (tools/map_to_track.py; occupancy 255 = free, row 0 = lowest y) -> EDT / signed distance and the
+    centerline corridor. One per course (both directions share it).'''
+
+    def __init__(self, course_npz):
+        from scipy import ndimage
+        from scipy.spatial import cKDTree
+        z = np.load(course_npz)
+        free = np.asarray(z['occupancy']) > 128
+        self.res = float(z['resolution'])
+        self.org = np.asarray(z['origin'], float)[:2]
+        self.H, self.W = free.shape
+        # distance [m] of every cell centre to the nearest occupied cell centre (0 inside walls)
+        self.edt = (ndimage.distance_transform_edt(free) * self.res).astype(np.float32)
+        # signed distance: + in free space, - inside walls, zero crossing about at the wall surface
+        sd = np.where(free, self.edt - 0.5 * self.res,
+                      -(ndimage.distance_transform_edt(~free) * self.res - 0.5 * self.res)).astype(np.float32)
+        self.sdf = sd
+        gy, gx = np.gradient(sd, self.res)
+        self.gx, self.gy = gx.astype(np.float32), gy.astype(np.float32)
+        cl = np.asarray(z['centerline'], float)
+        t = np.roll(cl, -1, 0) - np.roll(cl, 1, 0)
+        self.cl = cl
+        self.cl_t = t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+        self.wl, self.wr = np.asarray(z['w_left'], float), np.asarray(z['w_right'], float)
+        self.cl_tree = cKDTree(cl)
+
+    def _cells(self, x, y):
+        ix = np.floor((np.asarray(x, float) - self.org[0]) / self.res).astype(np.int64)
+        iy = np.floor((np.asarray(y, float) - self.org[1]) / self.res).astype(np.int64)
+        ok = (ix >= 0) & (ix < self.W) & (iy >= 0) & (iy < self.H)
+        return np.clip(ix, 0, self.W - 1), np.clip(iy, 0, self.H - 1), ok
+
+    def dist(self, x, y):
+        '''EDT [m] at map points (0 outside the grid)'''
+        ix, iy, ok = self._cells(x, y)
+        return np.where(ok, self.edt[iy, ix], 0.0)
+
+    def signed(self, x, y):
+        ix, iy, ok = self._cells(x, y)
+        return (np.where(ok, self.sdf[iy, ix], -1.0), np.where(ok, self.gx[iy, ix], 0.0),
+                np.where(ok, self.gy[iy, ix], 0.0))
+
+    def corridor(self, x, y, tol=0.0):
+        '''signed offset from the centerline (+ left) and whether it is inside [-w_right, w_left] (+ tol)'''
+        x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
+        _, j = self.cl_tree.query(np.column_stack([x, y]))
+        dx, dy = x - self.cl[j, 0], y - self.cl[j, 1]
+        lat = self.cl_t[j, 0] * dy - self.cl_t[j, 1] * dx
+        return lat, (lat <= self.wl[j] + tol) & (lat >= -self.wr[j] - tol)
+
+    def ray_free(self, x0, y0, x1, y1, n=16, stop=0.3, clear=0.02):
+        '''line of sight from (x0, y0) to `stop` m before (x1, y1): no occupied cell on it (EDT > clear)'''
+        L = np.hypot(x1 - x0, y1 - y0)
+        if L <= stop:
+            return True
+        f = np.linspace(0.0, (L - stop) / L, n)
+        return bool(np.all(self.dist(x0 + f * (x1 - x0), y0 + f * (y1 - y0)) > clear))
+
+
+def _rect_fit(P, n_theta, d0):
+    '''ForzaETH obsPointClouds2obsArray fit (closeness criterion): P (n, 2) -> (theta, c1 min/max, c2 min/max)'''
+    th = np.arange(n_theta) * (0.5 * np.pi / n_theta)
+    ct, st = np.cos(th), np.sin(th)
+    c1 = P[:, :1] * ct + P[:, 1:] * st            # (n, T)
+    c2 = -P[:, :1] * st + P[:, 1:] * ct
+    a1, b1 = c1.max(0) - c1, c1 - c1.min(0)
+    a2, b2 = c2.max(0) - c2, c2 - c2.min(0)
+    # per axis the edge the points are nearer to (norm over the points), as in ForzaETH
+    D1 = np.where((np.linalg.norm(a1, axis=0) <= np.linalg.norm(b1, axis=0))[None, :], a1, b1)
+    D2 = np.where((np.linalg.norm(a2, axis=0) <= np.linalg.norm(b2, axis=0))[None, :], a2, b2)
+    D = np.maximum(np.minimum(D1, D2), d0)
+    k = int(np.argmax((1.0 / D).sum(0)))
+    return th[k], c1[:, k].min(), c1[:, k].max(), c2[:, k].min(), c2[:, k].max()
+
+
+class Detector:
+    '''detect(ranges, angles, pose) -> obstacles in the map frame. pose: base_link (x, y, yaw) of THIS scan.'''
+
+    def __init__(self, cmap, laser_x=0.13, cfg=None):
+        self.cmap = cmap
+        self.laser_x = float(laser_x)
+        self.cfg = dict(DETECT_DEFAULT, **(cfg or {}))
+        self._ang = None
+
+    def _align(self, x, y, lx, ly, yaw):
+        '''scan (laser frame points) -> small correction (dx, dy, dth) of the laser pose onto the map walls'''
+        c = self.cfg
+        cs, sn = np.cos(yaw), np.sin(yaw)
+        mx, my = lx + cs * x - sn * y, ly + sn * x + cs * y
+        d, _, _ = self.cmap.signed(mx, my)
+        m = np.abs(d) < c['align_d']
+        if m.sum() < 30:
+            return np.zeros(3), False
+        px, py = mx[m] - lx, my[m] - ly                 # points relative to the laser (rotation about the laser)
+        T = np.zeros(3)
+        for _ in range(c['align_iters']):
+            ct, st = np.cos(T[2]), np.sin(T[2])
+            qx, qy = lx + T[0] + ct * px - st * py, ly + T[1] + st * px + ct * py
+            r, gx, gy = self.cmap.signed(qx, qy)
+            # d r / d theta = grad . (-sin th px - cos th py, cos th px - sin th py)
+            jt = gx * (-st * px - ct * py) + gy * (ct * px - st * py)
+            J = np.column_stack([gx, gy, jt])
+            ar = np.abs(r)
+            w = np.where(ar <= c['align_huber'], 1.0, c['align_huber'] / np.maximum(ar, 1e-9))
+            w = np.where(ar < c['align_d'], w, 0.0)
+            A = (J * w[:, None]).T @ J + np.diag([1e-3, 1e-3, 1e-2])
+            g = (J * w[:, None]).T @ r
+            T = T - np.linalg.solve(A, g)
+        ok = np.hypot(T[0], T[1]) <= c['align_max'][0] and abs(T[2]) <= c['align_max'][1]
+        return T, bool(ok)
+
+    def detect(self, ranges, angles, pose, keep_cand=8):
+        '''-> dict: obs (k, 7) [x, y, size, n_pts, range, edt, theta] in the map frame, the clusters considered (for
+        the log, <= keep_cand: x, y, n, size, edt, reason), the number of raw clusters, drop counts, alignment'''
+        c = self.cfg
+        r = np.asarray(ranges, float)
+        a = np.asarray(angles, float)
+        n_b = min(len(r), len(a))
+        r, a = r[:n_b], a[:n_b]
+        inc = float(a[1] - a[0]) if n_b > 1 else np.radians(0.25)
+        ok = np.isfinite(r) & (r > c['r_min']) & (r < c['r_max'])
+        idx = np.flatnonzero(ok)
+        px, py, yaw = (float(v) for v in pose[:3])
+        lx, ly = px + self.laser_x * np.cos(yaw), py + self.laser_x * np.sin(yaw)
+        out = dict(obs=np.zeros((0, 7)), cand=[], n_raw=0, drops={}, align=np.zeros(3), align_ok=False,
+                   laser=(lx, ly, yaw))
+        if len(idx) < 3:
+            return out
+        rr, aa = r[idx], a[idx]
+        x, y = rr * np.cos(aa), rr * np.sin(aa)
+        # 1. adaptive breakpoints (ForzaETH scans2ObsPointCloud)
+        dk = np.diff(idx)
+        dphi = dk * inc
+        lam = np.radians(c['lam_deg'])
+        dmax = rr[:-1] * np.sin(dphi) / np.sin(np.maximum(lam - dphi, 1e-3)) + 3.0 * c['sigma']
+        brk = (np.hypot(np.diff(x), np.diff(y)) > dmax) | (dk > c['skip'] + 1)
+        lab = np.concatenate([[0], np.cumsum(brk)])
+        n_cl = int(lab[-1]) + 1
+        out['n_raw'] = n_cl
+        cnt = np.bincount(lab, minlength=n_cl)
+        start = np.flatnonzero(np.concatenate([[True], brk]))
+        end = np.concatenate([start[1:], [len(lab)]]) - 1
+        rm = np.bincount(lab, rr, n_cl) / cnt
+        cx, cy = np.bincount(lab, x, n_cl) / cnt, np.bincount(lab, y, n_cl) / cnt
+        ext = np.hypot(x[end] - x[start], y[end] - y[start])
+        nmin = np.floor(np.clip(c['nmin_width'] / (rm * inc), c['nmin_lo'], c['nmin_hi']))
+        reason = np.full(n_cl, '', dtype=object)
+        drops = {}
+
+        def drop(mask, why):
+            m = mask & (reason == '')
+            reason[m] = why
+            drops[why] = int(m.sum())
+        drop(rm > c['max_view'], 'far')
+        drop(cx + self.laser_x < c['behind_x'], 'behind')
+        drop(cnt < nmin, 'few')
+        drop(ext > c['pre_extent'], 'big')
+        # 2. the laser pose in the map (+ alignment of the scan onto the walls)
+        if c['align']:
+            st = max(int(c['align_stride']), 1)
+            m = rr[::st] < c['align_r']
+            T, aok = self._align(x[::st][m], y[::st][m], lx, ly, yaw)
+            out['align'], out['align_ok'] = T, aok
+            if aok:
+                lx, ly, yaw = lx + T[0], ly + T[1], yaw + T[2]
+                out['laser'] = (lx, ly, yaw)
+        cs, sn = np.cos(yaw), np.sin(yaw)
+        # 3. on the track: centroid EDT >= range-adaptive inflation, inside the corridor, not in an ignore zone
+        k_ = np.flatnonzero(reason == '')
+        if not len(k_):
+            out['drops'] = drops
+            return out
+        S, n_s, rs = np.column_stack([start[k_], end[k_]]), cnt[k_], rm[k_]
+        why = np.full(len(k_), '', dtype=object)
+        mx, my = lx + cs * cx[k_] - sn * cy[k_], ly + sn * cx[k_] + cs * cy[k_]
+        e = self.cmap.dist(mx, my)
+        _, inside = self.cmap.corridor(mx, my, c['corridor_tol'])
+        wall = e < c['infl0'] + c['infl_r'] * rs
+        why[wall] = 'wall'
+        off = (why == '') & ~inside
+        why[off] = 'off'
+        drops['wall'], drops['off'] = int(wall.sum()), int(off.sum())
+        if len(c['ignore']):
+            Z = np.asarray(c['ignore'], float).reshape(-1, 3)
+            ign = (why == '') & (np.hypot(mx[:, None] - Z[None, :, 0], my[:, None] - Z[None, :, 1]) < Z[None, :, 2]).any(1)
+            why[ign] = 'ignore'
+            drops['ignore'] = int(ign.sum())
+        obs, logc = [], []
+        for q in range(len(S)):
+            row = None
+            if why[q] == '':
+                P = np.column_stack([x[S[q, 0]:S[q, 1] + 1], y[S[q, 0]:S[q, 1] + 1]])
+                th, a1, b1, a2, b2 = _rect_fit(P, c['n_theta'], c['min_2pt'])
+                size = max(b1 - a1, b2 - a2)
+                if size > c['max_size']:
+                    why[q] = 'size'
+                    drops['size'] = drops.get('size', 0) + 1
+                else:
+                    # square of side `size` with the visible (near) faces kept: it extends away from the laser
+                    # (laser = origin of this frame: its coordinate is 0 on both axes)
+                    h = 0.5 * size
+                    u = a1 + h if a1 > 0 else (b1 - h if b1 < 0 else 0.5 * (a1 + b1))
+                    v = a2 + h if a2 > 0 else (b2 - h if b2 < 0 else 0.5 * (a2 + b2))
+                    ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
+                    gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
+                    row = [gx, gy, size, n_s[q], rs[q], float(self.cmap.dist(gx, gy)), wrap(th + yaw)]
+                    obs.append(row)
+            if len(logc) < keep_cand:
+                logc.append((float(mx[q]), float(my[q]), int(n_s[q]), (row[2] if row else -1.0), float(e[q]),
+                             why[q] or 'ok'))
+        out['obs'] = np.array(obs, float).reshape(-1, 7)
+        out['cand'] = logc
+        out['drops'] = drops
+        return out
+
+
+def wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
