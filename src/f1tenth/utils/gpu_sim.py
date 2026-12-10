@@ -534,7 +534,7 @@ class GpuF1Env:
     WORST_END = {'steer_delay': 1, 'speed_delay': 1, 'a_max': 0, 'a_brake': 0, 'mu_scale': 0, 'noise_scale': 1,
                  'speed_gain': 0, 'csf_scale': 0, 'speed_cmd_scale': 1,
                  'steer_scale_left': 0, 'steer_scale_right': 0, 'steer_left_max': 0, 'steer_right_max': 0,
-                 'loc_yaw_jitter': 1, 'csf_scale_left': 0}
+                 'loc_yaw_jitter': 1, 'csf_scale_left': 0, 'rear_fc_brake': 1, 'rear_fc_drive': 1}
     START_MAX_HEADING, START_MAX_OFFSET = 0.15, 0.5
     TRAIN_START_MIX = (('center', 0.25), ('raceline', 0.25), ('random', 0.5))
     PRIV_DIM = 15
@@ -699,6 +699,10 @@ class GpuF1Env:
         self.prev_speed_cmd, self.has_prev_speed = z64(), zb()
         self.prev_speed_rate, self.prev_steer_out, self.prev_speed_out = z64(), z64(), z64()
         self.jerk_on = torch.ones(N, dtype=torch.bool, device=dev)       # (12/10) per episode, see jerk_off_prob
+        # (12/10) rear-wheel-drive friction circle (opt-in, s2r rear_fc_brake / rear_fc_drive [0..1]): the car brakes and
+        # drives through the REAR tires only, so the rear lateral capacity is sqrt((1.15 mu F_zr)^2 - (fc m a)^2)
+        self.fc_on = ('rear_fc_brake' in self.s2r) or ('rear_fc_drive' in self.s2r)
+        self.fc_b, self.fc_d = z64(), z64()
         # episode progress
         self.current_time, self.max_steps = z64(), zi()
         self.s, self.ey, self.yaw_frenet, self.delta_s = z64(), z64(), z64(), z64()
@@ -871,6 +875,10 @@ class GpuF1Env:
             self.yaw_jit[idx] = self._rand('loc_yaw_jitter', 0.0, n, hard)
         if self.jerk_off_prob > 0 and self.mode == 'train':     # (12/10) no draw when off: old random stream kept
             self.jerk_on[idx] = self._u(n) >= self.jerk_off_prob
+        if 'rear_fc_brake' in self.s2r:                          # (12/10) no draw when the keys are absent
+            self.fc_b[idx] = self._rand('rear_fc_brake', 0.0, n, hard)
+        if 'rear_fc_drive' in self.s2r:
+            self.fc_d[idx] = self._rand('rear_fc_drive', 0.0, n, hard)
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
@@ -1115,7 +1123,11 @@ class GpuF1Env:
             fm = torch.where(f_max <= 1e-9, torch.ones_like(f_max), f_max)
             return torch.where(f_max <= 1e-9, torch.zeros_like(f_lin), fm * torch.tanh(f_lin / fm))
         F_yf = tire(mu * C_Sf * F_zf * alpha_f, mu * F_zf)
-        F_yr = tire(mu * C_Sr * F_zr * alpha_r, 1.15 * mu * F_zr)
+        fr_max = 1.15 * mu * F_zr
+        if 'fc_b' in prm:                  # (12/10) rear friction circle: braking / driving force on the rear tires only
+            F_xr = m * a * torch.where(a < 0, prm['fc_b'], prm['fc_d'])
+            fr_max = torch.sqrt(torch.clamp(fr_max * fr_max - F_xr * F_xr, min=0.0) + (0.1 * fr_max) ** 2)
+        F_yr = tire(mu * C_Sr * F_zr * alpha_r, fr_max)
         fd = torch.stack([
             V * torch.cos(PSI + BETA), V * torch.sin(PSI + BETA), sv, a, PSI_DOT,
             (lf * F_yf - lr * F_yr) / I, (F_yf + F_yr) / (m * Vs) - PSI_DOT], 1)
@@ -1144,6 +1156,8 @@ class GpuF1Env:
     def _sim_step(self, idx, steer, speed):
         '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
         prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
+        if self.fc_on:
+            prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
         P = self.P
         st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
         yaw = st[:, 4]
@@ -1507,6 +1521,8 @@ class GpuF1Env:
         lat = self.lat_acc[idx]
         if self.LAT_ACC_MODE == 'path_normal':
             prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
+            if self.fc_on:
+                prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
             f = self._dyn(st, torch.stack([self.sv[idx], self.accel[idx]], 1), prm)
             lat = st[:, 3].abs() * (f[:, 4] + f[:, 6])
         elif self.LAT_ACC_MODE != 'yaw_proxy':

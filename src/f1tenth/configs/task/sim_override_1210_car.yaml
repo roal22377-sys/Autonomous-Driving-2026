@@ -1,4 +1,4 @@
-# 12/10 TRAINING sim for the 12/10 car (tires wiped, new map; docs + numbers: sim_eval_car1210.yaml header):
+# 12/10 v2 (+ rear friction circle, RWD). 12/10 TRAINING sim for the 12/10 car (tires wiped, new map; docs + numbers: sim_eval_car1210.yaml header):
 # front cornering stiffness x0.6-0.95 on BOTH sides (nominal 0.75: fits the car's full-lock radius vs speed), car-like
 # accel / brake (a_max 4.0-6.5, a_brake 3.8-6.5), steering delay nominal 0.145 s, heading jitter, speed_jerk 40 in half
 # the episodes and off in the other half. No left-only understeer any more (gone after wiping the tires).
@@ -105,6 +105,10 @@ sim2real:
   - 0.6
   - 0.95
   csf_scale_nominal: 0.75
+  rear_fc_brake: [0.2, 0.7]      # (12/10 v2) rear-wheel-drive friction circle: braking / drive force on the rear tires only
+  rear_fc_brake_nominal: 0.4      #   (car rear slip vs sim: fc ~0.4-0.5; utils/gpu_sim.py fc_b / fc_d, ad_h2h)
+  rear_fc_drive: [0.2, 0.8]
+  rear_fc_drive_nominal: 0.5
   steer_delay_nominal: 0.145    # (12/10) command -> yaw rate 0.15 s on the car (limits_from_log, 6 logs) vs 0.12 in the sim
   loc_yaw_jitter:               # (12/08) scale of the heading jitter in track_preview.noise
   - 0.3
