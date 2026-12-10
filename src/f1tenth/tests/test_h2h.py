@@ -84,8 +84,14 @@ def test_trailing_speed():
     v = [trailing_speed(g, 2.0, True) for g in np.linspace(0.5, 10, 20)]
     assert np.all(np.diff(v) >= 0)
     g, vo = 4.0, 3.0
-    room = g - c['safe_gap'] - vo * c['safe_t_react']
-    assert trailing_speed(g, vo, True) == pytest.approx(np.sqrt(2 * 3.0 * room + 3.0 / 4.5 * vo * vo))
+    tr, ae = c['safe_t_react'], c['safe_a_ego']
+    room = g - c['safe_gap']               # (12/10) RSS with the ego's reaction time: v tr + v^2/(2 ae) = room + vo^2/(2 ao)
+    v = trailing_speed(g, vo, True)
+    assert v == pytest.approx(np.sqrt((ae * tr) ** 2 + 2 * ae * room + ae / 4.5 * vo * vo) - ae * tr)
+    assert v * tr + v * v / (2 * ae) == pytest.approx(room + vo * vo / (2 * 4.5))
+    # a standing box: the stop distance includes the reaction time (12/10 fix; before: 1.73 m/s at 0.5 m of room)
+    vb = trailing_speed(c['safe_gap'] + 0.5, 0.0, True)
+    assert vb * tr + vb * vb / (2 * ae) == pytest.approx(0.5) and vb < np.sqrt(2 * ae * 0.5)
     # the v_blind floor (not seen, farther than blind_gap) binds only below sqrt(2 a_ego (blind_gap - safe_gap)) = 1.7
     # m/s with the defaults; with a weaker a_ego it shows
     c2 = dict(c, safe_a_ego=1.0)

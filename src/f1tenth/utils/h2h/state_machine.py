@@ -52,9 +52,12 @@ def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
     to centre along the line) that brakes at safe_a_opp from v_opp; at least v_blind when it is not seen and
     farther than blind_gap.'''
     vo = max(float(v_opp), 0.0)
-    ae, ao = cfg['safe_a_ego'], cfg['safe_a_opp']
-    room = max(float(gap) - cfg['safe_gap'] - vo * cfg['safe_t_react'], 0.0)
-    v = float(np.sqrt(2.0 * ae * room + (ae / ao) * vo * vo))
+    ae, ao, tr = cfg['safe_a_ego'], cfg['safe_a_opp'], cfg['safe_t_react']
+    # (12/10) RSS with the EGO's reaction time: v*tr + v^2 / (2 ae) <= gap - safe_gap + vo^2 / (2 ao). The first version
+    # subtracted vo*tr (the opponent's speed), so a standing box (vo = 0) had no reaction term and the sim stopped
+    # 0.47 m centre-to-centre (4 cm to the box) instead of safe_gap 1.0 m
+    room = max(float(gap) - cfg['safe_gap'], 0.0)
+    v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
     if not visible and gap > cfg['blind_gap']:
         v = max(v, cfg['v_blind'])
     return v
