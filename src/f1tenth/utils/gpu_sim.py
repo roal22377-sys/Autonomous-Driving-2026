@@ -576,6 +576,9 @@ class GpuF1Env:
         # speed_jerk) and skipped control steps: on the car the policy runs only when the localization is done with a
         # scan (23-26 of 40 per second on 12/03-12/04); a skipped step keeps the previous command and pushes no history
         self.speed_jerk = float(self.s2r.get('speed_jerk', 0.0) or 0.0)
+        # (12/10) share of TRAINING episodes with the jerk limit off (car 12/10: speed_jerk 0 laps 0.1-0.25 s faster; the
+        # race config may run either): 0 = every episode as speed_jerk (default, no extra random draw)
+        self.jerk_off_prob = float(self.s2r.get('speed_jerk_off_prob', 0.0) or 0.0)
         # (12/05) share of training episodes that start on the race line 1.5-6 m before a tight corner (R < 1.25 m),
         # already moving at approach_speed x the plan speed there: more practice where the lap time is lost
         self.approach_p = float(self.s2r.get('approach_start_prob', 0.0) or 0.0) if mode == 'train' else 0.0
@@ -695,6 +698,7 @@ class GpuF1Env:
         self.last_action, self.prev_cmd = z64(2), z64(2)
         self.prev_speed_cmd, self.has_prev_speed = z64(), zb()
         self.prev_speed_rate, self.prev_steer_out, self.prev_speed_out = z64(), z64(), z64()
+        self.jerk_on = torch.ones(N, dtype=torch.bool, device=dev)       # (12/10) per episode, see jerk_off_prob
         # episode progress
         self.current_time, self.max_steps = z64(), zi()
         self.s, self.ey, self.yaw_frenet, self.delta_s = z64(), z64(), z64(), z64()
@@ -865,6 +869,8 @@ class GpuF1Env:
         self.speed_cmd_scale[idx] = self._rand('speed_cmd_scale', 1.0, n, hard) if 'speed_cmd_scale' in self.s2r else 1.0
         if 'loc_yaw_jitter' in self.s2r:   # (12/08) no draw when the key is absent: old configs keep their random stream
             self.yaw_jit[idx] = self._rand('loc_yaw_jitter', 0.0, n, hard)
+        if self.jerk_off_prob > 0 and self.mode == 'train':     # (12/10) no draw when off: old random stream kept
+            self.jerk_on[idx] = self._u(n) >= self.jerk_off_prob
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
@@ -1615,7 +1621,7 @@ class GpuF1Env:
             if self.speed_jerk > 0:                      # utils/observation.apply_speed_jerk (braking side only)
                 rate = (speed - p) / self.dt
                 lim_rate = torch.minimum(self.prev_speed_rate, torch.zeros_like(rate)) - self.speed_jerk * self.dt
-                braking = self.has_prev_speed & (rate < 0)
+                braking = self.has_prev_speed & (rate < 0) & self.jerk_on
                 rate = torch.where(braking, torch.maximum(rate, lim_rate), rate)
                 speed = torch.where(self.has_prev_speed, p + rate * self.dt, speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
