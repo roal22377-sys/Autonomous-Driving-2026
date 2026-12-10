@@ -1,0 +1,4 @@
+log /home/jowonjun/Autonomous-Driving-2026-gpusim/logs/run_1210_1450_extracted t 34.1-235.3 s, 1902 keyframes, path 292.8 m
+sequential ICP fell back to odom on 57 keyframes
+loop closures 789; correction of the sequential path by the pose graph: median 2.868 m, max 10.874 m
+map 797 x 605 cells at 0.05 m, origin [-14.119, -5.316]
