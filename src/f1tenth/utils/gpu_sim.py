@@ -35,7 +35,7 @@ F32 = torch.float32
 
 REWARD_KEYS_ALL = ('forward_reward', 'straight_heading_cost', 'straight_offset_cost', 'collision_cost', 'steer_cost',
                    'straight_cost', 'time_cost', 'wall_cost', 'lat_cost', 'lat_acc_reward', 'lat_acc_yaw_proxy',
-                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost', 'pace_reward')
+                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost', 'pace_reward', 'slip_cost')
 
 
 # ====================================================================================== per-track tables (CPU)
@@ -519,6 +519,7 @@ class GpuF1Env:
     PROGRESS_COEFF, COLLISION_COST, STEER_RATE_COST, TIME_COST = 10.0, 10.0, 0.0, 0.0
     WALL_COST, WALL_MARGIN, LAT_COST, LAT_GRIP_SHARE = 0.0, 0.30, 0.0, 0.8
     LAP_BONUS, LAP_BONUS_REF_SCALE, LAP_BONUS_SKIP_FIRST, LAP_BONUS_SIGNED = 0.0, 1.0, False, False
+    SLIP_COST, SLIP_FREE = 0.0, 0.20       # (12/10) opt-in drift suppression: per step x (|body slip| - free) [rad]
     PACE_REWARD, PACE_SLACK, PACE_FLOOR = 0.0, 1.12, 0.25        # (12/09, from the teammate's 12/07 ppo-loc) dense lap-time reward
     STRAIGHT_STEER_COST, STRAIGHT_EMA_TIME, STRAIGHT_BACK, STRAIGHT_ENTRY_RESET, STRAIGHT_CURV = 0.0, 0.5, 0.0, False, 0.05
     BAY_COST, BAY_MARGIN, LINE_COST, LINE_MARGIN, LINE_CAP = 0.0, 0.10, 0.0, 0.20, 0.5
@@ -1567,9 +1568,13 @@ class GpuF1Env:
             gain_t = self.PACE_SLACK * torch.clamp(self.delta_s[idx], min=0.0) / vp - self.dt
             pace = torch.where(self.hard[idx], z, torch.clamp(self.PACE_REWARD * gain_t, min=-self.PACE_FLOOR))
         r['pace_reward'] = pace
+        # (12/10) opt-in drift suppression: the pace policies rotate the car in hairpins (body slip p99 23-36 deg in the
+        # nominal sim, none seen on the 12/08 car, no IMU for the localization): SLIP_COST per step x the body slip angle
+        # beyond SLIP_FREE [rad]. 0 = off (default).
+        r['slip_cost'] = (self.SLIP_COST * torch.clamp(st[:, 6].abs() - self.SLIP_FREE, min=0.0)) if self.SLIP_COST > 0 else z
         rew = (r['forward_reward'] - r['collision_cost'] - r['steer_cost'] - r['straight_cost'] - r['time_cost']
                - r['wall_cost'] - r['lat_cost'] - r['bay_cost'] - r['line_cost'] - r['deficit_cost'] + r['lap_bonus']
-               - r['corner_cost'] + r['pace_reward'])
+               - r['corner_cost'] + r['pace_reward'] - r['slip_cost'])
         return rew, r
 
     # ------------------------------------------------------------------ privileged state
