@@ -23,6 +23,7 @@ Changes (design A1 / A3):
   - speed on the offset path: the simulator's curvature limit sqrt(plan_alat / |k_path|) (replaces ForzaETH's x0.9
     on the inside), k_path = k / (1 - k d) + d''
   - evasion_dist 0.50 (centre-to-centre ~0.65 for a 0.3 m box, as the simulator's ot_width)
+  - option outside_min_k (default 0 = ForzaETH): a curvature deadband for the x1.75 outside stretch
 '''
 import numpy as np
 
@@ -31,6 +32,10 @@ from utils.h2h.tracking import wrap_s
 SPLINE_DEFAULT = dict(
     knots=(-4.0, -3.0, -1.5, 0.0, 2.0, 3.0, 4.0),
     c_range=(1.0, 1.5), outside=1.75, outside_len=2.0,
+    outside_min_k=0.0,     # [1/m] (option) "outside of the corner" only if the mean |curvature| over outside_len is
+                           # above this. 0 = ForzaETH: the sign alone, which flips with tiny curvatures on a straight
+                           # (c 1.5 <-> 2.6). 0.05 makes it deterministic but the straight passes sharper (kinematic
+                           # follower with 0.25 s lag, 0.3 m box: clearance 0.09 m at c 1.5 vs 0.16 m at c 2.6)
     evasion=0.50,          # [m] obstacle edge -> path centre at the apex (ForzaETH evasion_dist; yaml 0.35)
     edge_tresh=0.30,       # [m] obstacle considered if its edge is within this of the race line
     lookahead=10.0,        # [m] ... and at most this far ahead after the prediction
@@ -105,7 +110,7 @@ class Spliner:
         cc = float(np.clip(1.0 + ego_v / c['v_max'], *c['c_range']))
         n_out = max(int(round(c['outside_len'] / lf.ds)), 1)
         ksum = float(lf.k[(i + np.arange(n_out)) % lf.n].sum())
-        outside = (ksum > 0 and D < 0) or (ksum < 0 and D > 0)
+        outside = ((ksum > 0 and D < 0) or (ksum < 0 and D > 0)) and abs(ksum) / n_out > c['outside_min_k']
         if outside:
             cc *= c['outside']
         p = dict(valid=True, side=side, D=D, c=cc, s_apex=s_a, d_apex=d_a, outside=outside, reason='',
