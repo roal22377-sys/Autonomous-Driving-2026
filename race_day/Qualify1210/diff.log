@@ -1,0 +1,30 @@
+$ /home/daehyeok/venv/f1tenth/bin/python tools/map_diff.py maps/run_1202_1938 /home/daehyeok/projects/ad_carnext/maps/run_1210_1528 --out /home/daehyeok/projects/ad_carnext/race_day/Qualify1210/map_diff.png --json /home/daehyeok/projects/ad_carnext/race_day/Qualify1210/map_diff.json --course /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1210.npz
+aligned: new -> old yaw 204.71 deg, t (16.86, -0.47) m
+walls near the course: new cells within 5 / 10 cm of an old wall 52.1 / 73.0 %, old within 10 cm of a new wall 73.2 %, median 4.7 cm
+added (new wall, not in the old map): 32 clusters of >= 6 cells:
+    247 cells, 5.71 m long, old map (2.75, 2.57) = new map (11.55, -8.65)
+    197 cells, 4.75 m long, old map (8.21, 0.77) = new map (7.34, -4.74)
+    165 cells, 5.36 m long, old map (12.04, -2.02) = new map (5.03, -0.60)
+    156 cells, 3.38 m long, old map (13.88, 3.49) = new map (1.05, -4.84)
+    142 cells, 3.19 m long, old map (9.00, 2.61) = new map (5.85, -6.08)
+    129 cells, 2.59 m long, old map (17.05, -3.02) = new map (0.90, 2.40)
+    122 cells, 1.68 m long, old map (16.96, 0.59) = new map (-0.53, -0.92)
+     76 cells, 2.63 m long, old map (18.57, -0.11) = new map (-1.70, 0.39)
+     75 cells, 1.42 m long, old map (12.31, 0.83) = new map (3.59, -3.08)
+     47 cells, 1.58 m long, old map (0.72, -3.23) = new map (15.82, -4.24)
+     46 cells, 1.44 m long, old map (-0.23, -5.10) = new map (17.46, -2.94)
+     44 cells, 1.08 m long, old map (-0.48, -0.79) = new map (15.89, -6.96)
+removed (old wall, not in the new map): 29 clusters of >= 6 cells:
+    321 cells, 5.22 m long, old map (17.47, 0.66) = new map (-1.02, -0.77)
+    292 cells, 7.34 m long, old map (9.86, 0.82) = new map (5.82, -4.09)
+    157 cells, 3.49 m long, old map (9.13, 2.13) = new map (5.94, -5.59)
+    136 cells, 4.82 m long, old map (2.89, 2.34) = new map (11.52, -8.38)
+    110 cells, 2.86 m long, old map (14.08, 3.21) = new map (0.99, -4.50)
+     85 cells, 3.57 m long, old map (7.76, -5.06) = new map (10.19, 0.37)
+     83 cells, 2.72 m long, old map (17.45, -3.25) = new map (0.63, 2.78)
+     73 cells, 1.77 m long, old map (1.31, -2.85) = new map (15.12, -4.33)
+     73 cells, 1.81 m long, old map (3.35, -2.21) = new map (13.00, -4.07)
+     43 cells, 0.89 m long, old map (12.00, -1.71) = new map (4.94, -0.90)
+     38 cells, 1.36 m long, old map (14.30, -2.20) = new map (3.05, 0.50)
+     36 cells, 1.46 m long, old map (11.30, -0.42) = new map (5.03, -2.37)
+-> /home/daehyeok/projects/ad_carnext/race_day/Qualify1210/map_diff.png, /home/daehyeok/projects/ad_carnext/race_day/Qualify1210/map_diff.json

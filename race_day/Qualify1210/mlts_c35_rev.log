@@ -1,0 +1,18 @@
+Qualify1210_rev.npz
+    round 0: lap 13.531 s (model), wall distance min 0.316
+    round 1: lap 13.534 s (model), wall distance min 0.335
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.382 s (combined table) clr 0.335/0.35 body 0.150 k 1.13 INFEASIBLE
+    round 0: lap 13.534 s (model), wall distance min 0.335
+  smooth 0.05 kmax (1.16, 1.05): Solve_Succeeded lap 13.386 s (combined table) clr 0.335/0.35 body 0.150 k 1.14 INFEASIBLE
+    round 0: lap 13.532 s (model), wall distance min 0.316
+    round 1: lap 13.535 s (model), wall distance min 0.335
+  smooth 0.02 kmax (1.1099999999999999, 1.05): Solve_Succeeded lap 13.383 s (combined table) clr 0.335/0.35 body 0.150 k 1.11 INFEASIBLE
+    round 0: lap 13.615 s (model), wall distance min 0.316
+    round 1: lap 13.618 s (model), wall distance min 0.335
+  smooth 0.02 kmax (1.16, 1.0): Solve_Succeeded lap 13.438 s (combined table) clr 0.335/0.35 body 0.150 k 1.13 INFEASIBLE
+    round 0: lap 13.616 s (model), wall distance min 0.316
+    round 1: lap 13.619 s (model), wall distance min 0.335
+  smooth 0.02 kmax (1.1099999999999999, 1.0): Solve_Succeeded lap 13.440 s (combined table) clr 0.335/0.35 body 0.150 k 1.11 INFEASIBLE
+  -> no feasible line: stored line kept
+  -> stored, 221 s
+0/1 tracks with a new line

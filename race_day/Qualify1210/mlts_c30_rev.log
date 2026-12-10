@@ -1,0 +1,15 @@
+Qualify1210_rev.npz
+    round 0: lap 13.372 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.231 s (combined table) clr 0.292/0.30 body 0.141 k 1.16 ok
+  -> 13.231 s (combined), 12.512 s (independent table), 14 s
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.042
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 13.37 seconds
+1/1 tracks with a new line

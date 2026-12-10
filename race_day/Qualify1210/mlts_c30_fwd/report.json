@@ -1,0 +1,65 @@
+{
+ "limits": {
+  "a_lat": 7.0,
+  "a_acc": 4.3,
+  "a_brake": 4.5,
+  "v_max": 8.0,
+  "v_min": 0.5
+ },
+ "clearance": 0.3,
+ "kmax": [
+  1.16,
+  1.05,
+  1.22,
+  1.1
+ ],
+ "tracks": [
+  {
+   "track": "Qualify1210.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.14142135623730953,
+     "max_curv": 1.1659330081008383,
+     "max_curv_left": 1.1659330081008383,
+     "max_curv_right": 1.0519037086921752,
+     "length_m": 54.3236605275531,
+     "lap_s_combined": 13.148495809003226,
+     "lap_s_independent": 12.408737173679366,
+     "model_lap_s": 13.290398825106168
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 18.860961198806763,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.14142135623730953,
+    "max_curv": 1.1659330081008383,
+    "max_curv_left": 1.1659330081008383,
+    "max_curv_right": 1.0519037086921752,
+    "length_m": 54.3236605275531,
+    "lap_s_combined": 13.148495809003226,
+    "lap_s_independent": 12.408737173679366,
+    "model_lap_s": 13.290398825106168
+   }
+  }
+ ]
+}

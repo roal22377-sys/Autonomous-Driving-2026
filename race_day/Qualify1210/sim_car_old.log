@@ -1,0 +1,49 @@
+$ /home/daehyeok/venv/f1tenth-gpu/bin/python -u /home/daehyeok/projects/ad_carnext/tools/race_day_sim.py --override configs/task/sim_eval_car1208.yaml --ckpt /home/daehyeok/projects/ad_carnext/src/f1tenth/results/rma_main1205/67/adapt/eval200M.pt --n 16 --device cpu --seed 11 --tracks /home/daehyeok/projects/Autonomous-Driving-2026-codex-training/src/f1tenth/installation_1207/maps_real/Qualify1202.npz /home/daehyeok/projects/Autonomous-Driving-2026-codex-training/src/f1tenth/installation_1207/maps_real/Qualify1202_rev.npz
+[sim_override] steer_cmd_gain_left: 0.866 -> 1.0
+[sim_override] steer_cmd_gain_right: 1.012 -> 1.0
+[sim_override] training_mix.hall: 0.4 -> 0.4
+[sim_override] training_mix.short: 0.3 -> 0.3
+[sim_override] training_mix.regular: 0.15 -> 0.15
+[sim_override] training_mix.open: 0.1 -> 0.1
+[sim_override] training_mix.real: 0.05 -> 0.05
+[sim_override] track_preview.plan: {'grip': 7.3575, 'grip_share': 0.8154943934760449, 'a_acc': 4.0, 'a_brake': 3.7, 'v_min': 0.5, 'v_max': 8.0} -> {'grip': 7.3575, 'grip_share': 0.8154943934760449, 'a_acc': 4.3, 'a_brake': 4.5, 'v_min': 0.5, 'v_max': 8.0}
+[sim_override] track_preview.noise: {'xy_std': 0.05, 'yaw_std_deg': 1.0, 'corr_time': 0.5, 'jitter_xy': 0.01, 'jump_prob': 0.0005, 'jump_std': 0.3, 'jump_time': 1.0, 'lost_episode_prob': 0.25, 'lost_rate': 0.05, 'lost_len': [0.5, 4.0], 'lost_full_prob': 0.03} -> {'xy_std': 0.05, 'yaw_std_deg': 1.0, 'corr_time': 0.5, 'jitter_xy': 0.01, 'jump_prob': 0.002, 'jump_std': 0.4, 'jump_time': 0.7, 'lost_episode_prob': 0.25, 'lost_rate': 0.05, 'lost_len': [0.5, 4.0], 'lost_full_prob': 0.03, 'yaw_jitter_deg': 2.1, 'yaw_jitter_rate_deg': 1.4, 'yaw_glitch_rate': 0.006, 'yaw_glitch_deg': 15.0}
+[sim_override] sim2real.speed_gain: [3.0, 4.5] -> [3.0, 4.5]
+[sim_override] sim2real.speed_gain_nominal: 3.7 -> 3.9
+[sim_override] sim2real.speed_cmd_scale: [0.98, 1.03] -> [0.98, 1.03]
+[sim_override] sim2real.speed_cmd_scale_nominal: 1.0 -> 1.0
+[sim_override] sim2real.a_max: [3.5, 4.6] -> [3.8, 5.5]
+[sim_override] sim2real.a_max_nominal: 4.0 -> 4.3
+[sim_override] sim2real.a_brake: [2.5, 3.9] -> [3.5, 6.0]
+[sim_override] sim2real.a_brake_nominal: 3.0 -> 4.5
+[sim_override] sim2real.mu_scale: [1.0, 1.15] -> [1.0, 1.25]
+[sim_override] sim2real.steer_left_max: [0.45, 0.5] -> [0.4, 0.48]
+[sim_override] sim2real.steer_left_max_nominal: 0.5 -> 0.46
+[sim_override] sim2real.steer_right_max: [0.45, 0.5] -> [0.36, 0.44]
+[sim_override] sim2real.steer_right_max_nominal: 0.5 -> 0.4
+[sim_override] note: sim2real.csf_scale_left is new (not in the IL config)
+[sim_override] sim2real.csf_scale_left: None -> [0.5, 1.0]
+[sim_override] note: sim2real.csf_scale_left_nominal is new (not in the IL config)
+[sim_override] sim2real.csf_scale_left_nominal: None -> 0.6
+[sim_override] note: sim2real.loc_yaw_jitter is new (not in the IL config)
+[sim_override] sim2real.loc_yaw_jitter: None -> [0.3, 1.0]
+[sim_override] note: sim2real.loc_yaw_jitter_nominal is new (not in the IL config)
+[sim_override] sim2real.loc_yaw_jitter_nominal: None -> 1.0
+[sim_override] sim2real.speed_slew_up: 6.0 -> 6.0
+[sim_override] sim2real.speed_slew_down: 10.0 -> 6.0
+[sim_override] note: sim2real.speed_jerk is new (not in the IL config)
+[sim_override] sim2real.speed_jerk: None -> 40.0
+[sim_override] note: sim2real.action_hold_prob is new (not in the IL config)
+[sim_override] sim2real.action_hold_prob: None -> 0.0
+[sim_override] note: sim2real.approach_start_prob is new (not in the IL config)
+[sim_override] sim2real.approach_start_prob: None -> 0.2
+[sim_override] note: sim2real.approach_speed is new (not in the IL config)
+[sim_override] sim2real.approach_speed: None -> [0.6, 1.0]
+[sim_override] speed_limit.range: [4.0, 8.0] -> [4.0, 8.0]
+[sim_override] speed_limit.uncapped_prob: 1.0 -> 1.0
+[load] agent_obs success.
+model /home/daehyeok/projects/ad_carnext/src/f1tenth/results/rma_main1205/67/adapt/eval200M.pt, override configs/task/sim_eval_car1208.yaml, cap 8, 16 runs per course, 2 laps, max steps 3371, cpu
+Qualify1202.npz: completion 100% (16/16) | lap 1 (standing start) 15.45 s (14.88-17.03) | lap 2 (flying) 14.63 s (14.47-14.75)
+RESULT /home/daehyeok/projects/Autonomous-Driving-2026-codex-training/src/f1tenth/installation_1207/maps_real/Qualify1202.npz 100.0 16 16 15.452 14.630 14.475 14.750
+Qualify1202_rev.npz: completion 100% (16/16) | lap 1 (standing start) 15.01 s (14.73-15.83) | lap 2 (flying) 14.25 s (14.10-14.52)
+RESULT /home/daehyeok/projects/Autonomous-Driving-2026-codex-training/src/f1tenth/installation_1207/maps_real/Qualify1202_rev.npz 100.0 16 16 15.008 14.245 14.100 14.525

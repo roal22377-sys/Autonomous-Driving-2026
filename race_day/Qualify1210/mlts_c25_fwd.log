@@ -1,0 +1,6 @@
+Qualify1210.npz
+    round 0: lap 13.095 s (model), wall distance min 0.206
+    round 1: lap 13.203 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.060 s (combined table) clr 0.250/0.25 body 0.100 k 1.17 ok
+  -> 13.060 s (combined), 12.320 s (independent table), 24 s
+1/1 tracks with a new line
