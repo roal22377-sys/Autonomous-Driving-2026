@@ -8,3 +8,11 @@
 
 The untracked src/f1tenth/installation/maps_real/Qualify1210*.npz/png on the home PC came from run_1210_1450 (bad):
 they are NOT committed. Rebuild the course from run_1210_1528 (docs/CAR_RUN_1210.md, "다음 단계").
+
+## Pictures (run_1210_1528)
+- `maps/run_1210_1528/map_view.png`: the map with the mapping path, start point / direction and a 1 m grid (map frame).
+- `maps/run_1210_1528/map_diff_vs_1202.png` (+ `.json`): tools/map_diff.py against maps/run_1202_1938, drawn in the OLD
+  map's frame. Walls within 10 cm: 72.6 % (same course: >= ~90 %), median 4.7 cm -> walls moved in many places:
+  outer top wall moved out (old y ~2.3 -> ~2.6-2.8 at x 1-5, bulge at (9.5, 1.9) gone), inner wall of the top straight
+  moved up (old y ~0.2 -> ~0.6 at x 7-11), right hairpin walls (16-19, -1 .. 2) changed. Matches the off-map scan hits
+  of today's runs on the old map (top-left hairpin entry, right hairpin).
