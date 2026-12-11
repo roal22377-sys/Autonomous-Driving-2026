@@ -1,0 +1,181 @@
+'''
+GB_TRACK / TRAILING / OVERTAKE state machine, trailing speed and the preview-feature modification
+(docs/H2H_PORT_DESIGN_1210.md, A1 state_machine.py + preview_mod.py, B2.5 / B2.7).
+
+Ported from ForzaETH race_stack (github.com/ForzaETH/race_stack, branch ros2-humble, MIT License, Copyright (c) 2024
+ForzaETH, full text in src/f1tenth/third_party/ForzaETH_race_stack_LICENSE):
+  - state_machine/state_machine/{state_machine,transitions}.py:
+      GB_TRACK -> TRAILING when an obstacle is within gb_horizon 6.9 m ahead near the line;
+      TRAILING -> OVERTAKE when the line is not free, the car is in an overtaking sector, a valid spline exists, the
+      last side switch is more than 0.2 s old and `_check_ofree` (no obstacle on the spline within 6.9 m, 0.3 m);
+      OVERTAKE -> TRAILING when the spline becomes invalid or blocked, -> GB_TRACK with the line free;
+      TRAILING -> GB_TRACK when the line is free and |ego d| < 0.4; no direct GB -> OVERTAKE;
+      the side cannot change while |ego d| > 0.25 (`_check_ot_side_possible`)
+  - planner/local_planner local_planner.py: the last valid spline is kept (splini_ttl 2 s) and driven after the pass;
+    TRAILING drives the race line, or the last spline while the car is more than 0.4 m off the line
+Changes (design):
+  - obstacles near the line by their EDGE (|d| - size/2 < 0.30) instead of the centre (|d| < 0.4)
+  - o_free also by the edge: |d_path(s_obs) - d_obs| - size/2 < ofree_lat blocks
+  - after the pass the last spline is frozen until the ego is past s_apex + 4c, or 2 s (A1)
+  - trailing speed: the simulator's RSS stop-distance cap (B2.7 recommendation, `trailing_speed` below, the one
+    function the simulator must match) with ForzaETH's blind_trailing_speed 1.5 m/s floor when the obstacle is not
+    seen, applied to the preview speeds AND (active mode) as a hard clamp on the speed command; ForzaETH's PD
+    (controller/map.py trailing_controller: kp 1, kd 0.2, gap_ref 1.5) is NOT used
+  - the preview modification is a numpy twin of the simulator's GpuH2HEnv._preview_mod (utils/gpu_h2h.py)
+'''
+import numpy as np
+
+GB, TRAIL, OT = 'GB', 'TRAIL', 'OT'
+
+SM_DEFAULT = dict(
+    gb_horizon=6.9,        # [m] TRAILING trigger distance (ForzaETH gb_horizon_m)
+    edge_tresh=0.30,       # [m] obstacle edge within this of the race line = "on the line"
+    ofree_lat=0.30,        # [m] o_free: path centre to obstacle edge
+    ey_back=0.4,           # [m] TRAILING -> GB only with |e_y| below this; above it TRAILING keeps the last spline
+    side_lock_d=0.25,      # [m] the side does not change while |e_y| is above this
+    side_hyst=0.2,         # [s] after a side change OVERTAKE is refused this long
+    ttl=2.0,               # [s] a frozen spline is kept at most this long
+    ot_sectors=None,       # optional [[s0, s1], ...] [m] along the race line where OVERTAKE is allowed (None: all)
+    # trailing speed (B2.7): RSS stop distance, simulator DEFAULT_H2H safe_*
+    safe_gap=1.0,          # [m] centre-to-centre gap left at standstill
+    safe_a_ego=3.0, safe_a_opp=4.5, safe_t_react=0.2,
+    safe_range=10.0,       # [m] cap from obstacles up to this far ahead
+    safe_lat=0.30,         # [m] ... whose edge is within this of the planned path centre (ego half width + 0.15)
+    v_blind=1.5,           # [m/s] floor when the obstacle is not seen in the current frame (ForzaETH blind_trailing_speed)
+    blind_gap=1.5,         # [m] ... and farther than this
+)
+
+
+def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
+    '''THE trailing speed law (car and simulator must use the same one, design B2.7): the highest speed from which
+    the ego, braking at safe_a_ego after safe_t_react, still stops safe_gap behind an obstacle `gap` m ahead (centre
+    to centre along the line) that brakes at safe_a_opp from v_opp; at least v_blind when it is not seen and
+    farther than blind_gap.'''
+    vo = max(float(v_opp), 0.0)
+    ae, ao, tr = cfg['safe_a_ego'], cfg['safe_a_opp'], cfg['safe_t_react']
+    # (12/10) RSS with the EGO's reaction time: v*tr + v^2 / (2 ae) <= gap - safe_gap + vo^2 / (2 ao). The first version
+    # subtracted vo*tr (the opponent's speed), so a standing box (vo = 0) had no reaction term and the sim stopped
+    # 0.47 m centre-to-centre (4 cm to the box) instead of safe_gap 1.0 m
+    room = max(float(gap) - cfg['safe_gap'], 0.0)
+    v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
+    if not visible and gap > cfg['blind_gap']:
+        v = max(v, cfg['v_blind'])
+    return v
+
+
+class StateMachine:
+    def __init__(self, cfg=None):
+        self.cfg = dict(SM_DEFAULT, **(cfg or {}))
+        self.reset()
+
+    def reset(self):
+        self.mode = GB
+        self.side, self.t_side = 0, -1e9
+        self.last_plan, self.t_plan = None, -1e9
+        self.frozen = None
+
+    def _in_sector(self, s):
+        sec = self.cfg['ot_sectors']
+        return sec is None or any(a <= s <= b if a <= b else (s >= a or s <= b) for a, b in sec)
+
+    def step(self, t, lf, spl, obs, s_e, d_e, v_e):
+        '''obs: reported tracks (dicts s, d, vs, vd, size, gap, visible, id, kind). -> result dict (mode, path plan
+        driven now or None, v_trail, reason, target, plan)'''
+        c = self.cfg
+        on_line = [o for o in obs if 0.0 < o['gap'] <= c['gb_horizon'] and abs(o['d']) - 0.5 * o['size'] < c['edge_tresh']]
+        line_free = not on_line
+        cons = [o for o in obs if spl.considered(o, o['gap'])]
+        target = min(cons, key=lambda o: o['gap']) if cons else None
+        plan, reason = None, ''
+        if target is not None:
+            lock = self.side if (self.side and abs(d_e) > c['side_lock_d']) else 0
+            plan = spl.plan(lf, target, v_e, force_side=lock)
+            if plan['side'] != self.side:
+                self.side, self.t_side = plan['side'], t
+            if plan['valid']:
+                # o_free: no obstacle on the spline within the horizon
+                for o in obs:
+                    if -0.5 < o['gap'] <= c['gb_horizon']:
+                        dp = float(spl.offset(lf, plan, o['s']))
+                        if abs(dp - o['d']) - 0.5 * o['size'] < c['ofree_lat']:
+                            plan['valid'], plan['reason'] = False, 'ofree'
+                            break
+            reason = plan['reason']
+        hyst_ok = t - self.t_side >= c['side_hyst']
+        sector_ok = self._in_sector(s_e)
+        ot_ok = plan is not None and plan['valid'] and hyst_ok and sector_ok
+        if plan is not None and plan['valid'] and not ot_ok:
+            reason = 'hyst' if not hyst_ok else 'sector'
+        if plan is not None and plan['valid']:
+            self.last_plan, self.t_plan = plan, t
+        prev = self.mode
+        if self.mode == GB:
+            if not line_free:
+                self.mode = TRAIL
+        elif self.mode == TRAIL:
+            if line_free and abs(d_e) < c['ey_back']:
+                self.mode = GB
+            elif not line_free and ot_ok:
+                self.mode = OT
+        elif self.mode == OT:
+            if line_free:
+                self.mode = GB
+                self.frozen = (self.last_plan, t) if self.last_plan is not None else None
+            elif not (plan is not None and plan['valid']):
+                self.mode = TRAIL
+        if self.mode == OT and prev != OT:
+            self.frozen = None
+        # path driven now
+        path = None
+        if self.mode == OT:
+            path = plan
+        else:
+            if self.frozen is not None:
+                fp, t0 = self.frozen
+                if t - t0 > c['ttl'] or lf.gap(s_e, fp['s_apex']) > 4.0 * fp['c']:
+                    self.frozen = None
+            if self.mode == GB and self.frozen is not None:
+                path = self.frozen[0]
+            elif self.mode == TRAIL and abs(d_e) > c['ey_back'] and self.last_plan is not None \
+                    and t - self.t_plan <= c['ttl']:
+                path = self.last_plan
+        # trailing cap: obstacles ahead whose edge is near the path driven now
+        v_trail, cap_by = None, None
+        for o in obs:
+            if 0.0 < o['gap'] <= c['safe_range']:
+                dp = float(spl.offset(lf, path, o['s'])) if path is not None else 0.0
+                if abs(dp - o['d']) - 0.5 * o['size'] < c['safe_lat']:
+                    v = trailing_speed(o['gap'], o['vs'], o['visible'], c)
+                    if v_trail is None or v < v_trail:
+                        v_trail, cap_by = v, o
+        return dict(mode=self.mode, path=path, plan=plan, target=target, reason=reason, v_trail=v_trail,
+                    cap_by=cap_by, line_free=line_free)
+
+
+def preview_mod(feat, lf, spl, i, path, ck, cv, v_trail=None, to_policy=None):
+    '''numpy twin of the simulator's GpuH2HEnv._preview_mod: the preview features [e_y, e_psi, kk(8), vv(4), valid]
+    of the race line -> those of the offset path (+ curvature speed limit) and the trailing cap on the speeds.
+    ck / cv: index offsets of the curvature / speed samples (TrackPreview.ck / .cv). -> (features, min vlim)'''
+    f = np.array(feat, np.float32, copy=True)
+    vmin = None
+    conv = to_policy or (lambda v: v)
+    if path is not None:
+        ds, n = lf.ds, lf.n
+        d3 = spl.offset(lf, path, (i + np.array([-1, 0, 1])) * ds)
+        f[0] = np.clip(f[0] - d3[1], -2.0, 2.0)
+        f[1] = f[1] - np.arctan((d3[2] - d3[0]) / (2.0 * ds))
+        jk = i + np.asarray(ck)
+        dk = [spl.offset(lf, path, (jk + q) * ds) for q in (-1, 0, 1)]
+        kk = f[2:2 + len(ck)].astype(float)
+        f[2:2 + len(ck)] = np.clip(kk / np.maximum(1.0 - kk * dk[1], 0.2) + (dk[2] - 2.0 * dk[1] + dk[0]) / (ds * ds),
+                                   -3.0, 3.0)
+        jv = (i + np.asarray(cv)) % n
+        kv2, _, _, _ = spl.path_curv(lf, path, jv)
+        vlim = spl.v_limit(kv2)
+        vmin = float(vlim.min())
+        a = 2 + len(ck)
+        f[a:a + len(cv)] = np.minimum(f[a:a + len(cv)], [conv(v) for v in vlim])
+    if v_trail is not None:
+        a = 2 + len(ck)
+        f[a:a + len(cv)] = np.minimum(f[a:a + len(cv)], conv(v_trail))
+    return f, vmin

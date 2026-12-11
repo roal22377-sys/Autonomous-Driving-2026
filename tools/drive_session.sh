@@ -21,11 +21,14 @@
 #   MODEL=il tools/drive_session.sh   # IL only (config/agent_il.yaml);  MODEL=ilppo: IL + PPO (agent_ilppo.yaml)
 #   MODEL=preview tools/drive_session.sh  # plan B model on the last mapped course (agent_preview.yaml, MAP_TOOL.md)
 #                                     # without MODEL: config/agent.yaml as before
+#   H2H=shadow MODEL=preview_rma61 tools/drive_session.sh   # (12/10) + head-to-head detection / planner computed and
+#                                     # logged only (agent_node h2h_mode; H2H=active applies it; docs/H2H_CAR_1210.md)
 # ros2 run uses /usr/bin/python3, so torch comes from PYTHONPATH (venv site-packages), not from activate.
 # The agent tab waits for Enter, so press 's' in the teleop tab first (holds the car stopped);
 # then 'r' = drive, 's' = stop.
 set -e
 AGENT_YAML="agent${MODEL:+_$MODEL}.yaml"
+H2H_ARGS="${H2H:+ -p h2h_mode:=$H2H}"      # (12/10) '' = off (as before)
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
@@ -124,7 +127,7 @@ case "$1" in
       echo "[error] agent_node already running on the car"; exit 1
     fi
     read -p "Press s in the TELEOP tab first, then Enter here to start the agent: "
-    exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML" ;;
+    exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" ;;
   --loc)
     # live localization check of the plan-B models in this terminal (read-only; tools/loc_view.py): OK / CHECK /
     # WRONG / LOST + the map around the car with the scan on it. Run in a second PC terminal next to the session.
@@ -173,7 +176,7 @@ elif [ $CIRCLE = 1 ]; then
 else
   LAST="6 agent"
   mktab agent  "echo 'Wait for bringup, press s in the TELEOP tab, put the car on the track,'; read -p 'then press Enter here to start the agent: '" \
-               "ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML"
+               "ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS"
 fi
 
 if ! command -v gnome-terminal >/dev/null 2>&1; then

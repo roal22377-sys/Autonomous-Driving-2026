@@ -194,6 +194,13 @@ class AgentNode(Node):
     self.declare_parameter('speed_ramp_max', 8.0)
     # > 0: the ramp steps every this many laps (counted from the localized race-line index) instead of every N seconds
     self.declare_parameter('speed_ramp_laps', 0)
+    # (12/10) head-to-head (docs/H2H_CAR_1210.md; utils/h2h = ForzaETH race_stack detection / tracking / Spliner / state
+    # machine, MIT). '' = off (nothing runs), 'shadow' = computed and logged, the policy input and the speed are
+    # unchanged, 'active' = the preview follows the evasion path and the trailing speed cap clamps the command.
+    # Needs the track preview (a valid pose); with the LiDAR-only fallback driving nothing is applied.
+    self.declare_parameter('h2h_mode', '')
+    self.declare_parameter('h2h_cfg', '')       # optional yaml with overrides per block (detect / track / spline / sm)
+    self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
     self.drive_topic = self.get_parameter('drive_topic').value
@@ -322,6 +329,7 @@ class AgentNode(Node):
     # track preview (plan B): localization on the course map -> race line / speed plan ahead (utils/localizer.py)
     self.carpv, self.odom_pose = None, None
     self.loc_pub = None
+    self.h2h = None
     if self.obs_cfg['preview']['enabled']:
       course, map_dir = self.get_parameter('course').value, self.get_parameter('map_dir').value
       if not course or not map_dir:
@@ -353,6 +361,10 @@ class AgentNode(Node):
       self.start_try = -1e9               # last start search (they take 0.3 s+ each: at most every 0.5 s)
       self.lost_since = None
       self.lost_stop = float(self.get_parameter('lost_stop').value)
+      if self.get_parameter('h2h_mode').value:
+        self.initH2H(course)
+    elif self.get_parameter('h2h_mode').value:
+      raise RuntimeError('h2h_mode needs a model with the track preview (the course race line and a localized pose)')
 
     # load algorithm
     try:
@@ -524,6 +536,8 @@ class AgentNode(Node):
     if cap > 0:
       # cap after unnormalizing, so the model's output mapping stays as trained
       action[1] = min(action[1], cap)
+    if self.h2h is not None:
+      self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
     if self.pulse_cfg is not None and not fb_now and preview is not None and preview[-1] > 0.5 \
        and self.carpv is not None and self.carpv.hint is not None:
@@ -746,6 +760,10 @@ class AgentNode(Node):
       self.loc_last_report = time.monotonic()
       self.get_logger().info(f'[preview] valid {self.carpv.n_valid / max(self.carpv.n, 1) * 100:.1f}% of {self.carpv.n} scans, '
                              f'e_y {feat[0]:+.2f} m, step {dt * 1e3:.1f} ms')
+    if self.h2h is not None:
+      if not getattr(self, 'loc_async', False) and valid and pose is not None:
+        self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose
+      feat = self.h2hStep(feat, pose, valid, info, stamp)
     return feat
 
   def locAsync(self, ranges, angles, stamp):
@@ -790,6 +808,106 @@ class AgentNode(Node):
                                time.monotonic() - t0)
       except Exception as e:             # noqa: BLE001 (never kill the node from this thread)
         self.get_logger().error(f'[preview] localization step failed: {e!r}', throttle_duration_sec=2.0)
+        continue
+      if self.h2h is not None and valid and pose is not None:
+        self.h2hDetect(ranges, angles, pose, stamp)     # (12/10) the scan with its own pose, outside the loc lock
+
+  # ------------------------------------------------------------------ (12/10) head-to-head (docs/H2H_CAR_1210.md)
+  def initH2H(self, course):
+    '''h2h_mode shadow / active: utils/h2h.H2H on the course map (EDT) and the preview's race line'''
+    from utils.h2h import H2H, load_cfg
+    mode = str(self.get_parameter('h2h_mode').value).strip().lower()
+    log = str(self.get_parameter('h2h_log').value).strip()
+    if log.lower() == 'none':
+      log = None
+    elif not log:
+      log = os.path.join('logs', time.strftime('h2h_%m%d_%H%M%S.csv'))
+    t0 = time.monotonic()
+    self.h2h = H2H(course, mode=mode, cfg=load_cfg(self.get_parameter('h2h_cfg').value or None),
+                   laser_x=float(self.get_parameter('laser_x').value), log_path=log, to_policy=self.car_to_policy_speed)
+    import atexit
+    atexit.register(self.h2h.close)
+    self.h2h_mk, self.h2h_mk_n = None, 0
+    try:                                  # RViz markers (not in tools/agent_replay.py's stand-ins: then none)
+      from visualization_msgs.msg import Marker, MarkerArray
+      from geometry_msgs.msg import Point
+      self.h2h_mk = (self.create_publisher(MarkerArray, 'h2h_markers', 10), Marker, MarkerArray, Point)
+    except ImportError:
+      pass
+    what = ('computed and logged only, the policy input and speed are unchanged' if mode == 'shadow' else
+            'ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed')
+    self.get_logger().warn(f'[h2h] {mode}: {what}; log {log or "off"} ({time.monotonic() - t0:.2f} s)')
+
+  def h2hDetect(self, ranges, angles, pose, stamp):
+    try:
+      self.h2h.detect(ranges, angles, pose, stamp)
+    except Exception as e:               # noqa: BLE001 (never kill the localization thread / the node)
+      self.get_logger().error(f'[h2h] detection failed: {e!r}', throttle_duration_sec=2.0)
+
+  def h2hStep(self, feat, pose, valid, info, stamp):
+    '''tracking + Spliner + state machine on this step's preview -> the features the policy gets (shadow: unchanged)'''
+    h = self.h2h
+    try:
+      if info.get('switched'):
+        h.reset()                         # the course direction flipped: the tracks' s belong to the other line
+      if valid and pose is not None and self.carpv.hint is not None:
+        out = h.step(feat, self.carpv.tp, self.carpv.hint, self.carpv.ref_pose(pose),
+                     float(self.odom_speed or 0.0), stamp)
+        if self.h2h_mk is not None:
+          self.h2h_mk_n += 1
+          if self.h2h_mk_n % 4 == 0:
+            self.h2hMarkers()
+        return out
+      return h.lost(stamp, feat)
+    except Exception as e:               # noqa: BLE001 (h2h must never stop the car's driving)
+      h.v_cap, h.row = None, None
+      self.get_logger().error(f'[h2h] step failed: {e!r}', throttle_duration_sec=2.0)
+      return feat
+
+  def h2hClamp(self, action, fb_now, preview):
+    '''active: speed command <= the trailing cap (car m/s -> policy speed); every scan: one log row'''
+    h = self.h2h
+    before, applied = float(action[1]), False
+    if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
+      vc = self.car_to_policy_speed(h.v_cap)
+      if action[1] > vc:
+        action[1] = vc
+        applied = True
+        # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
+        if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below']:
+          action[1] = 0.0
+    h.write_log(before, float(action[1]), applied)
+
+  def h2hMarkers(self):
+    '''RViz (topic h2h_markers, frame map): confirmed tracks (orange spheres) and the path driven now (green line)'''
+    pub, Marker, MarkerArray, Point = self.h2h_mk
+    h = self.h2h
+    lf, res = h.lf, h.res
+    if lf is None or res is None:
+      return
+    arr = MarkerArray()
+    m = Marker()
+    m.header.frame_id, m.ns, m.id, m.type, m.action = 'map', 'h2h_tracks', 0, Marker.SPHERE_LIST, Marker.ADD
+    m.scale.x = m.scale.y = m.scale.z = 0.25
+    m.color.a, m.color.r, m.color.g = 1.0, 1.0, 0.4
+    for tr in h.trk.tracks:
+      if tr.confirmed:
+        x, y = lf.xy_at(tr.x[0], tr.x[2])
+        m.points.append(Point(x=float(x), y=float(y), z=0.1))
+    arr.markers.append(m)
+    p = Marker()
+    p.header.frame_id, p.ns, p.id, p.type, p.action = 'map', 'h2h_path', 0, Marker.LINE_STRIP, Marker.ADD
+    p.scale.x = 0.05
+    p.color.a, p.color.g = 1.0, 1.0
+    s_e = h.row.get('ego_s', 0.0) if h.row else 0.0
+    if res['path'] is not None:
+      ss = s_e + np.arange(-1.0, 10.0, 0.25)
+      xs, ys = lf.xy_at(ss, h.spl.offset(lf, res['path'], ss))
+      p.points = [Point(x=float(a), y=float(b), z=0.05) for a, b in zip(xs, ys)]
+    else:
+      p.action = Marker.DELETE
+    arr.markers.append(p)
+    pub.publish(arr)
 
   def getObs(self, raw_scan: np.ndarray, speed=None, preview=None):
     '''

@@ -1,0 +1,283 @@
+'''
+Obstacle tracking along the race line (docs/H2H_PORT_DESIGN_1210.md, A1 tracking.py).
+
+Ported from ForzaETH race_stack (github.com/ForzaETH/race_stack, branch ros2-humble, MIT License, Copyright (c) 2024
+ForzaETH, full text in src/f1tenth/third_party/ForzaETH_race_stack_LICENSE), perception/perception/tracking.py:
+  - every detection is an obstacle in (s, d) of the race line with a measurement buffer; association to the nearest
+    track in (s, d), max_dist 0.5 m (doubled for a dynamic track)
+  - static / dynamic vote (isStatic): after more than 5 measurements a static vote if std_s and std_d < 0.16, a reset
+    if either is > 0.2; static if at least 50 % of the votes are static; a dynamic track whose mean |vs| stays below
+    0.1 over more than 10 updates is static again
+  - linear KF, state [s, vs, d, vd], H = I with finite-difference vs / vd as the speed measurements,
+    R = diag(.002, .2, .002, .2), process variance 2 (s) and 8 (d) (Q_discrete_white_noise), out of sight vs is driven
+    toward 0.6 x the race-line speed and d, vd toward 0 (gains P_vs .2, P_d .02, P_vd .2), dropped after 1 s unseen
+  - static obstacles keep the mean of their measurements; deleted after 3 updates in which they should have been
+    seen (in range, in the field of view, line of sight free) but were not
+Changes (design A1 / A3 / C):
+  - plain numpy KF (filterpy not needed), one KF per track (few tracks; ForzaETH keeps one dynamic KF)
+  - Frenet frame: the car's preview race line (utils/preview.TrackPreview), a window around the ego index instead of
+    a global FrenetConverter; s wraps at the lap length (ForzaETH's `s - size/2 % L` precedence bug not ported)
+  - a track triggers nothing before `confirm` consecutive associations and `confirm_n` measurements in all (ghost
+    suppression, design C1; confirm_n from the 12/08 shadow replay)
+  - not yet classified tracks report the finite-difference speed (least squares over the last measurements), not 0
+    (design A3.5: the first-sight static vote braked hard when catching a moving car); a young "static" track whose
+    KF speed says it moves (> young_v) reports the KF speed too
+'''
+from collections import deque
+
+import numpy as np
+
+TRACK_DEFAULT = dict(
+    gate=0.5, gate_dyn_mult=2.0,      # [m] association distance in (s, d) (ForzaETH max_dist)
+    view_back=-1.0, view_fwd=8.0,     # [m] detections considered: along-line gap to the ego in this range
+    hist=40,                          # measurements kept per track (1 s at 40 Hz)
+    vote_min=5, std_static=0.16, std_reset=0.2,
+    dyn_static_v=0.1, dyn_static_n=10,
+    confirm=3,                        # consecutive associations before a track counts (triggers anything) ...
+    confirm_n=8,                      # ... and at least this many measurements in all. 12/08 shadow replay (3 runs,
+                                      # 25 laps, map of 12/02): false tracks at barrier ends were seen in at most 5
+                                      # frames (sync replay, 40 Hz); confirm 3 alone gave 0.1-0.6 false TRAIL per lap
+    tent_miss=2,                      # unconfirmed track: dropped after this many missed detection frames
+    ttl_dyn=1.0,                      # [s] dynamic track: dropped after this long unseen
+    ttl_new=0.25,                     # [s] not yet classified track: dropped after this long unseen (and not moved on
+                                      # meanwhile: 12/08 shadow replay, short-lived false clusters got a finite-difference
+                                      # speed of 2-4 m/s and were carried ahead of the car for 1 s)
+    fov_miss=3,                       # static: dropped after this many frames it should have been seen in
+    fov_range=7.5, fov_ang=2.2,       # [m], [rad] "should have been seen": range from the laser, |bearing|
+    R=(0.002, 0.2, 0.002, 0.2),
+    q_vs=2.0, q_vd=8.0,
+    P0=(0.05, 2.0, 0.05, 0.5),
+    p_vs=0.2, p_d=0.02, p_vd=0.2, blind_frac=0.6,
+    fd_n=6,                           # finite-difference speed: least squares over the last fd_n measurements
+    young_t=1.0, young_v=0.5,
+)
+
+
+def wrap_s(ds, L):
+    return (ds + 0.5 * L) % L - 0.5 * L
+
+
+class LineFrame:
+    '''Frenet frame of a TrackPreview race line (+ wall distances along its normals from the course map)'''
+
+    def __init__(self, tp, cmap=None):
+        self.tp = tp
+        self.xy = np.asarray(tp.xy, float)
+        self.n, self.ds, self.L = int(tp.n), float(tp.ds), float(tp.L)
+        h = np.asarray(tp.heading, float)
+        self.tx, self.ty = np.cos(h), np.sin(h)
+        self.k = np.asarray(tp.k, float)
+        self.v = np.asarray(tp.v, float)
+        self.bl = self.br = None
+        if cmap is not None:
+            # wall distance from the line along its left / right normal (the race line's d_left / d_right)
+            t = np.arange(0.0, 3.0, 0.02)
+            for side in (1.0, -1.0):
+                X = self.xy[:, :1] + side * (-self.ty[:, None]) * t
+                Y = self.xy[:, 1:] + side * (self.tx[:, None]) * t
+                occ = cmap.dist(X, Y) <= 0.0
+                first = np.where(occ.any(1), occ.argmax(1), len(t) - 1)
+                b = t[first]
+                if side > 0:
+                    self.bl = b
+                else:
+                    self.br = b
+
+    def ego(self, x, y, i):
+        '''s [m] (fractional, wraps) and signed lateral d of a point near line index i'''
+        i = int(i) % self.n
+        dx, dy = x - self.xy[i, 0], y - self.xy[i, 1]
+        return (i * self.ds + self.tx[i] * dx + self.ty[i] * dy) % self.L, -self.ty[i] * dx + self.tx[i] * dy
+
+    def sd(self, X, Y, i0, back=2.0, fwd=12.0):
+        '''points -> (s, d, index), nearest line point within [i0 - back, i0 + fwd] m (one corridor)'''
+        X, Y = np.atleast_1d(np.asarray(X, float)), np.atleast_1d(np.asarray(Y, float))
+        idx = (int(i0) + np.arange(-int(back / self.ds), int(fwd / self.ds) + 1)) % self.n
+        d2 = (self.xy[idx, 0][None, :] - X[:, None]) ** 2 + (self.xy[idx, 1][None, :] - Y[:, None]) ** 2
+        j = idx[np.argmin(d2, axis=1)]
+        dx, dy = X - self.xy[j, 0], Y - self.xy[j, 1]
+        s = (j * self.ds + self.tx[j] * dx + self.ty[j] * dy) % self.L
+        return s, -self.ty[j] * dx + self.tx[j] * dy, j
+
+    def index(self, s):
+        return np.round(np.asarray(s, float) / self.ds).astype(np.int64) % self.n
+
+    def xy_at(self, s, d):
+        '''map point at (s, d): line interpolated between its points, normal of the nearer point'''
+        s = np.asarray(s, float) % self.L
+        f = s / self.ds
+        i0 = np.floor(f).astype(np.int64) % self.n
+        i1 = (i0 + 1) % self.n
+        w = f - np.floor(f)
+        j = np.where(w < 0.5, i0, i1)
+        x = self.xy[i0, 0] * (1 - w) + self.xy[i1, 0] * w - self.ty[j] * d
+        y = self.xy[i0, 1] * (1 - w) + self.xy[i1, 1] * w + self.tx[j] * d
+        return x, y
+
+    def gap(self, s, s_ego):
+        return wrap_s(np.asarray(s, float) - s_ego, self.L)
+
+
+def _q2(dt, var):
+    return var * np.array([[dt ** 4 / 4, dt ** 3 / 2], [dt ** 3 / 2, dt ** 2]])
+
+
+class Track:
+    def __init__(self, tid, t, s, d, size, cfg):
+        self.id, self.cfg = tid, cfg
+        self.x = np.array([s, 0.0, d, 0.0])
+        self.P = np.diag(cfg['P0']).astype(float)
+        self.t_kf = self.t_first = self.t_seen = t
+        self.ht, self.hs, self.hd = deque([t], cfg['hist']), deque([s], cfg['hist']), deque([d], cfg['hist'])
+        self.n, self.consec, self.miss, self.fov_miss = 1, 1, 0, 0
+        self.confirmed = cfg['confirm'] <= 1 and cfg['confirm_n'] <= 1
+        self.static = None
+        self.n_static = self.n_vote = 0
+        self.vs_hist = deque(maxlen=cfg['dyn_static_n'])
+        self.size = float(size)
+        self.visible = True
+
+    # --------------------------------------------------------------- KF (H = I)
+    def predict(self, t, L, v_line):
+        dt = t - self.t_kf
+        if dt <= 0:
+            return
+        c = self.cfg
+        F = np.array([[1, dt, 0, 0], [0, 1, 0, 0], [0, 0, 1, dt], [0, 0, 0, 1]], float)
+        x = F @ self.x
+        if not self.visible:            # out of sight: vs -> blind_frac x line speed, d / vd -> 0 (ForzaETH u-term)
+            x[1] += c['p_vs'] * (c['blind_frac'] * v_line - x[1])
+            x[2] -= c['p_d'] * x[2]
+            x[3] -= c['p_vd'] * x[3]
+        x[0] %= L
+        Q = np.zeros((4, 4))
+        Q[:2, :2], Q[2:, 2:] = _q2(dt, c['q_vs']), _q2(dt, c['q_vd'])
+        self.x, self.P = x, F @ self.P @ F.T + Q
+        self.t_kf = t
+
+    def fd_speed(self, L):
+        '''least-squares slope of the last fd_n measurements (vs, vd); 0 with one measurement'''
+        n = min(len(self.ht), self.cfg['fd_n'])
+        if n < 2:
+            return 0.0, 0.0
+        t = np.array(list(self.ht)[-n:])
+        s = np.array(list(self.hs)[-n:])
+        d = np.array(list(self.hd)[-n:])
+        s = s[-1] + wrap_s(s - s[-1], L)
+        tc = t - t.mean()
+        den = float((tc * tc).sum())
+        if den < 1e-9:
+            return 0.0, 0.0
+        return float((tc * (s - s.mean())).sum() / den), float((tc * (d - d.mean())).sum() / den)
+
+    def update(self, t, s, d, size, L):
+        c = self.cfg
+        self.ht.append(t)
+        self.hs.append(s)
+        self.hd.append(d)
+        self.n += 1
+        self.consec += 1
+        self.miss = self.fov_miss = 0
+        self.t_seen = t
+        self.visible = True
+        self.size = 0.8 * self.size + 0.2 * float(size)
+        if self.consec >= c['confirm'] and self.n >= c['confirm_n']:
+            self.confirmed = True
+        vs, vd = self.fd_speed(L)
+        z = np.array([s, vs, d, vd])
+        y = z - self.x
+        y[0] = wrap_s(y[0], L)
+        S = self.P + np.diag(c['R'])
+        K = self.P @ np.linalg.inv(S)
+        self.x = self.x + K @ y
+        self.x[0] %= L
+        self.P = (np.eye(4) - K) @ self.P
+        self.vs_hist.append(self.x[1])
+        # static / dynamic vote (ForzaETH isStatic)
+        if self.n > c['vote_min']:
+            hs = np.array(self.hs)
+            hs = hs[-1] + wrap_s(hs - hs[-1], L)
+            ss, sd_ = float(hs.std()), float(np.std(self.hd))
+            if ss < c['std_static'] and sd_ < c['std_static']:
+                self.n_static += 1
+            elif ss > c['std_reset'] or sd_ > c['std_reset']:
+                self.n_static = 0
+            self.n_vote += 1
+            self.static = self.n_static / self.n_vote >= 0.5
+            if (not self.static and len(self.vs_hist) >= c['dyn_static_n']
+                    and float(np.mean(np.abs(self.vs_hist))) < c['dyn_static_v']):
+                self.static = True
+                self.n_static = self.n_vote = 1
+
+    def report(self, t, L):
+        '''(s, d, vs, vd, kind) for planning at time t; kind 'static' / 'dynamic' / 'new' (not classified)'''
+        c = self.cfg
+        young = (t - self.t_first) < c['young_t']
+        if self.static and not (young and abs(self.x[1]) > c['young_v']):
+            hs = np.array(self.hs)
+            s = (hs[-1] + float(np.mean(wrap_s(hs - hs[-1], L)))) % L
+            return s, float(np.mean(self.hd)), 0.0, 0.0, 'static'
+        dt = max(t - self.t_kf, 0.0)
+        if self.static is None:
+            vs, vd = self.fd_speed(L)
+            kind = 'new'
+            if not self.visible:            # unseen and not classified: where it was last seen, not moved on
+                return self.hs[-1], self.hd[-1], vs, vd, kind
+        else:
+            vs, vd = float(self.x[1]), float(self.x[3])
+            kind = 'dynamic' if not self.static else 'new'
+        return (self.x[0] + vs * dt) % L, float(self.x[2] + vd * dt), vs, vd, kind
+
+
+class Tracker:
+    def __init__(self, cfg=None):
+        self.cfg = dict(TRACK_DEFAULT, **(cfg or {}))
+        self.tracks, self.next_id = [], 0
+
+    def reset(self):
+        self.tracks = []
+
+    def update(self, t, dets, L, v_line, in_fov):
+        '''one detection frame at time t. dets (m, 3): s, d, size (already gated by the caller's view window).
+        v_line(s) -> race-line speed; in_fov(track) -> bool (it should have been seen in this frame)'''
+        c = self.cfg
+        for tr in self.tracks:
+            tr.predict(t, L, float(v_line(tr.x[0])))
+        m = len(dets)
+        used = np.zeros(m, bool)
+        if m and self.tracks:
+            S = np.array([tr.x[0] for tr in self.tracks])
+            Dd = np.array([tr.x[2] for tr in self.tracks])
+            cost = np.hypot(wrap_s(dets[None, :, 0] - S[:, None], L), dets[None, :, 1] - Dd[:, None])
+            gate = np.array([c['gate'] * (c['gate_dyn_mult'] if tr.static is False else 1.0) for tr in self.tracks])
+            cost = np.where(cost <= gate[:, None], cost, np.inf)
+            done = np.zeros(len(self.tracks), bool)
+            while np.isfinite(cost).any():
+                a, b = np.unravel_index(np.argmin(cost), cost.shape)
+                self.tracks[a].update(t, dets[b, 0], dets[b, 1], dets[b, 2], L)
+                done[a], used[b] = True, True
+                cost[a, :] = np.inf
+                cost[:, b] = np.inf
+        else:
+            done = np.zeros(len(self.tracks), bool)
+        keep = []
+        for tr, ok in zip(self.tracks, done):
+            if not ok:
+                tr.visible = False
+                tr.consec = 0
+                tr.miss += 1
+                if not tr.confirmed:
+                    if tr.miss >= c['tent_miss']:
+                        continue
+                elif tr.static:
+                    if in_fov(tr):
+                        tr.fov_miss += 1
+                        if tr.fov_miss >= c['fov_miss']:
+                            continue
+                elif t - tr.t_seen > (c['ttl_new'] if tr.static is None else c['ttl_dyn']):
+                    continue
+            keep.append(tr)
+        for b in np.flatnonzero(~used):
+            keep.append(Track(self.next_id, t, dets[b, 0], dets[b, 1], dets[b, 2], c))
+            self.next_id += 1
+        self.tracks = keep
