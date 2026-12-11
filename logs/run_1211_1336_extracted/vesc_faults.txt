@@ -1,0 +1,2 @@
+No faults registered since startup
+
