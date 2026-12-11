@@ -1,0 +1,1 @@
+ssh: connect to host 10.106.0.73 port 22: No route to host
