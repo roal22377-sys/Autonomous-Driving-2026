@@ -1,0 +1,24 @@
+{
+ "clearance": 0.3,
+ "info": {
+  "smooth": 0.05,
+  "kmax": [
+   1.16,
+   1.05
+  ],
+  "status": "Solve_Succeeded",
+  "feasible": true,
+  "clearance_m": 0.29154759474226505,
+  "clearance_needed": 0.3,
+  "body_clearance_m": 0.14142135623730953,
+  "max_curv": 1.1649616673613332,
+  "max_curv_left": 1.1649616673613332,
+  "max_curv_right": 1.061252453238583,
+  "length_m": 54.375257279149366,
+  "lap_s_combined": 13.076960724143017,
+  "lap_s_independent": 12.342554878735697,
+  "model_lap_s": 13.224367571432289,
+  "clearance_used": 0.3,
+  "seconds": 166.86598777770996
+ }
+}

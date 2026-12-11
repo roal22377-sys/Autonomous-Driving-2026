@@ -1,0 +1,11 @@
+Qualify1211_rev.npz
+    round 0: lap 13.193 s (model), wall distance min 0.269
+    round 1: lap 13.194 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.048 s (combined table) clr 0.300/0.30 body 0.112 k 1.16 INFEASIBLE
+    round 0: lap 13.224 s (model), wall distance min 0.269
+    round 1: Infeasible_Problem_Detected (narrowing x1)
+    round 2: Infeasible_Problem_Detected (narrowing x0.5)
+    round 3: Maximum_CpuTime_Exceeded (narrowing x0.25)
+  smooth 0.05 kmax (1.16, 1.05): Solve_Succeeded lap 13.077 s (combined table) clr 0.292/0.30 body 0.141 k 1.16 ok
+  -> 13.077 s (combined), 12.343 s (independent table), 167 s
+1/1 tracks with a new line

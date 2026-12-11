@@ -18,8 +18,8 @@ agent_node:
     speed_min: 0.0
     steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
     steer_gain_right: 1.0
-    course: src/f1tenth/installation/maps_real/Qualify1210_l1207.npz   # race day 12/10 15:53: tools/race_day.py (1207 line settings)
-    map_dir: maps/run_1210_1528   # race day 12/10 15:53
+    course: src/f1tenth/installation/maps_real/Qualify1211_l1207.npz   # 12/11 new map
+    map_dir: maps/run_1211_1310   # 12/11 new map
     laser_x: 0.13
     loc_stride: 3
     # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with

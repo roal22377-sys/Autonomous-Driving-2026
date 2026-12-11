@@ -1,0 +1,22 @@
+$ /home/daehyeok/venv/mlts/bin/python -c 
+import sys, numpy as np
+sys.path[:0] = ['tools', 'src/f1tenth']
+from mintime_raceline import taut_reference, centered_reference
+from utils.raceline import resample_closed
+from scipy.ndimage import distance_transform_edt
+src, dst, clr = sys.argv[1], sys.argv[2], float(sys.argv[3])
+z = np.load(src)
+d = {k: z[k] for k in z.files}
+res = float(z['resolution'])
+org = np.asarray(z['origin'][:2], float)
+dist = distance_transform_edt(z['occupancy'] > 128) * res
+ref = taut_reference(resample_closed(z['centerline'].astype(float), 0.1)[0], dist, org, res, clr, log=None)
+c, wl, wr = centered_reference(ref, dist, org, res)
+k = int(np.argmin(np.sum((c - z['centerline'][0]) ** 2, 1)))
+c, wl, wr = np.roll(c, -k, 0), np.roll(wl, -k), np.roll(wr, -k)
+L = float(np.sum(np.linalg.norm(np.roll(c, -1, 0) - c, axis=1)))
+d.update(centerline=c.astype(np.float32), w_left=wl.astype(np.float32), w_right=wr.astype(np.float32), length=L)
+np.savez_compressed(dst, **d)
+print(f'centerline {L:.2f} m (map_to_track {float(z["length"]):.2f} m), min width {(wl + wr).min():.2f} m')
+ /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1211_rev.npz /home/daehyeok/projects/ad_carnext/race_day/Qualify1211/course/Qualify1211_rev.npz 0.35
+centerline 60.19 m (map_to_track 58.48 m), min width 1.01 m

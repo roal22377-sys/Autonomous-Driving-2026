@@ -1,3 +1,5 @@
+# Race day 12/11 13:24: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
 # 12/11: QUALIFIER CANDIDATE model 91 (results/rma_main1205/91/adapt/eval250M.pt, round 7): teacher 89 (3e8 on the 12/10
 # car-matched sim: front cornering stiffness x0.75, rear-wheel-drive friction circle, car accel / brake, steering delay
 # 0.145, jerk 0) -> student 90 (action matching) -> adapt 91 (qualifier specialist: Qualify1210 x10 + 72 wall-shift variants).
@@ -16,8 +18,8 @@ agent_node:
     speed_min: 0.0
     steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
     steer_gain_right: 1.0
-    course: src/f1tenth/installation/maps_real/Qualify1210_l1207.npz   # race day 12/10 15:53: tools/race_day.py (1207 line settings)
-    map_dir: maps/run_1210_1528   # race day 12/10 15:53
+    course: src/f1tenth/installation/maps_real/Qualify1211_l1207.npz   # race day 12/11 13:24: tools/race_day.py (1207 line settings)
+    map_dir: maps/run_1211_1310   # race day 12/11 13:24
     laser_x: 0.13
     loc_stride: 3
     # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with

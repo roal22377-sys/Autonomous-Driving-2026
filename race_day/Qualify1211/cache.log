@@ -1,0 +1,2 @@
+$ /home/daehyeok/venv/f1tenth/bin/python -c import sys, time; sys.path.insert(0, "src/f1tenth"); t = time.time(); from utils.localizer_pf import ParticleLocalizer; ParticleLocalizer(sys.argv[1]); print(f"built in {time.time() - t:.1f} s") /home/daehyeok/projects/ad_carnext/maps/run_1211_1310
+built in 3.0 s

@@ -1,0 +1,46 @@
+Qualify1211_rev.npz
+    round 0: lap 12.985 s (model), wall distance min 0.206
+    round 1: lap 13.031 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 12.895 s (combined table) clr 0.250/0.25 body 0.050 k 1.16 INFEASIBLE
+    round 0: lap 13.061 s (model), wall distance min 0.224
+    round 1: lap 13.093 s (model), wall distance min 0.250
+  smooth 0.05 kmax (1.16, 1.05): Solve_Succeeded lap 12.952 s (combined table) clr 0.250/0.25 body 0.050 k 1.16 INFEASIBLE
+    round 0: lap 13.000 s (model), wall distance min 0.206
+    round 1: lap 13.046 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.1099999999999999, 1.05): Solve_Succeeded lap 12.908 s (combined table) clr 0.250/0.25 body 0.050 k 1.11 INFEASIBLE
+    round 0: lap 13.021 s (model), wall distance min 0.206
+    round 1: lap 13.069 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.16, 1.0): Solve_Succeeded lap 12.926 s (combined table) clr 0.250/0.25 body 0.050 k 1.16 INFEASIBLE
+    round 0: lap 13.038 s (model), wall distance min 0.206
+    round 1: lap 13.084 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.1099999999999999, 1.0): Solve_Succeeded lap 12.941 s (combined table) clr 0.250/0.25 body 0.050 k 1.11 INFEASIBLE
+  -> no feasible line: stored line kept
+  -> stored, 79 s
+Number of mesh points: 572
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 12.99 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.03 seconds
+Number of mesh points: 556
+Total time to complete the track: 13.06 seconds
+Number of mesh points: 556
+Total time to complete the track: 13.09 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.00 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.05 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.02 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.07 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.04 seconds
+Number of mesh points: 572
+Total time to complete the track: 13.08 seconds
+0/1 tracks with a new line
