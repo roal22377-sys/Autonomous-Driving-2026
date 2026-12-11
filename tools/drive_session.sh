@@ -29,6 +29,8 @@
 set -e
 AGENT_YAML="agent${MODEL:+_$MODEL}.yaml"
 H2H_ARGS="${H2H:+ -p h2h_mode:=$H2H}"      # (12/10) '' = off (as before)
+if [ -n "$H2H" ]; then H2H_CFG="${H2H_CFG:-src/f1tenth_ros/f1tenth_stack/config/h2h_safe.yaml}"; fi   # (12/11) conservative overtaking by default
+H2H_ARGS="$H2H_ARGS${H2H_CFG:+ -p h2h_cfg:=$H2H_CFG}"
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
