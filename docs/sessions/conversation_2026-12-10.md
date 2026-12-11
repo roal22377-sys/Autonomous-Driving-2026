@@ -1349,3 +1349,25 @@ vesc 3번 정도 꺼진거거 같은데 제한 못풀겠지?
 - `17:02` 🔧 Bash: Inspect the session transcript file structure and dates
 
 - `17:02` 🔧 Bash: Convert the 12/08 and 12/10 transcripts to Markdown with emails removed
+
+- `17:02` 🔧 Bash: Write the session summary, update results, and push everything
+
+### 🤖 Claude `17:03`
+
+오늘 작업을 **전부 GitHub에 올렸습니다.** 마지막 커밋은 `afe31c3`(브랜치 `claude/1205-car-next`)이고, PC에 올리지 않은 파일은 남아 있지 않습니다.
+
+**올라간 것**
+
+| 종류 | 내용 |
+|---|---|
+| 주행 로그 | 오늘 로그 16개 전부(1440 – 1656)와 VESC 고장 기록(`vesc_faults.txt`). 앞쪽 세션은 분석 메모(NOTE.md)도 있음 |
+| 맵 | 새 맵 `maps/run_1210_1528`, 그림 2장(`map_view.png`, `map_diff_vs_1202.png`), 예비 맵 `1450b`, 실패한 맵 `1450`, 설명 `maps/README_1210.md` |
+| 설정 | jerk 끈 설정 2개 `preview_race_nojerk`(67번), `preview_race52_nojerk`(52번) |
+| 문서 | `docs/CAR_RUN_1210.md`(예전 맵 결과 표), `docs/CAR_RUN_1210_NEWMAP.md`(새 맵 결과 표 추가) |
+| **오늘 정리** | **`docs/sessions/SESSION_1210.md`**: 순서, 결과 표, 알게 된 것, 다음에 할 것 |
+| **대화 기록** | `docs/sessions/conversation_2026-12-10.md`, 빠져 있던 `conversation_2026-12-08.md` |
+
+- 대화 기록은 12/04 기록과 같은 형식입니다. 사용자 메시지, 제 답변, 실행한 도구의 한 줄 설명만 넣었고, 이메일 주소는 들어가지 않은 것을 확인했습니다.
+- 새 맵 로그(1558 – 1656)는 말씀대로 랩타임과 고장 수만 정리했고, 자세한 분석은 하지 않았습니다.
+
+**오늘 최고 기록:** 새 맵, 67번, jerk 제한 끔(1652), **14.88 s**입니다.
