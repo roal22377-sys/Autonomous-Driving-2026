@@ -124,8 +124,8 @@ sim2real:
   action_hold_prob: 0.0         # (12/05) car runs agent_node loc_async (policy every scan, as the sim): off. 0.3 = inline PF
   # (12/05) 20 % of training episodes start on the race line 1.5-6 m before a tight corner (|k| > 0.8 1/m), moving at
   # 0.6-1.0 x the plan speed there: the car spends ~30 % of a lap at full lock in hairpins, where it loses the time
-  approach_start_prob: 0.2
-  approach_speed: [0.6, 1.0]
+  approach_start_prob: 0.35    # (12/11 v3) more practice before tight corners: the 12/11 car lost 0.2 s each in the tight left hairpins and varied most there (v_min 1.2-2.1)
+  approach_speed: [0.6, 1.1]    # (12/11 v3) incl. arriving up to 10 % above the plan speed (the car's slow laps entered too fast)
                                 #   (train_rma_gpu still pushes phi history on held steps: keep 0 for RMA phases)
 speed_limit:
   range:
