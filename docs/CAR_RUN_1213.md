@@ -1,0 +1,56 @@
+# 12/13 (일) 19:00 이후 실차 주행: 퀄리파잉 후보 비교 + 20바퀴 시험 + H2H shadow
+
+브랜치 **`claude/1205-car-next`** → `git pull`만 하면 됩니다 (빌드 없음). 학습 계획: `docs/TRAINING_PLAN_1212.md`.
+
+## 0. 요약 (순서대로)
+| 순서 | 할 일 | `MODEL=` / 옵션 | 확인할 것 |
+| --- | --- | --- | --- |
+| 0 | 배터리 **완충 (16.0 V 이상)**, 모터 식힘, 타이어 네 바퀴 닦기 | – | 매 세션 시작 전압 메모 |
+| 1 | **맵 확인**: 91번 상한 6으로 1바퀴 | `preview_race91` (+`speed_limit:=6`) | 위치추정 창(LOC) 95 % 이상, 튀지 않음. 아니면 2절로 맵 다시 따기 |
+| 2 | **퀄리파잉 비교 (정방향, 5랩 정지 출발)** 91 → 107 → 104 → 91 → 107 → 104 | `preview_race91` / **`preview_race107`** / `preview_race104` | 5랩 합계, 충돌 0, VESC 고장 |
+| 3 | **20바퀴 연속** (2번에서 가장 빠른 모델, 완충 배터리) | 위 모델 | 시작·끝 전압, 고장, 뒤로 갈수록 느려지는지, 끝나고 모터 온도(손) |
+| 4 | **H2H shadow 10바퀴** (상대 없음) | 위 모델 + `H2H=shadow` | 잘못된 TRAIL / OT 0 (`tools/h2h_shadow_report.py`) |
+| 5 | (시간 있으면) 배리어 하나를 10–30 cm 밀어 놓고 shadow 2바퀴 | 위 + `H2H=shadow` | 밀린 벽에 TRAIL / OT가 뜨는지 |
+| 6 | (안내 있을 때만) 만남 조종기 시험 | `H2H=active H2H_ENC=...` | 12/13 낮에 시뮬 기준 통과 시 이 문서를 고쳐 안내 |
+
+```bash
+MODEL=preview_race107 tools/drive_session.sh          # 퀄리파잉 1번 후보
+H2H=shadow MODEL=preview_race107 tools/drive_session.sh   # 4번
+tools/drive_session.sh --finish                        # 세션마다 (로그)
+```
+- 각 세션은 **정지 출발 5랩** (예선 형식). 2번은 모델을 번갈아 2번씩 → 같은 조건(배터리, 타이어, 맵)에서 비교.
+- 모든 설정이 상한 8, jerk 0, 12/11 맵(`maps/run_1211_1310`)입니다.
+
+## 1. 후보 모델 (12/12 시뮬, Qualify1211 정방향, 5랩 정지 출발, 16번씩)
+| 모델 | `MODEL=` | 실차 맞춤 시뮬 | 보정 시뮬 (앞 0.67, 제동 4.6) | 벽 5–30 cm 밀린 맵 40개 (정방향) | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| 91 | `preview_race91` | 69.94 s | 70.68 s | 80/80, 70.5 s | **기준** (12/11 실차 최고 13.96, 평균 14.43) |
+| **107** | **`preview_race107`** | **67.76 s** | **68.13 s** | 80/80, **68.0 s** | **1번 후보 (정방향 최속)**. 역방향은 덜 튼튼 → 정방향만 |
+| 104 | `preview_race104` | 68.17 s | 68.82 s | 80/80, 68.6 s | 두 방향 모두 튼튼한 예비 |
+| 102 | `preview_race102` | 69.16 s | 69.73 s | 80/80, 69.5 s | 다른 교사 계열 (시간 남으면) |
+
+- 시뮬 차이는 91 대비 5랩에 2–2.5 s (랩당 0.4–0.5 s). 실차에서 얼마나 옮겨지는지가 오늘의 핵심 질문입니다 (예상 랩당 0.2–0.35 s).
+- 일요일 낮 학습(111 / 112)에서 더 나은 모델이 나오면 이 표와 설정을 갱신해 둡니다 (19:00 전).
+
+## 2. 맵이 깨졌으면 (벽 이동)
+`docs/CAR_RUN_1211_REMAP.md`와 같은 순서 (15–20분). 새 맵 이름이 `maps/run_1213_HHMM`이면:
+```bash
+$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race107 \
+    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race107.yaml
+$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race104 --steps config \
+    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race104.yaml
+$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race91 --steps config \
+    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91.yaml
+```
+- `race_day.py`의 시뮬 경고는 예전 시뮬 기준이라 무시해도 됩니다 (12/11 참고).
+
+## 3. 기록 (세션마다)
+| 세션 | 모델 | 시작 전압 | 5랩 합계 / 랩 | 충돌 | 고장 | 메모 |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
+
+## 4. 주의
+- 완충 배터리만. 16.0 V 아래면 교체.
+- 모터가 뜨거우면 식히고 다음 세션.
+- 오늘 H2H는 **shadow만** (주행은 평소와 같음). active는 만남 조종기가 시뮬 기준을 통과한 뒤에만.
+- (참고, 12/12) 오프라인 재생 도구(`tools/agent_replay.py`)는 지금 위치추정 시작이 안 됩니다 (실차와 무관, 고칠 예정). 모델 로딩은 확인 완료.
