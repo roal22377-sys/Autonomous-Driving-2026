@@ -53,4 +53,5 @@ $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base p
 - 완충 배터리만. 16.0 V 아래면 교체.
 - 모터가 뜨거우면 식히고 다음 세션.
 - 오늘 H2H는 **shadow만** (주행은 평소와 같음). active는 만남 조종기가 시뮬 기준을 통과한 뒤에만.
-- (참고, 12/12) 오프라인 재생 도구(`tools/agent_replay.py`)는 지금 위치추정 시작이 안 됩니다 (실차와 무관, 고칠 예정). 모델 로딩은 확인 완료.
+- (12/12 확인) 오프라인 재생은 **`REPLAY_REALTIME=1`** 로 돌려야 위치추정이 시작됩니다 (시작 탐색이 백그라운드). 12/11 로그 63 s: 107번 + `h2h_safe.yaml` active에서 위치 100 %, 잘못된 TRAIL / OT 0, 전환 기능을 켜도 상대 없으면 개입 0, 스캔 처리 1.7 ms (전환 켜면 3.6 ms).
+  `REPLAY_REALTIME=1 python tools/agent_replay.py logs/run_1211_1329_extracted --config src/f1tenth_ros/f1tenth_stack/config/agent_preview_race107.yaml --t0 47 --click 47.5 --t1 110 --set h2h_mode=active h2h_cfg=src/f1tenth_ros/f1tenth_stack/config/h2h_safe.yaml`
