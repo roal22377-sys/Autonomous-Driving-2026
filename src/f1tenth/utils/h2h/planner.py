@@ -157,6 +157,10 @@ class H2H:
             if not tr.confirmed:
                 continue
             s, d, vs, vd, kind = tr.report(t, lf.L)
+            tol = self.sm.cfg.get('static_line_tol')
+            if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
+                self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
+                continue                     # (12/12) never moved and off the line: a wall piece, not a car
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             gap=float(lf.gap(s, s_e))))
         prev = self.sm.mode

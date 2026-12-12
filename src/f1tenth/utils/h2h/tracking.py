@@ -132,6 +132,7 @@ class Track:
         self.n, self.consec, self.miss, self.fov_miss = 1, 1, 0, 0
         self.confirmed = cfg['confirm'] <= 1 and cfg['confirm_n'] <= 1
         self.static = None
+        self.ever_dynamic = False          # (12/12) classified dynamic at least once (a car that stopped stays relevant)
         self.n_static = self.n_vote = 0
         self.vs_hist = deque(maxlen=cfg['dyn_static_n'])
         self.size = float(size)
@@ -204,6 +205,8 @@ class Track:
                 self.n_static = 0
             self.n_vote += 1
             self.static = self.n_static / self.n_vote >= 0.5
+            if not self.static:
+                self.ever_dynamic = True
             if (not self.static and len(self.vs_hist) >= c['dyn_static_n']
                     and float(np.mean(np.abs(self.vs_hist))) < c['dyn_static_v']):
                 self.static = True

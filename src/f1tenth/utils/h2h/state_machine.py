@@ -43,6 +43,11 @@ SM_DEFAULT = dict(
     safe_lat=0.30,         # [m] ... whose edge is within this of the planned path centre (ego half width + 0.15)
     v_blind=1.5,           # [m/s] floor when the obstacle is not seen in the current frame (ForzaETH blind_trailing_speed)
     blind_gap=1.5,         # [m] ... and farther than this
+    # (12/12) obstacles that were NEVER seen moving (pushed barriers, ghosts of moved walls) are planned around only if
+    # their edge is within this of the race line; None = every confirmed obstacle (ForzaETH). Final: no obstacles on the
+    # course, the walls move between matches -> a pushed wall must not make the car trail / stop; the policy drives around
+    # walls itself (trained on wall-shift variants). Objects on the line (e.g. a crashed car) still count.
+    static_line_tol=None,
 )
 
 

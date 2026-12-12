@@ -194,9 +194,14 @@ def test_lap_with_pose_jitter_no_trigger(course):
 
 
 # ---------------------------------------------------------------------------------------------- closed loop
-def run(boxes, s0, v0, T, **kw):
+def run(boxes, s0, v0, T, sm=None, **kw):
     tp = hs.make_tp()
-    h = H2H(hs.COURSE, mode='active')
+    cfg = None
+    if sm:
+        from utils.h2h.planner import H2H_DEFAULT
+        cfg = {k: dict(v) for k, v in H2H_DEFAULT.items()}
+        cfg['sm'].update(sm)
+    h = H2H(hs.COURSE, mode='active', cfg=cfg)
     cl = hs.ClosedLoop(h, tp, h.frame(tp), s0, v0, **kw)
     modes = []
     for _ in range(int(T / 0.025)):
@@ -245,6 +250,22 @@ def test_moving_box_overtaken_on_straight():
     assert 'dynamic' in kinds
     assert abs(np.mean(vs) - 1.5) < 0.3
     assert min(x['box'] for x in L) > 0.1
+
+
+def test_static_line_tol_ignores_offline_static():
+    """(12/12) static_line_tol: a box that never moved, 0.25 m (edge) off the race line, makes the default planner trail /
+    pass but is ignored with tol 0.15 (a pushed wall piece); on the line it still counts; a moving box still counts"""
+    off = [dict(s=S_WIDE, d=0.40, v=0.0, size=0.3)]
+    _, _, m_def = run(off, 6.0, 3.0, 5.0)
+    h, cl, m_tol = run(off, 6.0, 3.0, 5.0, sm=dict(static_line_tol=0.15))
+    _, _, m_line = run([dict(s=S_WIDE, d=0.0, v=0.0, size=0.3)], 6.0, 3.0, 5.0, sm=dict(static_line_tol=0.15))
+    _, _, m_mov = run([dict(s=10.0, d=0.0, v=1.5, size=0.3)], 4.0, 3.0, 6.0, sm=dict(static_line_tol=0.15))
+    print(f'\nstatic_line_tol: off-line static default {m_def} -> tol {m_tol} (skipped {h.stats.get("static_skip", 0)}, '
+          f'min box clearance {min(x["box"] for x in cl.log):.3f} m); on the line {m_line}; moving {m_mov}')
+    assert m_def != ['GB'] and m_tol == ['GB']
+    assert 'TRAIL' in m_line or 'OT' in m_line
+    assert 'OT' in m_mov
+    assert min(x['box'] for x in cl.log) > 0.05
 
 
 def test_unclassified_track_reports_fd_speed():

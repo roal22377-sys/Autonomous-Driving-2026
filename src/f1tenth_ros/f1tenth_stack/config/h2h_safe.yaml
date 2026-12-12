@@ -11,6 +11,9 @@ sm:
                      # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
                      # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
   safe_t_react: 0.25 # (12/12) [s] detection + speed command / wheel lag (default 0.2)
+  static_line_tol: 0.15  # (12/12) an object that was NEVER seen moving counts only if its edge is within 0.15 m of the race
+                     # line: a barrier pushed by an earlier match / a moved wall is ignored (the policy drives around walls
+                     # itself), a car (moving, or stopped after moving) or something on the line still counts
 # 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
 #   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
 #   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
