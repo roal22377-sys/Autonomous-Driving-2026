@@ -52,6 +52,11 @@ class RmaPolicy:
       self.hist = torch.cat([self.hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
     return EasyDict(loc=a[0])
 
+  def override_last(self, a):
+    '''(12/12) switching: the action actually executed replaces this step's own action in the history'''
+    a = torch.as_tensor(np.asarray(a, dtype=np.float32), device=self.device).reshape(1, -1)
+    self.hist[:, -1, self.obs_dim:] = torch.clamp(a, -1, 1)
+
 ODOM_TIMEOUT = 0.5      # [s] don't drive if the speed reading is older than this
 TELEOP_HOLD = 0.25      # [s] a /teleop message newer than this = the keyboard (mux priority 100, timeout 0.2 s) has the car
 VESC_SERVO_RANGE = (0.0, 1.0)   # VESC firmware clamps the servo output to this, whatever vesc.yaml says
@@ -200,6 +205,10 @@ class AgentNode(Node):
     # Needs the track preview (a valid pose); with the LiDAR-only fallback driving nothing is applied.
     self.declare_parameter('h2h_mode', '')
     self.declare_parameter('h2h_cfg', '')       # optional yaml with overrides per block (detect / track / spline / sm)
+    # (12/12) ENCOUNTER controller: RMA checkpoint (like rma_ckpt) that drives only while h2h is active and the state machine
+    # trails / overtakes (+ h2h_hold s); the main model drives otherwise. '' = off (the main model always drives)
+    self.declare_parameter('h2h_encounter', '')
+    self.declare_parameter('h2h_hold', 1.0)
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
@@ -387,6 +396,18 @@ class AgentNode(Node):
       self.actor.reset()
     self.prim = EasyDict(args=self.args, obs_cfg=self.obs_cfg, history=self.history, rms=self.obs_rms, actor=self.actor,
                          cmd_gain=self.cmd_gain, name=f'{name}/{algo_idx}')
+    self.enc_actor, self.enc_t, self.enc_steps = None, -1e9, 0
+    enc_ckpt = self.get_parameter('h2h_encounter').value
+    if enc_ckpt:
+      if self.h2h is None or not rma_ckpt:
+        raise RuntimeError('h2h_encounter needs h2h_mode and an RMA main model (rma_ckpt)')
+      self.enc_actor = RmaPolicy(os.path.join(sim_path, enc_ckpt), self.obs_dim, self.device)
+      with torch.no_grad():
+        self.enc_actor(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
+      self.enc_actor.reset()
+      self.enc_hold = float(self.get_parameter('h2h_hold').value)
+      self.get_logger().warn(f'[h2h] ENCOUNTER controller {enc_ckpt}: drives while TRAIL / OT (+{self.enc_hold:.1f} s) in '
+                             f'active mode; {name}/{algo_idx} otherwise')
     self.fb, self.fb_on = None, False
     fb_name = self.get_parameter('fallback_name').value
     if self.carpv is not None and fb_name:
@@ -517,6 +538,14 @@ class AgentNode(Node):
     with torch.no_grad():
       state_tensor = torch.tensor(pol.rms.normalize(obs), dtype=torch.float32, device=self.device)
       action = pol.actor(state_tensor).loc.cpu().numpy()
+      if self.enc_actor is not None and not fb_now:       # (12/12) switching (see h2h_encounter)
+        a_e = self.enc_actor(state_tensor).loc.cpu().numpy()
+        if self.encounterActive():
+          self.actor.override_last(a_e)
+          action = a_e.copy()
+          self.enc_steps += 1
+        else:
+          self.enc_actor.override_last(action)
     
     # transform action
     # policy angle [rad] -> servo command: calibration says command = angle * steer_cmd_gain
@@ -863,6 +892,17 @@ class AgentNode(Node):
       h.v_cap, h.row = None, None
       self.get_logger().error(f'[h2h] step failed: {e!r}', throttle_duration_sec=2.0)
       return feat
+
+  def encounterActive(self):
+    '''(12/12) the encounter controller drives: h2h active and TRAIL / OT now or within h2h_hold s'''
+    h = self.h2h
+    if h is None or not h.active or h.res is None:
+      return False
+    now = time.monotonic()
+    if h.res.get('mode') in ('TRAIL', 'OT'):
+      self.enc_t = now
+      return True
+    return now - self.enc_t < self.enc_hold
 
   def h2hClamp(self, action, fb_now, preview):
     '''active: speed command <= the trailing cap (car m/s -> policy speed); every scan: one log row'''
