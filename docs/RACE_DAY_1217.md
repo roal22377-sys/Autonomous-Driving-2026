@@ -118,6 +118,7 @@ $PY tools/race_day.py Final1215 --map maps/run_1215_HHMM --lines 1207 --base pre
 - [ ] 모터를 손으로 확인 (뜨거우면 식힘)
 - [ ] 타이어 네 바퀴 물티슈로 닦기 (마른 상태 확인)
 - [ ] 출발 위치에 놓고 LOC OK
+- [ ] (판 사이에 벽이 밀렸을 수 있음) 시간이 되면 `H2H=shadow`로 1바퀴: 상대가 없는데 TRAIL / OT가 뜨면 그 위치를 `tools/h2h_shadow_report.py --zones 3`로 확인 → 맵 다시 따기(시간 있으면) 또는 무시 구역. 레이스라인에서 떨어진 밀린 벽은 `static_line_tol 0.15`가 이미 무시함 (12/12)
 - [ ] `MODEL=preview_final` (+ `H2H=active`는 5절 시험을 통과했을 때만) `tools/drive_session.sh`
 
 **경기 중**
