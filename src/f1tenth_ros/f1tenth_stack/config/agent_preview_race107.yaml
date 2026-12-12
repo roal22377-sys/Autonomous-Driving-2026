@@ -1,0 +1,64 @@
+# 12/12 QUALIFIER CANDIDATE (FORWARD SPEED) model 107@100M (results/rma_main1205/107/adapt/eval100M.pt): continuation of 104@101M
+# (lr_max 5e-5) on the v3 car sim + Qualify1211 wall-shift variants. Same map / line / cap 8 / jerk 0 as preview_race91.
+# Sim, Qualify1211, 5 laps from a standing start, 16 runs per direction:
+#   12/11 car-matched:   fwd 67.76 s 16/16 (104: 68.17, 91: 69.94), rev 69.37 s 16/16 (104: 70.64 15/16)
+#   corrected car1211b:  fwd 68.13 s 16/16 (104: 68.82, 91: 70.68), rev 70.00 s 14/16 (104: 71.67 15/16)
+#   40 held-out wall-shift variants: fwd 80/80 68.0 s (104: 80/80 68.6), rev 72/80 70.0 s (104: 80/80 71.6) -> 152/160
+# -> fastest FORWARD (~0.1-0.15 s per lap faster than 104), reverse less robust: use only in the forward direction.
+# FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race107
+agent_node:
+  ros__parameters:
+    name: rma_main1205
+    algo_idx: 107
+    rma_ckpt: results/rma_main1205/107/adapt/eval100M.pt
+    scan_topic: scan
+    drive_topic: drive
+    odom_topic: odom
+    speed_limit: 8.0
+    speed_min: 0.0
+    steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
+    steer_gain_right: 1.0
+    course: src/f1tenth/installation/maps_real/Qualify1211_l1207.npz   # race day 12/11 13:24: tools/race_day.py (1207 line settings)
+    map_dir: maps/run_1211_1310   # race day 12/11 13:24
+    laser_x: 0.13
+    loc_stride: 3
+    # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with
+    # sudden speed-command steps (current jumps to ~30 A). Slew limit [m/s per s], 0 = off (same in the simulator).
+    # 12/04 (run_1204_1723): RMA steps the command twice as hard as p39 -> 7x fault 4 at drive->brake switches. RMA was
+    # trained with 6 / 10. 6 / 6 (1731: 2 faults), 6 / 4 braked too late (1741), 6 / 6 + jerk 40: 0 faults (1838) ->
+    # 6 / 10 + jerk 40 (decel was capped by the slew, not the VESC).
+    speed_slew_up: 6.0
+    speed_slew_down: 6.0     # 12/04: faults per minute by decel limit: 6 (+jerk 40) 0-0.9, 9-10 1.6-3.5 (runs 1731-1934); 8: 2.0 / min (1940); 7: 1 in 39 s (1947); 6: 2 faults in 135 s (2001); 4 for a long run (2023: 1 fault in 207 s); back to 6 (user, 22:59)
+    # 12/04: braking-side jerk limit [m/s^3] (utils/observation.py apply_speed_jerk): braking builds up from 0 to -6 m/s per s
+    # in ~0.15 s instead of jumping from +6 to -6 (fault 4 at drive -> brake). Acceleration untouched. 0 = off
+    speed_jerk: 0.0          # 12/11: model 91 is trained WITHOUT the jerk limit (jerk-0 track); 12/10 car: jerk 0 laps 0.1-0.25 s faster, 0 VESC faults at >= 16.2 V
+    # 12/03: particle-filter localization (utils/localizer_pf.py, after ForzaETH SynPF). Replay of the 12/02 logs with this
+    # node: run 2156 99 % valid (car live 70 %, old icp offline 88 %), run 2054 93 % (icp 76 %, longest loss 16 s -> 2.7 s).
+    # Back to the old one: loc_method icp
+    loc_method: pf
+    pf_particles: 1000
+    loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
+    loc_max_age: 0.25
+    lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
+    # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
+    # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid
+    # 12/03: no separate fallback. LiDAR-only models finished 0/42 on Qualify1202 in the sim (CAR_RESULTS_1202 7-2),
+    # while p39 itself drives the same with its preview switched off (sim, car-matched, mu 0.80, Qualify1202 / Practice
+    # caps 3-5: identical completion, lap +-1 %): it was trained with localization dropouts. Lost -> p39 drives with a
+    # zero preview while the localization keeps searching. (was: fallback_name ppo_s2r / fallback_algo_idx 12190)
+    fallback_name: ''
+    fallback_algo_idx: 0
+    fallback_speed_limit: 4.0
+    lost_switch: 0.3
+    # 11/26 limit test: cap 4.0 -> +0.5 every 15 s of driving -> 8.0 (speed_limit above is then ignored; 0 = off)
+    speed_ramp_start: 0.0    # 12/08 task 3: fixed cap 8 (task 2 ramp 6 -> 8 done in run_1208_1540)
+    speed_ramp_step: 1.0
+    speed_ramp_every: 15.0
+    speed_ramp_max: 8.0      # 12/03: p39 commands ~cap - 0.4 on the longest straight (replay: cap 6 -> 5.6, cap 7 -> 6.5)
+    speed_ramp_laps: 1       # step every lap (localized race-line index wraps)
+    # 12/02 straight / curve caps: straights 6.0, curves 4.5 (then 5.0, 5.5 if clean)
+    zone_cap_straight: 6.5
+    zone_cap_curve: 0.0    # off for the per-lap ramp (was 5.0)
+    zone_curv: 0.35
+    zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
+    zone_margin: 1.5
