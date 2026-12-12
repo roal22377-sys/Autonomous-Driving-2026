@@ -1,10 +1,13 @@
 # 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
 # follow at a distance). The simulator trains with the same values (--h2h spline.evasion=0.55,spline.margin=0.15,
-# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
+# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25,spline.edge_tresh=0.45,sm.edge_tresh=0.45). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
 spline:
   evasion: 0.55      # [m] obstacle edge -> pass path centre at the apex = 0.40 m body-to-body gap (default 0.50, ForzaETH yaml 0.35)
   margin: 0.15       # [m] wall clearance of the pass path beyond the half width (default 0.10)
+  edge_tresh: 0.45   # (12/12) [m] obstacle edge within this of the race line = 'on our line' (default 0.30 = only 0.15 m
+                     # body gap when we stay on the line next to it) -> 0.30 m body gap before we just drive past
 sm:
+  edge_tresh: 0.45   # (12/12) same as spline.edge_tresh (TRAIL trigger / o_free use it)
   ofree_lat: 0.40    # [m] the pass path must be this clear of the obstacle edge over the horizon (default 0.30)
   safe_gap: 1.20     # [m] trailing: centre-to-centre gap kept at standstill (default 1.0)
   safe_a_ego: 4.0    # (12/12) [m/s^2] our braking assumed by the trailing law (default 3.0). Car 12/11: braking from the
