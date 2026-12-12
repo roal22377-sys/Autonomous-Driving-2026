@@ -1,6 +1,6 @@
 # 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
 # follow at a distance). The simulator trains with the same values (--h2h spline.evasion=0.55,spline.margin=0.15,
-# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25,spline.edge_tresh=0.45,sm.edge_tresh=0.45). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
+# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25,spline.edge_tresh=0.45,sm.edge_tresh=0.45,sm.pred_lat_t=1.5,sm.pred_lat_max=0.4). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
 spline:
   evasion: 0.55      # [m] obstacle edge -> pass path centre at the apex = 0.40 m body-to-body gap (default 0.50, ForzaETH yaml 0.35)
   margin: 0.15       # [m] wall clearance of the pass path beyond the half width (default 0.10)
@@ -14,6 +14,8 @@ sm:
                      # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
                      # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
   safe_t_react: 0.25 # (12/12) [s] detection + speed command / wheel lag (default 0.2)
+  pred_lat_t: 1.5    # (12/12) swept lateral prediction: an opponent counts as on our line / blocking the pass path if it
+  pred_lat_max: 0.4  # does so now OR when we reach it (gap / closing speed, <= 1.5 s) given its lateral speed (<= 0.4 m)
   static_line_tol: 0.15  # (12/12) an object that was NEVER seen moving counts only if its edge is within 0.15 m of the race
                      # line: a barrier pushed by an earlier match / a moved wall is ignored (the policy drives around walls
                      # itself), a car (moving, or stopped after moving) or something on the line still counts

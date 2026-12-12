@@ -268,6 +268,23 @@ def test_static_line_tol_ignores_offline_static():
     assert min(x['box'] for x in cl.log) > 0.05
 
 
+def test_predicted_lateral_position():
+    """(12/12) swept lateral prediction: a car 0.65 m off the line drifting toward it at 0.3 m/s counts as on the line
+    when we close in (gap 3 m, closing 2 m/s -> 1.5 s -> 0.4 m of motion), not when it drifts away or prediction is off"""
+    from utils.h2h.state_machine import predicted_d
+    cfg = dict(SM_DEFAULT, pred_lat_t=1.5, pred_lat_max=0.4, edge_tresh=0.45)
+    toward = dict(gap=3.0, d=0.65, vs=4.0, vd=-0.3, size=0.3)
+    away = dict(toward, vd=0.3)
+    dq = predicted_d(toward, 6.0, cfg)
+    edge_now = abs(toward['d']) - 0.15
+    edge_pred = min(abs(toward['d']), abs(dq)) - 0.15
+    print(f'\npredicted d {dq:.2f} (now {toward["d"]}), edge now {edge_now:.2f} -> with prediction {edge_pred:.2f}; '
+          f'away {predicted_d(away, 6.0, cfg):.2f}; off {predicted_d(toward, 6.0, SM_DEFAULT):.2f}')
+    assert edge_now >= 0.45 and edge_pred < 0.45
+    assert predicted_d(away, 6.0, cfg) > toward['d']
+    assert predicted_d(toward, 6.0, SM_DEFAULT) == toward['d']
+
+
 def test_unclassified_track_reports_fd_speed():
     tr = Tracker(dict(TRACK_DEFAULT, confirm_n=1))
     L = 50.0

@@ -48,7 +48,23 @@ SM_DEFAULT = dict(
     # course, the walls move between matches -> a pushed wall must not make the car trail / stop; the policy drives around
     # walls itself (trained on wall-shift variants). Objects on the line (e.g. a crashed car) still count.
     static_line_tol=None,
+    # (12/12) SWEPT LATERAL PREDICTION (Predictive Spliner idea, no GP): an obstacle counts as on the line / blocks the
+    # path if it does so now OR at the time we reach it (gap / closing speed, at most pred_lat_t s; pred_lat_t when not
+    # closing), using its lateral speed (at most pred_lat_max m of motion). 0 = off (ForzaETH, simulator parity default)
+    pred_lat_t=0.0,
+    pred_lat_max=0.4,
 )
+
+
+def predicted_d(o, v_e, cfg):
+    '''(12/12) lateral position of obstacle o (dict gap, d, vs, vd) when the ego reaches it (see pred_lat_t)'''
+    T = cfg.get('pred_lat_t', 0.0) or 0.0
+    if T <= 0:
+        return o['d']
+    close = float(v_e) - float(o['vs'])
+    t = min(max(float(o['gap']), 0.0) / close, T) if close > 0.3 else T
+    m = cfg.get('pred_lat_max', 0.4)
+    return o['d'] + float(np.clip(o['vd'] * t, -m, m))
 
 
 def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
@@ -87,7 +103,8 @@ class StateMachine:
         '''obs: reported tracks (dicts s, d, vs, vd, size, gap, visible, id, kind). -> result dict (mode, path plan
         driven now or None, v_trail, reason, target, plan)'''
         c = self.cfg
-        on_line = [o for o in obs if 0.0 < o['gap'] <= c['gb_horizon'] and abs(o['d']) - 0.5 * o['size'] < c['edge_tresh']]
+        on_line = [o for o in obs if 0.0 < o['gap'] <= c['gb_horizon']
+                   and min(abs(o['d']), abs(predicted_d(o, v_e, c))) - 0.5 * o['size'] < c['edge_tresh']]
         line_free = not on_line
         cons = [o for o in obs if spl.considered(o, o['gap'])]
         target = min(cons, key=lambda o: o['gap']) if cons else None
@@ -102,7 +119,8 @@ class StateMachine:
                 for o in obs:
                     if -0.5 < o['gap'] <= c['gb_horizon']:
                         dp = float(spl.offset(lf, plan, o['s']))
-                        if abs(dp - o['d']) - 0.5 * o['size'] < c['ofree_lat']:
+                        dq = predicted_d(o, v_e, c)
+                        if min(abs(dp - o['d']), abs(dp - dq)) - 0.5 * o['size'] < c['ofree_lat']:
                             plan['valid'], plan['reason'] = False, 'ofree'
                             break
             reason = plan['reason']
