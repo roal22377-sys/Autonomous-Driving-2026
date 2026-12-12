@@ -1,12 +1,16 @@
 # 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
 # follow at a distance). The simulator trains with the same values (--h2h spline.evasion=0.55,spline.margin=0.15,
-# sm.ofree_lat=0.4,sm.safe_gap=1.2). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
+# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
 spline:
   evasion: 0.55      # [m] obstacle edge -> pass path centre at the apex = 0.40 m body-to-body gap (default 0.50, ForzaETH yaml 0.35)
   margin: 0.15       # [m] wall clearance of the pass path beyond the half width (default 0.10)
 sm:
   ofree_lat: 0.40    # [m] the pass path must be this clear of the obstacle edge over the horizon (default 0.30)
   safe_gap: 1.20     # [m] trailing: centre-to-centre gap kept at standstill (default 1.0)
+  safe_a_ego: 4.0    # (12/12) [m/s^2] our braking assumed by the trailing law (default 3.0). Car 12/11: braking from the
+                     # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
+                     # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
+  safe_t_react: 0.25 # (12/12) [s] detection + speed command / wheel lag (default 0.2)
 # 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
 #   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
 #   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
