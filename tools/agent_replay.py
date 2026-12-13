@@ -243,6 +243,14 @@ def main():
         lp = node.pubs['loc_pose'].msgs
         ok = np.mean([m.header.frame_id == 'map' for m in lp]) if lp else 0.0
         print(f'[replay] loc_pose: {len(lp)} poses, valid {ok*100:.1f}%')
+    if os.environ.get('REPLAY_DUMP'):            # (12/13) poses (t, x, y, yaw, valid) and commands (t, steer, speed)
+        lp = node.pubs['loc_pose'].msgs if 'loc_pose' in node.pubs else []
+        P = np.array([(float(m.header.stamp), m.pose.position.x, m.pose.position.y,
+                       2 * np.arctan2(m.pose.orientation.z, m.pose.orientation.w), float(m.header.frame_id == 'map'))
+                      for m in lp]) if lp else np.zeros((0, 5))
+        D = np.array([(float(m.header.stamp), m.drive.steering_angle, m.drive.speed) for m in drv]) if drv else np.zeros((0, 3))
+        np.savez(os.environ['REPLAY_DUMP'], poses=P, drive=D)
+        print(f"[replay] -> {os.environ['REPLAY_DUMP']}")
 
 
 if __name__ == '__main__':

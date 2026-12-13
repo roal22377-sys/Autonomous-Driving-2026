@@ -40,6 +40,7 @@ agent_node:
     loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
     loc_max_age: 0.25
     lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
+    lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
     # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid
     # 12/03: no separate fallback. LiDAR-only models finished 0/42 on Qualify1202 in the sim (CAR_RESULTS_1202 7-2),

@@ -98,7 +98,7 @@ class AgentNode(Node):
       v = float(self.get_parameter('pf_' + k).value)
       if v >= 0:
         a[k] = v
-    for k in ('stuck_test', 'dir_prior', 'ms_check'):
+    for k in ('stuck_test', 'dir_prior', 'ms_check', 'gate'):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
         a[k] = st == 'true'
@@ -149,6 +149,13 @@ class AgentNode(Node):
     self.declare_parameter('pf_stuck_test', 'default')
     self.declare_parameter('pf_dir_prior', 'default')
     self.declare_parameter('pf_ms_check', 'default')
+    # (12/13) pf_gate (default true in the code): while lost for < 15 m, re-finds only near the pose dead-reckoned from the
+    # last valid one (run 1900: the course-wide search took the 180 deg look-alike pose on a stale map -> wall)
+    self.declare_parameter('pf_gate', 'default')
+    # (12/13) localization lost longer than lost_cap_after [s] -> speed at most lost_cap [m/s] (the model keeps driving on
+    # LiDAR with a zero preview). 0 = off
+    self.declare_parameter('lost_cap', 0.0)
+    self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
     # Jetson) runs before the policy and the node skips scans: 23-26 policy commands per second on 12/03-12/04
@@ -370,6 +377,8 @@ class AgentNode(Node):
       self.start_try = -1e9               # last start search (they take 0.3 s+ each: at most every 0.5 s)
       self.lost_since = None
       self.lost_stop = float(self.get_parameter('lost_stop').value)
+      self.lost_cap = float(self.get_parameter('lost_cap').value)
+      self.lost_cap_after = float(self.get_parameter('lost_cap_after').value)
       if self.get_parameter('h2h_mode').value:
         self.initH2H(course)
     elif self.get_parameter('h2h_mode').value:
@@ -583,6 +592,9 @@ class AgentNode(Node):
     # plan B without a fallback: localization lost too long -> brake (speed 0), keep the model's steering
     if self.fb is None and self.carpv is not None and self.lost_stop > 0 and lost_for > self.lost_stop:
       action[1] = 0.0
+    # (12/13) lost -> speed cap (lost_cap; off by default)
+    if self.fb is None and self.carpv is not None and self.lost_cap > 0 and lost_for > self.lost_cap_after:
+      action[1] = min(float(action[1]), self.lost_cap)
     # command slew limit (speed_slew_up / _down; off by default)
     st_ = scan_msg.header.stamp                   # scan time (ROS stamp on the car, a float in tools/agent_replay.py)
     now_t = float(st_) if isinstance(st_, (int, float)) else st_.sec + 1e-9 * st_.nanosec

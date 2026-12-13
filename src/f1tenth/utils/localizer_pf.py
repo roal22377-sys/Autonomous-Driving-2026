@@ -146,6 +146,17 @@ class ParticleLocalizer(ScanLocalizer):
                                 # time (valid 85 -> 42 %). PC step +8 %. hold 3: more re-find cycles, worse
         ms_back=(0.6, 1.2, 1.8, 2.4), ms_scales=(1.0, 0.85, 0.7, 0.55), ms_d=0.25, ms_thr=0.6, ms_hold=8,
         ms_every=2, ms_max_t=4.0, ms_sub=2,
+        gate=True,              # (12/13) continuity gate: while lost for less than gate_global_m of driving, the lost-search
+                                # draws around the pose dead-reckoned from the last valid one (instead of the whole course)
+                                # and a re-find farther than gate_xy + gate_xy_per_m x path (heading gate_yaw + ...) from it
+                                # is refused. Run 1900 (12/11 map, walls moved): lost on the straight, the course-wide
+                                # search found the 180 deg look-alike pose (the course is nearly point-symmetric, the
+                                # mirror heads along the course too: dir_prior / confirm_path pass it) -> wall at 8.7 s
+                                # Offline 1900 on the 12/11 map vs the new-map reference (3 seeds, car timing): valid and
+                                # > 1 m off 5.1 -> 1.3 %, > 0.5 m 12.0 -> 6.7 %, jumps 2 -> 0 (the 5-8 m mirror poses gone);
+                                # 12/11 logs 1329 / 1336 / 1342 / 1350 on their own map: identical (never lost)
+        gate_xy=0.8, gate_xy_per_m=0.12, gate_yaw=0.5, gate_yaw_per_m=0.03, gate_global_m=15.0,
+        gate_yaw_scale=0.78,    # dead reckoning above yaw_scale_v: the car turns ~0.78 of the odom yaw (yaw_scale range)
         seed=0)
 
     def __init__(self, map_dir, laser_x=0.13, **cfg):
@@ -167,6 +178,7 @@ class ParticleLocalizer(ScanLocalizer):
         self.rec = None                              # (odom, pose, path) at a re-find (confirm_path)
         self.cell_h, self.course_dir = None, 1       # set_course: centerline direction at every free cell (dir_prior)
         self.ms_hist, self.ms_path, self.ms_bad, self.ms_n = [], 0.0, 0, 0     # ms_check
+        self.dr, self.lost_m = None, 0.0             # gate: dead-reckoned pose since the last valid one, path since then
 
     # ------------------------------------------------------------------ lookup table + sensor model
     def _load_glt(self, map_dir):
@@ -335,6 +347,7 @@ class ParticleLocalizer(ScanLocalizer):
         self.pf_lost_scans = 0
         self.track = []
         self.rec, self.last_odom_prev = None, None
+        self.dr, self.lost_m = np.asarray(pose, float).copy(), 0.0
 
     # ------------------------------------------------------------------ one scan
     def _motion(self, rel, speed):
@@ -420,11 +433,21 @@ class ParticleLocalizer(ScanLocalizer):
         speed = float(np.hypot(rel[0], rel[1])) / dt
         info = {}
         self.stats['steps'] += 1
+        gate_on = bool(p['gate']) and self.dr is not None
+        if gate_on:                                  # dead reckoning from the last valid pose (scaled odom turn)
+            k_y = p['gate_yaw_scale'] if speed > p['yaw_scale_v'] else 1.0
+            self.dr = compose(self.dr, np.array([rel[0], rel[1], rel[2] * k_y]))
+            if not getattr(self, 'valid', True):
+                self.lost_m += float(np.hypot(rel[0], rel[1]))
+        gate_local = gate_on and self.lost_m < p['gate_global_m']
+        gate_r = p['gate_xy'] + p['gate_xy_per_m'] * self.lost_m
+        gate_a = p['gate_yaw'] + p['gate_yaw_per_m'] * self.lost_m
         # 1. lost: redraw a share along the course (augmented MCL); 2. motion; 3. weights from the scan
         k_inj = p['inject_lost'] if self.lost else p['inject_track']
         if k_inj > 0 and self.candidates is not None:
             m = int(k_inj * len(self.parts))
-            new = self._course_draw(m)
+            new = self._spread(self.dr, m, 0.5 * gate_r, 0.5 * gate_a) if (self.lost and gate_local) \
+                else self._course_draw(m)
             if new is not None:
                 j = self.rng.choice(len(self.parts), m, replace=False)
                 self.parts[j] = new
@@ -471,6 +494,13 @@ class ParticleLocalizer(ScanLocalizer):
         # alone) -- and the scan fits the map there (this scan and the running mean)
         tight = (sxy < p['valid_xy'] and syaw < p['valid_yaw']) or (pose is not mean and sxy < p['valid_xy_icp'])
         ok = tight and self.ema >= self.cfg['explained_track'] and ex >= p['explained_min']
+        if ok and self.lost and gate_local:          # a re-find must be near the dead-reckoned pose
+            e_xy = float(np.hypot(*(np.asarray(pose[:2]) - self.dr[:2])))
+            e_yaw = abs(wrap(pose[2] - self.dr[2]))
+            if e_xy > gate_r or e_yaw > gate_a:
+                ok = False
+                info['gate_reject'] = (round(e_xy, 2), round(e_yaw, 2), round(self.lost_m, 1))
+                self.pf_stats['gate_reject'] = self.pf_stats.get('gate_reject', 0) + 1
         if ok:
             self.bad = 0
             if self.lost:
@@ -576,6 +606,8 @@ class ParticleLocalizer(ScanLocalizer):
                 self.pf_stats['ms_lost'] = self.pf_stats.get('ms_lost', 0) + 1
         self.pose = pose
         self.valid = not self.lost and self.bad < self.cfg['hold'] and self.confirm == 0
+        if self.valid:
+            self.dr, self.lost_m = np.array(pose, float), 0.0
         info.update(res=res, inliers=n_in, accepted=bool(ok), explained=ex, confirming=self.confirm)
         self.pf_stats['ms'].append((time.perf_counter() - t0) * 1000)
         return self.pose.copy(), self.valid, info
