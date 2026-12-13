@@ -21,6 +21,10 @@ sm:
   static_line_tol: 0.15  # (12/12) an object that was NEVER seen moving counts only if its edge is within 0.15 m of the race
                      # line: a barrier pushed by an earlier match / a moved wall is ignored (the policy drives around walls
                      # itself), a car (moving, or stopped after moving) or something on the line still counts
+  pass_back: 1.0    # (12/13) TRAIL / OT -> GB only once an on-line opponent is 1.0 m behind (no swerving back to the
+                    # line while it is still beside us; OT keeps its last spline meanwhile)
+  ego_lat_cap: true # (12/13) trailing cap also for an opponent ahead of where the car actually is (not only the path)
+  stop_below: 1.0   # (12/13) [m/s] a trailing cap below 1 m/s -> 0: wait behind instead of a crawl (sim walls)
 # 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
 #   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
 #   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
