@@ -1201,3 +1201,53 @@ FOC 감지 후 **91번 속도 상한 8 m/s** 주행창을 띄웠습니다.
 - `22:20` 🔧 Bash: Save the VESC config read and write the FOC results into the plan
 
 - `22:21` 🔧 Bash: Attach the VESC record, update the conversation record and push everything
+
+### 🤖 Claude `22:21`
+
+GitHub에 올라온 FOC 확인 주행 계획을 확인했고, 그 계획에 맞춰 정보를 정리해서 **전부 올렸습니다**(`492830a`). 분석은 하지 않았습니다.
+
+**올린 것**
+- **주행 로그** `logs/run_1213_2216_extracted`: GitHub에 파일 10개가 다 있는 것을 확인했습니다.
+- **VESC 설정을 차에서 읽은 값**: `vesc/vesc_car_1213_2216_mcconf.bin`, `vesc/vesc_car_1213_2216_appconf.bin`. 시리얼로 읽기만 하고 설정은 바꾸지 않았습니다.
+- **`docs/CAR_RUN_1213_FOC.md` 맨 아래**에 실제 진행 내용과 FOC 값 비교표를 적었습니다.
+- 대화 기록도 갱신했습니다. 이메일 주소는 들어가지 않은 것을 확인했습니다.
+
+**이번 주행 (91번 상한 8, FOC 다시 측정 후)**
+- 배터리 15.9 V로 출발했습니다. 오늘 여러 번 쓴 배터리라 기준보다 조금 낮았습니다.
+- VESC 고장 **2번**(ABS_OVER_CURRENT, 15.05 V와 15.80 V)
+- 계획의 "3분 쉬고 6랩 더"는 하지 않았습니다.
+
+**FOC 값 비교 (연구실 PC가 요청한 것)**
+
+| | 12/04 17:55 (좋았던 값) | 12/04 23:02 (차에서 읽음) | **오늘 다시 측정 후** |
+|---|---|---|---|
+| R | 7.8 mΩ | 8.26 | **7.83 mΩ** |
+| L | 0.88 µH | 0.83 | **0.88 µH** |
+| 자속 | 0.880 mWb | 0.934 | **0.870 mWb** |
+| observer | 1.29e9 | 1.15e9 | **1.32e9** |
+| 전류 Kp / Ki | 0.0018 / 15.6 | 0.0017 / 16.5 | **0.0018 / 15.66** |
+
+- **새 값은 12/04의 좋았던 값과 거의 같습니다.**
+- 아까 "자속이 14% 바뀌었다"고 말씀드렸는데, 그건 오래된 12/04 설정 파일과 비교한 값이라 틀렸습니다. 마지막으로 차에서 읽은 값(12/04 23:02)과 비교하면 약 7% 차이입니다.
+- 오늘 측정하기 **직전** 값은 읽어 두지 않아서, 12/04 이후 바뀌었는지는 모릅니다.
+- 보호 설정(전류 ±30 A, Absolute Max 80 A 등)과 app 설정은 12/04와 **똑같습니다.**
+
+학습 PC에서 `git pull` 하시면 위 내용이 다 있습니다. 차 세션은 꺼져 있으니 전원을 꺼도 됩니다.
+
+### 🧑 사용자 `22:22`
+
+지금 또 foc 값 바뀌었거든 싹다 올려줘 이거까지
+
+- `22:22` 🔧 Bash: Check the car is reachable and nothing holds the VESC port
+
+- `22:22` 🔧 Bash: Read the VESC config again and compare to the 22:16 read
+
+- `22:22` 🔧 Bash: Find where the VESC USB is connected now
+
+- `22:22` 🔧 Bash: Check the local port is the VESC and that nothing else is using it
+
+- `22:23` 🔧 Bash: Read the VESC config over this PC's USB (read only) and decode it
+
+- `22:23` 🔧 Bash: Check whether the odd tail fields are a decoder artifact also seen before
+
+- `22:23` 🔧 Bash: Save the new VESC config read, write notes and push
