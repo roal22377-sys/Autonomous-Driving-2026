@@ -209,6 +209,18 @@ def get_args():
     p.add_argument('--corner_time_cost', type=float, default=0.0,
                    help='(12/06, GPU sim) extra time cost per step where the race-line plan speed < --corner_v')
     p.add_argument('--corner_v', type=float, default=4.0)
+    p.add_argument('--low_speed_cost', type=float, default=0.0,
+                   help='(12/13, GPU sim) per step x max(0, --low_speed_v - speed) after 1.5 s (car VESC weak below ~1.5 m/s)')
+    p.add_argument('--low_speed_v', type=float, default=1.3)
+    p.add_argument('--vesc_fault_p', type=float, default=0.0, help='(12/13, GPU sim) drive->brake switch below --vesc_fault_v cuts the motor with this probability')
+    p.add_argument('--vesc_fault_v', type=float, default=2.0)
+    p.add_argument('--vesc_cut_t', type=float, default=1.5)
+    p.add_argument('--vesc_weak_acc', type=float, default=1.0, help='drive accel x this below --vesc_weak_v (low-speed judder)')
+    p.add_argument('--vesc_weak_v', type=float, default=1.5)
+    p.add_argument('--nobrake_v', type=float, default=0.0, help='(12/13, GPU sim) no braking below this speed (coast), as the car nobrake_below')
+    p.add_argument('--nobrake_min_cmd', type=float, default=0.6)
+    p.add_argument('--slew_low_down', type=float, default=0.0, help='(12/13, GPU sim) below --slew_low_v the speed command falls at most this [m/s^2]')
+    p.add_argument('--slew_low_v', type=float, default=2.5)
     p.add_argument('--corner_v_min', type=float, default=0.0, help='(12/06) corner time cost only where plan speed >= this')
     p.add_argument('--uncapped_prob', type=float, default=0.5,
                    help='share of training episodes without a speed cap (a capped car gets no speed signal)')
@@ -417,7 +429,7 @@ def env_config(args):
                 STRAIGHT_HEADING_COST=args.straight_heading_cost, STRAIGHT_OFFSET_COST=args.straight_offset_cost,
                 STRAIGHT_BACK=args.straight_back, STRAIGHT_ENTRY_RESET=bool(args.straight_entry_reset),
                 STRAIGHT_CURV=args.straight_curv, STRAIGHT_V_REF=args.straight_v_ref, SPEED_DEFICIT_COST=args.speed_deficit_cost,
-                SPEED_DEFICIT_SHARE=args.speed_deficit_share, CORNER_TIME_COST=args.get('corner_time_cost', 0.0), CORNER_V=args.get('corner_v', 4.0), CORNER_V_MIN=args.get('corner_v_min', 0.0), BAY_COST=args.bay_cost, LINE_COST=args.line_cost, LINE_MARGIN=args.line_margin, LINE_CORNER_V=args.get('line_corner_v', 0.0), TIME_COST=args.time_cost, WALL_COST=args.wall_cost,
+                SPEED_DEFICIT_SHARE=args.speed_deficit_share, CORNER_TIME_COST=args.get('corner_time_cost', 0.0), CORNER_V=args.get('corner_v', 4.0), CORNER_V_MIN=args.get('corner_v_min', 0.0), LOW_SPEED_COST=args.get('low_speed_cost', 0.0), LOW_SPEED_V=args.get('low_speed_v', 1.3), VESC_FAULT_P=args.get('vesc_fault_p', 0.0), VESC_FAULT_V=args.get('vesc_fault_v', 2.0), VESC_CUT_T=args.get('vesc_cut_t', 1.5), VESC_WEAK_ACC=args.get('vesc_weak_acc', 1.0), VESC_WEAK_V=args.get('vesc_weak_v', 1.5), NOBRAKE_V=args.get('nobrake_v', 0.0), NOBRAKE_MIN_CMD=args.get('nobrake_min_cmd', 0.6), SLEW_LOW_DOWN=args.get('slew_low_down', 0.0), SLEW_LOW_V=args.get('slew_low_v', 2.5), BAY_COST=args.bay_cost, LINE_COST=args.line_cost, LINE_MARGIN=args.line_margin, LINE_CORNER_V=args.get('line_corner_v', 0.0), TIME_COST=args.time_cost, WALL_COST=args.wall_cost,
                 WALL_MARGIN=args.wall_margin, LAT_COST=args.lat_cost, LAT_GRIP_SHARE=args.lat_grip_share,
                 LAT_ACC_MODE=args.lat_acc_mode,
                 LAP_BONUS=args.lap_bonus, LAP_BONUS_REF_SCALE=args.lap_bonus_ref_scale, LAP_BONUS_SKIP_FIRST=bool(args.lap_bonus_skip_first), LAP_BONUS_SIGNED=bool(args.lap_bonus_signed), PACE_REWARD=args.get('pace_reward', 0.0), PACE_SLACK=args.get('pace_slack', 1.12), PACE_FLOOR=args.get('pace_floor', 0.25), SLIP_COST=args.get('slip_cost', 0.0), SLIP_FREE=args.get('slip_free', 0.20), uncapped_prob=args.uncapped_prob,

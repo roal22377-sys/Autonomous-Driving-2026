@@ -35,7 +35,7 @@ F32 = torch.float32
 
 REWARD_KEYS_ALL = ('forward_reward', 'straight_heading_cost', 'straight_offset_cost', 'collision_cost', 'steer_cost',
                    'straight_cost', 'time_cost', 'wall_cost', 'lat_cost', 'lat_acc_reward', 'lat_acc_yaw_proxy',
-                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost', 'pace_reward', 'slip_cost')
+                   'bay_cost', 'line_cost', 'deficit_cost', 'lap_bonus', 'corner_cost', 'pace_reward', 'slip_cost', 'low_cost')
 
 
 # ====================================================================================== per-track tables (CPU)
@@ -528,6 +528,23 @@ class GpuF1Env:
     # (12/06) extra time cost per step while the race-line plan speed at the car is below CORNER_V [m/s]: the time
     # through hairpins / S-bends (entry braking, apex, exit up to CORNER_V) costs more than on straights
     CORNER_TIME_COST, CORNER_V, CORNER_V_MIN = 0.0, 4.0, 0.0   # (CORNER_V_MIN: skip the steering-limited hairpins)
+    # (12/13) the car's VESC (sensorless) judders when it pulls away below ~1.5 m/s and faults when braking there (12/13
+    # car: near-stops in hairpins -> 0.6-1.0 m/s -> judder + fault 4): LOW_SPEED_COST per step x (LOW_SPEED_V - speed)
+    # while slower than LOW_SPEED_V, after the first LOW_SPEED_T s of an episode (standing starts). 0 = off
+    LOW_SPEED_COST, LOW_SPEED_V, LOW_SPEED_T = 0.0, 1.3, 1.5
+    # (12/13) VESC fault model (the car: ABS_OVER_CURRENT when it brakes at 1.0-2.0 m/s, the motor is then off ~1.5 s: no drive,
+    # no brake; 12/13 evening 12 faults, a crash with no brakes at 7.8 m/s). A drive -> brake switch below VESC_FAULT_V cuts the
+    # motor with probability VESC_FAULT_P for VESC_CUT_T s (the car coasts); below VESC_WEAK_V the drive accel is x VESC_WEAK_ACC
+    # (sensorless judder pulling away). 0 = off
+    VESC_FAULT_P, VESC_FAULT_V, VESC_CUT_T, VESC_WEAK_V, VESC_WEAK_ACC = 0.0, 2.0, 1.5, 1.5, 1.0
+    # (12/13) NO BRAKING BELOW NOBRAKE_V [m/s] (car: agent_node nobrake_below, same rule): a speed command below the speed
+    # while slower than NOBRAKE_V becomes 'coast' (speed - 0.02), unless it is below NOBRAKE_MIN_CMD (a deliberate stop).
+    # The car's fault 4 comes from braking at 1.0-2.0 m/s; the car's fast hairpin speed is >= ~1.8 m/s anyway. 0 = off
+    NOBRAKE_V, NOBRAKE_MIN_CMD = 0.0, 0.6
+    # (12/13) gentle braking onset at low speed (car: agent_node slew_low_down / slew_low_v, same rule): below SLEW_LOW_V the
+    # speed command may fall at most SLEW_LOW_DOWN m/s per s. 12/13 + 12/11 car: drive->brake switches at 0.5-2.5 m/s faulted
+    # 0.5 % with command drops <= 7 m/s^2 vs 4.6 % above. 0 = off
+    SLEW_LOW_DOWN, SLEW_LOW_V = 0.0, 2.5
     STRAIGHT_HEADING_COST, STRAIGHT_OFFSET_COST, LAT_ACC_MODE = 0.0, 0.0, 'yaw_proxy'
     STUCK_TIME, STUCK_DIST, BACKWARD_DIST = 0.0, 0.5, 2.0
     HARD_PROB, HARD_FRAC = 0.0, 0.4
@@ -697,6 +714,7 @@ class GpuF1Env:
         self.hist = torch.zeros(N, max(self.H_hist, 1), 2, dtype=F32, device=dev)
         self.last_action, self.prev_cmd = z64(2), z64(2)
         self.prev_speed_cmd, self.has_prev_speed = z64(), zb()
+        self.cut_until, self.prev_drive = z64(), zb()          # (12/13) VESC fault model
         self.prev_speed_rate, self.prev_steer_out, self.prev_speed_out = z64(), z64(), z64()
         self.jerk_on = torch.ones(N, dtype=torch.bool, device=dev)       # (12/10) per episode, see jerk_off_prob
         # (12/10) rear-wheel-drive friction circle (opt-in, s2r rear_fc_brake / rear_fc_drive [0..1]): the car brakes and
@@ -898,6 +916,8 @@ class GpuF1Env:
         self.last_action[idx] = 0.0
         self.prev_cmd[idx] = 0.0
         self.has_prev_speed[idx] = False
+        self.cut_until[idx] = -1.0
+        self.prev_drive[idx] = False
         self.prev_speed_rate[idx] = 0.0
         self.prev_steer_out[idx] = 0.0
         self.prev_speed_out[idx] = 0.0
@@ -1594,9 +1614,12 @@ class GpuF1Env:
         # nominal sim, none seen on the 12/08 car, no IMU for the localization): SLIP_COST per step x the body slip angle
         # beyond SLIP_FREE [rad]. 0 = off (default).
         r['slip_cost'] = (self.SLIP_COST * torch.clamp(st[:, 6].abs() - self.SLIP_FREE, min=0.0)) if self.SLIP_COST > 0 else z
+        r['low_cost'] = torch.where(self.current_time[idx] > self.LOW_SPEED_T,
+                                    self.LOW_SPEED_COST * torch.clamp(self.LOW_SPEED_V - st[:, 3], min=0.0), z) \
+            if self.LOW_SPEED_COST > 0 else z
         rew = (r['forward_reward'] - r['collision_cost'] - r['steer_cost'] - r['straight_cost'] - r['time_cost']
                - r['wall_cost'] - r['lat_cost'] - r['bay_cost'] - r['line_cost'] - r['deficit_cost'] + r['lap_bonus']
-               - r['corner_cost'] + r['pace_reward'] - r['slip_cost'])
+               - r['corner_cost'] + r['pace_reward'] - r['slip_cost'] - r['low_cost'])
         return rew, r
 
     # ------------------------------------------------------------------ privileged state
@@ -1640,6 +1663,10 @@ class GpuF1Env:
                 braking = self.has_prev_speed & (rate < 0) & self.jerk_on
                 rate = torch.where(braking, torch.maximum(rate, lim_rate), rate)
                 speed = torch.where(self.has_prev_speed, p + rate * self.dt, speed)
+        if self.SLEW_LOW_DOWN > 0:                     # (12/13) gentle braking onset at low speed
+            lowv = self.has_prev_speed & (self.state[:, 3] < self.SLEW_LOW_V)
+            floor_ = self.prev_speed_cmd - self.SLEW_LOW_DOWN * self.dt
+            speed = torch.where(lowv & (speed < floor_), floor_, speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
         hold = (self.has_prev_speed & (torch.rand(N, dtype=F64, device=dev, generator=self.gen) < self.hold_prob)) \
             if self.hold_prob > 0 else torch.zeros(N, dtype=torch.bool, device=dev)
@@ -1678,8 +1705,27 @@ class GpuF1Env:
         # the command reaches the gym as float32 (np.array([steer, speed], dtype=np.float32))
         steer = steer.to(F32).to(F64)
         speed = speed.to(F32).to(F64)
+        # (12/13) VESC fault model: a drive -> brake switch at low speed may cut the motor (coast), weak drive at very low speed
+        if self.VESC_FAULT_P > 0 or self.VESC_WEAK_ACC < 1.0:
+            v_now = self.state[:, 3]
+            drive = speed > v_now + 0.05
+            brake = speed < v_now - 0.2
+            if self.VESC_FAULT_P > 0:
+                trig = brake & self.prev_drive & (v_now < self.VESC_FAULT_V) & (self.current_time > self.cut_until) \
+                    & (torch.rand(N, dtype=F64, device=dev, generator=self.gen) < self.VESC_FAULT_P)
+                self.cut_until = torch.where(trig, self.current_time + self.VESC_CUT_T, self.cut_until)
+            self.prev_drive = torch.where(drive | brake, drive, self.prev_drive)
+            cut = self.current_time < self.cut_until
+            speed = torch.where(cut, torch.clamp(v_now - 0.03, min=0.0), speed)        # no drive, no brake: coast
+        if self.NOBRAKE_V > 0:                          # (12/13) no braking below NOBRAKE_V (coast), as the car
+            v_now = self.state[:, 3]
+            nb = (v_now < self.NOBRAKE_V) & (speed < v_now - 0.02) & (speed > self.NOBRAKE_MIN_CMD)
+            speed = torch.where(nb, torch.clamp(v_now - 0.02, min=0.0), speed)
         # braking limit
         self.a_lim = torch.where(self.has_brake & (speed < self.state[:, 3] - 1e-3), self.a_brake, self.a_acc)
+        if self.VESC_WEAK_ACC < 1.0:
+            weak = (self.state[:, 3] < self.VESC_WEAK_V) & (speed > self.state[:, 3])
+            self.a_lim = torch.where(weak, self.a_lim * self.VESC_WEAK_ACC, self.a_lim)
         # physics + LiDAR + TTC
         scan, coll = self._sim_step(idx, steer, speed)
         od = self._obs_dict(idx, scan)
