@@ -161,6 +161,12 @@ class AgentNode(Node):
     # H2H trailing / overtaking are not changed. The simulator has the same rule (gpu_sim NOBRAKE_V). 0 = off
     self.declare_parameter('nobrake_below', 0.0)
     self.declare_parameter('nobrake_min_cmd', 0.6)
+    # (12/13) gentle braking onset at low speed: below slew_low_v [m/s] the speed command falls at most slew_low_down
+    # [m/s^2] (acceleration untouched). 12/13 + 12/11 logs: low-speed drive->brake switches faulted 0.5 % with gentle and
+    # 4.6 % with sharp command drops; sim (model 91, Qualify1213): 5 laps 72.25 -> 72.28 s, low-grip finish 7 -> 9 / 16.
+    # The simulator has the same rule (gpu_sim SLEW_LOW_DOWN). H2H trailing / overtaking excepted. 0 = off
+    self.declare_parameter('slew_low_down', 0.0)
+    self.declare_parameter('slew_low_v', 2.5)
     self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
@@ -326,6 +332,10 @@ class AgentNode(Node):
     self.nobrake_below = float(self.get_parameter('nobrake_below').value)     # (12/13)
     self.nobrake_min_cmd = float(self.get_parameter('nobrake_min_cmd').value)
     self.nobrake_hits = 0
+    self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
+    self.slew_low_v = float(self.get_parameter('slew_low_v').value)
+    if self.slew_low_down > 0:
+      self.get_logger().warn(f'[speed] gentle braking below {self.slew_low_v:.1f} m/s: command falls at most {self.slew_low_down:.1f} m/s^2')
     if self.nobrake_below > 0:
       self.get_logger().warn(f'[speed] no braking below {self.nobrake_below:.1f} m/s (coast; commands < {self.nobrake_min_cmd:.1f} m/s and H2H caps excepted)')
     if self.speed_jerk > 0:
@@ -618,6 +628,11 @@ class AgentNode(Node):
     st_ = scan_msg.header.stamp                   # scan time (ROS stamp on the car, a float in tools/agent_replay.py)
     now_t = float(st_) if isinstance(st_, (int, float)) else st_.sec + 1e-9 * st_.nanosec
     dt = min(max(now_t - self.prev_cmd_time, 0.005), 0.1) if self.prev_cmd_time is not None else 0.025
+    if self.slew_low_down > 0 and self.prev_cmd_time is not None and self.odom_speed is not None:     # (12/13)
+      hh = getattr(self, 'h2h', None)
+      h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      if not h2h_busy and float(self.car_to_policy_speed(self.odom_speed)) < self.slew_low_v:
+        action[1] = max(float(action[1]), self.prev_speed_cmd - self.slew_low_down * dt)
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
