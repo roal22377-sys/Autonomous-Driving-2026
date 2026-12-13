@@ -155,6 +155,12 @@ class AgentNode(Node):
     # (12/13) localization lost longer than lost_cap_after [s] -> speed at most lost_cap [m/s] (the model keeps driving on
     # LiDAR with a zero preview). 0 = off
     self.declare_parameter('lost_cap', 0.0)
+    # (12/13) no braking below nobrake_below [m/s]: a speed command below the speed while slower than this becomes
+    # 'coast' (no negative motor current). The VESC (sensorless) faults (ABS_OVER_CURRENT, motor off ~1.5 s) came from
+    # braking at 1.0-2.0 m/s in the hairpins (12/13: 11 of 12). Commands below nobrake_min_cmd (a deliberate stop) and
+    # H2H trailing / overtaking are not changed. The simulator has the same rule (gpu_sim NOBRAKE_V). 0 = off
+    self.declare_parameter('nobrake_below', 0.0)
+    self.declare_parameter('nobrake_min_cmd', 0.6)
     self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
@@ -317,6 +323,11 @@ class AgentNode(Node):
     self.slew_cfg = get_slew_config({k: self.get_parameter(k).value for k in ('speed_slew_up', 'speed_slew_down')})
     self.prev_speed_cmd, self.prev_cmd_time, self.prev_speed_rate = None, None, 0.0
     self.speed_jerk = float(self.get_parameter('speed_jerk').value)
+    self.nobrake_below = float(self.get_parameter('nobrake_below').value)     # (12/13)
+    self.nobrake_min_cmd = float(self.get_parameter('nobrake_min_cmd').value)
+    self.nobrake_hits = 0
+    if self.nobrake_below > 0:
+      self.get_logger().warn(f'[speed] no braking below {self.nobrake_below:.1f} m/s (coast; commands < {self.nobrake_min_cmd:.1f} m/s and H2H caps excepted)')
     if self.speed_jerk > 0:
       self.get_logger().info(f'[slew] speed command jerk limited to {self.speed_jerk:.0f} m/s^3')
     self.pulse_cfg = get_pulse_config({k: self.get_parameter(k).value
@@ -595,6 +606,14 @@ class AgentNode(Node):
     # (12/13) lost -> speed cap (lost_cap; off by default)
     if self.fb is None and self.carpv is not None and self.lost_cap > 0 and lost_for > self.lost_cap_after:
       action[1] = min(float(action[1]), self.lost_cap)
+    # (12/13) no braking below nobrake_below (coast instead; off by default)
+    if self.nobrake_below > 0 and self.odom_speed is not None:
+      hh = getattr(self, 'h2h', None)
+      h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      vo = float(self.car_to_policy_speed(self.odom_speed))
+      if not h2h_busy and vo < self.nobrake_below and self.nobrake_min_cmd < float(action[1]) < vo - 0.02:
+        action[1] = max(vo - 0.02, 0.0)
+        self.nobrake_hits += 1
     # command slew limit (speed_slew_up / _down; off by default)
     st_ = scan_msg.header.stamp                   # scan time (ROS stamp on the car, a float in tools/agent_replay.py)
     now_t = float(st_) if isinstance(st_, (int, float)) else st_.sec + 1e-9 * st_.nanosec
