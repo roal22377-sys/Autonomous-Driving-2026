@@ -106,3 +106,16 @@ $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base p
   - `race_day/Qualify1213/report.md`
   - 설정 4개: `agent_preview_race91_cap6 / race91 / race111 / race111s.yaml` (course, map_dir만 바뀜)
 - `tools/race_day.py`: 차 설정은 정방향 라인만 있으면 쓰도록 고침 (역방향 라인이 없어서 설정이 안 써지던 문제).
+
+## 12/13 19:20–19:45 주행 기록 (로그만 올림, 분석은 학습 PC에서)
+| 로그 | # | 모델 | 배터리 | VESC 기록 (차에서 읽음, 전원을 끄기 전까지 누적) | 메모 |
+|---|---|---|---|---|---|
+| `run_1213_1921` | 2 | 91 (`preview_race91`) | 배터리 1 | No faults | 맵 확인(상한 6)은 건너뜀. 사용자: 코너에서 좀 느려진 느낌 |
+| `run_1213_1924` | 3 | 111 | 배터리 1 | 누적 1 (16.01 V) | |
+| `run_1213_1929` | 4 | 91 | 배터리 1 | 누적 2 (+1, 14.96 V) | |
+| `run_1213_1936` | 5 | 111 | **배터리 2** (교체하며 차 재부팅 → 기록 초기화) | 1 (15.18 V) | 이 111 세션만 새 배터리 |
+| `run_1213_1941` | 6 | 111 **20바퀴 + H2H shadow** | 배터리 2 (세션 전 쉬는 전압 16.4 V) | 누적 9 (**+8**) | shadow 로그 `logs/h2h_1213_194138.csv` |
+
+- 7번(111s), 8번(배리어 밀고 shadow)은 하지 않음 (20바퀴에서 고장 8번 → 오늘 마침).
+- 각 로그 폴더의 `vesc_faults.txt` = 그 세션 직후 읽은 VESC 기록 (누적이므로 앞 세션과의 차이가 그 세션의 고장).
+- 세션 요약: `$PY tools/session_summary.py src/f1tenth/installation/maps_real/Qualify1213_l1207.npz logs/run_1213_19[2-4]*_extracted`
