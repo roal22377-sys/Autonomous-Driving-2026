@@ -53,6 +53,11 @@ SM_DEFAULT = dict(
     # closing), using its lateral speed (at most pred_lat_max m of motion). 0 = off (ForzaETH, simulator parity default)
     pred_lat_t=0.0,
     pred_lat_max=0.4,
+    # (12/13) from the switching probes (113): contacts came when the planner returned to the race line while the car was
+    # still beside the opponent, or trailed on a stale path without a cap; walls when the cap fell below ~1 m/s.
+    pass_back=0.0,         # [m] TRAIL / OT -> GB only once on-line obstacles are this far behind (0 = ForzaETH: gap <= 0)
+    ego_lat_cap=False,     # trailing cap also for obstacles ahead in front of the car's CURRENT lateral position
+    stop_below=0.0,        # [m/s] a trailing cap below this becomes 0 (wait) instead of a crawl the policy cannot drive
 )
 
 
@@ -81,6 +86,8 @@ def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
     v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
     if not visible and gap > cfg['blind_gap']:
         v = max(v, cfg['v_blind'])
+    if v < (cfg.get('stop_below', 0.0) or 0.0):
+        v = 0.0                          # (12/13) wait instead of an undrivable crawl
     return v
 
 
@@ -106,6 +113,10 @@ class StateMachine:
         on_line = [o for o in obs if 0.0 < o['gap'] <= c['gb_horizon']
                    and min(abs(o['d']), abs(predicted_d(o, v_e, c))) - 0.5 * o['size'] < c['edge_tresh']]
         line_free = not on_line
+        pb = c.get('pass_back', 0.0) or 0.0
+        beside = [o for o in obs if pb > 0 and -pb < o['gap'] <= 0.0
+                  and min(abs(o['d']), abs(predicted_d(o, v_e, c))) - 0.5 * o['size'] < c['edge_tresh']]
+        line_free_back = line_free and not beside
         cons = [o for o in obs if spl.considered(o, o['gap'])]
         target = min(cons, key=lambda o: o['gap']) if cons else None
         plan, reason = None, ''
@@ -136,22 +147,26 @@ class StateMachine:
             if not line_free:
                 self.mode = TRAIL
         elif self.mode == TRAIL:
-            if line_free and abs(d_e) < c['ey_back']:
+            if line_free_back and abs(d_e) < c['ey_back']:
                 self.mode = GB
             elif not line_free and ot_ok:
                 self.mode = OT
         elif self.mode == OT:
-            if line_free:
+            if line_free_back:
                 self.mode = GB
                 self.frozen = (self.last_plan, t) if self.last_plan is not None else None
-            elif not (plan is not None and plan['valid']):
+            elif not line_free and not (plan is not None and plan['valid']):
                 self.mode = TRAIL
         if self.mode == OT and prev != OT:
             self.frozen = None
         # path driven now
         path = None
-        if self.mode == OT:
+        if self.mode == OT and plan is not None and plan['valid']:
             path = plan
+        elif self.mode == OT and beside and self.last_plan is not None and t - self.t_plan <= c['ttl']:
+            path = self.last_plan                # (12/13) target beside us (no new plan): hold the last offset
+        elif self.mode == OT:
+            path = None                          # (OT stays without a valid plan only while the target is beside us)
         else:
             if self.frozen is not None:
                 fp, t0 = self.frozen
@@ -159,15 +174,18 @@ class StateMachine:
                     self.frozen = None
             if self.mode == GB and self.frozen is not None:
                 path = self.frozen[0]
-            elif self.mode == TRAIL and abs(d_e) > c['ey_back'] and self.last_plan is not None \
+            elif self.mode == TRAIL and (abs(d_e) > c['ey_back'] or beside) and self.last_plan is not None \
                     and t - self.t_plan <= c['ttl']:
-                path = self.last_plan
+                path = self.last_plan            # (12/13) also while an on-line obstacle is still beside us
         # trailing cap: obstacles ahead whose edge is near the path driven now
         v_trail, cap_by = None, None
         for o in obs:
             if 0.0 < o['gap'] <= c['safe_range']:
                 dp = float(spl.offset(lf, path, o['s'])) if path is not None else 0.0
-                if abs(dp - o['d']) - 0.5 * o['size'] < c['safe_lat']:
+                near = abs(dp - o['d']) - 0.5 * o['size'] < c['safe_lat']
+                if c.get('ego_lat_cap'):          # (12/13) also what is in front of the car where it is now
+                    near = near or abs(d_e - o['d']) - 0.5 * o['size'] < c['safe_lat']
+                if near:
                     v = trailing_speed(o['gap'], o['vs'], o['visible'], c)
                     if v_trail is None or v < v_trail:
                         v_trail, cap_by = v, o
