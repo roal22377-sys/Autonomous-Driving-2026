@@ -1251,3 +1251,41 @@ GitHub에 올라온 FOC 확인 주행 계획을 확인했고, 그 계획에 맞�
 - `22:23` 🔧 Bash: Check whether the odd tail fields are a decoder artifact also seen before
 
 - `22:23` 🔧 Bash: Save the new VESC config read, write notes and push
+
+### 🤖 Claude `22:23`
+
+바뀐 FOC 값까지 **다 올렸습니다**(`0298e08`).
+
+- VESC USB가 지금 **이 PC에 꽂혀 있어서** 차가 아니라 이 PC에서 설정을 읽었습니다. 읽기만 했고 아무것도 바꾸지 않았습니다.
+- 파일: `vesc/vesc_pc_1213_2223_mcconf.bin`, `vesc/vesc_pc_1213_2223_appconf.bin`
+- `docs/CAR_RUN_1213_FOC.md` 맨 아래에 비교표와 메모를 적었습니다.
+
+**FOC 값 비교**
+
+| | 12/04 (좋았던 값) | 22:16 (1차 재측정) | **지금 (2차 재측정)** |
+|---|---|---|---|
+| R | 7.8 mΩ | 7.83 | **8.67 mΩ** |
+| L | 0.88 µH | 0.88 | 0.88 µH |
+| 자속 | 0.880 mWb | 0.870 | **0.993 mWb** |
+| observer | 1.29e9 | 1.32e9 | **1.01e9** |
+| 전류 Kp / Ki | 0.0018 / 15.6 | 0.0018 / 15.66 | 0.0018 / **17.34** |
+
+- **보호 설정은 그대로입니다:** 전류 ±30 A, Absolute Max 80 A, 배터리 차단 10 / 8 V. app 설정도 같습니다.
+- 몇 분 사이 두 측정에서 **자속이 +14%, R이 +11%** 달라졌습니다.
+  - 측정할 때마다 값이 꽤 흔들리는 상태입니다. 12/04에도 0.880 → 1.009로 흔들렸습니다.
+  - R이 오른 건 **모터가 뜨거울 때 측정하면** 생기는 방향과 같습니다. 주행 직후 측정했다면 그 영향일 수 있습니다.
+  - 이 내용도 문서에 적어 두었습니다.
+
+**주행 전에 VESC USB를 차에 다시 꽂아 주세요.** 지금은 차에서 VESC가 보이지 않습니다.
+
+### 🧑 사용자 `22:32`
+
+vesc 값 또 바뀜
+
+- `22:32` 🔧 Bash: Read the VESC config again over USB (read only) and compare
+
+### 🧑 사용자 `22:32`
+
+이것도 github 올려줘
+
+- `22:32` 🔧 Bash: Save the third VESC read, write notes and push
