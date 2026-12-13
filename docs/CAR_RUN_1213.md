@@ -2,6 +2,14 @@
 
 브랜치 **`claude/1205-car-next`** → `git pull`만 하면 됩니다 (빌드 없음). 학습 계획: `docs/TRAINING_PLAN_1212.md`.
 
+## 12/13 낮 결과 요약 (자동 진행, 19:00 기준)
+- **퀄리파잉 1번은 111번 그대로** (`preview_race111`). 117번(111번 미세조정)은 정방향 5랩이 0.13–0.44 s 빠르지만 역방향 벽 변형 실패가 늘어 (146–139/160) 채택하지 않음. 시뮬 안에서는 거의 한계 → **오늘 실차 로그로 시뮬을 다시 맞추는 것**이 다음 개선 방법.
+- **119번** (111번에서 다른 시드로 이어 학습)은 평가 중. 결과가 111번보다 확실히 나으면 이 표에 추가합니다.
+- **H2H 만남 조종기:** 118번 5천만 + **플래너 수정 3가지** (상대가 옆에 있는 동안 라인으로 복귀하지 않음 `pass_back`, 실제 차 위치 기준 속도 제한 `ego_lat_cap`, 1 m/s 미만이면 멈춰 기다림 `stop_below`)를 `h2h_safe.yaml`에 켜고 차 브랜치에 올림.
+  - 시뮬 (오늘 코스, 혼자 111번 + 만남 조종기, 16경기씩): 반 바퀴 출발 느린 상대 10바퀴 13 → **15/16** (접촉 0), 비슷한 상대 20바퀴 **16/16**, 가까이서 만난 느린 상대 8 → 12/16, 박스 접촉 5 → **0**.
+  - 아직 기준(접촉 0, 벽 1/16 이하)을 다 넘지는 못함 → **오늘 실차는 `H2H=shadow`만.** 박스 등 active 시험은 하지 않습니다.
+- **GPU 다음 순서:** 119 (퀄리파잉) → 120 (수정된 플래너를 켜고 만남 조종기 이어 학습) → 오늘 실차 로그로 시뮬 재보정 후 퀄리파잉 마무리.
+
 ## 0. 요약 (순서대로)
 | 순서 | 할 일 | `MODEL=` / 옵션 | 확인할 것 |
 | --- | --- | --- | --- |
@@ -11,7 +19,7 @@
 | 3 | **20바퀴 연속 + H2H shadow를 한 번에** (배터리 2개라 합침, 2번에서 가장 빠른 모델, 완충) | 위 모델 + `H2H=shadow` | 시작·끝 전압, 고장, 뒤로 갈수록 느려지는지, 끝나고 모터 온도(손), 잘못된 TRAIL / OT 0 (`tools/h2h_shadow_report.py`). shadow는 주행을 바꾸지 않음 |
 | 4 | (배터리 남으면) 104번 5랩 | `preview_race104` | |
 | 5 | (시간 있으면) 배리어 하나를 10–30 cm 밀어 놓고 shadow 2바퀴 | 위 + `H2H=shadow` | 밀린 벽에 TRAIL / OT가 뜨는지 |
-| 6 | (안내 있을 때만) 만남 조종기 시험 | `H2H=active H2H_ENC=...` | 12/13 낮에 시뮬 기준 통과 시 이 문서를 고쳐 안내 |
+| 6 | (오늘은 하지 않음) 만남 조종기 시험 | `H2H=active H2H_ENC=results/rma_main1205/118/adapt/eval50M.pt` | 시뮬 기준 통과 후 (120번 결과 보고 월요일 안내) |
 
 ```bash
 MODEL=preview_race111 tools/drive_session.sh          # 퀄리파잉 1번 후보 (12/13 01:30 갱신)
@@ -39,10 +47,10 @@ tools/drive_session.sh --finish                        # 세션마다 (로그)
 ## 2. 맵이 깨졌으면 (벽 이동)
 `docs/CAR_RUN_1211_REMAP.md`와 같은 순서 (15–20분). 새 맵 이름이 `maps/run_1213_HHMM`이면:
 ```bash
-$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race107 \
-    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race107.yaml
-$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race104 --steps config \
-    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race104.yaml
+$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race111 \
+    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race111.yaml
+$PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race111s --steps config \
+    --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race111s.yaml
 $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base preview_race91 --steps config \
     --config_out src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91.yaml
 ```

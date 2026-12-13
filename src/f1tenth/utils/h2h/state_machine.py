@@ -58,6 +58,8 @@ SM_DEFAULT = dict(
     pass_back=0.0,         # [m] TRAIL / OT -> GB only once on-line obstacles are this far behind (0 = ForzaETH: gap <= 0)
     ego_lat_cap=False,     # trailing cap also for obstacles ahead in front of the car's CURRENT lateral position
     stop_below=0.0,        # [m/s] a trailing cap below this becomes 0 (wait) instead of a crawl the policy cannot drive
+    trail_cap_all=False,   # (12/13) in TRAIL every on-line obstacle ahead caps the speed, even when the (stale) path passes
+                           # beside it: TRAIL on the last spline was an unvalidated overtake (sim contacts at 2-3 m/s closing)
 )
 
 
@@ -179,12 +181,15 @@ class StateMachine:
                 path = self.last_plan            # (12/13) also while an on-line obstacle is still beside us
         # trailing cap: obstacles ahead whose edge is near the path driven now
         v_trail, cap_by = None, None
+        trail_all = bool(c.get('trail_cap_all')) and self.mode == TRAIL
         for o in obs:
             if 0.0 < o['gap'] <= c['safe_range']:
                 dp = float(spl.offset(lf, path, o['s'])) if path is not None else 0.0
                 near = abs(dp - o['d']) - 0.5 * o['size'] < c['safe_lat']
                 if c.get('ego_lat_cap'):          # (12/13) also what is in front of the car where it is now
                     near = near or abs(d_e - o['d']) - 0.5 * o['size'] < c['safe_lat']
+                if trail_all and any(o is q for q in on_line):
+                    near = True
                 if near:
                     v = trailing_speed(o['gap'], o['vs'], o['visible'], c)
                     if v_trail is None or v < v_trail:
