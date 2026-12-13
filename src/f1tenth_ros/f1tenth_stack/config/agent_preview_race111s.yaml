@@ -1,3 +1,5 @@
+# Race day 12/13 19:12: written by tools/race_day.py from agent_preview_race111s.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race111s tools/drive_session.sh
 # 12/13 QUALIFIER SAFE candidate model 111@50M (most robust): 40 held-out wall-shift variants 160/160 both directions,
 # 5 laps forward car-matched 67.79 s / car1211b 68.17 s 16/16 (= 107 speed), reverse 16/16 / 15/16; new courses 98.7 / 90.2 %.
 # Use for qualifying attempt 1 (bank a clean run) if 111 / 107 look risky on the day. MODEL=preview_race111s
@@ -13,8 +15,8 @@ agent_node:
     speed_min: 0.0
     steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
     steer_gain_right: 1.0
-    course: src/f1tenth/installation/maps_real/Qualify1211_l1207.npz   # race day 12/11 13:24: tools/race_day.py (1207 line settings)
-    map_dir: maps/run_1211_1310   # race day 12/11 13:24
+    course: src/f1tenth/installation/maps_real/Qualify1213_l1207.npz   # race day 12/13 19:12: tools/race_day.py (1207 line settings)
+    map_dir: maps/run_1213_1902   # race day 12/13 19:12
     laser_x: 0.13
     loc_stride: 3
     # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with

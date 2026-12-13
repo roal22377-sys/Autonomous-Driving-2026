@@ -2,6 +2,13 @@
 
 브랜치 **`claude/1205-car-next`**에서 `git pull`만 하면 됩니다 (빌드 없음, `drive_session.sh`가 차에도 자동으로 pull).
 
+> **19:20 새 맵 적용 완료.** 19:00 맵 확인에서 12/11 맵으로는 위치추정 53 %, 벽 접촉 → 맵 주행 `run_1213_1902`로 **새 맵 `maps/run_1213_1902` + 코스 `Qualify1213_l1207`** 을 만들었고,
+> **`preview_race91_cap6`, `preview_race91`, `preview_race111`, `preview_race111s` 네 설정 모두 새 맵을 가리킵니다.** 모델 이름(`MODEL=`)은 그대로.
+> - 맵 품질: 6.7바퀴, odom 대체 0, 루프 1431개. 12/11 맵 대비 벽 10 cm 이내 67 %, 중앙값 5.6 cm (같은 코스, 왼쪽 헤어핀 바깥 벽과 안쪽 벽 몇 곳이 약 20 cm 이동).
+> - 레이스 라인 (정방향, 1207 설정, 벽 여유 0.30 m): 벽까지 0.29 m, 최소 반경 0.86 / 0.95 m, 54.6 m, 계획 랩 13.2 s → 12/11 라인과 같은 수준.
+> - 역방향 라인은 회전 한계 조건에 근소하게 걸려 생성 안 됨 → **오늘은 정방향만** (예선도 정방향).
+> - **1번 맵 확인부터 다시** 시작하면 됩니다.
+
 **오늘의 목적 3가지**
 1. 퀄리파잉 후보 **111번이 91번보다 실제로 빠른지** (같은 조건에서 번갈아)
 2. **20바퀴 연속 주행** (결승 4강·결승 길이): 전압, VESC 고장, 뒤로 갈수록 느려지는지
@@ -19,7 +26,7 @@
 
 | # | 무엇 | 명령 | 랩 | 볼 것 |
 | --- | --- | --- | --- | --- |
-| 1 | **맵 확인** (상한 6) | `MODEL=preview_race91_cap6 tools/drive_session.sh` | 1–2 | 위치추정(LOC) 95 % 이상, 튀지 않음. 벽에 닿을 듯하면 바로 `s` → 아래 "맵이 깨졌으면" |
+| 1 | **맵 확인** (상한 6, **새 맵**) | `MODEL=preview_race91_cap6 tools/drive_session.sh` | 1–2 | 위치추정(LOC) 95 % 이상, 튀지 않음. 벽에 닿을 듯하면 바로 `s` → 알려 주세요 |
 | **배터리 1** | | | | |
 | 2 | 91번 (기준) | `MODEL=preview_race91 tools/drive_session.sh` | 5 | 정지 출발 5랩 |
 | 3 | **111번** (1번 후보) | `MODEL=preview_race111 tools/drive_session.sh` | 5 | 정지 출발 5랩 |
@@ -52,7 +59,7 @@
 # 1) shadow 로그 가져오기 (6번, 8번 세션; --finish는 bag만 가져옴)
 scp jowonjun@10.106.0.73:~/ros2_ws/logs/h2h_1213_*.csv logs/
 # 2) 세션 요약: 랩, 정지 출발 5랩 합계, 플라잉 평균, 전압, VESC 고장
-$PY tools/session_summary.py src/f1tenth/installation/maps_real/Qualify1211_l1207.npz logs/run_1213_*_extracted
+$PY tools/session_summary.py src/f1tenth/installation/maps_real/Qualify1213_l1207.npz logs/run_1213_19[1-9]*_extracted logs/run_1213_2*_extracted
 # 3) shadow 요약: 잘못된 TRAIL / OT 개수와 위치
 $PY tools/h2h_shadow_report.py logs/h2h_1213_*.csv --zones 3
 ```
@@ -84,26 +91,18 @@ $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base p
 
 - 시뮬에서 111은 91보다 5랩에 약 2.9 s (랩당 약 0.5 s) 빠릅니다. 실차에서 얼마나 옮겨지는지가 오늘의 핵심 질문입니다 (예상 랩당 0.2–0.35 s).
 - 예선은 시도 사이 모델 교체 가능 → **1차는 안전한 모델로 기록 확보, 2·3차에 더 빠른 모델.** 오늘 비교가 그 순서를 정합니다.
-- 모든 설정: 상한 8, jerk 0, 12/11 맵 (`maps/run_1211_1310`).
+- 모든 설정: 상한 8 (맵 확인용만 6), jerk 0, **12/13 새 맵 (`maps/run_1213_1902`, 코스 `Qualify1213_l1207`)**.
 
 ## 오늘 낮 학습 결과 (참고)
 - **퀄리파잉:** 117번(111 미세조정)과 119번(111 다른 시드)은 시뮬에서 5랩 0.2–0.4 s 빠르지만, 강건성이 떨어지거나 차이가 실차 랩 편차(약 0.18 s)보다 작아 **111번 유지.** 시뮬 안에서는 거의 한계 → 오늘 실차 로그로 시뮬을 다시 맞추는 것이 다음 개선 방법.
 - **H2H 만남 조종기:** 118번 5천만 + 플래너 수정 4가지 (`h2h_safe.yaml`에 켜짐: 상대가 옆에 있는 동안 라인 복귀 안 함, 실제 차 위치 기준 속도 제한, 1 m/s 미만이면 멈춰 기다림, 따라가는 중 라인 위 상대에게 항상 속도 제한). 시뮬에서 **상대 접촉 모든 시험 0**, 느린 상대 15/16 · 14/16, 20바퀴 16/16. 남은 실패는 저속 벽 1–2/16 → **오늘 실차는 shadow만.** 120번(수정된 플래너로 이어 학습) 결과를 보고 active 시험을 안내합니다.
 - 12/11 로그 재생 (111 + 118 + 수정 설정, active): 위치추정 100 %, 상대 없을 때 잘못된 TRAIL / OT 0.
 
-## 12/13 19:00 맵 확인 결과 → 맵 다시 땀 (이어서 할 것)
+## 12/13 19:00 맵 확인 → 새 맵 (완료)
 - `run_1213_1900` (91번 상한 6, 12/11 맵): 8.7 s 만에 벽 접촉, 위치 유효 53 % → 벽이 또 바뀜.
-- **맵 주행 `run_1213_1902`**: 24.7–229.8 s 한 구간, 388 m (약 6.7바퀴), 벽 접촉·멈춤 없음.
-
-다른 PC에서 (`docs/CAR_RUN_1211_REMAP.md`와 같은 순서, 이름만 바꿈):
-```bash
-git pull
-$PY tools/map_offline.py logs/run_1213_1902_extracted maps/run_1213_1902 --t0 25.5 --t1 229
-$PY tools/map_diff.py maps/run_1211_1310 maps/run_1213_1902 --out maps/run_1213_1902/map_diff_vs_1211.png --json maps/run_1213_1902/map_diff_vs_1211.json
-tools/map_session.sh --rebuild maps/run_1213_1902 Qualify1213 && git checkout -- src/f1tenth_ros/f1tenth_stack/config/
-# 그다음 위 "맵이 깨졌으면"의 race_day.py 세 줄 (maps/run_1213_HHMM -> maps/run_1213_1902)
-git add -f maps/run_1213_1902 src/f1tenth/installation/maps_real/Qualify1213* race_day/Qualify1213 \
-          src/f1tenth_ros/f1tenth_stack/config/agent_preview_race*.yaml
-git commit -m "12/13 new map Qualify1213 (run_1213_1902), configs race111 / 111s / 91" && git push origin claude/1205-car-next
-```
-- `preview_race91_cap6` (맵 확인용)도 새 맵으로 쓰려면 course / map_dir 두 줄을 같은 값으로 바꿉니다.
+- 맵 주행 `run_1213_1902` (24.7–229.8 s, 388 m, 약 6.7바퀴, 벽 접촉·멈춤 없음)로 만든 것:
+  - `maps/run_1213_1902/` (map.pgm, 위치추정 표, `map_diff_vs_1211.png`)
+  - `src/f1tenth/installation/maps_real/Qualify1213.npz`, `Qualify1213_rev.npz`, `Qualify1213_l1207.npz` (정방향 라인)
+  - `race_day/Qualify1213/report.md`
+  - 설정 4개: `agent_preview_race91_cap6 / race91 / race111 / race111s.yaml` (course, map_dir만 바뀜)
+- `tools/race_day.py`: 차 설정은 정방향 라인만 있으면 쓰도록 고침 (역방향 라인이 없어서 설정이 안 써지던 문제).

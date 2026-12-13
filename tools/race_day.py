@@ -482,8 +482,8 @@ def main():
         rep.add('## Car config')
         if not os.path.exists(base_yaml):
             rep.problem(f'base config {base_yaml} not found')
-        elif not all(os.path.exists(p) for p in lines.values()):
-            rep.problem('car config not written: race lines missing')
+        elif not os.path.exists(lines['']):      # (12/13) the car drives the forward line only (course: ...)
+            rep.problem('car config not written: forward race line missing')
         else:
             txt = open(base_yaml).read()
             rel_course = rel(lines[''])
