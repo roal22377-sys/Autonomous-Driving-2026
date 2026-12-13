@@ -61,6 +61,12 @@ $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base p
 | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | |
 
+## 3.5 세션 요약 (주행 후 PC에서, 랩·정지 출발 5랩·전압·고장)
+```bash
+$PY tools/session_summary.py src/f1tenth/installation/maps_real/Qualify1211_l1207.npz logs/run_1213_*_extracted
+```
+- 참고 (12/11 91번): 1329 정지 출발 5랩 71.81 s, 플라잉 평균 14.31 s / 1336 72.75 s, 14.53 s. 시뮬(보정)은 70.68 s → 시뮬이 5랩에 약 1.1 s 낙관적. 오늘 91 ↔ 111 비교로 이 차이가 111번에서도 같은지 봅니다.
+
 ## 4. 주의
 - 완충 배터리만. 16.0 V 아래면 교체.
 - 모터가 뜨거우면 식히고 다음 세션.
