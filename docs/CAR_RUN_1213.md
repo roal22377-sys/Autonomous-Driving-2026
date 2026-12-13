@@ -1,5 +1,7 @@
 # 12/13 (일) 저녁 실차 주행 순서
 
+> **22:00 마지막 주행 (위치추정 수정 실차 확인, 배리어 밀기): `docs/CAR_RUN_1213_LAST.md`**
+
 > **21:40 추가 주행 (랩마다 느려지는 원인: 열 / 노드 상태, 91번): `docs/CAR_RUN_1213_FADE.md`** (그립 시험 결과: 그립 아님, `docs/CAR_RUN_1213_GRIP.md`)
 
 브랜치 **`claude/1205-car-next`**에서 `git pull`만 하면 됩니다 (빌드 없음, `drive_session.sh`가 차에도 자동으로 pull).
