@@ -1065,3 +1065,139 @@ VESC가 꺼진 직접 원인은 **ABS_OVER_CURRENT**입니다. 모터 전류가 
 로그는 2148까지 받았고 마지막 2152를 받는 중입니다. 기다리는 동안 "노드가 무거워진다"는 가설을 오늘 긴 세션 로그로 확인했습니다. 결과는 받는 대로 정리해 드리겠습니다.
 
 - `21:58` 🔧 Bash: Check the two new logs and their command timing
+
+- `21:58` 🔧 Bash: Attach VESC records, write the notes and the timing check, and push
+
+### 🤖 Claude `21:58`
+
+**로그를 다 올렸습니다**(`9ac9be6`). 오늘 로그 15개가 모두 GitHub에 있습니다.
+
+| 로그 | 설정 | 배터리 | VESC 고장 |
+|---|---|---|---|
+| `run_1213_2148` | 91번 상한 6 (배리어 시험) | 16.2 V | **5번** (고장 순간 최저 13.17 V) |
+| `run_1213_2152` | 91번 상한 8 | 16.1 V | 1번 |
+
+배리어를 실제로 밀었는지, 어디를 밀었는지는 메모가 없습니다. 알려 주시면 추가하겠습니다.
+
+## "노드와 로그가 쌓여서 무거워진다" 가설: 로그로 보면 아닙니다
+
+오늘 긴 세션들을 30초씩 잘라서, 컴퓨터 쪽이 느려지는지 봤습니다.
+
+| 로그 | 명령 주기 | scan → 명령 지연 (중앙) | LiDAR |
+|---|---|---|---|
+| 1941 (20바퀴, 4분) | **33–34 Hz, 처음부터 끝까지 같음** | **38 ms, 같음** | 40 Hz, 같음 |
+| 2045, 2129, 2148, 2152 | 36–38 Hz, 같음 | 31–35 ms, 같음 | 40 Hz, 같음 |
+
+- 노드가 무거워졌다면 랩이 갈수록 명령 간격과 지연이 늘어야 합니다. 그런데 **처음과 끝이 똑같습니다.**
+- 차 메모리도 여유가 있습니다(4.2 GB 남음). 로그를 저장하는 디스크도 80% 비어 있습니다.
+- 그래서 **"계산이 느려져서 차가 느려지는 것"은 아닙니다.**
+
+## 그러면 뭐가 유력한가: **열**
+- 연구실 PC 분석으로는 아래가 **랩마다 같았습니다.**
+  - 헤어핀 진입 때 모델 입력
+  - 조향
+  - 타이어 그립
+  - 배터리 영향
+- 그런데 차는 헤어핀에서 **점점 더 바깥으로 밀리고 거의 멈춥니다.** 모델은 같은 명령을 내는데, **차가 그 명령을 따라가는 능력**이 떨어진다는 뜻입니다.
+- 모터, VESC, 서보가 뜨거워지면 이런 일이 생깁니다. 오늘 "모터 뜨거움"도 여러 번 있었습니다.
+- 그래서 순서는 이렇게 보는 게 맞을 것 같습니다.
+  1. 열 때문에 헤어핀에서 더 느려지고 거의 멈춥니다.
+  2. 아주 낮은 속도에서 급하게 다시 가속하거나 제동합니다.
+  3. 그때 전류가 튀어서 VESC가 꺼집니다.
+- 즉 **VESC가 꺼져서 느려지는 게 아니라, 느려져서 VESC가 꺼지는 쪽**일 가능성이 큽니다.
+- 같은 배터리, 같은 부팅에서 세션이 이어질수록 고장이 늘었습니다(2129 → 2148 5번). 이것도 열이 쌓인다는 설명과 맞습니다.
+- 계산량은 아니지만 **소프트웨어 상태(필터 등)**일 가능성은 아직 완전히 지우지 못했습니다. 그걸 가르려던 게 "3분 쉬기, 노드는 유지" 시험인데, 오늘은 하지 못했습니다.
+
+## 다음에 해볼 것 (화요일 전)
+- **"쉬기 + 노드 유지" 시험을 한 번 제대로** 해 보세요. 10바퀴 → 노드는 둔 채 3분 쉬기 → 10바퀴. 쉰 뒤 빨라지면 열로 확정입니다.
+- 모터 온도는 손으로 매 세션 기록해 주세요.
+- 대회 때는 **세션을 짧게 하고 사이에 식히기**를 추천합니다.
+
+확인에 쓴 스크립트(`tools/scratch_1213/`)와 위 결과는 `docs/CAR_RUN_1213_LAST.md`에 같이 올렸습니다. 학습 PC에서 이어서 보시면 됩니다.
+
+### 🧑 사용자 `21:59`
+
+그럼 오늘 더이상 주행할거는 없어? 주행로그도 다 올림?
+
+- `21:59` 🔧 Bash: Check for a new plan and that every car log is on GitHub
+
+### 🤖 Claude `21:59`
+
+**오늘 남은 주행은 없고, 주행 로그도 다 올렸습니다.**
+
+- **계획**: GitHub에 연구실 PC가 새로 올린 계획이 없습니다. 오늘 계획 문서 4개(기본, 그립, 페이드, 마지막)는 모두 진행했습니다.
+- **로그**: 차에 있는 오늘 로그 15개(1900–2152)가 **전부 GitHub에 있습니다.** 하나씩 대조해서 확인했고, 20바퀴 shadow 기록과 각 세션의 VESC 기록도 같이 올라가 있습니다.
+- **차**: 실행 중인 주행 프로그램이 없습니다. **전원을 꺼도 됩니다.**
+
+마무리할 것:
+- 배리어를 밀었다면 원위치해 주세요.
+- 모터를 충분히 식혀 주세요.
+
+화요일 예선 전에 할 만한 것은 "10바퀴 → 노드는 둔 채 3분 쉬기 → 10바퀴" 시험 한 번입니다. 그래야 랩마다 느려지는 원인이 열인지 확정할 수 있습니다. 오늘 수고하셨습니다.
+
+### 🧑 사용자 `22:15`
+
+지금 foc detect 다시했는데 다시 달려보자 또 고장나는지
+
+- `22:15` 🔧 Bash: Look for a tool that reads the VESC motor config
+
+- `22:15` 🔧 Bash: Read how the VESC config tools are used
+
+- `22:15` 🔧 Bash: Read the saved VESC config files and how to decode them
+
+- `22:15` 🔧 Bash: Read the VESC motor config after FOC detection and compare to the 12/04 copy
+
+- `22:16` 🔧 Bash: Decode both configs and show which fields changed
+
+- `22:16` 🔧 Bash: Confirm the decoder prints only changed fields and show the limit values
+
+- `22:16` 🔧 Bash: Confirm current limits unchanged, then open model 91 at cap 8
+
+- `22:16` 🔧 Bash: Confirm the agent config and recording
+
+- `22:16` 🔧 Bash: Look for the agent node on the car and the agent tab on this PC
+
+### 🤖 Claude `22:16`
+
+FOC 감지 후 **91번 속도 상한 8 m/s** 주행창을 띄웠습니다.
+- agent 노드 실행 확인 (`agent_preview_race91.yaml`)
+- 로그 `run_1213_2216` 녹화 시작
+
+**출발 전에 VESC 설정을 확인했습니다**
+- FOC 감지 마법사는 전류 제한을 바꿀 수도 있어서, 차에서 VESC 설정을 직접 읽어 12/04 설정과 비교했습니다.
+- **전류 제한은 그대로입니다:** 모터 ±30 A, 배터리 +60 / −20 A, 절대 최대 80 A, 배터리 차단 10 V.
+- **바뀐 것은 모터 측정값뿐입니다:**
+
+| 항목 | 12/04 | 지금 |
+|---|---|---|
+| 자속(flux linkage) | 1.009 mWb | **0.870 mWb** (−14%) |
+| 인덕턴스 | 0.86 µH | 0.88 µH |
+| 옵저버 게인 | 0.98e9 | 1.32e9 |
+| 전류 kp | 0.0017 | 0.0018 |
+
+- 자속이 14% 바뀐 게 눈에 띕니다. 이 값이 실제 모터와 안 맞으면 **저속에서 모터 위치 추정이 흔들려 전류가 튈 수 있습니다.** 그러니 FOC 감지를 다시 한 건 오늘 고장을 시험해 보기에 좋은 방향입니다.
+- 원래 설정 파일과 지금 읽은 값은 둘 다 PC에 남아 있어서 필요하면 비교할 수 있습니다.
+
+**이번 주행**
+- **배터리가 15.9 V입니다.** 기준 16.0 V보다 조금 낮습니다. 배터리가 낮으면 고장이 조금 잦아질 수 있으니, 결과를 볼 때 감안하겠습니다. 완충 배터리가 있으면 바꾸고 다시 띄우는 게 더 깨끗한 비교입니다.
+- VESC 기록에 이전 고장 8개가 남아 있습니다(재부팅 안 함). 그래서 **끝난 뒤 8개를 넘는 만큼이 이번 고장**입니다.
+- 3–5랩 정도 달리고 `s`로 세워 주세요. 덜덜거리거나 VESC가 꺼지거나 벽 쪽으로 가면 바로 `s`로 멈춰 주세요.
+- 끝나면 "주행 끝"이라고 말해 주세요. 제가 정리했다고 말씀드린 뒤에 전원을 꺼 주세요.
+
+### 🧑 사용자 `22:20`
+
+주행 끝 github보고 다 반영해해서 정보 넘겨줘라 주행로그 까지
+
+- `22:20` 🔧 Bash: Read VESC faults, stop the session and check GitHub for new commits
+
+- `22:20` 🔧 Bash: Fetch the 2216 log in the background
+
+- `22:20` 🔧 Bash: Pull the FOC plan and read it
+
+- `22:20` 🔧 Bash: List the FOC values now vs the 12/04 car read, and look for vesc_tool on the car
+
+- `22:20` 🔧 Bash: Show XML reference, 12/04 car read and current FOC values side by side
+
+- `22:20` 🔧 Bash: Save the VESC config read and write the FOC results into the plan
+
+- `22:21` 🔧 Bash: Attach the VESC record, update the conversation record and push everything
