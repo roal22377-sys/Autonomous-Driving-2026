@@ -90,3 +90,20 @@ $PY tools/race_day.py Qualify1213 --map maps/run_1213_HHMM --lines 1207 --base p
 - **퀄리파잉:** 117번(111 미세조정)과 119번(111 다른 시드)은 시뮬에서 5랩 0.2–0.4 s 빠르지만, 강건성이 떨어지거나 차이가 실차 랩 편차(약 0.18 s)보다 작아 **111번 유지.** 시뮬 안에서는 거의 한계 → 오늘 실차 로그로 시뮬을 다시 맞추는 것이 다음 개선 방법.
 - **H2H 만남 조종기:** 118번 5천만 + 플래너 수정 4가지 (`h2h_safe.yaml`에 켜짐: 상대가 옆에 있는 동안 라인 복귀 안 함, 실제 차 위치 기준 속도 제한, 1 m/s 미만이면 멈춰 기다림, 따라가는 중 라인 위 상대에게 항상 속도 제한). 시뮬에서 **상대 접촉 모든 시험 0**, 느린 상대 15/16 · 14/16, 20바퀴 16/16. 남은 실패는 저속 벽 1–2/16 → **오늘 실차는 shadow만.** 120번(수정된 플래너로 이어 학습) 결과를 보고 active 시험을 안내합니다.
 - 12/11 로그 재생 (111 + 118 + 수정 설정, active): 위치추정 100 %, 상대 없을 때 잘못된 TRAIL / OT 0.
+
+## 12/13 19:00 맵 확인 결과 → 맵 다시 땀 (이어서 할 것)
+- `run_1213_1900` (91번 상한 6, 12/11 맵): 8.7 s 만에 벽 접촉, 위치 유효 53 % → 벽이 또 바뀜.
+- **맵 주행 `run_1213_1902`**: 24.7–229.8 s 한 구간, 388 m (약 6.7바퀴), 벽 접촉·멈춤 없음.
+
+다른 PC에서 (`docs/CAR_RUN_1211_REMAP.md`와 같은 순서, 이름만 바꿈):
+```bash
+git pull
+$PY tools/map_offline.py logs/run_1213_1902_extracted maps/run_1213_1902 --t0 25.5 --t1 229
+$PY tools/map_diff.py maps/run_1211_1310 maps/run_1213_1902 --out maps/run_1213_1902/map_diff_vs_1211.png --json maps/run_1213_1902/map_diff_vs_1211.json
+tools/map_session.sh --rebuild maps/run_1213_1902 Qualify1213 && git checkout -- src/f1tenth_ros/f1tenth_stack/config/
+# 그다음 위 "맵이 깨졌으면"의 race_day.py 세 줄 (maps/run_1213_HHMM -> maps/run_1213_1902)
+git add -f maps/run_1213_1902 src/f1tenth/installation/maps_real/Qualify1213* race_day/Qualify1213 \
+          src/f1tenth_ros/f1tenth_stack/config/agent_preview_race*.yaml
+git commit -m "12/13 new map Qualify1213 (run_1213_1902), configs race111 / 111s / 91" && git push origin claude/1205-car-next
+```
+- `preview_race91_cap6` (맵 확인용)도 새 맵으로 쓰려면 course / map_dir 두 줄을 같은 값으로 바꿉니다.
