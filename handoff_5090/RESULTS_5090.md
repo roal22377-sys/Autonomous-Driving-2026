@@ -5,6 +5,21 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **02:31 — paired recorded-command replay vs loadx (pooled over runs 2103 / 2236 / 2126 / 2239; median sim - car yaw change in deg
+  at 1.5 s / 2.0 s, passes before any sim wall contact):**
+  | physics (sym, slew_low_down 3) | C0 | C1 | C3 |
+  |---|---|---|---|
+  | old 1210 j0 | +88 / +164 | +42 / +62 | +118 / +189 |
+  | loadx 0.5 (our select L05 / S05) | +16 / +19 | +9 / +16 | +6 / -2 |
+  | loadx 0.4 | +13 / +15 | +7 / +14 | +4 / +2 |
+  | **loadx 0.2** | **+9 / +9** | **+2 / +10** | **-2 / +1** |
+  | loadx 0.0 | +4 / +3 | -1 / +7 | -6 / -3 |
+  | loadx 0.2 + FLB 0.5 | 0 / -1 | -1 / +7 | -9 / -6 |
+  | loadx 0.5 + FLB 0.5 | +7 / +9 | +5 / +13 | -1 / +2 |
+  -> My paired method SUPPORTS the agreed range: loadx 0.0-0.2 is where the sim stops over-rotating (C1 / C3 within a few deg at
+  1.5 s); 0.4 still over-rotates mildly, 0.5-0.6 clearly. FLB at 0.2 fixes C0 (+9 -> 0) but over-corrects C3 (-2 -> -9): no net gain
+  over plain loadx 0.0-0.2 -> agree with GPT: FLB = one experimental arm (246), not the main line. A residual +7..+10 deg at C1
+  2.0 s remains at every loadx (late window, survivor passes; or something outside braking load transfer, e.g. lock size).
 - **02:20 — ROOT CAUSE (NEWS 02:50 / r43): the decisive recorded-command test points to PHYSICS — the sim rotates more than
   the car for the SAME commands in the hairpins; the current sim halves the old gap, FLB roughly halves it again.**
   tools/openloop_rec.py: every C0 / C1 / C3 pass of runs 2103, 2236 (91), 2126 (132@101M), 2239 (221@100M); sim started 0.8 s
@@ -525,3 +540,13 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 - 01:02 233 (E4 p 0.10 from 221@100M): LOWG 21 / 16 / 11 of 32 and UNSEEN 84.4 / 83.5 / 78.1 % at 25 / 50 / 75M, SHIFT 30/32 at 75M; car gate 2103 C1 -0.04..-0.07 -> doubling E4 destroys robustness; p 0.05 is the right dose. 234@100M: LOWG 31, UNSEEN 93.8 %, car gate fail (2103 C1 -0.047, 2110 C0 -0.034). 238 (B1) starts in the freed slot.
 - 01:36 238 (B1: 226 recipe, same seed, Qualify1214 50 % of the real family): car gate PASS at 50M / 75M with larger margins than 226 (2103 C0 +0.084 / +0.045, 2126 +0.062 / +0.026) but LOWG 24 / 19 / 21 and UNSEEN 85.7 / 81.7 / 87.9 % at 25 / 50 / 75M (226 same seed: LOWG 27 / 25 / 29, UNSEEN 86.2 / 87.1 / 91.1 %) -> a higher course share buys apex commands and costs robustness, the same trade-off again; 238@100M pending (226 recovered at 100M).
 - 02:18 238@100M fresh seeds (51): PASS (worst -3.10 s, LOWG 30/32, SHIFT 32/32) -> 238@100M passes everything (select x2 + car gate), like 226@100M. 236@100M: LOWG 29, UNSEEN 90.6 % (fail), car gate fail (2103 C1 -0.068). Team NEWS 02:15 / 02:50 pulled: evaluating their 137@38M / 49M (select seeds 41 + 51, car gate); recorded-command open-loop replay (GPT r43 test) running on runs 2103 / 2236 / 2126 / 2239 under old (1210 j0), current (sym 0.5) and FLB physics (tools/openloop_rec.py; drive.csv commands).
+- 02:30 **Physics correction adopted (NEWS 02:20-02:50, 3-way agreement):** the sim spins at full lock for loadx_brake >= 0.7, and our
+  training range U[0.4, 1.0] spent most episodes there. Actions: (1) S2 restarted as **241** on loadx U[0.0, 0.4] (240 stopped at
+  teacher 601M), stop 14:00, teacher 1.3e9 -> student 3e8 -> adapt 4e8. (2) Queue rebuilt on loadx U[0.0, 0.4] (E4 5 %, qspec14s,
+  plan 5.0, 1e8, eval 25M): 242 from 238@100M, 243 from 221@100M, 245 from 226@100M (other seed than the team's 139), 244 from
+  204@150M, 246 = FLB arm (front_fc_brake U[0.3, 0.6]) from 226@100M; dropped the old-physics 235 / 237 / 225 (235 had already
+  started at 02:26 from the old queue and was stopped). 239 (FLB on U[0.4, 1.0]) finishes as is. (3) New selection set
+  select_x.sh / rank_x.py: XS02r42 (loadx 0.2 both sides, main pace), XS00r42, XS04r42, XS02F (+FLB 0.5), XLOWG02, XGRID02;
+  running on 91, 226, 238, 221, 137@49M, 132, 135@50M (221 / 132 = the car-slow references: does the new set rank them behind
+  91?). New checkpoints of 239 / 241-246 get both select.sh and select_x.sh automatically (autox.sh). lap5_check.py now also
+  reads FRONT_FC_BRAKE (no change when unset).

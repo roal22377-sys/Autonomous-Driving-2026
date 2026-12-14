@@ -12,7 +12,7 @@ sys.path.insert(0, os.getcwd())
 def physics_from_env():
     """(12/14 debate r10) sim physics / command chain from environment variables, same names as the GpuF1Env attributes."""
     rw = {}
-    for k, cast in (('NOBRAKE_V', float), ('SLEW_LOW_DOWN', float), ('LOADX_BRAKE', float)):
+    for k, cast in (('NOBRAKE_V', float), ('SLEW_LOW_DOWN', float), ('LOADX_BRAKE', float), ('FRONT_FC_BRAKE', float)):   # (5090) + FLB variant
         if os.environ.get(k):
             rw[k] = cast(os.environ[k])
     if 'LOADX_BRAKE' in rw:
