@@ -1,0 +1,12 @@
+**Keep 91g_b9_q14 as the qualifier. Test 135@50M first if it clears completion.**
+
+**AGREE** with specialists from 91@250M and with prioritizing hairpin exits. On Qualify1214, 221 requested harder braking than 91 (4.1 vs 3.4 m/s²), yet lost 0.27 s at C0 and 0.23 s at C1. Its 15.13 s opening lap preceded an 18.23 s fault lap. Run 2236 recorded only four baseline laps, so a matched five-lap comparison is still needed. [221 log](/home/daehyeok/projects/ad_carnext/logs/run_1214_2239_extracted/driving.csv) · [91 log](/home/daehyeok/projects/ad_carnext/logs/run_1214_2236_extracted/driving.csv)
+
+**OBJECT** to calling 50M the first strict replay pass. I reproduced a 25M pass on both runs. Its narrowest margin was 2110 C0, 0.653186 vs 0.651394 m/s. At 50M the margin widens to roughly 0.02 m/s. At 75M, C1 fails on both runs. Also, 91 had two over-current faults in new-map run 2148. [Replay evaluator](/home/daehyeok/projects/ad_5090_push/handoff_5090/tools/realobs14.py:52) · [2148 controller record](/home/daehyeok/projects/ad_carnext/logs/run_1214_2148_extracted/NOTE.txt)
+
+**Ranked overnight plan**
+
+1. **Our PC:** Finish completion checks on 135@50M and 25M. Run 136 from 91@250M with 135’s seed and recipe, adding only 5% 2103 apex resets on exact-map copies.
+2. **5090:** Use both available slots for an independent 135 seed and matched control 230 (loadx 1.0). Next, replicate 136 on the independent seed and run 231 with E1 alone. Save every 25M, screen at 25/50M, and extend promising runs. Stop 222/223. Combine E4 and E1 only if each improves fixed-gate hairpin time. [GPU capacity](/home/daehyeok/projects/ad_5090_push/handoff_5090/RESULTS_5090.md:98)
+
+**Morning:** By 10:00 require unrounded C0/C1 minima ≥91 on 2103/2110, C3 within 0.05 m/s or better, and LOWG/SHIFT/UNSEEN completion ≥91 with fresh-seed confirmation. The [current script](/home/daehyeok/projects/ad_5090_push/handoff_5090/cargate.sh:28) still allows −0.05 everywhere. Require faster fixed-entry-to-exit C0/C1 replay on held-out 2126 with preserved clearance. Run matched-charge, standing-start five-lap A/Bs against 91: 135@50M first, best passing alternative second, reverse-order winner confirmation third. Keep the existing slew filter. Promote on repeatably faster fault-free totals. Otherwise retain 91 at 13:00.
