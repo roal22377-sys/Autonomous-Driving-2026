@@ -46,7 +46,7 @@ def main():
         allfin = []
         for t, name in enumerate(('forward', 'reverse')[:len(tracks)]):
             N = a.n
-            env = GpuF1Env(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=dict(([('NOBRAKE_V', float(os.environ['NOBRAKE_V']))] if os.environ.get('NOBRAKE_V') else []) + ([('SLEW_LOW_DOWN', float(os.environ['SLEW_LOW_DOWN']))] if os.environ.get('SLEW_LOW_DOWN') else []) + ([('LOADX_BRAKE', float(os.environ['LOADX_BRAKE'])), ('LOADX_ACC', float(os.environ.get('LOADX_ACC', '1'))), ('LOADX_LEFT_ONLY', os.environ.get('LOADX_LEFT_ONLY', '0') == '1')] if os.environ.get('LOADX_BRAKE') else [])), mode=a.mode, obs_noise=True,
+            env = GpuF1Env(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=dict(([('NOBRAKE_V', float(os.environ['NOBRAKE_V']))] if os.environ.get('NOBRAKE_V') else []) + ([('SLEW_LOW_DOWN', float(os.environ['SLEW_LOW_DOWN']))] if os.environ.get('SLEW_LOW_DOWN') else []) + ([('LOADX_BRAKE', float(os.environ['LOADX_BRAKE'])), ('LOADX_ACC', float(os.environ.get('LOADX_ACC', '1'))), ('LOADX_LEFT_ONLY', os.environ.get('LOADX_LEFT_ONLY', '0') == '1')] if os.environ.get('LOADX_BRAKE') else []) + ([('FRONT_FC_BRAKE', float(os.environ['FRONT_FC_BRAKE']))] if os.environ.get('FRONT_FC_BRAKE') else [])), mode=a.mode, obs_noise=True,
                            seed=a.seed + t, bank=bank)
             env.fixed_cap[:] = 8.0
             env.laps = a.laps

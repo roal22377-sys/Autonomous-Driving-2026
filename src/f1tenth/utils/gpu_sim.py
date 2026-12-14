@@ -563,6 +563,11 @@ class GpuF1Env:
     # the car's braking full-lock radius grows over a session (0.95 -> 1.2-1.3 m at 1.3-2.6 m/s, run 1522, 20 laps;
     # -0.4..-0.5 here) while the non-braking radius stays. Eval: LOADX_BRAKE.
     LOADX_BRAKE_MIN = None
+    # (12/15 5090, VARIANT-FLB, team NEWS 01:30 — not car-verified) FRONT friction circle under braking: a share of the braking
+    # force acts on the FRONT tyres (the car is 4WD), so at full lock (front lateral force saturated) braking costs lateral grip
+    # -> the braking radius grows only near lock (the car: 0.88-1.01 m steady -> 0.95-1.26 m braking). 0 = off (default, no RNG
+    # draw); FRONT_FC_BRAKE_MIN not None = per-episode uniform [MIN, FRONT_FC_BRAKE] in training, FRONT_FC_BRAKE in eval.
+    FRONT_FC_BRAKE, FRONT_FC_BRAKE_MIN = 0.0, None
     LOWV_ACC_V = (0.75, 1.25, 1.75, 2.25, 3.0)
     LOWV_ACC_K = (0.35, 0.6, 1.2, 2.0, 3.9)
     LOWV_ACC_SCALE = (0.5, 1.8)
@@ -726,6 +731,7 @@ class GpuF1Env:
         self.a_lim = z64()                        # a_max the physics used this step (a_brake switching)
         self.lowv_scale = z64() + 1.0               # (12/14) LOWV_ACC per-episode scale
         self.loadx_b = z64() + float(self.LOADX_BRAKE)  # (12/14) per-episode braking load scale
+        self.fcf_b = z64() + float(self.FRONT_FC_BRAKE)  # (12/15 VARIANT-FLB) front share of the braking force
         # episode parameters
         for k in ('steer_left_max', 'steer_right_max', 'scale_l', 'scale_r', 'a_acc', 'a_brake', 'mu', 'C_Sf', 'C_Sf_L',
                   'speed_gain', 'speed_cmd_scale', 'speed_cap', 'speed_scale', 'n_std', 'n_drop', 'n_short', 'n_long',
@@ -915,6 +921,11 @@ class GpuF1Env:
             self.loadx_b[idx] = self.LOADX_BRAKE_MIN + (self.LOADX_BRAKE - self.LOADX_BRAKE_MIN) * self._u(n).to(self.loadx_b.dtype)
         else:
             self.loadx_b[idx] = float(self.LOADX_BRAKE)
+        if self.FRONT_FC_BRAKE > 0:                      # (12/15 VARIANT-FLB) no draw when off
+            if self.FRONT_FC_BRAKE_MIN is not None and self.mode == 'train':
+                self.fcf_b[idx] = self.FRONT_FC_BRAKE_MIN + (self.FRONT_FC_BRAKE - self.FRONT_FC_BRAKE_MIN) * self._u(n).to(self.fcf_b.dtype)
+            else:
+                self.fcf_b[idx] = float(self.FRONT_FC_BRAKE)
         if self.LOWV_ACC:                              # (12/14) per-episode low-speed pull-away strength (car day to day)
             lo_, hi_ = self.LOWV_ACC_SCALE
             self.lowv_scale[idx] = (lo_ + (hi_ - lo_) * self._u(n).to(self.lowv_scale.dtype)) if self.mode == 'train' else 1.0
@@ -1197,7 +1208,11 @@ class GpuF1Env:
         def tire(f_lin, f_max):
             fm = torch.where(f_max <= 1e-9, torch.ones_like(f_max), f_max)
             return torch.where(f_max <= 1e-9, torch.zeros_like(f_lin), fm * torch.tanh(f_lin / fm))
-        F_yf = tire(mu * C_Sf * F_zf * alpha_f, mu * F_zf)
+        ff_max = mu * F_zf
+        if self.FRONT_FC_BRAKE > 0 and 'fcf_b' in prm:     # (12/15 VARIANT-FLB) front friction circle under braking only
+            F_xf = m * torch.clamp(-a, min=0.0) * prm['fcf_b']
+            ff_max = torch.sqrt(torch.clamp(ff_max * ff_max - F_xf * F_xf, min=0.0) + (0.1 * ff_max) ** 2)
+        F_yf = tire(mu * C_Sf * F_zf * alpha_f, ff_max)
         fr_max = 1.15 * mu * F_zr
         if 'fc_b' in prm:                  # (12/10) rear friction circle: braking / driving force on the rear tires only
             F_xr = m * a * torch.where(a < 0, prm['fc_b'], prm['fc_d'])
@@ -1239,7 +1254,7 @@ class GpuF1Env:
 
     def _sim_step(self, idx, steer, speed):
         '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
-        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx])
+        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx], fcf_b=self.fcf_b[idx])
         if self.fc_on:
             prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
         P = self.P
@@ -1604,7 +1619,7 @@ class GpuF1Env:
         r['wall_cost'] = self.WALL_COST * torch.clamp(self.WALL_MARGIN - self.min_wall[idx], min=0.0)
         lat = self.lat_acc[idx]
         if self.LAT_ACC_MODE == 'path_normal':
-            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx])
+            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx], fcf_b=self.fcf_b[idx])
             if self.fc_on:
                 prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
             f = self._dyn(st, torch.stack([self.sv[idx], self.accel[idx]], 1), prm)

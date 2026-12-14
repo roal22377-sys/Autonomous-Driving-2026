@@ -50,3 +50,4 @@
 [sim_override] speed_limit.range: [4.0, 8.0] -> [4.0, 8.0]
 [sim_override] speed_limit.uncapped_prob: 1.0 -> 1.0
 [load] agent_obs success.
+== 234/eval100M.pt | car1211b_p55_r0.40_b5.3.yaml | ALL 93.8% (210/224) 2-lap 28.99 s | c2025 96.9% (62/64) 26.30 s | q1202 87.5% (42/48) 30.82 s | qual 94.6% (106/112) 29.84 s | failed: Ksty200049_s63_w200049 Ksty200057_s56_w200057 Qsty100008_s63_w100008 Qsty100025_s60_w100025 Qsty100186_s55_w100186 Rsty300021_s52_w300021 Rsty300066_s52_w300066 Rsty300108_s62_w300108

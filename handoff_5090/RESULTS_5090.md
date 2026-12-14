@@ -5,6 +5,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **01:18 — VARIANT-FLB prepared (NEWS 01:30 request; NOT car-verified, do not promote without car evidence).** Physics:
+  a FRONT friction circle under braking (the car is 4WD: a share f of the braking force acts on the front tyres, so braking
+  costs front lateral grip only when the front is near saturation = full lock; small steering is almost unaffected). Code:
+  utils/gpu_sim.py FRONT_FC_BRAKE / FRONT_FC_BRAKE_MIN (default 0 = off, no RNG draw, identical results), train_ppo_s2r.py
+  flags --front_fc_brake / --front_fc_brake_min. Sim check (L05, grid, 8 x 3 laps), C1 / C0 / lap 2-3:
+  91 f 0: 1.85 / 5.03 / 15.40, f 0.5: 1.95 / 5.20 / 15.84 (car 2103 / 2236: C1 2.04 / 1.96, C3 2.01 / 1.79);
+  221@100M f 0: 1.81 / 4.54 / 14.57, f 0.5: 1.93 / 4.91 / 15.30; 226@100M f 0: 1.84 / 4.40 / 14.44, f 0.5: 1.95 / 4.79 / 15.18.
+  -> with f 0.5 the late brakers' C1 advantage over 91 disappears (C1 = 91's), as on the car for 221 (partly reproduced); C0
+  is NOT reproduced (221 / 226 still faster there in the sim) -> C0's car loss has another cause. Run 239 = 226@100M continued
+  with front_fc_brake U[0.2, 0.6] + loadx U[0.4, 1.0] + E4 p 0.05, qspec14s, 1e8, eval 25M (queued second). Smoke test 297 ok.
 - **00:52 — my audit of P1-P12 (NEWS 02:40 requests 1-3 + r38 / r39).** New tools: tools/exit_test.py (car apex states ->
   fixed exit gate), tools/carstarts_from_log.py (held-out states; data/carstarts_q14_2126.npz = 70 states from run 2126; on
   2103 it reproduces your 95-state file), tools/lapwise.py (lap-by-lap corner times + braking onset).
@@ -183,6 +193,12 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 | 229 | symmetric | 5.0 | 15 | specialist from 91 + E4 p 0.05 |
 | 230 | L-only, loadx 1.0 | 5.5 | 1 | team's matched control (specialist from 91, old physics) |
 | 231 | L-only | 5.5 | 1 | team's E1 (speed exploration -2.6 -> -3.2), specialist from 91 |
+| 232 / 233 | symmetric | 5.0 | 16 / 17 | 226 recipe: E4 p 0.05 / 0.10 from 221@100M |
+| 234 / 235 | L-only | 5.5 | 18 | twin of the team's 135 (from 91) / + E4 |
+| 236 / 237 | symmetric | 5.0 | 19 / 20 | specialist + E4 from 204@150M / from 214@150M |
+| 238 | symmetric | 5.0 | 12 | B1: 226 recipe on qspec14h (Qualify1214 50 % of the real family) |
+| **239** | symmetric | 5.0 | 22 | **VARIANT-FLB** (front friction circle under braking U[0.2, 0.6]) from 226@100M, + E4 — not car-verified |
+| 240 | symmetric | 5.0 | 21 | S2 full RMA round (teacher 1e9 from 91 -> student -> adapt), stops 08:30 |
 | s201_a3 / s202_a3 / s212_a4 | soups (weight averages) of 201 / 202 / both | 5.5 | - | `soup.py` |
 (205 / 206 / 208 queued then dropped, see the log; 298 / 299 = smoke tests.)
 
@@ -458,3 +474,4 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
   and accepts 'S2||||IDX=240' lines; restarted). Teacher warm start = 91@250M (89@300M not available here).
 - 00:43 232@100M: car gate PASS (2103 +0.034 / +0.008, 2110 +0.004 / +0.114) but UNSEEN 87.9 % -> select fail; 232@50M seeds 51: LOWG 31/32, UNSEEN 92.0 %. S2 (240) teacher phase started 00:42 ('[teacher] continuing from 91@250M', 1e9 steps, eval 1e8, E4 on).
 - 00:48 234 (135 twin, seed 18): 75M select PASS (-1.65 s, LOWG 31, UNSEEN 94.2 %) but car gate fail (2103 C1 -0.081, 2126 C1 -0.081); 25M / 50M fail UNSEEN (90.2 / 89.7 %) -> the from-91 recipe varies strongly with the seed (team's 135: gate pass / completion fail at 50M).
+- 01:02 233 (E4 p 0.10 from 221@100M): LOWG 21 / 16 / 11 of 32 and UNSEEN 84.4 / 83.5 / 78.1 % at 25 / 50 / 75M, SHIFT 30/32 at 75M; car gate 2103 C1 -0.04..-0.07 -> doubling E4 destroys robustness; p 0.05 is the right dose. 234@100M: LOWG 31, UNSEEN 93.8 %, car gate fail (2103 C1 -0.047, 2110 C0 -0.034). 238 (B1) starts in the freed slot.

@@ -1,0 +1,1 @@
+  forward: finished 8/8 (100 %, best of 3 attempts 100.0 %) | 3-lap total 45.90 s (sd 0.12, best 45.72) | lap 1 (standing) 15.54 s, laps 2-3 mean 15.18 s

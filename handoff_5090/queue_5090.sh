@@ -9,7 +9,7 @@ W=$(cd "$(dirname "$0")/.." && pwd); R=$W/src/f1tenth/results/rma_main1205; Q=$R
 touch $Q
 while [ ! -f $R/queue_5090.stop ]; do
   # slots in use = run_recipe runs not started by s2_rma.sh + running s2_rma.sh scripts (one slot for the whole S2 pipeline)
-  n=$(pgrep -fc "[b]ash handoff_5090/s2_rma.sh")
+  n=0; for p in $(pgrep -f "[b]ash handoff_5090/s2_rma.sh"); do pp=$(ps -o ppid= -p $p | tr -d ' '); grep -q s2_rma /proc/$pp/cmdline 2>/dev/null || n=$((n + 1)); done   # top-level S2 only
   for p in $(pgrep -f "[b]ash handoff_5090/run_recipe.sh"); do pp=$(ps -o ppid= -p $p | tr -d ' '); grep -q s2_rma /proc/$pp/cmdline 2>/dev/null || n=$((n + 1)); done
   if [ "$n" -lt "$MAXRUN" ] && [ -s $Q ]; then
     line=$(head -1 $Q); sed -i 1d $Q
