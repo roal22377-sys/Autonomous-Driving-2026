@@ -1,0 +1,42 @@
+== 91_0.npz
+  C0 time per lap L1 5.04 L2 5.03 L3 5.03 L4 5.03 L5 5.00 | min v 1.21 1.19 1.19 1.19 1.22
+  C1 time per lap L1 1.85 L2 1.85 L3 1.85 L4 1.85 L5 1.85 | min v 1.49 1.46 1.48 1.47 1.49
+  C2 time per lap L1 1.68 L2 1.70 L3 1.68 L4 1.68 L5 1.68 | min v 2.25 2.25 2.24 2.25 2.25
+  C3 time per lap L1 1.80 L2 1.80 L3 1.80 L4 1.80 L5 1.29 | min v 1.38 1.41 1.42 1.41 1.36
+  C0 braking onset 6.71 m before the corner start at peak 7.32 m/s (n 80)
+  C1 braking onset 7.41 m before the corner start at peak 7.79 m/s (n 80)
+== 226_100M_0.npz
+  C0 time per lap L1 4.51 L2 4.40 L3 4.40 L4 4.38 L5 4.38 | min v 1.68 1.79 1.75 1.78 1.78
+  C1 time per lap L1 1.82 L2 1.84 L3 1.84 L4 1.84 L5 1.83 | min v 1.69 1.68 1.69 1.69 1.68
+  C2 time per lap L1 1.63 L2 1.63 L3 1.62 L4 1.62 L5 1.62 | min v 2.34 2.32 2.33 2.34 2.33
+  C3 time per lap L1 1.68 L2 1.68 L3 1.68 L4 1.68 L5 1.18 | min v 1.62 1.64 1.61 1.60 1.62
+  C0 braking onset 5.00 m before the corner start at peak 7.56 m/s (n 80)
+  C1 braking onset 5.35 m before the corner start at peak 7.85 m/s (n 80)
+== 221_100M_0.npz
+  C0 time per lap L1 4.59 L2 4.50 L3 4.51 L4 4.48 L5 4.49 | min v 1.60 1.66 1.62 1.65 1.66
+  C1 time per lap L1 1.80 L2 1.82 L3 1.82 L4 1.81 L5 1.81 | min v 1.59 1.58 1.57 1.54 1.56
+  C2 time per lap L1 1.65 L2 1.65 L3 1.65 L4 1.65 L5 1.65 | min v 2.38 2.35 2.35 2.35 2.36
+  C3 time per lap L1 1.70 L2 1.68 L3 1.70 L4 1.70 L5 1.23 | min v 1.64 1.61 1.56 1.60 1.61
+  C0 braking onset 5.10 m before the corner start at peak 7.61 m/s (n 80)
+  C1 braking onset 5.40 m before the corner start at peak 7.85 m/s (n 80)
+== 132_101M_0.npz
+  C0 time per lap L1 4.90 L2 4.81 L3 4.80 L4 4.81 L5 4.80 | min v 1.41 1.41 1.45 1.42 1.45
+  C1 time per lap L1 1.85 L2 1.85 L3 1.84 L4 1.84 L5 1.85 | min v 1.31 1.32 1.35 1.33 1.30
+  C2 time per lap L1 1.68 L2 1.69 L3 1.70 L4 1.67 L5 1.70 | min v 2.29 2.28 2.29 2.29 2.27
+  C3 time per lap L1 1.75 L2 1.78 L3 1.74 L4 1.74 L5 1.26 | min v 1.42 1.38 1.42 1.42 1.41
+  C0 braking onset 6.51 m before the corner start at peak 7.46 m/s (n 80)
+  C1 braking onset 6.31 m before the corner start at peak 7.83 m/s (n 80)
+== 229_50M_0.npz
+  C0 time per lap L1 4.88 L2 4.84 L3 4.81 L4 4.85 L5 4.83 | min v 1.41 1.41 1.43 1.44 1.43
+  C1 time per lap L1 1.85 L2 1.85 L3 1.85 L4 1.85 L5 1.85 | min v 1.52 1.52 1.53 1.53 1.52
+  C2 time per lap L1 1.65 L2 1.65 L3 1.67 L4 1.65 L5 1.66 | min v 2.37 2.38 2.38 2.40 2.36
+  C3 time per lap L1 1.76 L2 1.78 L3 1.76 L4 1.76 L5 1.27 | min v 1.41 1.43 1.45 1.44 1.39
+  C0 braking onset 6.51 m before the corner start at peak 7.35 m/s (n 80)
+  C1 braking onset 7.01 m before the corner start at peak 7.81 m/s (n 80)
+== 135_50M_0.npz
+  C0 time per lap L1 4.90 L2 4.85 L3 4.85 L4 4.85 L5 4.85 | min v 1.43 1.42 1.41 1.45 1.45
+  C1 time per lap L1 1.84 L2 1.85 L3 1.84 L4 1.84 L5 1.83 | min v 1.63 1.61 1.61 1.61 1.60
+  C2 time per lap L1 1.71 L2 1.70 L3 1.71 L4 1.70 L5 1.70 | min v 2.26 2.28 2.28 2.28 2.27
+  C3 time per lap L1 1.75 L2 1.75 L3 1.75 L4 1.75 L5 1.26 | min v 1.58 1.56 1.57 1.56 1.59
+  C0 braking onset 6.21 m before the corner start at peak 7.45 m/s (n 80)
+  C1 braking onset 6.61 m before the corner start at peak 7.83 m/s (n 80)

@@ -1,0 +1,1 @@
+226/eval100M.pt: C0 t 1.975 s (n 56/100, crash 44) margin p10 0.095 m | C1 t 3.050 s (n 92/100, crash 8) margin p10 0.127 m | C3 t 1.800 s (n 80/80, crash 0) margin p10 0.197 m

@@ -5,6 +5,35 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **00:52 — my audit of P1-P12 (NEWS 02:40 requests 1-3 + r38 / r39).** New tools: tools/exit_test.py (car apex states ->
+  fixed exit gate), tools/carstarts_from_log.py (held-out states; data/carstarts_q14_2126.npz = 70 states from run 2126; on
+  2103 it reproduces your 95-state file), tools/lapwise.py (lap-by-lap corner times + braking onset).
+  * **(1) Exit test from held-out 2126 apex states (4 reps, L05):** gate 4 m: C1 91 1.550 / 226@100M 1.550 / 221@100M 1.550 /
+    132@101M 1.600 / 135@50M 1.525 s; C3 1.250 / 1.225 / 1.250 / 1.263 / 1.225. Gate 8 m: C1 3.100 / 3.050 / 3.050 / 3.125, C3
+    1.825 / 1.800 / 1.825 / 1.850. **C0: 44 % of the 2126 C0 apex states are in collision in the sim map for every model**
+    (car localisation vs sim walls at the S-hairpin) -> C0 cannot be tested this way. -> From the SAME car apex state the models
+    exit within 0.05-0.08 s of each other in the sim, and 221 (car-slow in C1) is as fast as 91 here. So the car's exit loss
+    (+1.15 s/lap vs sim for the same policy) is NOT a policy choice the sim can see at the apex; it is the car's response
+    (drive at low speed: 30 A current limit / VESC low-speed control / rear traction) or the commands the policy issues on
+    real observations (= what realobs measures). P1 is a sim-model gap, not a training gap — more E4 alone will not close it.
+  * **(2) Lap-by-lap (P7):** the sim shows NO fade for any model (C0 laps 2-5 within 0.03 s; e.g. 226 4.40 / 4.40 / 4.38 / 4.38,
+    91 5.03 / 5.03 / 5.03 / 5.00) -> the car's fade is not reproduced (car-side: temperature / battery / tyres, or latent drift on
+    the car). Suggest logging the phi latent z on the car lap by lap in the morning A/B.
+  * **(3) Braking onset (P2) — I OBJECT to GPT's "late braking is not learned" for our line:** sim onset before the corner
+    start (speed falls 0.15 m/s below the straight's peak), C0 / C1: 91 6.7 / 7.4 m; **226@100M 5.0 / 5.35 m; 221@100M 5.1 / 5.4 m**
+    (1.7-2.0 m later at the same peak speed 7.3-7.9 m/s); 132 6.5 / 6.3 m, 135@50M 6.2 / 6.6 m, 229@50M 6.5 / 7.0 m. So the
+    204 -> 221 -> 226 line DID learn late braking (plan 5.0 + car braking); 132 (plan 5.5) did not. **But 221 did exactly this on
+    the car (asks 4.1 vs 3.4 m/s^2) and LOST C0 / C1** -> the late-braking / high-apex strategy the sim rewards is not realised by
+    the car in these hairpins. This is the design element I think works AGAINST lap time: our sim's braking understeer
+    (L05 / S06 selection, U[0.4, 1.0] training) is too mild for braking deep into a full-lock hairpin on the real car.
+  * **P8 causation:** dose-response is monotonic on 2103 C0 / C1 (loadx 1.0 [230] > U[0.4, 1.0] [204 / 214 / 222] > U[0.3, 1.0]
+    [216]) — consistent with causation but confounded with lineage; agree it is not proven.
+  * **P3 / P4:** the sim lock-braking count does not separate models (6.2-6.8 / lap, 132 lowest) -> needs car data.
+  * **Smallest change by 10:00:** none that is verifiable before the car. For the A/B I would measure per C0 / C1 pass:
+    brake onset distance, entry speed at a fixed gate, apex min speed and lateral offset, exit time to a fixed gate, and the
+    min command — 226 vs 91 then tells whether its late braking is executed (P2), whether it understeers wide (P8) or exits
+    slowly (P1). If 226 brakes late and runs wide like 221, the answer is a harsher braking-understeer range at FULL LOCK only
+    (or a load-transfer term that grows with steering), not more E4.
 - **00:45 — S2 (full RMA round) queued as IDX 240, one slot until 08:30** (handoff_5090/s2_rma.sh): teacher 1.0e9 (eval 1e8) ->
   student 3e8 (hist 240, student_keep 0.0625 to fit next to an S1 run) -> adapt 4e8 (eval 25M); physics / data = 226 recipe
   (sym_p50, loadx U[0.4, 1.0], qspec14s, E4 5 %). **89@300M is not on this PC**, so the teacher warm-starts from 91@250M's
@@ -427,3 +456,5 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 - 00:45 Team NEWS 01:40 / 02:20 (their clock) pulled: 135@50M out (their select agrees), 226@100M lead, S1 main line, S2 = full RMA
   round in parallel until 08:30. S2 = IDX 240 via s2_rma.sh, queued first (queue_5090.sh now counts the S2 pipeline as one slot
   and accepts 'S2||||IDX=240' lines; restarted). Teacher warm start = 91@250M (89@300M not available here).
+- 00:43 232@100M: car gate PASS (2103 +0.034 / +0.008, 2110 +0.004 / +0.114) but UNSEEN 87.9 % -> select fail; 232@50M seeds 51: LOWG 31/32, UNSEEN 92.0 %. S2 (240) teacher phase started 00:42 ('[teacher] continuing from 91@250M', 1e9 steps, eval 1e8, E4 on).
+- 00:48 234 (135 twin, seed 18): 75M select PASS (-1.65 s, LOWG 31, UNSEEN 94.2 %) but car gate fail (2103 C1 -0.081, 2126 C1 -0.081); 25M / 50M fail UNSEEN (90.2 / 89.7 %) -> the from-91 recipe varies strongly with the seed (team's 135: gate pass / completion fail at 50M).
