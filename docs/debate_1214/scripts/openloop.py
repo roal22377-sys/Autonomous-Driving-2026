@@ -73,7 +73,7 @@ for pl in places:
 NE = len(starts)
 course_name = os.path.basename(course)[:-4]
 bank = GpuTrackBank([course], get_obs_config(args)['preview'], None, dev, workers=1, verbose=False)
-env = GpuF1Env(args, {'all': bank.paths}, np.zeros(NE, int), NE, dev, reward=dict(([('NOBRAKE_V', float(os.environ['NOBRAKE_V']))] if os.environ.get('NOBRAKE_V') else []) + ([('SLEW_LOW_DOWN', float(os.environ['SLEW_LOW_DOWN']))] if os.environ.get('SLEW_LOW_DOWN') else []) + ([('LOWV_ACC', int(os.environ['LOWV_ACC']))] if os.environ.get('LOWV_ACC') else []) + ([('LOADX_BRAKE', float(os.environ['LOADX_BRAKE'])), ('LOADX_ACC', float(os.environ.get('LOADX_ACC', '1')))] if os.environ.get('LOADX_BRAKE') else [])), mode='eval', obs_noise=False, seed=1, bank=bank)
+env = GpuF1Env(args, {'all': bank.paths}, np.zeros(NE, int), NE, dev, reward=dict(([('NOBRAKE_V', float(os.environ['NOBRAKE_V']))] if os.environ.get('NOBRAKE_V') else []) + ([('SLEW_LOW_DOWN', float(os.environ['SLEW_LOW_DOWN']))] if os.environ.get('SLEW_LOW_DOWN') else []) + ([('LOWV_ACC', int(os.environ['LOWV_ACC']))] if os.environ.get('LOWV_ACC') else []) + ([('LOADX_BRAKE', float(os.environ['LOADX_BRAKE'])), ('LOADX_ACC', float(os.environ.get('LOADX_ACC', '1'))), ('LOADX_LEFT_ONLY', os.environ.get('LOADX_LEFT_ONLY', '0') == '1')] if os.environ.get('LOADX_BRAKE') else [])), mode='eval', obs_noise=False, seed=1, bank=bank)
 env.fixed_cap[:] = 8.0
 if os.environ.get('SV_MAX'):              # (12/14) steering-rate test: the servo's rate limit [rad/s] (dynamic.yaml 2.65)
     env.P['sv_max'] = float(os.environ['SV_MAX'])
@@ -112,13 +112,30 @@ sim = [[] for _ in range(NE)]
 dt = env.dt
 zfix = torch.as_tensor(np.array([Z[int(np.clip(np.searchsorted(tA, t[j]), 0, n - 1))] for j in starts]), dtype=torch.float32)
 base = ck['base_module'].eval()
+# (12/14 debate r01/r03) ZUPDATE (default on with a .pt model): the history encoder keeps running during the rollout. Start
+# history = the model's own last H (car observation, own action) pairs before the start; then (sim observation, action).
+ZUPD = CL and model.endswith('.pt') and os.environ.get('ZUPDATE', '1') == '1'
+if ZUPD:
+    phi_r = ck['phi_module'].eval(); H_r = int(ck['hist'])
+    kst = [int(np.clip(np.searchsorted(tA, t[j]), 0, n - 1)) for j in starts]
+    hist_r = torch.zeros(len(starts), H_r, St.shape[1] + 2)
+    for e_, k_ in enumerate(kst):
+        lo = max(0, k_ - H_r)
+        blk = np.concatenate([St[lo:k_], A[lo:k_]], 1)
+        if len(blk):
+            hist_r[e_, H_r - len(blk):] = torch.as_tensor(blk, dtype=torch.float32)
 obs = None
 OBSREC, TREC = [], []
 for kk in range(int(2.5 / dt)):
     tt = np.array([t[j] + kk * dt for j in starts])
     if CL and obs is not None and kk > 0:
         with torch.no_grad():
-            act = torch.clamp(base(torch.cat([(obs - mu_) / sd_, zfix], -1)).mean, -1, 1)
+            on_ = (obs - mu_) / sd_
+            if ZUPD:
+                zfix = phi_r(hist_r)
+            act = torch.clamp(base(torch.cat([on_, zfix], -1)).mean, -1, 1)
+            if ZUPD:
+                hist_r = torch.cat([hist_r[:, 1:], torch.cat([on_.float(), act.float()], 1)[:, None]], 1)
     else:
         ai = np.clip(np.searchsorted(tA, tt), 0, n - 1)
         act = torch.as_tensor(A[ai], dtype=torch.float32)
