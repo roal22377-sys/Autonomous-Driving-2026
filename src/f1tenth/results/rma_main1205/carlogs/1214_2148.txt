@@ -1,0 +1,1 @@
+== 1214_2148: cannot load ('DataFrame' object has no attribute 'loc_valid')

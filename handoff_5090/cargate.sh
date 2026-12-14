@@ -1,6 +1,7 @@
 #!/bin/bash
-# (5090) CAR GATE of NEWS 12/14 22:05 for checkpoints: tools/realobs14.py on runs 2103 and 2110 (model 91 included as the
-# reference); PASS = on EACH run, min command >= 91's - 0.05 m/s at EACH of C0, C1, C3. Appends "cargate ..." lines to runs_5090.log.
+# (5090) CAR GATE for checkpoints: tools/realobs14.py on runs 2103 and 2110 (model 91 included as the reference).
+# NEWS 12/14 23:15 (tightened): PASS = on EACH run, min command >= 91's at C0 and C1 (no tolerance); C3 reported only.
+# (22:05 version: >= 91 - 0.05 at C0 / C1 / C3.) Appends "cargate ..." lines to runs_5090.log.
 # usage (venv active): bash handoff_5090/cargate.sh /abs/path/evalXM.pt [...]
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; R=$F/results/rma_main1205; O=$R/diag/realobs; PY=${PY:-python}; mkdir -p $O
@@ -25,7 +26,7 @@ for nm, d in M.items():
         if x is None:
             ok = False; cells.append(f'{run} missing'); continue
         dd = [a - b for a, b in zip(x, ref[run])]
-        ok &= all(v >= -0.05 - 1e-9 for v in dd)
+        ok &= dd[0] >= -1e-9 and dd[1] >= -1e-9          # 23:15 gate: C0, C1 >= 91 on each run
         cells.append(f'{run} C0/C1/C3 ' + ' '.join(f'{a:.2f}({v:+.2f})' for a, v in zip(x, dd)))
-    print(f'cargate {nm.replace("/eval", "_").replace(".pt", "")}: {"PASS" if ok else "fail"} | ' + ' | '.join(cells))
+    print(f'cargate2 {nm.replace("/eval", "_").replace(".pt", "")}: {"PASS" if ok else "fail"} | ' + ' | '.join(cells))
 P
