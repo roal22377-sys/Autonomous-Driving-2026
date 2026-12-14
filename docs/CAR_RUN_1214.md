@@ -70,3 +70,27 @@ git add -f logs/run_1214_*_extracted && git commit -m "12/14 car run" && git pus
 ```bash
 git add -f logs/run_1214_*_extracted && git commit -m "12/14 Kd test" && git push origin claude/1205-car-next
 ```
+
+---
+## 16:00 추가 주행 — 랩마다 느려지는 원인 확인 (타이어 열?)
+**안전 먼저:** 15:22 마지막 충돌은 집 PC가 꺼지며 agent가 죽고 마지막 명령(4.6 m/s 직진)이 계속 나간 것. PC 절전/종료 끄고, 차 쪽 agent가 PC ssh 끊김에 죽지 않게 (`tmux`/`screen` 안에서 실행) 하고 달려 주세요.
+
+배터리 완충, 메인 직선 정방향 정지 출발, H2H 끔.
+| # | 할 일 | 명령 | 랩 |
+| --- | --- | --- | --- |
+| 1 | 91g 연속 주행 | `MODEL=preview_race91g tools/drive_session.sh` | **10** |
+| 2 | `s`로 세우고 **바로 손으로 온도 확인**: 앞 타이어 L/R, 뒤 타이어 L/R, 모터, 조향 서보 (뜨거움/따뜻함/미지근 메모) | – | – |
+| 3 | **노드 끄지 말고 2분 쉼** → 다시 온도 확인 → `r` | 같은 세션 | **5** |
+| 4 | `s` → `--finish` | | |
+| 5 | (선택) 131g가 올라와 있으면 (`git pull` 후 `ls src/f1tenth_ros/f1tenth_stack/config/ \| grep 131`) | `MODEL=preview_race131g tools/drive_session.sh` | 5 |
+- **판단:** 3번(쉰 뒤) 첫 랩 헤어핀이 1번 첫 랩처럼 빨라지면 → 타이어(또는 서보) 열이 원인. 안 돌아오면 → 다른 원인.
+- 온도는 아래 칸이나 말로 알려 주세요.
+
+| 시점 | 앞 L | 앞 R | 뒤 L | 뒤 R | 모터 | 서보 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10랩 직후 | | | | | | |
+| 2분 쉰 뒤 | | | | | | |
+
+```bash
+git add -f logs/run_1214_*_extracted && git commit -m "12/14 fade test" && git push origin claude/1205-car-next
+```
