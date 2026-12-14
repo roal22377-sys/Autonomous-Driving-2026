@@ -7,10 +7,10 @@
 #   SET="loadx_brake=0.8 loadx_brake_min=0.4 loadx_acc=1.0 loadx_left_only=1" bash handoff_5090/run_recipe.sh
 # variables: IDX (run number, use 200+ on the 5090), OV (sim override yaml, relative to src/f1tenth), TRAIN (qspec13b = current
 #   line l1207 x40, qspec13k = wide line k100 x40), SEED, STEPS (default 1.5e8), START (checkpoint, default 91@250M),
-#   SET (extra k=v overrides), PY (python), NAME (results/<NAME>/<IDX>, default rma_main1205).
+#   SET (extra k=v overrides), PY (python), RUN_NAME (results/<RUN_NAME>/<IDX>, default rma_main1205).
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}
-T7=$H5/data/installation_1207; B=$H5/data/${TRAIN:-qspec13b}; NAME=${NAME:-rma_main1205}
+T7=$H5/data/installation_1207; B=$H5/data/${TRAIN:-qspec13b}; NAME=${RUN_NAME:-rma_main1205}   # RUN_NAME (not NAME: shells often define NAME)
 START=${START:-results/rma_main1205/91/adapt/eval250M.pt}; STEPS=${STEPS:-1.5e8}; SET=${SET:-}
 PACE40="lap_bonus=0 pace_reward=40 pace_slack=1.12 pace_floor=0.25 corner_time_cost=0.6 corner_v=4.0 lat_grip_share=1.0 speed_deficit_cost=0.6"
 export F1_EVAL_RACE_CAPS=1 F1_EVAL_SETS=eval,worst,short,qualify,style,race,race_worst F1_EVAL_MERGE=1
