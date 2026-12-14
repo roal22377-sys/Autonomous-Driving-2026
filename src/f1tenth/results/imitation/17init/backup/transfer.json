@@ -1,0 +1,7 @@
+{
+  "source": "results/ppo_s2r/2570",
+  "old_dim": 132,
+  "new_dim": 132,
+  "added": [],
+  "first_layer_max_error": 1.71661376953125e-05
+}

@@ -1,0 +1,66 @@
+[node INFO] [drive] speed limited to 8.0 m/s
+[node INFO] [drive] steering command limits from src/f1tenth_ros/f1tenth_stack/config/vesc.yaml: right -0.499, left +0.499
+[node INFO] [torch] cpu is used.
+[node INFO] [drive] max_steer 0.5 rad, command gain left 1.000 right 1.000
+[node INFO] [slew] speed command limited to +6.0 / -6.0 m/s per s
+[node INFO] [drive] start kick: commands < 2.0 m/s become 2.0 m/s while odom < 0.3 m/s
+[node INFO] [obs] lidar 1080 -> 88 (min pooling, zones [[20.0, 1.25], [60.0, 2.5], [100.0, 5.0], [135.0, 8.75]]), max_range 10.0 m, speed input: /odom, action history: 12, speed-limit input: on (obs_dim 132)
+[node INFO] [preview] particle filter {'method': 'pf', 'n_particles': 1000, 'gate': False}
+[node INFO] [preview] course src/f1tenth/installation/maps_real/Qualify1213_l1207.npz, map maps/run_1213_1902 (7254 wall cells, 0.4 s); the start pose is searched at the first scan
+[load] agent_obs success.
+[node INFO] [model] RMA results/rma_main1205/91/adapt/eval250M.pt: history 240 steps, z 8
+[node INFO] [model] agent load success
+[node ERROR] [preview] localization: ambiguous start, x 9.26 y 3.99 or x 7.06 y 4.34 explain the scan about equally: following 4 candidates while the car moves (0.11 s, in the background)
+[node INFO] [preview] localization: start at x 1.04 y 5.24 yaw 169 deg (the other start candidates stopped fitting while the car moved; 100% of the scan on the map) (0.00 s, in the background)
+[node INFO] [preview] valid 100.0% of 1 scans, e_y +0.39 m, step 3.2 ms
+[node INFO] [preview] valid 100.0% of 201 scans, e_y -0.17 m, step 5.8 ms
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[node INFO] [preview] valid 99.8% of 401 scans, e_y +0.00 m, step 130.6 ms
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[node INFO] [preview] valid 95.2% of 601 scans, e_y +0.08 m, step 4.3 ms
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[node INFO] [preview] valid 96.1% of 801 scans, e_y -0.18 m, step 2.1 ms
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[node INFO] [preview] valid 96.3% of 1000 scans, e_y +0.40 m, step 8.9 ms
+[node INFO] [preview] valid 96.9% of 1200 scans, e_y -0.10 m, step 4.3 ms
+[node INFO] [preview] valid 97.4% of 1400 scans, e_y +0.20 m, step 5.5 ms
+[node INFO] [preview] valid 97.7% of 1600 scans, e_y +0.00 m, step 7.9 ms
+[node INFO] [preview] valid 97.9% of 1800 scans, e_y -0.23 m, step 7.7 ms
+[node INFO] [preview] valid 98.2% of 2000 scans, e_y +0.22 m, step 7.8 ms
+[node INFO] [preview] valid 98.3% of 2200 scans, e_y +0.13 m, step 6.4 ms
+[node INFO] [preview] valid 98.5% of 2400 scans, e_y -0.26 m, step 5.3 ms
+[node INFO] [preview] valid 98.6% of 2600 scans, e_y +0.21 m, step 6.1 ms
+[node INFO] [preview] valid 98.7% of 2800 scans, e_y -0.49 m, step 9.6 ms
+[node INFO] [preview] valid 98.8% of 2999 scans, e_y -0.23 m, step 4.3 ms
+[node INFO] [preview] valid 98.8% of 3199 scans, e_y +0.21 m, step 4.0 ms
+[node INFO] [preview] valid 98.9% of 3400 scans, e_y -0.39 m, step 4.3 ms
+[node INFO] [preview] valid 99.0% of 3600 scans, e_y -0.36 m, step 7.4 ms
+[node INFO] [preview] valid 99.0% of 3800 scans, e_y +0.35 m, step 6.2 ms
+[node INFO] [preview] valid 99.1% of 4000 scans, e_y +0.17 m, step 8.2 ms
+[node INFO] [preview] valid 99.1% of 4200 scans, e_y -0.28 m, step 7.0 ms
+[node INFO] [preview] valid 99.2% of 4400 scans, e_y +0.16 m, step 5.1 ms
+[node INFO] [preview] valid 99.2% of 4600 scans, e_y +0.10 m, step 6.1 ms
+[node INFO] [preview] valid 99.2% of 4800 scans, e_y -0.31 m, step 5.8 ms
+[node INFO] [preview] valid 99.3% of 5000 scans, e_y +0.21 m, step 4.3 ms
+[node INFO] [preview] valid 99.3% of 5200 scans, e_y +0.38 m, step 6.9 ms
+[node INFO] [preview] valid 99.3% of 5400 scans, e_y -0.08 m, step 4.4 ms
+[node INFO] [preview] valid 99.3% of 5600 scans, e_y -0.26 m, step 3.4 ms
+[node INFO] [preview] valid 99.4% of 5801 scans, e_y +0.64 m, step 9.6 ms
+[node INFO] [preview] valid 99.4% of 6001 scans, e_y +0.02 m, step 10.6 ms
+[node INFO] [preview] valid 99.4% of 6201 scans, e_y -0.28 m, step 6.6 ms
+[node INFO] [preview] valid 99.4% of 6401 scans, e_y +0.14 m, step 7.8 ms
+[node INFO] [preview] valid 99.4% of 6601 scans, e_y +0.16 m, step 7.1 ms
+[node INFO] [preview] valid 99.5% of 6801 scans, e_y -0.29 m, step 10.8 ms
+[node INFO] [preview] valid 99.5% of 7002 scans, e_y -0.09 m, step 3.5 ms
+[node INFO] [preview] valid 99.5% of 7202 scans, e_y +0.08 m, step 6.6 ms
+[node INFO] [preview] valid 99.5% of 7402 scans, e_y +0.02 m, step 5.8 ms
+[node INFO] [preview] valid 99.5% of 7603 scans, e_y -0.30 m, step 5.7 ms
+[node INFO] [preview] valid 99.5% of 7803 scans, e_y +0.11 m, step 4.8 ms
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[node WARN] [preview] localization lost: driving on LiDAR only (preview valid = 0)
+
+[replay] 10095 scans -> 7966 drive commands; scan callback median 4.3 ms, p99 57.5 ms, max 1321 ms (this PC; first scan includes the start search)
+[replay] commanded steering -0.500..+0.500 rad (mean |.| 0.296), speed 0.66..8.00 m/s (mean 3.89)
+[replay] loc_pose: 7966 poses, valid 98.9%
+[replay] -> /home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/tools_1213/replays/d2045.npz
+[zreplay] calls 7967 -> /home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/tools_1213/replays/z2045.npz

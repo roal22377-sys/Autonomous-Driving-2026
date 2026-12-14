@@ -1,0 +1,1 @@
+PPO25 u70 (ppo_s2r/2570) transferred into IL 17 (installation_1201 lines, f1tenth_preview_1201.yaml) with the calibrated normalizer, BEFORE any BC (model_init). IL 17 round 0 BC dropped hall 97 % -> 22 %, so PPO 31 starts here.
