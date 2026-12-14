@@ -12,14 +12,18 @@ ap.add_argument('--dir', default=os.path.join(os.path.dirname(os.path.abspath(__
 a = ap.parse_args()
 T = collections.defaultdict(dict)        # name -> cond -> {env: total or None}
 for f in glob.glob(os.path.join(a.dir, '*.jsonl')):
-    m = re.match(r'(.+?)_((?:L05|S0[56]|LOWG|GRID|FRESH)[A-Za-z0-9_]*)\.jsonl$', os.path.basename(f))
+    m = re.match(r'(.+?)_((?:L05|S0[56]|LOWG|GRID|FRESH|SHIFT)[A-Za-z0-9_]*)\.jsonl$', os.path.basename(f))
     if not m:
         continue
     d = {}
     for line in open(f):
         r = json.loads(line)
         d[r['env']] = r['total'] if r['finished'] else None
-    T[m.group(1)][m.group(2)] = d
+    c = m.group(2)
+    if c.startswith('SHIFT'):                 # pool the 8 held-out variants into one condition (trial key = variant:env)
+        T[m.group(1)].setdefault('SHIFT', {}).update({f'{c}:{e}': v for e, v in d.items()})
+    else:
+        T[m.group(1)][c] = d
 U = {}
 for f in glob.glob(os.path.join(a.dir, '*_UNSEEN.txt')):
     s = open(f).read(); v = re.findall(r'ALL ([0-9.]+)%', s)

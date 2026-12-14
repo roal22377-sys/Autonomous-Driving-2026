@@ -11,6 +11,8 @@
 #   S06r42_b46            the harshest symmetric case with braking 4.6
 #   LOWG                  12/13 low-grip car (front csf 0.45) + L05_b53
 #   GRID                  L05_b53 from the car's grid pose (-1.9, -0.05, 0.0)
+#   SHIFT40-47            8 held-out wall-shifted Qualify1213 variants with the ORIGINAL line (barriers pushed, no re-map),
+#                         4 seeds each = 32 trials pooled by rank.py (completion gate + paired time)
 #   FRESH                 no braking understeer (loadx 1.0 = old physics, a rested car like run 1427): completion gate only,
 #                         pace = tiebreaker (debate r13)
 #   UNSEEN                unseen courses (style_check, 4 reps), deployed plan, slew 9, L05 physics: ALL % must stay >= 91
@@ -27,6 +29,7 @@ mkcfg() {  # plan(45|50|55) lock brake grip -> path of a generated eval yaml
   echo $out
 }
 done_ck() { [ -s $O/$1_UNSEEN.txt ] && grep -q "ALL" $O/$1_UNSEEN.txt || return 1
+  for v in 40 41 42 43 44 45 46 47; do [ -s $O/$1_SHIFT$v.txt ] && grep -q forward $O/$1_SHIFT$v.txt || return 1; done
   for c in $CONDS; do [ -s $O/$1_${c%%|*}.txt ] && grep -q forward $O/$1_${c%%|*}.txt || return 1; done; }
 evalck() {  # ckpt name plan
   cd $F
@@ -38,6 +41,13 @@ evalck() {  # ckpt name plan
     (GRID_POSE=$grid SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$lb LOADX_ACC=1.0 LOADX_LEFT_ONLY=$lo TRIALS_OUT=$O/${2}_$nm.jsonl CUDA_VISIBLE_DEVICES= \
       OMP_NUM_THREADS=$TH $PY $H5/tools/lap5_check.py $TS $y $1 --tracks Qualify1213_l1207 --n 32 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
   done
+  # SHIFT: 8 held-out wall-shifted variants (walls moved 5-15 cm, ORIGINAL race line = no re-mapping), 4 seeds each, L05 physics
+  for v in 40 41 42 43 44 45 46 47; do
+    f=$O/${2}_SHIFT$v.txt; [ -s $f ] && grep -q forward $f && continue
+    rm -f $O/${2}_SHIFT$v.jsonl; y=$(mkcfg $3 0.40 5.3 1211b)
+    (SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.5 LOADX_ACC=1.0 LOADX_LEFT_ONLY=1 TRIALS_OUT=$O/${2}_SHIFT$v.jsonl CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 \
+      $PY $H5/tools/lap5_check.py $H5/data/q13shift $y $1 --tracks Qualify1213v${v}o --n 4 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
+  done
   f=$O/${2}_UNSEEN.txt
   if ! { [ -s $f ] && grep -q ALL $f; }; then
     y=$(mkcfg $3 0.40 5.3 1211b)
@@ -45,7 +55,7 @@ evalck() {  # ckpt name plan
       $PY $H5/tools/style_check.py $T7 $y $1 --reps 4 > $f 2>&1 < /dev/null) &
   fi
   wait
-  echo "sel $2 $(date '+%m-%d %T'): $(for c in $CONDS; do nm=${c%%|*}; echo -n "$nm $(grep -E 'forward:' $O/${2}_$nm.txt | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ')| "; done) UNSEEN $(grep -oE 'ALL [0-9.]+%' $O/${2}_UNSEEN.txt | tr '\n' ' ')" >> $R/runs_5090.log
+  echo "sel $2 $(date '+%m-%d %T'): $(for c in $CONDS; do nm=${c%%|*}; echo -n "$nm $(grep -E 'forward:' $O/${2}_$nm.txt | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ')| "; done) SHIFT $(cat $O/${2}_SHIFT4?.txt | grep -oE 'finished [0-9]+' | awk '{s+=$2} END {print s"/32"}') UNSEEN $(grep -oE 'ALL [0-9.]+%' $O/${2}_UNSEEN.txt | tr '\n' ' ')" >> $R/runs_5090.log
 }
 PLAN=${PLAN:-55}
 runs=()
