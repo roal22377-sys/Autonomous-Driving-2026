@@ -10,6 +10,13 @@ W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; PY=${PY:-python}; CN=${CA
 O=$F/results/rma_main1205/carlogs; mkdir -p $O
 while true; do
   git -C $CN pull -q --ff-only 2>/dev/null || git -C $CN fetch -q
+  # our own branch: new commits from the team? (fetch only; pulling under running scripts is unsafe)
+  git -C $W fetch -q origin 2>/dev/null
+  NEW=$(git -C $W log --oneline HEAD..origin/claude/1214-rtx5090 2>/dev/null | head -5 | tr '\n' ' ')
+  if [ -n "$NEW" ] && [ "$NEW" != "${LASTNEW:-}" ]; then
+    echo "UPDATE $(date '+%m-%d %T'): new team commits on claude/1214-rtx5090: $NEW -> stop select.sh, git pull --rebase, read handoff_5090/NEWS_5090.md, restart" >> $F/results/rma_main1205/runs_5090.log
+    LASTNEW=$NEW
+  fi
   cp $CN/docs/sessions/SESSION_121[45]*.md $CN/docs/CAR_RUN_121[45]*.md $O/ 2>/dev/null
   for d in $(ls -d $CN/logs/run_121[4-7]_*_extracted 2>/dev/null | sort); do
     r=$(basename $d); r=${r#run_}; r=${r%_extracted}
