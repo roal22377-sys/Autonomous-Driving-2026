@@ -545,6 +545,27 @@ class GpuF1Env:
     # speed command may fall at most SLEW_LOW_DOWN m/s per s. 12/13 + 12/11 car: drive->brake switches at 0.5-2.5 m/s faulted
     # 0.5 % with command drops <= 7 m/s^2 vs 4.6 % above. 0 = off
     SLEW_LOW_DOWN, SLEW_LOW_V = 0.0, 2.5
+    # (12/14) measured car speed loop (12/08-12/14 logs, dv/dt = k * (cmd - v)): pulling away from low speed is weak
+    # (sensorless FOC at low ERPM): k ~0.1-0.6 /s below 1.5 m/s, 0.6-1.9 at 1.5-2, 0.9-3.3 at 2-2.5, braking ~5.5 /s.
+    # LOWV_ACC on: below LOWV_ACC_V[-1] the accelerating gain follows LOWV_ACC_K (x a per-episode scale drawn from
+    # LOWV_ACC_SCALE in training, 1 in eval), braking gain LOWV_BRAKE_K. Off (0) = the symmetric speed_gain as before.
+    LOWV_ACC, LOWV_BRAKE_K = 0, 5.5
+    # (12/14) longitudinal load transfer scale (x h): the car's full-lock radius GROWS ~10-15 % while braking (12/11-12/14
+    # logs, 5 sessions), the sim's shrank to 0.2-0.8 m (front loaded by a*h -> spins on entry, the policy learned to rely on
+    # it and nearly stops on the car). LOADX_BRAKE 0 + LOADX_ACC 0.55 (h 0.074 -> 0.04) match the car's brake / steady /
+    # accel radii. 1, 1 = as before.
+    LOADX_BRAKE, LOADX_ACC = 1.0, 1.0
+    # (12/14 17:40) LOADX_LEFT_ONLY: the braking factor applies only while steering LEFT (x[:,2] > 0); right turns keep 1.0.
+    # Whole-lap sections of 91 on Qualify1213 vs the car (1427/1522): loadx_brake 0 everywhere = C0 / C2 (right / S) far too slow
+    # (5.45 / 2.18 s vs car 4.36 / 1.70), the old sim = the LEFT hairpins C1 / C3 too fast (1.68 / 1.64 vs car 1.94 / 1.78).
+    LOADX_LEFT_ONLY = False
+    # (12/14 15:50) per-episode braking load scale in training, uniform [LOADX_BRAKE_MIN, LOADX_BRAKE] (None = fixed):
+    # the car's braking full-lock radius grows over a session (0.95 -> 1.2-1.3 m at 1.3-2.6 m/s, run 1522, 20 laps;
+    # -0.4..-0.5 here) while the non-braking radius stays. Eval: LOADX_BRAKE.
+    LOADX_BRAKE_MIN = None
+    LOWV_ACC_V = (0.75, 1.25, 1.75, 2.25, 3.0)
+    LOWV_ACC_K = (0.35, 0.6, 1.2, 2.0, 3.9)
+    LOWV_ACC_SCALE = (0.5, 1.8)
     STRAIGHT_HEADING_COST, STRAIGHT_OFFSET_COST, LAT_ACC_MODE = 0.0, 0.0, 'yaw_proxy'
     STUCK_TIME, STUCK_DIST, BACKWARD_DIST = 0.0, 0.5, 2.0
     HARD_PROB, HARD_FRAC = 0.0, 0.4
@@ -698,6 +719,8 @@ class GpuF1Env:
         self.state = z64(7)                       # [x, y, steer, v, yaw, yaw rate, slip]
         self.accel, self.sv = z64(), z64()        # last applied controls (RaceCar.accel / steer_angle_vel)
         self.a_lim = z64()                        # a_max the physics used this step (a_brake switching)
+        self.lowv_scale = z64() + 1.0               # (12/14) LOWV_ACC per-episode scale
+        self.loadx_b = z64() + float(self.LOADX_BRAKE)  # (12/14) per-episode braking load scale
         # episode parameters
         for k in ('steer_left_max', 'steer_right_max', 'scale_l', 'scale_r', 'a_acc', 'a_brake', 'mu', 'C_Sf', 'C_Sf_L',
                   'speed_gain', 'speed_cmd_scale', 'speed_cap', 'speed_scale', 'n_std', 'n_drop', 'n_short', 'n_long',
@@ -883,6 +906,13 @@ class GpuF1Env:
             mu = torch.where(self._wm, mu * self._rand('mu_scale', 1.0, n, hard), mu)
         self.mu[idx] = mu
         self.speed_gain[idx] = self._rand('speed_gain', 10.0, n, hard) if 'speed_gain' in self.s2r else 10.0
+        if self.LOADX_BRAKE_MIN is not None and self.mode == 'train':   # (12/14) braking load scale per episode
+            self.loadx_b[idx] = self.LOADX_BRAKE_MIN + (self.LOADX_BRAKE - self.LOADX_BRAKE_MIN) * self._u(n).to(self.loadx_b.dtype)
+        else:
+            self.loadx_b[idx] = float(self.LOADX_BRAKE)
+        if self.LOWV_ACC:                              # (12/14) per-episode low-speed pull-away strength (car day to day)
+            lo_, hi_ = self.LOWV_ACC_SCALE
+            self.lowv_scale[idx] = (lo_ + (hi_ - lo_) * self._u(n).to(self.lowv_scale.dtype)) if self.mode == 'train' else 1.0
         self.C_Sf[idx] = P['C_Sf'] * self._rand('csf_scale', 1.0, n, hard) if 'csf_scale' in self.s2r else P['C_Sf']
         # (12/08) front cornering stiffness in LEFT turns only (steer > 0): the car's left full-lock radius grows with
         # speed (LiDAR scan matching: 12/04 ~x0.85, 12/08 ~x0.55-0.65 at lock ~0.46), right turns unchanged
@@ -1134,8 +1164,12 @@ class GpuF1Env:
             BETA_DOT_K], 1)
         # dynamic branch with saturating tires
         Vs = torch.where(V < 0.5, torch.ones_like(V), V)          # (unused lanes: avoid 1/0)
-        F_zf = m * (g * lr - a * h) / lwb
-        F_zr = m * (g * lf + a * h) / lwb
+        lb_ = prm['loadx_b'] if 'loadx_b' in prm else torch.full_like(a, self.LOADX_BRAKE)
+        if self.LOADX_LEFT_ONLY:
+            lb_ = torch.where(x[:, 2] > 0, lb_, torch.ones_like(lb_))
+        ah = a * h * torch.where(a < 0, lb_, torch.full_like(a, self.LOADX_ACC))
+        F_zf = m * (g * lr - ah) / lwb
+        F_zr = m * (g * lf + ah) / lwb
         alpha_f = DELTA - BETA - lf * PSI_DOT / Vs
         alpha_r = -BETA + lr * PSI_DOT / Vs
 
@@ -1160,6 +1194,15 @@ class GpuF1Env:
         v = st[:, 3]
         diff = speed - v
         kp_back = torch.where(diff > 0, 2.0 * prm['a_max'] / P['v_max'], 2.0 * prm['a_max'] / (-P['v_min']))
+        if self.LOWV_ACC:                              # (12/14) measured low-speed pull-away / braking gains
+            xv = torch.as_tensor(self.LOWV_ACC_V, dtype=v.dtype, device=v.device)
+            kv = torch.as_tensor(self.LOWV_ACC_K, dtype=v.dtype, device=v.device)
+            vc = torch.clamp(v, xv[0], xv[-1])
+            i1 = torch.clamp(torch.searchsorted(xv, vc.contiguous()), 1, len(xv) - 1)
+            w = (vc - xv[i1 - 1]) / (xv[i1] - xv[i1 - 1])
+            k_acc = (kv[i1 - 1] + w * (kv[i1] - kv[i1 - 1])) * prm.get('lowv_scale', torch.ones_like(v))
+            k_acc = torch.where(v >= xv[-1], gain, torch.minimum(k_acc, gain))
+            gain = torch.where(diff > 0, k_acc, torch.full_like(v, self.LOWV_BRAKE_K))
         accl = torch.where(v >= 0.0, gain * diff, kp_back * diff)
         sv = torch.clamp(40.0 * (steer - st[:, 2]), -P['sv_max'], P['sv_max'])
         u = torch.stack([sv, accl], 1)
@@ -1175,7 +1218,7 @@ class GpuF1Env:
 
     def _sim_step(self, idx, steer, speed):
         '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
-        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
+        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx])
         if self.fc_on:
             prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
         P = self.P
@@ -1540,7 +1583,7 @@ class GpuF1Env:
         r['wall_cost'] = self.WALL_COST * torch.clamp(self.WALL_MARGIN - self.min_wall[idx], min=0.0)
         lat = self.lat_acc[idx]
         if self.LAT_ACC_MODE == 'path_normal':
-            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
+            prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx])
             if self.fc_on:
                 prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
             f = self._dyn(st, torch.stack([self.sv[idx], self.accel[idx]], 1), prm)
