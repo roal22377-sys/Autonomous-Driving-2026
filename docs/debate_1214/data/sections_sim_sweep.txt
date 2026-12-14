@@ -1,0 +1,140 @@
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_b0.0_a1.0_0.npz
+  C0  sim 5.52 plan 3.79 (+1.73) | v in 3.75 min 1.20 out 4.54 | <2 m/s 2.38 s | max 4.53
+  S0  sim 2.35 plan 2.34 (+0.01) | v in 4.54 min 3.94 out 3.94 | <2 m/s 0.00 s | max 7.80
+  C1  sim 2.01 plan 1.55 (+0.46) | v in 3.94 min 1.46 out 3.80 | <2 m/s 0.78 s | max 3.94
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.80 min 3.79 out 3.82 | <2 m/s 0.00 s | max 3.82
+  C2  sim 2.20 plan 1.57 (+0.63) | v in 3.82 min 1.42 out 4.16 | <2 m/s 0.86 s | max 4.16
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 4.16 min 3.98 out 3.98 | <2 m/s 0.00 s | max 4.16
+  C3  sim 2.00 plan 1.55 (+0.45) | v in 3.98 min 1.11 out 4.16 | <2 m/s 0.84 s | max 4.08
+  S3  sim 2.35 plan 2.26 (+0.09) | v in 4.16 min 3.75 out 3.75 | <2 m/s 0.00 s | max 7.34
+  lap: sim 16.73 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_b0.5_a0.55_0.npz
+  C0  sim 4.90 plan 3.79 (+1.11) | v in 3.83 min 1.67 out 4.67 | <2 m/s 1.39 s | max 4.67
+  S0  sim 2.30 plan 2.34 (+-0.04) | v in 4.67 min 4.03 out 4.03 | <2 m/s 0.00 s | max 7.82
+  C1  sim 1.85 plan 1.55 (+0.30) | v in 4.03 min 1.71 out 3.87 | <2 m/s 0.49 s | max 4.03
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.87 min 3.87 out 3.91 | <2 m/s 0.00 s | max 3.91
+  C2  sim 2.00 plan 1.57 (+0.43) | v in 3.91 min 1.66 out 4.20 | <2 m/s 0.53 s | max 4.20
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 4.20 min 4.09 out 4.09 | <2 m/s 0.00 s | max 4.20
+  C3  sim 1.75 plan 1.55 (+0.20) | v in 4.09 min 1.54 out 4.33 | <2 m/s 0.51 s | max 4.29
+  S3  sim 2.28 plan 2.26 (+0.01) | v in 4.33 min 3.85 out 3.83 | <2 m/s 0.00 s | max 7.62
+  lap: sim 15.38 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_b0.5_a1.0_0.npz
+  C0  sim 4.95 plan 3.79 (+1.16) | v in 3.80 min 1.58 out 4.58 | <2 m/s 1.58 s | max 4.57
+  S0  sim 2.33 plan 2.34 (+-0.01) | v in 4.58 min 3.99 out 3.99 | <2 m/s 0.00 s | max 7.82
+  C1  sim 1.85 plan 1.55 (+0.30) | v in 3.99 min 1.68 out 3.96 | <2 m/s 0.50 s | max 3.99
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.96 min 3.96 out 3.97 | <2 m/s 0.00 s | max 3.97
+  C2  sim 2.00 plan 1.57 (+0.43) | v in 3.97 min 1.59 out 4.37 | <2 m/s 0.60 s | max 4.37
+  S2  sim 0.18 plan 0.19 (+-0.02) | v in 4.37 min 4.12 out 4.12 | <2 m/s 0.00 s | max 4.37
+  C3  sim 1.80 plan 1.55 (+0.25) | v in 4.12 min 1.37 out 4.28 | <2 m/s 0.62 s | max 4.23
+  S3  sim 2.30 plan 2.26 (+0.04) | v in 4.28 min 3.81 out 3.81 | <2 m/s 0.00 s | max 7.50
+  lap: sim 15.50 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_b0.7_a0.8_0.npz
+  C0  sim 4.65 plan 3.79 (+0.86) | v in 3.82 min 1.82 out 4.63 | <2 m/s 0.98 s | max 4.63
+  S0  sim 2.30 plan 2.34 (+-0.04) | v in 4.63 min 4.00 out 4.00 | <2 m/s 0.00 s | max 7.82
+  C1  sim 1.77 plan 1.55 (+0.23) | v in 4.00 min 1.83 out 3.98 | <2 m/s 0.35 s | max 4.01
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.98 min 3.97 out 3.98 | <2 m/s 0.00 s | max 3.99
+  C2  sim 1.88 plan 1.57 (+0.31) | v in 3.98 min 1.79 out 4.38 | <2 m/s 0.38 s | max 4.38
+  S2  sim 0.18 plan 0.19 (+-0.01) | v in 4.38 min 4.13 out 4.13 | <2 m/s 0.00 s | max 4.38
+  C3  sim 1.70 plan 1.55 (+0.15) | v in 4.13 min 1.65 out 4.38 | <2 m/s 0.46 s | max 4.36
+  S3  sim 2.29 plan 2.26 (+0.02) | v in 4.38 min 3.81 out 3.81 | <2 m/s 0.00 s | max 7.59
+  lap: sim 14.87 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_b1.0_a0.55_0.npz
+  C0  sim 4.34 plan 3.79 (+0.55) | v in 3.73 min 2.01 out 4.61 | <2 m/s 0.00 s | max 4.59
+  S0  sim 2.30 plan 2.34 (+-0.04) | v in 4.61 min 4.02 out 4.02 | <2 m/s 0.00 s | max 7.83
+  C1  sim 1.68 plan 1.55 (+0.13) | v in 4.02 min 2.08 out 4.03 | <2 m/s 0.00 s | max 4.08
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 4.03 min 4.00 out 4.00 | <2 m/s 0.00 s | max 4.03
+  C2  sim 1.75 plan 1.57 (+0.18) | v in 4.00 min 2.28 out 4.38 | <2 m/s 0.00 s | max 4.38
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 4.38 min 4.07 out 4.07 | <2 m/s 0.00 s | max 4.38
+  C3  sim 1.64 plan 1.55 (+0.09) | v in 4.07 min 1.81 out 4.50 | <2 m/s 0.33 s | max 4.46
+  S3  sim 2.29 plan 2.26 (+0.02) | v in 4.50 min 3.73 out 3.73 | <2 m/s 0.00 s | max 7.63
+  lap: sim 14.29 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_L_b0.0_a0.55_0.npz
+  C0  sim 4.97 plan 3.79 (+1.19) | v in 3.75 min 1.51 out 4.62 | <2 m/s 1.46 s | max 4.62
+  S0  sim 2.32 plan 2.34 (+-0.01) | v in 4.62 min 3.95 out 3.95 | <2 m/s 0.00 s | max 7.82
+  C1  sim 2.00 plan 1.55 (+0.45) | v in 3.95 min 1.52 out 3.77 | <2 m/s 0.70 s | max 3.95
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.77 min 3.76 out 3.83 | <2 m/s 0.00 s | max 3.83
+  C2  sim 1.75 plan 1.57 (+0.18) | v in 3.83 min 2.27 out 4.35 | <2 m/s 0.00 s | max 4.35
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 4.35 min 4.04 out 4.04 | <2 m/s 0.00 s | max 4.35
+  C3  sim 2.06 plan 1.55 (+0.51) | v in 4.04 min 1.07 out 4.25 | <2 m/s 0.93 s | max 4.22
+  S3  sim 2.33 plan 2.26 (+0.06) | v in 4.25 min 3.75 out 3.74 | <2 m/s 0.00 s | max 7.54
+  lap: sim 15.74 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_L_b0.0_a1.0_0.npz
+  C0  sim 5.01 plan 3.79 (+1.22) | v in 3.72 min 1.49 out 4.55 | <2 m/s 1.70 s | max 4.54
+  S0  sim 2.34 plan 2.34 (+-0.00) | v in 4.55 min 3.93 out 3.93 | <2 m/s 0.00 s | max 7.81
+  C1  sim 2.00 plan 1.55 (+0.45) | v in 3.93 min 1.48 out 3.80 | <2 m/s 0.75 s | max 3.93
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.80 min 3.80 out 3.84 | <2 m/s 0.00 s | max 3.85
+  C2  sim 1.74 plan 1.57 (+0.17) | v in 3.84 min 2.21 out 4.36 | <2 m/s 0.00 s | max 4.37
+  S2  sim 0.19 plan 0.19 (+0.00) | v in 4.36 min 4.03 out 4.03 | <2 m/s 0.00 s | max 4.35
+  C3  sim 2.15 plan 1.55 (+0.60) | v in 4.03 min 0.95 out 4.18 | <2 m/s 1.05 s | max 4.13
+  S3  sim 2.38 plan 2.26 (+0.11) | v in 4.17 min 3.71 out 3.71 | <2 m/s 0.00 s | max 7.33
+  lap: sim 15.91 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_L_b0.3_a1.0_0.npz
+  C0  sim 4.83 plan 3.79 (+1.04) | v in 3.71 min 1.60 out 4.53 | <2 m/s 1.33 s | max 4.52
+  S0  sim 2.33 plan 2.34 (+-0.01) | v in 4.53 min 3.96 out 3.96 | <2 m/s 0.00 s | max 7.81
+  C1  sim 1.90 plan 1.55 (+0.35) | v in 3.96 min 1.58 out 3.90 | <2 m/s 0.61 s | max 3.96
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.90 min 3.90 out 3.92 | <2 m/s 0.00 s | max 3.92
+  C2  sim 1.73 plan 1.57 (+0.16) | v in 3.92 min 2.24 out 4.38 | <2 m/s 0.00 s | max 4.38
+  S2  sim 0.19 plan 0.19 (+0.00) | v in 4.38 min 4.05 out 4.05 | <2 m/s 0.00 s | max 4.38
+  C3  sim 2.00 plan 1.55 (+0.45) | v in 4.05 min 1.13 out 4.23 | <2 m/s 0.85 s | max 4.15
+  S3  sim 2.35 plan 2.26 (+0.09) | v in 4.23 min 3.72 out 3.72 | <2 m/s 0.00 s | max 7.38
+  lap: sim 15.43 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/sw_L_b0.5_a1.0_0.npz
+  C0  sim 4.72 plan 3.79 (+0.94) | v in 3.73 min 1.67 out 4.56 | <2 m/s 1.05 s | max 4.55
+  S0  sim 2.32 plan 2.34 (+-0.01) | v in 4.56 min 3.98 out 3.98 | <2 m/s 0.00 s | max 7.82
+  C1  sim 1.85 plan 1.55 (+0.30) | v in 3.98 min 1.67 out 3.96 | <2 m/s 0.50 s | max 3.99
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.96 min 3.96 out 3.99 | <2 m/s 0.00 s | max 3.99
+  C2  sim 1.73 plan 1.57 (+0.16) | v in 3.99 min 2.30 out 4.39 | <2 m/s 0.00 s | max 4.39
+  S2  sim 0.19 plan 0.19 (+-0.01) | v in 4.39 min 4.08 out 4.08 | <2 m/s 0.00 s | max 4.39
+  C3  sim 1.89 plan 1.55 (+0.35) | v in 4.08 min 1.29 out 4.22 | <2 m/s 0.70 s | max 4.21
+  S3  sim 2.33 plan 2.26 (+0.07) | v in 4.23 min 3.73 out 3.73 | <2 m/s 0.00 s | max 7.45
+  lap: sim 15.14 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/trk_k100_sim_eval_car1211b_0.npz
+  C0  sim 5.50 plan 3.79 (+1.71) | v in 3.73 min 1.17 out 4.59 | <2 m/s 2.27 s | max 4.56
+  S0  sim 2.33 plan 2.34 (+-0.01) | v in 4.59 min 3.99 out 3.99 | <2 m/s 0.00 s | max 7.78
+  C1  sim 2.00 plan 1.55 (+0.45) | v in 3.99 min 1.47 out 3.73 | <2 m/s 0.73 s | max 3.99
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.73 min 3.69 out 3.70 | <2 m/s 0.00 s | max 3.73
+  C2  sim 2.15 plan 1.57 (+0.58) | v in 3.70 min 1.48 out 3.97 | <2 m/s 0.78 s | max 4.00
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 3.97 min 3.92 out 3.92 | <2 m/s 0.00 s | max 3.97
+  C3  sim 1.92 plan 1.55 (+0.38) | v in 3.92 min 1.21 out 4.20 | <2 m/s 0.75 s | max 4.16
+  S3  sim 2.33 plan 2.26 (+0.06) | v in 4.20 min 3.75 out 3.75 | <2 m/s 0.00 s | max 7.50
+  lap: sim 16.53 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/trk_k100_sim_eval_car1213_0.npz
+  C0  sim 7.15 plan 3.79 (+3.36) | v in 3.48 min 0.73 out 4.19 | <2 m/s 4.12 s | max 4.18
+  S0  sim 2.45 plan 2.34 (+0.11) | v in 4.19 min 3.85 out 3.85 | <2 m/s 0.00 s | max 7.73
+  C1  sim 2.50 plan 1.55 (+0.95) | v in 3.85 min 1.20 out 3.54 | <2 m/s 1.41 s | max 3.85
+  S1  sim 0.12 plan 0.10 (+0.03) | v in 3.54 min 3.53 out 3.53 | <2 m/s 0.00 s | max 3.55
+  C2  sim 2.64 plan 1.57 (+1.07) | v in 3.53 min 1.26 out 3.90 | <2 m/s 1.33 s | max 3.91
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 3.90 min 3.70 out 3.70 | <2 m/s 0.00 s | max 3.89
+  C3  sim 2.50 plan 1.55 (+0.95) | v in 3.70 min 0.79 out 4.01 | <2 m/s 1.43 s | max 3.99
+  S3  sim 2.62 plan 2.26 (+0.36) | v in 4.02 min 3.48 out 3.48 | <2 m/s 0.00 s | max 6.59
+  lap: sim 20.19 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/trk_l1207_sim_eval_car1211b_0.npz
+  C0  sim 5.45 plan 3.79 (+1.66) | v in 3.81 min 1.26 out 4.63 | <2 m/s 2.27 s | max 4.62
+  S0  sim 2.33 plan 2.34 (+-0.01) | v in 4.63 min 3.98 out 3.98 | <2 m/s 0.00 s | max 7.81
+  C1  sim 2.00 plan 1.55 (+0.45) | v in 3.98 min 1.49 out 3.74 | <2 m/s 0.73 s | max 3.98
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.74 min 3.74 out 3.80 | <2 m/s 0.00 s | max 3.80
+  C2  sim 2.18 plan 1.57 (+0.61) | v in 3.80 min 1.48 out 4.00 | <2 m/s 0.80 s | max 4.02
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 4.00 min 3.95 out 3.96 | <2 m/s 0.00 s | max 4.03
+  C3  sim 1.95 plan 1.55 (+0.40) | v in 3.96 min 1.15 out 4.21 | <2 m/s 0.78 s | max 4.16
+  S3  sim 2.32 plan 2.26 (+0.06) | v in 4.22 min 3.81 out 3.81 | <2 m/s 0.00 s | max 7.54
+  lap: sim 16.53 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/trk_l1207_sim_eval_car1213_0.npz
+  C0  sim 7.10 plan 3.79 (+3.31) | v in 3.56 min 0.81 out 4.09 | <2 m/s 4.10 s | max 4.09
+  S0  sim 2.45 plan 2.34 (+0.11) | v in 4.09 min 3.83 out 3.83 | <2 m/s 0.00 s | max 7.74
+  C1  sim 2.45 plan 1.55 (+0.90) | v in 3.83 min 1.23 out 3.60 | <2 m/s 1.38 s | max 3.83
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 3.60 min 3.59 out 3.60 | <2 m/s 0.00 s | max 3.61
+  C2  sim 2.67 plan 1.57 (+1.11) | v in 3.60 min 1.25 out 3.92 | <2 m/s 1.38 s | max 3.92
+  S2  sim 0.20 plan 0.19 (+0.01) | v in 3.92 min 3.74 out 3.74 | <2 m/s 0.00 s | max 3.92
+  C3  sim 2.53 plan 1.55 (+0.98) | v in 3.74 min 0.78 out 4.06 | <2 m/s 1.43 s | max 4.02
+  S3  sim 2.58 plan 2.26 (+0.31) | v in 4.05 min 3.56 out 3.56 | <2 m/s 0.00 s | max 6.69
+  lap: sim 20.08 plan 13.35
+== /tmp/claude-1000/s/822700645467/scratchpad/tr91_0.npz
+  C0  sim 4.32 plan 3.79 (+0.54) | v in 3.73 min 1.95 out 4.56 | <2 m/s 0.20 s | max 4.54
+  S0  sim 2.31 plan 2.34 (+-0.03) | v in 4.56 min 4.02 out 4.02 | <2 m/s 0.00 s | max 7.82
+  C1  sim 1.67 plan 1.55 (+0.13) | v in 4.02 min 2.11 out 4.10 | <2 m/s 0.00 s | max 4.10
+  S1  sim 0.10 plan 0.10 (+0.00) | v in 4.10 min 4.04 out 4.04 | <2 m/s 0.00 s | max 4.10
+  C2  sim 1.75 plan 1.57 (+0.18) | v in 4.04 min 2.24 out 4.38 | <2 m/s 0.00 s | max 4.39
+  S2  sim 0.19 plan 0.19 (+0.00) | v in 4.38 min 4.05 out 4.05 | <2 m/s 0.00 s | max 4.38
+  C3  sim 1.65 plan 1.55 (+0.10) | v in 4.05 min 1.77 out 4.42 | <2 m/s 0.35 s | max 4.38
+  S3  sim 2.30 plan 2.26 (+0.04) | v in 4.42 min 3.73 out 3.73 | <2 m/s 0.00 s | max 7.51
+  lap: sim 14.30 plan 13.35

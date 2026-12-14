@@ -1,0 +1,13 @@
+sw_b0.0_a1.0: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 84.16 s (sd 0.50, best 83.40) | lap 1 (standing) 17.18 s, laps 2-5 mean 16.74 s
+sw_b0.5_a0.55: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 77.47 s (sd 0.29, best 77.18) | lap 1 (standing) 15.93 s, laps 2-5 mean 15.39 s
+sw_b0.5_a1.0: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 78.18 s (sd 0.40, best 77.65) | lap 1 (standing) 16.06 s, laps 2-5 mean 15.53 s
+sw_b0.7_a0.8: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 75.09 s (sd 0.45, best 74.72) | lap 1 (standing) 15.50 s, laps 2-5 mean 14.90 s
+sw_b1.0_a0.55: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 72.09 s (sd 0.25, best 71.90) | lap 1 (standing) 14.89 s, laps 2-5 mean 14.30 s
+sw_L_b0.0_a0.55: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 79.20 s (sd 0.48, best 78.63) | lap 1 (standing) 16.22 s, laps 2-5 mean 15.75 s
+sw_L_b0.0_a1.0: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 80.05 s (sd 0.70, best 79.05) | lap 1 (standing) 16.35 s, laps 2-5 mean 15.93 s
+sw_L_b0.3_a1.0: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 77.83 s (sd 0.61, best 76.85) | lap 1 (standing) 15.96 s, laps 2-5 mean 15.47 s
+sw_L_b0.5_a1.0: inished 8/8 (100 %, best of 3 attempts 100.0 %) | 5-lap total 76.21 s (sd 0.47, best 75.58) | lap 1 (standing) 15.69 s, laps 2-5 mean 15.13 s
+lt_k100_sim_eval_car1211b: inished 16/16 (100 %, best of 3 attempts 100.0 %) | 5-lap total 83.30 s (sd 0.56, best 82.45) | lap 1 (standing) 17.06 s, laps 2-5 mean 16.56 s
+lt_k100_sim_eval_car1213: inished 10/16 (62 %, best of 3 attempts 94.7 %) | 5-lap total 101.17 s (sd 0.63, best 99.95) | lap 1 (standing) 20.44 s, laps 2-5 mean 20.18 s
+lt_l1207_sim_eval_car1211b: inished 16/16 (100 %, best of 3 attempts 100.0 %) | 5-lap total 83.24 s (sd 0.53, best 82.40) | lap 1 (standing) 17.03 s, laps 2-5 mean 16.55 s
+lt_l1207_sim_eval_car1213: inished 12/16 (75 %, best of 3 attempts 98.4 %) | 5-lap total 100.86 s (sd 0.84, best 99.50) | lap 1 (standing) 20.44 s, laps 2-5 mean 20.10 s

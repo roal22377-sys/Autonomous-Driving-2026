@@ -1,0 +1,50 @@
+== 1214_1427 laps 2-4 (median)
+  C0  s  13.8- 24.4 (10.6 m, plan min 2.46): real 4.36 plan 3.79 (+0.58) | v in 3.93 min 1.77 out 4.18 | <2 m/s 0.43 s | model min cmd 1.61
+  S0  s  24.4- 39.3 (14.9 m, max v 8.48): real 2.39 plan 2.34 (+0.05) | v in 4.18 min 4.11 out 4.19 | <2 m/s 0.00 s | model min cmd 3.66
+  C1  s  39.3- 43.8 ( 4.5 m, plan min 2.46): real 1.94 plan 1.55 (+0.39) | v in 4.19 min 1.30 out 3.97 | <2 m/s 0.83 s | model min cmd 1.16
+  S1  s  43.8- 44.2 ( 0.4 m, max v 4.29): real 0.12 plan 0.10 (+0.02) | v in 3.97 min 3.97 out 4.29 | <2 m/s 0.00 s | model min cmd 3.91
+  C2  s  44.2- 48.9 ( 4.7 m, plan min 2.58): real 1.70 plan 1.57 (+0.13) | v in 4.29 min 2.27 out 4.30 | <2 m/s 0.00 s | model min cmd 2.00
+  S2  s  48.9- 49.7 ( 0.8 m, max v 4.44): real 0.14 plan 0.19 (+-0.05) | v in 4.30 min 4.30 out 4.35 | <2 m/s 0.00 s | model min cmd 3.86
+  C3  s  49.7- 54.2 ( 4.5 m, plan min 2.46): real 1.78 plan 1.55 (+0.23) | v in 4.35 min 1.37 out 4.15 | <2 m/s 0.68 s | model min cmd 1.07
+  S3  s  54.2- 68.3 (14.2 m, max v 8.37): real 2.25 plan 2.26 (+-0.01) | v in 4.15 min 3.79 out 3.79 | <2 m/s 0.00 s | model min cmd 3.33
+  lap: real 14.69 plan 13.35 (+1.34)
+== 1214_1522 laps 2-6 (median)
+  C0  s  13.8- 24.4 (10.6 m, plan min 2.46): real 4.73 plan 3.79 (+0.94) | v in 3.85 min 1.58 out 4.31 | <2 m/s 0.93 s | model min cmd 1.34
+  S0  s  24.4- 39.3 (14.9 m, max v 8.33): real 2.37 plan 2.34 (+0.03) | v in 4.31 min 3.94 out 3.95 | <2 m/s 0.00 s | model min cmd 3.43
+  C1  s  39.3- 43.8 ( 4.5 m, plan min 2.46): real 1.99 plan 1.55 (+0.44) | v in 3.95 min 1.40 out 3.96 | <2 m/s 0.71 s | model min cmd 1.34
+  S1  s  43.8- 44.2 ( 0.4 m, max v 4.13): real 0.10 plan 0.10 (+-0.00) | v in 3.94 min 4.02 out 4.11 | <2 m/s 0.00 s | model min cmd 3.68
+  C2  s  44.2- 48.9 ( 4.7 m, plan min 2.58): real 1.74 plan 1.57 (+0.17) | v in 4.11 min 2.17 out 4.36 | <2 m/s 0.00 s | model min cmd 1.85
+  S2  s  48.9- 49.7 ( 0.8 m, max v 4.41): real 0.15 plan 0.19 (+-0.04) | v in 4.36 min 4.21 out 4.27 | <2 m/s 0.00 s | model min cmd 3.69
+  C3  s  49.7- 54.2 ( 4.5 m, plan min 2.46): real 1.91 plan 1.55 (+0.37) | v in 4.27 min 1.29 out 4.46 | <2 m/s 0.86 s | model min cmd 0.97
+  S3  s  54.2- 68.3 (14.2 m, max v 8.37): real 2.17 plan 2.26 (+-0.09) | v in 4.46 min 3.92 out 3.89 | <2 m/s 0.00 s | model min cmd 3.37
+  lap: real 15.16 plan 13.35 (+1.82)
+== 1214_1625 laps 2-6 (median)
+  C0  s  13.8- 24.4 (10.6 m, plan min 2.46): real 4.98 plan 3.79 (+1.19) | v in 3.88 min 1.58 out 4.28 | <2 m/s 1.13 s | model min cmd 1.37
+  S0  s  24.4- 39.3 (14.9 m, max v 8.32): real 2.35 plan 2.34 (+0.01) | v in 4.28 min 3.93 out 3.97 | <2 m/s 0.00 s | model min cmd 3.52
+  C1  s  39.3- 43.8 ( 4.5 m, plan min 2.46): real 2.08 plan 1.55 (+0.53) | v in 3.97 min 1.33 out 3.83 | <2 m/s 0.83 s | model min cmd 1.27
+  S1  s  43.8- 44.2 ( 0.4 m, max v 4.33): real 0.12 plan 0.10 (+0.02) | v in 3.87 min 3.88 out 4.34 | <2 m/s 0.00 s | model min cmd 4.21
+  C2  s  44.2- 48.9 ( 4.7 m, plan min 2.58): real 1.84 plan 1.57 (+0.28) | v in 4.28 min 2.08 out 4.24 | <2 m/s 0.00 s | model min cmd 1.74
+  S2  s  48.9- 49.7 ( 0.8 m, max v 4.39): real 0.16 plan 0.19 (+-0.03) | v in 4.24 min 4.30 out 4.38 | <2 m/s 0.00 s | model min cmd 3.86
+  C3  s  49.7- 54.2 ( 4.5 m, plan min 2.46): real 2.08 plan 1.55 (+0.53) | v in 4.38 min 1.10 out 3.55 | <2 m/s 0.85 s | model min cmd 0.85
+  S3  s  54.2- 68.3 (14.2 m, max v 8.30): real 2.28 plan 2.26 (+0.02) | v in 3.55 min 3.66 out 3.89 | <2 m/s 0.00 s | model min cmd 3.34
+  lap: real 15.89 plan 13.35 (+2.55)
+== 1214_1636 laps 2-6 (median)
+  C0  s  13.8- 24.4 (10.6 m, plan min 2.46): real 4.82 plan 3.79 (+1.03) | v in 3.72 min 1.59 out 4.17 | <2 m/s 1.20 s | model min cmd 1.48
+  S0  s  24.4- 39.3 (14.9 m, max v 8.32): real 2.39 plan 2.34 (+0.05) | v in 4.17 min 4.00 out 4.04 | <2 m/s 0.00 s | model min cmd 3.51
+  C1  s  39.3- 43.8 ( 4.5 m, plan min 2.46): real 2.08 plan 1.55 (+0.53) | v in 4.04 min 1.41 out 3.89 | <2 m/s 0.79 s | model min cmd 1.31
+  S1  s  43.8- 44.2 ( 0.4 m, max v 4.21): real 0.10 plan 0.10 (+0.00) | v in 3.89 min 3.89 out 4.21 | <2 m/s 0.00 s | model min cmd 4.24
+  C2  s  44.2- 48.9 ( 4.7 m, plan min 2.58): real 1.84 plan 1.57 (+0.27) | v in 4.21 min 1.98 out 4.26 | <2 m/s 0.04 s | model min cmd 1.76
+  S2  s  48.9- 49.7 ( 0.8 m, max v 4.46): real 0.14 plan 0.19 (+-0.05) | v in 4.25 min 4.28 out 4.43 | <2 m/s 0.00 s | model min cmd 4.00
+  C3  s  49.7- 54.2 ( 4.5 m, plan min 2.46): real 2.13 plan 1.55 (+0.59) | v in 4.45 min 1.10 out 3.35 | <2 m/s 0.88 s | model min cmd 0.82
+  S3  s  54.2- 68.3 (14.2 m, max v 8.28): real 2.37 plan 2.26 (+0.11) | v in 3.35 min 3.37 out 3.72 | <2 m/s 0.00 s | model min cmd 3.14
+  lap: real 15.87 plan 13.35 (+2.52)
+== 1214_1642 laps 2-4 (median)
+  C0  s  13.8- 24.4 (10.6 m, plan min 2.46): real 4.76 plan 3.79 (+0.97) | v in 3.49 min 1.59 out 4.21 | <2 m/s 1.29 s | model min cmd 1.39
+  S0  s  24.4- 39.3 (14.9 m, max v 8.31): real 2.38 plan 2.34 (+0.04) | v in 4.21 min 3.95 out 4.01 | <2 m/s 0.00 s | model min cmd 3.33
+  C1  s  39.3- 43.8 ( 4.5 m, plan min 2.46): real 2.08 plan 1.55 (+0.53) | v in 4.01 min 1.37 out 3.76 | <2 m/s 0.78 s | model min cmd 1.33
+  S1  s  43.8- 44.2 ( 0.4 m, max v 4.11): real 0.15 plan 0.10 (+0.05) | v in 3.76 min 3.76 out 4.11 | <2 m/s 0.00 s | model min cmd 4.13
+  C2  s  44.2- 48.9 ( 4.7 m, plan min 2.58): real 1.82 plan 1.57 (+0.25) | v in 4.11 min 1.96 out 4.36 | <2 m/s 0.03 s | model min cmd 1.70
+  S2  s  48.9- 49.7 ( 0.8 m, max v 4.62): real 0.13 plan 0.19 (+-0.06) | v in 4.36 min 4.36 out 4.53 | <2 m/s 0.00 s | model min cmd 3.97
+  C3  s  49.7- 54.2 ( 4.5 m, plan min 2.46): real 2.26 plan 1.55 (+0.72) | v in 4.53 min 0.98 out 3.21 | <2 m/s 0.98 s | model min cmd 0.75
+  S3  s  54.2- 68.3 (14.2 m, max v 8.28): real 2.44 plan 2.26 (+0.17) | v in 3.21 min 3.24 out 3.39 | <2 m/s 0.00 s | model min cmd 2.65
+  lap: real 16.03 plan 13.35 (+2.68)
