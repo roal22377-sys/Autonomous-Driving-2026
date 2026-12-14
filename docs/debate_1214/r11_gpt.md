@@ -1,0 +1,5 @@
+**AGREE. Keep the 5090 on the qualifier through Tuesday’s 11:00 handoff.** Four recipes and follow-up seeds are competing for 2–3 concurrent slots until about 10:00. The last hour is for fresh-seed checks, replay and packaging. Qualifier work pays off twice: it determines bracket seeding and selects the solo policy the car will use between encounters. With cars starting half a lap apart, pace and reliable completion matter before the encounter controller ever switches on. [5090 plan, §4](/home/daehyeok/projects/ad_5090/handoff_5090/PLAN_5090.md)
+
+Even if a GPU slot opens early, an H2H run would use a provisional qualifier checkpoint in a simulator that still turns too tightly under braking. That mismatch matters when the controller decides whether it has room to pass.
+
+Prepare the H2H handoff tonight. After 11:00, port and verify LOADX and the matching braking settings. Once the qualifier is chosen, fine-tune the encounter controller from it and keep `120@75M` as the comparison. Tuesday evening, use the new map to test the complete stack over 10 and 20 laps, including the switch back to solo control after a pass.

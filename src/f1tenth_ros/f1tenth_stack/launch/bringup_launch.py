@@ -65,7 +65,11 @@ def generate_launch_description():
         'use_agent',
         default_value='true',
         description='Launch agent_node (autonomous driving policy)')
-    ld = LaunchDescription([vesc_la, sensors_la, mux_la, agent_la, use_agent_la])
+    use_watchdog_la = DeclareLaunchArgument(
+        'use_watchdog',
+        default_value='true',
+        description='Launch drive_watchdog (stops the car when the agent output goes silent)')
+    ld = LaunchDescription([vesc_la, sensors_la, mux_la, agent_la, use_agent_la, use_watchdog_la])
 
     '''
         TODO: uncomment this if you want to test your autonomous driving agent.
@@ -77,6 +81,15 @@ def generate_launch_description():
         # vesc_config: same servo calibration as the vesc nodes, for the steering limits
         parameters=[LaunchConfiguration('agent_config'), {'vesc_config': LaunchConfiguration('vesc_config')}],
         condition=IfCondition(LaunchConfiguration('use_agent'))
+    )
+    # (12/14 debate_1214) stale-command watchdog: ramps the car to 0 when the agent's /drive stops (mux priority 50);
+    # use_watchdog:=false to run without it
+    watchdog_node = Node(
+        package='f1tenth_stack',
+        executable='drive_watchdog',
+        name='drive_watchdog',
+        parameters=[{'agent_config': LaunchConfiguration('agent_config')}],
+        condition=IfCondition(LaunchConfiguration('use_watchdog'))
     )
     key_to_ackermann_node = Node(
         package='f1tenth_stack',
@@ -134,6 +147,13 @@ def generate_launch_description():
     ld.add_action(vesc_driver_node)
     ld.add_action(urg_node)
     ld.add_action(ackermann_mux_node)
+    # the watchdog runs only once it is built (tools/deploy_car.sh --build adds the drive_watchdog entry point): an old
+    # install without it must still bring up the car
+    from ament_index_python.packages import get_package_prefix
+    if os.path.exists(os.path.join(get_package_prefix('f1tenth_stack'), 'lib', 'f1tenth_stack', 'drive_watchdog')):
+        ld.add_action(watchdog_node)
+    else:
+        print('[bringup] drive_watchdog not built (tools/deploy_car.sh --build): running WITHOUT the stale-command watchdog')
     ld.add_action(static_tf_node)
     '''
         TODO: uncomment this if you want to test your autonomous driving agent.

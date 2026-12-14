@@ -1,0 +1,5 @@
+**OBJECT as written.** I’d sign off on one change to first-trip auto-resume. Require 0.30 s of fresh `/drive` **and** fresh, valid localization with the car facing forward along the track. Reset the timer on a stale, invalid, or reversed pose. The qualifying config allows the agent to publish with a zero preview during localization loss, so 12 fresh commands can arrive while the pose is still lost. [Qualifying config](/home/daehyeok/projects/ad_carnext/docs/debate_1214/car/agent_preview_race91g_b9.yaml:46)
+
+Keep the proposed speed gate, using measured `|speed| < 1.0 m/s`, the teleop veto, the 6 m/s² slew from the watchdog output, and the `s` then `r` latch on a second trip within 10 s.
+
+For sign-off, replay 1703 with `/drive` restored while pose validity is held false. The watchdog must retain control. Then restore valid forward poses and verify that handoff waits the full 0.30 s and respects the slew limit. If the watchdog cannot verify pose recovery for qualifying, keep the first trip latched.

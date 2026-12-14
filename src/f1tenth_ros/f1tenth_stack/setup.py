@@ -28,7 +28,8 @@ setup(
             'tf_publisher = f1tenth_stack.tf_publisher:main',
             'keyboard_to_ackermann_drive = f1tenth_stack.keyboard_to_ackermann_drive:main',
             'listen_scan = f1tenth_stack.listen_scan:main',
-            'agent_node = f1tenth_stack.agent_node:main'
+            'agent_node = f1tenth_stack.agent_node:main',
+            'drive_watchdog = f1tenth_stack.drive_watchdog:main'
         ],
     },
 )

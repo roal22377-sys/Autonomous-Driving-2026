@@ -1,0 +1,193 @@
+'''(12/14, debate_1214 r05-r09, agreed with GPT-6.2-astra) stale-command watchdog on the car.
+
+Problem (runs 1522 / 1703): when the agent stops publishing /drive (PC shutdown killed it; localization re-search returned
+without publishing for 1.1-1.3 s) the mux stops forwarding but the VESC keeps executing the LAST command until its own
+timeout (~1 s) -> the car drove into the wall at 4.6 m/s straight / 2.4 m/s at full lock.
+
+This node publishes on `watchdog` (mux priority 50: above navigation 10, below teleop 100) ONLY when tripped:
+- armed: a fresh /drive arrived and teleop is not active.
+- trip: armed and no /drive for TRIP_S (0.15 s). Output: the last mux-applied speed ramped toward 0 at DEC (4 m/s^2,
+  DEC_LOW 3 below V_LOW 2.5 m/s), steering held at the last applied value; unwound to 0 once stopped.
+- first trip, automatic resume only when ALL hold continuously for RESUME_S (0.3 s): fresh /drive (gaps < 0.1 s), localization
+  valid (loc_pose frame 'map') and facing forward along the race line (|heading error| < 60 deg), |odom speed| < 1.0 m/s,
+  teleop not active. Handover is rate-limited from the watchdog's own output at SLEW_UP (6 m/s^2) until it reaches the agent
+  command, then the watchdog goes silent (the mux returns to navigation).
+- a second trip within LATCH_S (10 s) of a resume -> latched at 0 until a teleop command is seen (press s, then r).
+Teleop (s) always overrides (priority 100). The pure logic (WatchdogLogic) has no ROS dependency (offline replay tests).'''
+import math
+
+TRIP_S, RESUME_S, FRESH_GAP_S, LATCH_S = 0.15, 0.30, 0.10, 10.0
+DEC, DEC_LOW, V_LOW, SLEW_UP = 4.0, 3.0, 2.5, 6.0
+V_RESUME, HEAD_MAX_DEG, TELEOP_S = 1.0, 60.0, 0.25
+
+
+class WatchdogLogic:
+  def __init__(self, line_xy=None):
+    self.line = line_xy                  # race line (N, 2) for the forward check, None = skip the heading test
+    self.last_drive_t = None             # last /drive (agent) message time
+    self.drive_cmd = (0.0, 0.0)          # last agent command (speed, steer)
+    self.applied = (0.0, 0.0)            # last mux output (what the VESC got)
+    self.last_teleop_t = None
+    self.loc_ok_since = None             # start of the current valid + forward localization stretch
+    self.fresh_since = None              # start of the current stretch of fresh /drive (gaps < FRESH_GAP_S)
+    self.odom_v = 0.0
+    self.state = 'idle'                  # idle | armed | tripped | handover | latched
+    self.out = (0.0, 0.0)                # watchdog output while active
+    self.resumed_t = None
+    self.trips = 0
+
+  # ---------------------------------------------------------------- inputs
+  def on_drive(self, t, speed, steer):
+    if self.last_drive_t is None or t - self.last_drive_t > FRESH_GAP_S:
+      self.fresh_since = t
+    self.last_drive_t, self.drive_cmd = t, (float(speed), float(steer))
+
+  def on_applied(self, t, speed, steer):
+    self.applied = (float(speed), float(steer))
+
+  def on_teleop(self, t):
+    self.last_teleop_t = t
+
+  def on_odom(self, t, v):
+    self.odom_v = float(v)
+
+  def on_loc(self, t, x, y, yaw, valid):
+    ok = bool(valid) and all(map(math.isfinite, (x, y, yaw))) and self._forward(x, y, yaw)
+    if not ok:
+      self.loc_ok_since = None
+    elif self.loc_ok_since is None:
+      self.loc_ok_since = t
+
+  def _forward(self, x, y, yaw):
+    if self.line is None:
+      return True
+    best, bi = None, 0
+    n = len(self.line)
+    for i in range(n):                   # small line (~600 points): plain loop, called at the scan rate
+      dx, dy = self.line[i][0] - x, self.line[i][1] - y
+      d = dx * dx + dy * dy
+      if best is None or d < best:
+        best, bi = d, i
+    a, b = self.line[(bi - 1) % n], self.line[(bi + 1) % n]
+    tang = math.atan2(b[1] - a[1], b[0] - a[0])
+    err = math.degrees(abs(math.atan2(math.sin(yaw - tang), math.cos(yaw - tang))))
+    return err < HEAD_MAX_DEG
+
+  # ---------------------------------------------------------------- tick (40 Hz)
+  def tick(self, t, dt):
+    '''returns (speed, steer) to publish on `watchdog`, or None = stay silent'''
+    teleop = self.last_teleop_t is not None and t - self.last_teleop_t < TELEOP_S
+    fresh = self.last_drive_t is not None and t - self.last_drive_t < TRIP_S
+    if teleop:                                   # the operator has the car: reset (also clears a latch)
+      self.state, self.resumed_t = 'idle', None
+      return None
+    if self.state == 'idle':
+      if fresh:
+        self.state = 'armed'
+      return None
+    if self.state == 'armed':
+      if fresh:
+        return None
+      self.trips += 1
+      latch = self.resumed_t is not None and t - self.resumed_t < LATCH_S     # second trip soon after a resume
+      self.state = 'latched' if latch else 'tripped'
+      self.out = self.applied
+    if self.state == 'latched':
+      self.out = (self._ramp(self.out[0], dt), self.out[1] if self.out[0] > 0.05 else 0.0)
+      return self.out
+    if self.state == 'tripped':
+      self.out = (self._ramp(self.out[0], dt), self.out[1] if self.out[0] > 0.05 else 0.0)
+      ok = (fresh and self.fresh_since is not None and t - self.fresh_since >= RESUME_S
+            and self.loc_ok_since is not None and t - self.loc_ok_since >= RESUME_S
+            and abs(self.odom_v) < V_RESUME)
+      if ok:
+        self.state = 'handover'
+      else:
+        return self.out
+    if self.state == 'handover':
+      if not fresh:                              # lost again during the handover: trip (latch rule applies)
+        self.state = 'armed'
+        return self.tick(t, dt)
+      target, steer = self.drive_cmd
+      sp = min(target, self.out[0] + SLEW_UP * dt) if target > self.out[0] else target
+      self.out = (sp, steer)
+      if sp >= target - 1e-6:
+        self.state, self.resumed_t = 'armed', t
+      return self.out
+    return None
+
+  @staticmethod
+  def _ramp(v, dt):
+    if v <= 0.0:
+      return 0.0
+    return max(0.0, v - (DEC_LOW if v < V_LOW else DEC) * dt)
+
+
+def main(args=None):
+  import numpy as np
+  import rclpy
+  from rclpy.node import Node
+  from ackermann_msgs.msg import AckermannDriveStamped
+  from geometry_msgs.msg import PoseStamped
+  from nav_msgs.msg import Odometry
+
+  class DriveWatchdog(Node):
+    def __init__(self):
+      super().__init__('drive_watchdog')
+      # the race line of the agent's course (forward check): agent_config yaml -> agent_node.ros__parameters.course, resolved
+      # like the agent (relative to the working directory), else relative to any parent of the yaml that holds the path
+      import os, yaml
+      cfg = self.declare_parameter('agent_config', '').value
+      course = self.declare_parameter('course', '').value
+      line = None
+      try:
+        if not course and cfg:
+          course = yaml.safe_load(open(cfg))['agent_node']['ros__parameters'].get('course', '')
+        cands = [course] if os.path.isabs(course) else [os.path.join(os.getcwd(), course)]
+        d = os.path.dirname(os.path.abspath(cfg)) if cfg else ''
+        while d and d != os.path.dirname(d):
+          cands.append(os.path.join(d, course)); d = os.path.dirname(d)
+        p = next(c for c in cands if course and os.path.isfile(c))
+        line = np.load(p, allow_pickle=True)['raceline'][:, :2].astype(float).tolist()
+        self.get_logger().info(f'[watchdog] race line {p} ({len(line)} points)')
+      except Exception as e:             # no line: heading test off (resume still needs a valid localization)
+        self.get_logger().warn(f'[watchdog] no race line for the heading check ({course!r}: {e})')
+      self.L = WatchdogLogic(line)
+      self.pub = self.create_publisher(AckermannDriveStamped, 'watchdog', 10)
+      now = lambda: self.get_clock().now().nanoseconds * 1e-9
+      self.now = now
+      self.create_subscription(AckermannDriveStamped, 'drive', lambda m: self.L.on_drive(now(), m.drive.speed, m.drive.steering_angle), 10)
+      self.create_subscription(AckermannDriveStamped, 'ackermann_cmd', lambda m: self.L.on_applied(now(), m.drive.speed, m.drive.steering_angle), 10)
+      self.create_subscription(AckermannDriveStamped, 'teleop', lambda m: self.L.on_teleop(now()), 10)
+      self.create_subscription(Odometry, 'odom', lambda m: self.L.on_odom(now(), m.twist.twist.linear.x), 10)
+
+      def loc(m):
+        q = m.pose.orientation
+        self.L.on_loc(now(), m.pose.position.x, m.pose.position.y, 2 * math.atan2(q.z, q.w), m.header.frame_id == 'map')
+      self.create_subscription(PoseStamped, 'loc_pose', loc, 10)
+      self.prev_state = None
+      self.dt = 0.025
+      self.create_timer(self.dt, self.tick)
+
+    def tick(self):
+      out = self.L.tick(self.now(), self.dt)
+      if self.L.state != self.prev_state:
+        self.get_logger().warn(f'[watchdog] {self.prev_state} -> {self.L.state} (trips {self.L.trips})')
+        self.prev_state = self.L.state
+      if out is not None:
+        m = AckermannDriveStamped()
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.drive.speed, m.drive.steering_angle = float(out[0]), float(out[1])
+        self.pub.publish(m)
+
+  rclpy.init(args=args)
+  n = DriveWatchdog()
+  try:
+    rclpy.spin(n)
+  finally:
+    n.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == '__main__':
+  main()

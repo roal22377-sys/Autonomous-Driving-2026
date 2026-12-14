@@ -5,6 +5,10 @@ ackermann_mux:
         topic   : drive
         timeout : 0.2
         priority: 10
+      watchdog:                 # (12/14) drive_watchdog: publishes ONLY when /drive is silent > 0.15 s (ramp to 0)
+        topic   : watchdog
+        timeout : 0.2
+        priority: 50
       joystick:
         topic   : teleop
         timeout : 0.2
