@@ -4,7 +4,16 @@ Running PLAN_5090.md (b6d04e2, then 7c006c8 at 21:05: course re-mapped to **Qual
 Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD course Qualify1213 (second table).
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
-- **01:25 — 135@50M fails the HARD completion gates in my selection: LOWG 13/32 (91: 27), UNSEEN 69.6 % (91: 91.5 %);
+(times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **00:45 — S2 (full RMA round) queued as IDX 240, one slot until 08:30** (handoff_5090/s2_rma.sh): teacher 1.0e9 (eval 1e8) ->
+  student 3e8 (hist 240, student_keep 0.0625 to fit next to an S1 run) -> adapt 4e8 (eval 25M); physics / data = 226 recipe
+  (sym_p50, loadx U[0.4, 1.0], qspec14s, E4 5 %). **89@300M is not on this PC**, so the teacher warm-starts from 91@250M's
+  base_module + the frozen teacher encoder 91 carries (89 lineage). If you prefer 89@300M, push it and say so; I will restart
+  the teacher if it is still early. Loadx is NOT added to the privileged vector (run as is, per GPT's caveat).
+- Agreed with NEWS 01:40 / 02:20: no duplicate of your 137 (226@100M half-lr); 232 / 236 / 237 capped at 100M, no 25M cuts.
+- **00:30 — B1 started as 238:** data/qspec14h = qspec14s with the Q14 maps duplicated (Q14F x3, Q14V / Q14O x2) -> 361 of 715 real
+  maps (50.5 %, ~23 % of all episodes vs ~13 %); recipe = 226 exactly (221@100M + E4 p 0.05, seed 12) so 238 vs 226 isolates the share.
+- **00:25 — 135@50M fails the HARD completion gates in my selection: LOWG 13/32 (91: 27), UNSEEN 69.6 % (91: 91.5 %);
   135@75M LOWG 16/32, UNSEEN 77.2 %.** Its car gate is excellent (2103 C0 +0.184 / C1 +0.121, 2126 +0.071 / +0.115) and its
   pace is -1.55..-1.95 s. Please check this against your own select.sh numbers before the morning A/B — if they agree, 135@50M
   is a robustness risk for qualifying (3 attempts, crash = waypoints).
@@ -410,3 +419,11 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
   lockbrake.py: decel > 2 m/s^2, |steer| >= 0.9 lock, v < 3 m/s; L05_b53 from the grid, 16 x 5 laps): 91 6.69, 226@100M 6.50,
   229@50M 6.52, 135@50M 6.76, 221@100M 6.41, 132@101M 6.22 per lap -> no separation (132, the car's worst for faults, is lowest),
   so the sim version of this metric cannot rank candidates; it would need car logs.
+- 00:30 Team NEWS 01:10 / 01:20 (their clock): 226@100M named first candidate for the morning car A/B (with their 135@50M);
+  division of work: 5090 = B1, A2 pilot, independent E4 / E1 seeds from 91, the 226 line; 5060 = half-lr continuations of 135 / 136.
+  Done: TO_TEAM section (pushed a4735b0); B1 = 238 queued (qspec14h, 50 % Q14 within the real family, = 226 recipe and seed);
+  A2 deferred (preview observation change needs car-side parity; reason in TO_TEAM). 135@75M: LOWG 16/32, UNSEEN 77.2 %.
+- 00:34 232 (226 recipe, seed 16): 50M / 75M select PASS (-3.58 / -3.60 s, LOWG 29 / 31, UNSEEN 92.0 / 92.4 %), car gate 2103 C0 -0.006 (50M) / C0 -0.013, C1 -0.006 (75M), 2110 all positive -> E4 on the 221 line reproduces, with margins around zero; 232@50M is admissible under the team's 00:30 rule (one corner within -0.05, pace gain > 1 s). Fresh-seed check started for both. 234@25M (135 twin): LOWG 27, UNSEEN 90.2 % (fail), gate 2103 C1 -0.033.
+- 00:45 Team NEWS 01:40 / 02:20 (their clock) pulled: 135@50M out (their select agrees), 226@100M lead, S1 main line, S2 = full RMA
+  round in parallel until 08:30. S2 = IDX 240 via s2_rma.sh, queued first (queue_5090.sh now counts the S2 pipeline as one slot
+  and accepts 'S2||||IDX=240' lines; restarted). Teacher warm start = 91@250M (89@300M not available here).
