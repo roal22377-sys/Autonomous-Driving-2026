@@ -575,6 +575,11 @@ class GpuF1Env:
                  'loc_yaw_jitter': 1, 'csf_scale_left': 0, 'rear_fc_brake': 1, 'rear_fc_drive': 1}
     START_MAX_HEADING, START_MAX_OFFSET = 0.15, 0.5
     TRAIN_START_MIX = (('center', 0.25), ('raceline', 0.25), ('random', 0.5))
+    # (12/14 debate r26/r27) CAR-DERIVED HAIRPIN STARTS: in training, on tracks whose file name starts with CAR_START_TAG, a
+    # fraction CAR_START_P of the resets start from a recorded car state at a hairpin minimum (npz CAR_STARTS: x, y, yaw, v,
+    # delta in the course's map frame; jitter 3 cm / 2 deg / 0.1 m/s) -> the policy practises the car's real apex state
+    # (off-line, heading lagging, 1-1.6 m/s) instead of only on-line approach starts.
+    CAR_STARTS, CAR_START_P, CAR_START_TAG = '', 0.0, 'Q14F'
     PRIV_DIM = 15
     MAX_DELAY = 16            # steering / speed delay ring buffers [steps]
 
@@ -1078,6 +1083,22 @@ class GpuF1Env:
                 self._start_delta[m] = torch.atan(pv['k'][tm, j] * (self.P['lf'] + self.P['lr']))
                 modes = torch.where(m, torch.full_like(m, 3, dtype=torch.int64), modes) if modes is not None else None
                 self._approach_mask = m
+        if self.CAR_START_P > 0 and self.CAR_STARTS and self.mode == 'train':
+            if getattr(self, '_car_starts', None) is None:
+                cs = np.load(self.CAR_STARTS)
+                self._car_starts = torch.as_tensor(np.stack([cs['x'], cs['y'], cs['yaw'], cs['v'], cs['delta']], 1), dtype=F64, device=dev)
+                self._car_tag = torch.as_tensor([os.path.basename(p).startswith(self.CAR_START_TAG) for p in self.bank.paths],
+                                                dtype=torch.bool, device=dev)
+                print(f'[car starts] {len(self._car_starts)} states, {int(self._car_tag.sum())} tracks tagged {self.CAR_START_TAG}*, p {self.CAR_START_P}', flush=True)
+            m = self._car_tag[tid] & (self._u(n) < self.CAR_START_P)
+            if bool(m.any()):
+                k_ = int(m.sum())
+                cs = self._car_starts[torch.floor(self._u(k_) * len(self._car_starts)).to(torch.int64).clamp(max=len(self._car_starts) - 1)]
+                x[m] = cs[:, 0] + self._u(k_, -0.03, 0.03); y[m] = cs[:, 1] + self._u(k_, -0.03, 0.03)
+                th[m] = cs[:, 2] + self._u(k_, -0.035, 0.035)
+                self._start_v[m] = torch.clamp(cs[:, 3] + self._u(k_, -0.1, 0.1), min=0.3)
+                self._start_delta[m] = cs[:, 4]
+                modes = torch.where(m, torch.full_like(m, 3, dtype=torch.int64), modes) if modes is not None else None
         # race line
         m = modes == 1
         if bool(m.any()):
