@@ -1,0 +1,1 @@
+2148: bag recorded only /odom (car booted with wrong clock; other topics missing). VESC fault record after the run: 2 ABS_OVER_CURRENT (-152 A at 15.05 V, -150 A at 14.59 V, duty -0.95, 7,160-7,690 ERPM).
