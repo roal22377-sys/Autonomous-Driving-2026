@@ -1,0 +1,1 @@
+  forward: finished 16/16 (100 %, best of 3 attempts 100.0 %) | 5-lap total 75.42 s (sd 0.46, best 74.62) | lap 1 (standing) 15.44 s, laps 2-5 mean 14.99 s

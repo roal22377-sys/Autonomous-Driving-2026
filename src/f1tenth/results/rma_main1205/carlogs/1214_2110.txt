@@ -1,0 +1,7 @@
+== 1214_2110 (Qualify1214_l1207): 5 laps
+  lap times      15.98 15.58 16.58 16.20 16.40
+  sections (median laps 2+; plan) C0 5.37 (3.92) | S0 2.20 (2.30) | C1 2.25 (1.59) | S1 0.21 (0.15) | C2 1.76 (1.53) | S2 0.21 (0.27) | C3 1.95 (1.52) | S3 2.25 (2.26)
+  time < 2 m/s per lap  3.4 2.8 3.7 3.6 4.1
+  braking from top speed (11): wheels 3.7 m/s^2, model asks 3.7 m/s^2
+  full-lock radius 1.6-2.6 m/s (brake/steady/accel) L 1.21/1.07/1.08 | R 1.08/0.99/1.09
+  VESC fault onsets: 0

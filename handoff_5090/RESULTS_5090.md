@@ -5,16 +5,40 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## Current recommendation
 <!-- REC -->
-- Interim (21:20): no verdict on the NEW course yet — the 91 baseline and the candidates are being re-evaluated on Qualify1214
-  (select.sh 7c006c8). On the OLD course Qualify1213 the only passing checkpoint was **204@150M** (symmetric, plan a_brake 5.0);
-  the team's 132@101M is being evaluated on Qualify1214 next to it.
+Interim (22:25, Qualify1214). All candidates use **preview plan a_brake 5.0** (`<idx>/backup/f1tenth.yaml`), symmetric
+braking-understeer physics (`sim_override_1214_brake_sym_p50`), line l1207; car folder `name: rma_main1205`, `algo_idx: <idx>`,
+`rma_ckpt: eval<N>M.pt`. CAR GATE = NEWS 12/14 22:05 (realobs14 on runs 2103 / 2110, min command >= 91 - 0.05 at C0 / C1 / C3).
+
+| checkpoint | what | CAR GATE (2103 C0 margin) | select seeds 41 | seeds 51 | worst paired d vs 91 | LOWG (91: 27 / 28) | SHIFT | UNSEEN (91: 91.5) |
+|---|---|---|---|---|---|---|---|---|
+| **221@100M** | specialist (qspec14s) from 204@150M | **PASS** (-0.05, at the edge) | PASS | pending | **-3.68 s** | 29 | 32/32 | 92.4 |
+| 221@75M | same run | fail (C0 -0.10) | PASS | **PASS** | -2.83 / -2.79 s | 30 / 29 | 32/32 | 91.5 |
+| 221@50M | same run | fail (C0 -0.08) | PASS | 31/32 x5 | -2.80 s | 31 / 31 | 32/32 | 92.0 |
+| 212@50M | 204@150M on qspec14b | fail (C0 -0.12, C1 -0.18) | PASS | 31/32 x9 | -1.65 s | 31 / 31 | 32/32 | 96.4 |
+| 212@100M | same run | fail (C1 -0.23) | PASS | pending | -2.58 s | 31 | 32/32 | 93.8 |
+| 204@150M | old-course run | fail (C0 -0.13, C1 -0.12) | PASS | 31/32 x2 | -1.43 s | 31 / 31 | 32/32 | 96.0 |
+| 214@50M | 204's recipe from 91 on qspec14b | fail (C0 -0.07, C1 -0.06) | PASS | - | -0.88 s | 29 | 32/32 | 96.9 |
+
+Current pick for a car A/B vs 91g_b9_q14: **221@100M** (only checkpoint passing the car gate AND the select gate; fastest).
+The specialist line is the only one whose real-observation hairpin commands moved back toward 91 with training (C0 min 1.21 ->
+1.19 -> 1.24, C1 0.93 -> 0.94 -> 0.94 on run 2103) -> GPU now on more specialist runs (222 = 221@100M continued, 223 = new
+seed) plus the team's matched control 230.
 <!-- /REC -->
 
 ## Qualify1214 (current course): all checkpoints vs 91 (select.sh, seed 41; cell = finished/32 and paired median 5-lap delta vs 91 in s, negative = faster)
 <!-- TABLE14 -->
-| checkpoint | gate | worst d (s) |  | UNSEEN % |
-|---|---|---|---|
-| 91_250M (base) | - | - |  | 91.5 |
+| checkpoint | gate | worst d (s) | L05_b53 | L05_b46 | S05r42 | S05r44 | S06r42 | S06r44 | S06r42_b46 | LOWG | GRID | SHIFT | FRESH | UNSEEN % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 91_250M (base) | - | - | 31/32 77.64s | 31/32 77.61s | 31/32 77.98s | 31/32 76.90s | 31/32 76.81s | 31/32 75.80s | 31/32 76.81s | 27/32 96.77s | 32/32 77.27s | 32/32 77.99s | 31/32 73.92s | 91.5 |
+| 221_100M | PASS | -3.68 | 31/32 -4.23 | 31/32 -4.20 | 31/32 -4.03 | 31/32 -3.73 | 31/32 -4.20 | 31/32 -3.78 | 31/32 -4.23 | 29/32 -3.68 | 32/32 -4.15 | 32/32 -4.21 | 31/32 -2.90 | 92.4 |
+| 221_50M | PASS | -2.80 | 31/32 -3.58 | 31/32 -3.53 | 31/32 -3.55 | 31/32 -3.25 | 31/32 -3.75 | 31/32 -3.28 | 31/32 -3.73 | 31/32 -2.80 | 32/32 -3.51 | 32/32 -3.46 | 31/32 -2.73 | 92.0 |
+| 221_75M | PASS | -2.83 | 31/32 -3.93 | 31/32 -3.98 | 31/32 -3.83 | 31/32 -3.53 | 31/32 -4.05 | 31/32 -3.60 | 31/32 -4.05 | 30/32 -2.83 | 32/32 -3.99 | 32/32 -3.91 | 31/32 -2.73 | 91.5 |
+| 212_100M | PASS | -2.58 | 32/32 -3.50 | 32/32 -3.43 | 32/32 -3.00 | 32/32 -2.90 | 32/32 -3.23 | 32/32 -2.98 | 32/32 -3.35 | 31/32 -2.58 | 32/32 -3.34 | 32/32 -3.48 | 32/32 -2.90 | 93.8 |
+| 212_50M | PASS | -1.65 | 32/32 -2.25 | 32/32 -2.25 | 32/32 -2.08 | 32/32 -1.93 | 32/32 -2.15 | 32/32 -2.03 | 32/32 -2.35 | 31/32 -1.65 | 32/32 -2.08 | 32/32 -2.26 | 32/32 -2.15 | 96.4 |
+| 204_150M | PASS | -1.43 | 31/32 -2.40 | 31/32 -2.48 | 31/32 -2.05 | 31/32 -1.93 | 31/32 -2.25 | 31/32 -2.10 | 31/32 -2.45 | 31/32 -1.43 | 32/32 -2.35 | 32/32 -2.41 | 31/32 -2.25 | 96.0 |
+| 214_50M | PASS | -0.88 | 31/32 -0.98 | 31/32 -0.98 | 31/32 -1.00 | 31/32 -0.93 | 31/32 -0.93 | 31/32 -0.90 | 31/32 -0.95 | 29/32 -1.50 | 32/32 -0.88 | 32/32 -1.04 | 31/32 -0.83 | 96.9 |
+| 221_25M | fail | -2.59 | 31/32 -3.00 | 31/32 -3.10 | 31/32 -2.70 | 31/32 -2.65 | 31/32 -2.95 | 31/32 -2.68 | 31/32 -3.00 | 30/32 -2.59 | 32/32 -2.98 | 32/32 -2.90 | 31/32 -2.30 | 91.1 |
+| 132_101M | fail | -0.23 | 31/32 -2.08 | 31/32 -2.03 | 31/32 -2.23 | 31/32 -2.10 | 31/32 -2.80 | 31/32 -2.63 | 31/32 -2.83 | 19/32 -0.23 | 32/32 -1.93 | 32/32 -2.05 | 31/32 -2.70 | 88.4 |
 <!-- /TABLE14 -->
 
 ## Qualify1213 (old course, before the 21:00 re-map), same format
@@ -49,8 +73,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 | 204 | symmetric (`..._brake_sym_p50`) | 5.0 | 2 | |
 | 207 | L-only | 5.0 | 2 | Qualify1213 x20 (`TRAIN=qspec13x20`) |
 | 209 / 210 | L-only | 5.5 | 2 | anchor `bc_ref=start`, bc 1.0 / 4.0 |
-| 211 | symmetric | 5.0 | 3 | second seed of 204 |
-| 212 | symmetric | 5.0 | 4 | continues 204@150M for 1e8 |
+| 211 | symmetric | 5.0 | 3 | second seed of 204 (stopped after 4 min: course change) |
+| 212 | symmetric | 5.0 | 4 | continues 204@150M for 1e8 on qspec14b (Qualify1214) |
+| 214 | symmetric | 5.0 | 3 | from 91 on qspec14b (204's recipe, new course) |
+| 215 / 216 | symmetric | 5.0 | 7 / 6 | continue 204@150M on qspec14b; 216 with loadx_brake U[0.3, 1.0] |
+| 221 | symmetric | 5.0 | 5 | SPECIALIST: continue 204@150M on qspec14s (Qualify1214 35 % + wall-shift variants), eval every 25M |
 | s201_a3 / s202_a3 / s212_a4 | soups (weight averages) of 201 / 202 / both | 5.5 | - | `soup.py` |
 (205 / 206 / 208 queued then dropped, see the log; 298 / 299 = smoke tests.)
 
@@ -131,3 +158,87 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   checkpoint of 212 / 213 / 209 and the old candidates (132@101M, 204@150M, 202@150M, 201@101M, 203@50M) on Qualify1214;
   UNSEEN first, and a checkpoint whose UNSEEN is already below 91's skips the 5-lap conditions (it fails the gate anyway;
   saves CPU, which is now the bottleneck: 2 trainings make ~12 checkpoints / h, one selection takes ~8-10 min of all cores).
+- 21:10 91 on Qualify1214 (select.sh 7c006c8): L05 / S conditions 31/32 (77.6 s L05_b53), LOWG 27/32, GRID 32/32, SHIFT 32/32,
+  FRESH 31/32 (73.9 s), UNSEEN 91.5 %. 209@50M (anchor bc_ref=start bc 1.0, old course): UNSEEN 74.1 % (201@50M same seed:
+  83.5 %) -> the anchor does not help; 210 dropped, 209 not evaluated further.
+- 21:16 Qualify1214: **204@150M PASSES** (trained on the old course): every condition >= 91 (L05 / S 31/32 = 91's 31, LOWG 31/32
+  vs 27, GRID 32/32, SHIFT 32/32), paired medians -1.93..-2.48 s (worst = LOWG -1.43 s), SHIFT -2.41 s, FRESH -2.25 s, UNSEEN
+  96.0 %. 132@101M (team best): UNSEEN 88.4 % < 91.5 % -> fails the gate (its full 5-lap set is evaluated anyway, as reference).
+  202@150M / 201@101M / 203@50M fail on UNSEEN (prefilter).
+  Decision: leader = 204's recipe (symmetric, plan 5.0). Stopped 209 (anchor, dead end). Queue: 221 = SPECIALIST (4c) from
+  204@150M, TRAIN=qspec14s, eval every 25M, 1e8, seed 5; 214 = 204's recipe from 91 on qspec14b, seed 3 (is the recipe
+  reproducible?); then 213 (continue 132@101M). 212 (continue 204@150M on qspec14b) running. Fresh-seed check of 204@150M on
+  Qualify1214 started.
+- 21:20 Car logs (old map, auto-analysed): 1947 91g_b9 laps 15.37-19.95 s (2 fault laps), braking wheels 3.7 / asks 3.6, full-lock
+  radius L brake / steady 1.09 / 0.90; 2003 132g_b9 laps 15.26-16.38 s, braking wheels 3.9 / asks 4.0, L 1.05 / 1.00, sections
+  C0 5.04 C1 2.05 C2 1.84 C3 2.02 (91g: 5.05 / 1.95 / 1.68 / 2.16). The late-braking model brakes a bit harder on the car and the
+  braking understeer is still there (radius braking > steady) -> no reason to move the training ranges. Waiting for the
+  Qualify1214 A/B logs (CAR_RUN_1214_NIGHT2).
+- 21:20 132@101M full set on Qualify1214: pace -1.93..-2.83 s (like 204@150M) but LOWG 19/32 vs 91's 27 and UNSEEN 88.4 % -> fails
+  twice; 204@150M is as fast and clearly more robust (LOWG 31/32, UNSEEN 96.0 %). 91 with fresh seeds (51): all 32/32, LOWG 28/32.
+- 21:23 Fresh-seed check (SEL_SEED 51) on Qualify1214: 91 = all 32/32, LOWG 28/32. 204@150M = 32/32 except S05r44 and S06r44
+  31/32 (one trial, env 29, crashed in both right-lock-0.44 conditions) -> strict gate fails by one trial in two conditions;
+  LOWG 31/32 vs 28, SHIFT 32/32, UNSEEN 96 %, paired medians -1.31..-2.41 s. Pooled over both seed sets: S05r44 / S06r44 91
+  63/64 vs 204 62/64, LOWG 55/64 vs 62/64. The only seed-41 crash (env 4, both models, every non-grid condition) is shared, i.e.
+  a hard trial, not a model weakness. Status: 204@150M = interim leader with this caveat; looking for a checkpoint that passes
+  both seed sets among 212 / 221 / 214.
+- 21:27 **212@50M PASSES** (204@150M continued 50M on qspec14b = Qualify1214 x40): every condition 32/32 (also the shared hard
+  trial env 4), LOWG 31/32, SHIFT 32/32, UNSEEN 96.4 %, worst paired median -1.65 s (FRESH -2.15 s) -> new leader; fresh-seed
+  check started.
+- 21:31 Fresh seeds (51): 212@50M 31/32 in the non-grid conditions — always the same trial (env 29; 204@150M also loses it in
+  the r44 conditions), GRID 32/32, LOWG 31/32 (91: 28), SHIFT 31/32, UNSEEN 96.4 %. 91 with seeds 51 = 32/32, but with seeds
+  41 91 loses its own hard trial (env 4) everywhere, which 212@50M finishes. Pooled over the 64 trials of both seed sets
+  (non-grid conditions): 91 63/64, 212@50M 63/64, 204@150M 62-64/64; LOWG 91 55/64, 212@50M 62/64, 204@150M 62/64.
+  -> Strictly by seed set: 212@50M passes seeds 41, misses seeds 51 by that one trial; pooled it is >= 91 everywhere and
+  ~2 s faster. I report both; recommendation logic: pooled 64-trial gate + UNSEEN + SHIFT.
+- 21:36 Real-entry replays 212@50M (12/13 car entries, old map): 1941 min speed 1.52 m/s, 0/26 wall; 2045 1.66 m/s, 0/25 wall
+  (91: 0/26, 0/25; 204@150M had 1/25).
+- 21:40 **Car, new map (CAR_RUN_1214_NIGHT2), analysed with --course Qualify1214_l1207** (watch_carlogs uses the old course by
+  default -> its 21:xx lines are wrong): 2103 91g_b9_q14 laps 15.51-16.05, C0 4.99 C1 2.04 C2 1.70 C3 2.01, < 2 m/s 3.0 s/lap,
+  L full-lock radius braking / steady 1.07 / 1.00; 2110 132@101M 15.58-16.58, C0 5.37 C1 2.25, < 2 m/s 3.4-4.1 s/lap, L 1.21 / 1.07;
+  2126 132@101M 16.33-17.08, C0 5.50 C1 2.27, L 1.30 / 0.93. Team: 132@101M slower than 91 twice -> new-map candidate 91g_b9_q14.
+  **Contradiction with the selection sim** (132@101M ~2 s / 5 laps faster than 91 there): the loss is in C0 / C1 (left hairpins
+  entered under braking, radius 1.21-1.30 m vs 1.07 for 91). The same risk applies to 204 / 212 (they also brake later, plan
+  5.0). Check started: sim hairpin sections of 91 / 132@101M / 204@150M / 212@50M on Qualify1214 from the grid at L-only loadx
+  0.5 and 0.3 — does any sim condition reproduce the car's order (132 slower than 91 in C0 / C1)?
+- 21:50 **Sim hairpin sections on Qualify1214 from the grid (n 16)** vs the car (2103 / 2110):
+  | | C0 sim (v in / min) | C1 sim (v in / min) | C3 sim (v in) | lap | car C0 / C1 / C3 / lap |
+  |---|---|---|---|---|---|
+  | 91 L05 | 5.03 (3.87 / 1.19) | 1.85 (3.96 / 1.47) | 1.80 (3.97) | 15.41 | 4.99 / 2.04 / 2.01 / 15.55 |
+  | 132@101M L05 | 4.80 (**4.08** / 1.44) | 1.85 (**4.18** / 1.33) | 1.75 (4.06) | 14.98 | **5.37 / 2.25** / 1.95 / 16.2 |
+  | 204@150M L05 | 4.74 (3.83 / 1.47) | 1.82 (3.97 / 1.42) | 1.73 (3.99) | 14.91 | - |
+  | 212@50M L05 | 4.78 (3.83 / 1.44) | 1.82 (4.04 / 1.40) | 1.73 (4.01) | 14.93 | - |
+  | 91 / 132 / 204 / 212 L03 | 5.14 / 5.04 / 4.90 / 4.96 | 1.93 / 1.99 / 1.92 / 1.92 | 1.90 / 1.90 / 1.83 / 1.84 | 15.71 / 15.53 / 15.28 / 15.33 | |
+  Reading: 132@101M enters the hairpins 0.2 m/s faster than 91 (late braking) — exactly what costs it on the car, and the sim
+  under-penalises it (C0 sim 4.80 vs car 5.37). 204 / 212 enter at 91's speed (C0 3.83 vs 3.87, C1 3.97-4.04 vs 3.96) and gain
+  through a higher minimum / exit speed (C0 min 1.44-1.47 vs 1.19) -> they are much less exposed to the car's entry understeer.
+  Car-risk screen for finalists: hairpin entry speed <= 91's + 0.1 m/s. Even 91's car C1 / C3 are ~0.2 s slower than sim L05
+  (between L05 and L03) -> the car's left braking understeer is a bit harsher than L05.
+  Decision: dropped 213 (continue 132@101M: car-slow, fast entries). Queue: 214 (204 recipe from 91, qspec14b, seed 3), 216 =
+  continue 204@150M with loadx_brake U[0.3, 1.0] (car-informed harsher end, PLAN section 6 allows other ranges), 215 = sibling of
+  212 (continue 204@150M, seed 7).
+- 21:45 New passes on Qualify1214: **212@100M** (all 32/32 incl. 91's hard trial, LOWG 31/32, SHIFT 32/32, UNSEEN 93.8 %,
+  -2.90..-3.50 s in the car conditions, worst LOWG -2.58 s); **221@50M / 221@75M** (specialist, qspec14s): -3.25..-4.05 s,
+  31/32 like 91, LOWG 31 / 30, SHIFT 32/32 (-3.46 / -3.91 s), UNSEEN 92.0 / 91.5 % (= 91: at the edge). 221@25M UNSEEN 91.1 %
+  -> fails by one trial. Fresh-seed checks (51) and the hairpin entry screen started for 212@100M, 221@50M, 221@75M.
+- 21:55 Hairpin entry screen (sim L05, grid, n 16; 91: C0 / C1 / C3 entry 3.87 / 3.96 / 3.97 m/s, 132@101M 4.08 / 4.18 / 4.06):
+  221@75M 3.92 / 4.04 / 4.03 (ok; lap 14.56 s, C0 min 1.62), 221@50M 3.92 / **4.11** / 4.06, 212@100M 3.92 / **4.16** / 4.07
+  (C1 entry as fast as 132@101M — the corner where 132 lost 0.21 s on the car), 212@50M 3.83 / 4.04 / 4.01 (ok), 204@150M
+  3.83 / 3.97 / 3.99 (ok). -> 212@100M carries a car risk in C1 despite the best sim robustness; 221@75M and 212@50M pass.
+- 22:00 The seed-51 hard trial (env 29) that the 204 family loses: a standing start on the main straight at (-2.84, -0.05),
+  the car accelerates straight to 5.6 m/s and touches the wall 1.1 s after the start; env 2 starting 0.2 m away finishes, 91
+  finishes env 29 -> a noise / car-draw combination at a random standing start, not a corner problem. At the real grid pose
+  (GRID) every candidate is 32/32 with both seed sets. 221@50M with seeds 51: 31/32 in the 5 symmetric conditions (env 29),
+  L05 32/32, LOWG 31/32 (91: 28), SHIFT 32/32, UNSEEN 92.0 %.
+- 22:05 221@100M PASSES: -3.68 s worst (LOWG 29/32 vs 27), -4.1..-4.6 s in the L05 / S conditions, SHIFT 32/32, UNSEEN 92.4 %.
+  Housekeeping: 214 had been started twice (21:31 from the queue, again 21:47 because I re-wrote the queue without noticing it
+  had already launched) -> killed the 21:47 copy before it wrote a checkpoint (214/adapt/eval50M.pt at 21:46 is from the first
+  copy; train_214.log was truncated by the second start, so its 50M eval line is lost). 216 starts in the freed slot.
+- 22:20 **Team NEWS 22:05** (pulled 157163f): on the car 132@101M commands lower apex speeds itself (same entry speed) -> my
+  sim entry-speed screen does not describe the car; replaced by the team's CAR GATE (realobs14). Results (min command, margin
+  vs 91 on 2103 / 2110): 204@150M fail (C0 -0.13, C1 -0.12 on 2103; = team's numbers), 212@50M fail, 212@100M fail (C1 -0.23),
+  214@50M fail (-0.07 / -0.06), 221@50M fail (C0 -0.08), 221@75M fail (C0 -0.10), **221@100M PASS** (2103 C0 -0.05 at the edge,
+  C1 -0.04, C3 +0.04; 2110 +0.03 / +0.09 / +0.09). Queue: 230 (team's matched control, first), 222 = 221@100M continued on
+  qspec14s (1e8, eval 25M, seed 8), 223 = specialist from 204@150M seed 9; dropped 215. 216 (loadx U[0.3, 1.0], qspec14b) and
+  214 continue. New tool cargate.sh (runs realobs14 vs 91 on both runs, writes "cargate" lines). Watcher rebuilt from the team's
+  new watch_carlogs.sh (UPDATE lines) + Qualify1214 course for new-map sessions.
