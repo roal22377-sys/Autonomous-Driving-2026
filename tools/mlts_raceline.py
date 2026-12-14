@@ -117,6 +117,9 @@ def reference_frame(ref, smooth, band=None):
 # 12/07 lines planned 2.46 m/s at R 0.86 m, the sim car's full-lock circle at 2.4 m/s is 0.92 m -> it slowed and ran
 # wide). Measured 12/09 (sim nominal, kv_test.py): right lock 0.40 (the tighter side, used for both turn directions).
 STEER_TABLES = {
+    # 12/14 car (new course, logs 1427-1642): full-lock radius vs speed, between steady and braking (the car brakes into
+    # the apex and runs wider while braking: 0.95-1.1 m at 1.8-2.5 m/s, steady 0.81 / 0.90 / 1.15 at 1.5 / 2.1 / 2.9 m/s)
+    'car1214': ((0.0, 0.78), (1.0, 0.78), (1.5, 0.84), (2.0, 0.95), (2.5, 1.10), (3.0, 1.30), (3.5, 1.55), (4.0, 2.0)),
     'sim1209': ((0.0, 0.85), (0.8, 0.856), (1.2, 0.865), (1.6, 0.879), (2.0, 0.906), (2.4, 0.977), (2.8, 1.157),
                 (3.2, 1.446), (3.6, 1.80), (4.0, 2.2)),
     # left lock 0.44 (sim nominal left): with --kmax_right as the geometric limit of the right side
