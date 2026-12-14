@@ -43,6 +43,8 @@ tA = D[:, 0]
 # real trajectory
 lg = f'{CN}/logs/run_{run[:4]}_{run[4:]}_extracted' if len(run) == 8 else None
 lg = {'1329': f'{CN}/logs/run_1211_1329_extracted'}.get(run, f'{CN}/logs/run_1213_{run}_extracted')
+if not os.path.isdir(lg):     # (12/14) Qualify1214 runs (2103, 2110, 2126, 2236, ...)
+    lg = f'{CN}/logs/run_1214_{run}_extracted'
 d = pd.read_csv(f'{lg}/driving.csv')
 a = d[d['mode'].astype(str).str.contains('auto', na=False) & (d.loc_valid > 0)].dropna(subset=['loc_x']).reset_index(drop=True)
 t, x, y, yaw, v = a.t.values, a.loc_x.values, a.loc_y.values, np.unwrap(a.loc_yaw.values), a.odom_speed.values

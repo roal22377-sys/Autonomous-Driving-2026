@@ -58,5 +58,5 @@ if __name__ == '__main__':
             for pl, idx in W.items():
                 if len(idx):
                     med = np.median(V[idx], 0); mn = np.median([V[i[0]:i[-1] + 1].min() for i in idx])
-                    parts.append(f'{run} {pl}: ' + ' '.join(f'{q:.2f}' for q in med) + f' | min {mn:.2f}')
+                    parts.append(f'{run} {pl}: ' + ' '.join(f'{q:.2f}' for q in med) + f' | min {mn:.3f}')
         print(f'{name}: ' + ' | '.join(parts), flush=True)

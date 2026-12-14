@@ -44,7 +44,7 @@ def main():
             enc = c['enc_module'].to(dev).eval(); H = 1
         else:
             phi, H = c['phi_module'].to(dev).eval(), int(c['hist'])
-        env = GpuF1Env(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=physics_from_env(), mode=a.mode, obs_noise=True, seed=21, bank=bank)
+        env = GpuF1Env(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=physics_from_env(), mode=a.mode, obs_noise=True, seed=int(os.environ.get('UNSEEN_SEED', '21')), bank=bank)
         env.fixed_cap[:] = 8.0
         env.laps = 2
         obs, _ = env.reset(tracks=tid, start_modes=torch.zeros(N, dtype=torch.int64, device=dev))
