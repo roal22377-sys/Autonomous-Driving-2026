@@ -582,7 +582,9 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
 
     def set_log_std(frac):
         with torch.no_grad():
-            base.log_std.copy_(torch.clamp(std0 - args.log_std_decay * frac, min=LOG_STD_MIN + 0.1))
+            # (12/14 debate r25) optional separate speed decay: speed log std -2.6 -> -3.2 while steering keeps its schedule
+            dec = torch.as_tensor([args.log_std_decay, args.log_std_decay_speed if getattr(args, 'log_std_decay_speed', None) is not None else args.log_std_decay], dtype=F32, device=dev)
+            base.log_std.copy_(torch.clamp(std0 - dec * frac, min=LOG_STD_MIN + 0.1))
     set_log_std(0.0)
     priv_rms = GpuRMS(P, dev)
     if tck is not None:

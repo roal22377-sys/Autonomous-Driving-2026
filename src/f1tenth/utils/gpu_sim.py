@@ -1625,7 +1625,10 @@ class GpuF1Env:
             vp = ln['v'][tid, i] * scale
             cap = self.speed_cap[idx]
             vp = torch.where(cap > 0, torch.minimum(vp, cap), vp)
-            deficit = torch.where(self.hard[idx], z, self.SPEED_DEFICIT_COST * torch.clamp(self.SPEED_DEFICIT_SHARE * vp - st[:, 3], min=0.0))
+            coef = torch.full_like(z, self.SPEED_DEFICIT_COST)
+            if getattr(self, 'SPEED_DEFICIT_COST_HI', None) is not None:      # (12/14 debate r25) stronger above the threshold
+                coef = torch.where(vp > self.SPEED_DEFICIT_V, torch.full_like(z, self.SPEED_DEFICIT_COST_HI), coef)
+            deficit = torch.where(self.hard[idx], z, coef * torch.clamp(self.SPEED_DEFICIT_SHARE * vp - st[:, 3], min=0.0))
         r['deficit_cost'] = deficit
         corner = z
         if self.CORNER_TIME_COST > 0:
