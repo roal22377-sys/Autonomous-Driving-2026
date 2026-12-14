@@ -1,0 +1,86 @@
+[sim_override] steer_cmd_gain_left: 0.866 -> 1.0
+[sim_override] steer_cmd_gain_right: 1.012 -> 1.0
+[sim_override] training_mix.hall: 0.4 -> 0.4
+[sim_override] training_mix.short: 0.3 -> 0.3
+[sim_override] training_mix.regular: 0.15 -> 0.15
+[sim_override] training_mix.open: 0.1 -> 0.1
+[sim_override] training_mix.real: 0.05 -> 0.05
+[sim_override] track_preview.plan: {'grip': 7.3575, 'grip_share': 0.8154943934760449, 'a_acc': 4.0, 'a_brake': 3.7, 'v_min': 0.5, 'v_max': 8.0} -> {'grip': 7.3575, 'grip_share': 0.8154943934760449, 'a_acc': 4.3, 'a_brake': 5.0, 'v_min': 0.5, 'v_max': 8.0}
+[sim_override] track_preview.noise: {'xy_std': 0.05, 'yaw_std_deg': 1.0, 'corr_time': 0.5, 'jitter_xy': 0.01, 'jump_prob': 0.0005, 'jump_std': 0.3, 'jump_time': 1.0, 'lost_episode_prob': 0.25, 'lost_rate': 0.05, 'lost_len': [0.5, 4.0], 'lost_full_prob': 0.03} -> {'xy_std': 0.05, 'yaw_std_deg': 1.0, 'corr_time': 0.5, 'jitter_xy': 0.01, 'jump_prob': 0.002, 'jump_std': 0.4, 'jump_time': 0.7, 'lost_episode_prob': 0.25, 'lost_rate': 0.05, 'lost_len': [0.5, 4.0], 'lost_full_prob': 0.03, 'yaw_jitter_deg': 2.1, 'yaw_jitter_rate_deg': 1.4, 'yaw_glitch_rate': 0.006, 'yaw_glitch_deg': 15.0}
+[sim_override] sim2real.speed_gain: [3.0, 4.5] -> [3.0, 4.5]
+[sim_override] sim2real.speed_gain_nominal: 3.7 -> 3.9
+[sim_override] sim2real.speed_cmd_scale: [0.98, 1.03] -> [0.98, 1.03]
+[sim_override] sim2real.speed_cmd_scale_nominal: 1.0 -> 1.0
+[sim_override] sim2real.a_max: [3.5, 4.6] -> [4.0, 6.5]
+[sim_override] sim2real.a_max_nominal: 4.0 -> 5.2
+[sim_override] sim2real.a_brake: [2.5, 3.9] -> [4.0, 6.5]
+[sim_override] sim2real.a_brake_nominal: 3.0 -> 5.5
+[sim_override] sim2real.mu_scale: [1.0, 1.15] -> [1.0, 1.25]
+[sim_override] sim2real.steer_left_max: [0.45, 0.5] -> [0.4, 0.48]
+[sim_override] sim2real.steer_left_max_nominal: 0.5 -> 0.44
+[sim_override] sim2real.steer_right_max: [0.45, 0.5] -> [0.38, 0.46]
+[sim_override] sim2real.steer_right_max_nominal: 0.5 -> 0.42
+[sim_override] note: sim2real.csf_scale is new (not in the IL config)
+[sim_override] sim2real.csf_scale: None -> [0.6, 0.95]
+[sim_override] note: sim2real.csf_scale_nominal is new (not in the IL config)
+[sim_override] sim2real.csf_scale_nominal: None -> 0.75
+[sim_override] note: sim2real.rear_fc_brake is new (not in the IL config)
+[sim_override] sim2real.rear_fc_brake: None -> [0.2, 0.7]
+[sim_override] note: sim2real.rear_fc_brake_nominal is new (not in the IL config)
+[sim_override] sim2real.rear_fc_brake_nominal: None -> 0.4
+[sim_override] note: sim2real.rear_fc_drive is new (not in the IL config)
+[sim_override] sim2real.rear_fc_drive: None -> [0.2, 0.8]
+[sim_override] note: sim2real.rear_fc_drive_nominal is new (not in the IL config)
+[sim_override] sim2real.rear_fc_drive_nominal: None -> 0.5
+[sim_override] sim2real.steer_delay_nominal: 0.12 -> 0.145
+[sim_override] note: sim2real.loc_yaw_jitter is new (not in the IL config)
+[sim_override] sim2real.loc_yaw_jitter: None -> [0.3, 1.0]
+[sim_override] note: sim2real.loc_yaw_jitter_nominal is new (not in the IL config)
+[sim_override] sim2real.loc_yaw_jitter_nominal: None -> 0.6
+[sim_override] sim2real.speed_slew_up: 6.0 -> 6.0
+[sim_override] sim2real.speed_slew_down: 10.0 -> 9.0
+[sim_override] note: sim2real.speed_jerk is new (not in the IL config)
+[sim_override] sim2real.speed_jerk: None -> 0.0
+[sim_override] note: sim2real.speed_jerk_off_prob is new (not in the IL config)
+[sim_override] sim2real.speed_jerk_off_prob: None -> 0.0
+[sim_override] note: sim2real.action_hold_prob is new (not in the IL config)
+[sim_override] sim2real.action_hold_prob: None -> 0.0
+[sim_override] note: sim2real.approach_start_prob is new (not in the IL config)
+[sim_override] sim2real.approach_start_prob: None -> 0.2
+[sim_override] note: sim2real.approach_speed is new (not in the IL config)
+[sim_override] sim2real.approach_speed: None -> [0.6, 1.0]
+[sim_override] speed_limit.range: [4.0, 8.0] -> [4.0, 8.0]
+[sim_override] speed_limit.uncapped_prob: 1.0 -> 1.0
+[load] agent_obs success.
+2103 model 91/eval250M.pt on Qualify1214_l1207 (sim_override_1214_brake_sym_p50.yaml): 25 hairpin passes, same policy actions fed open-loop
+   max |e_y|  real 0.34 m   sim 0.50 m
+   max |e_psi| real 34 deg  sim 21 deg
+   min speed  real 1.43   sim 1.85 m/s
+   real-sim path gap max (median over passes) 0.70 m | sim hit the wall in 20/25 passes
+   sim yaw rate / kinematic after the apex (rotation > 1, understeer < 1): 0.69
+TRACE (25 passes)  t | speed real/sim | cmd real/sim | e_y real/sim | e_psi real/sim | steer real/sim | yawrate real/sim
+  0.0 n25 | 2.62 2.62 | 4.31 4.65 | +0.09 +0.10 |   +1   +0 | -0.00 -0.12 | -0.31 -0.39
+  0.1 n25 | 3.27 2.75 | 4.72 4.93 | +0.06 +0.06 |   -2   +1 | -0.02 -0.05 | -0.33 -0.91
+  0.2 n25 | 3.90 3.04 | 4.45 4.49 | +0.06 +0.07 |   -3   -1 | -0.07 -0.00 | -0.14 +0.01
+  0.3 n25 | 4.04 3.44 | 4.27 4.32 | +0.08 +0.11 |   -2   -1 | -0.05 -0.01 | -0.01 -0.12
+  0.4 n25 | 3.92 3.90 | 4.06 4.17 | +0.07 +0.15 |   -2   -2 | -0.02 -0.05 | -0.05 -0.28
+  0.5 n24 | 4.20 3.99 | 3.80 3.76 | +0.10 +0.14 |   -3   -2 | +0.13 -0.00 | -0.05 -0.03
+  0.6 n23 | 4.03 3.90 | 3.56 3.52 | +0.05 +0.09 |   -3   -3 | +0.30 +0.10 | -0.15 +0.61
+  0.7 n22 | 3.81 3.65 | 3.07 3.16 | +0.04 +0.10 |   +2   -1 | +0.40 +0.17 | +1.11 +1.28
+  0.8 n19 | 3.50 3.47 | 2.64 2.69 | +0.01 +0.06 |   +4   -0 | +0.49 +0.28 | +1.60 +1.59
+  0.9 n15 | 3.13 3.31 | 2.06 2.49 | +0.04 -0.03 |   +2   -2 | +0.50 +0.36 | +1.74 +1.95
+  1.0 n13 | 2.89 3.11 | 1.78 2.29 | +0.02 -0.05 |   +0   -7 | +0.50 +0.43 | +2.03 +2.16
+  1.1 n13 | 2.59 2.72 | 1.81 2.20 | -0.01 -0.08 |   -3   -7 | +0.50 +0.44 | +1.91 +2.22
+  1.2 n13 | 2.42 2.47 | 1.71 2.16 | -0.03 -0.11 |   -4   -8 | +0.50 +0.44 | +1.82 +2.19
+  1.3 n13 | 2.23 2.26 | 1.57 1.90 | -0.08 -0.12 |   -7  -15 | +0.50 +0.44 | +1.49 +2.14
+  1.4 n13 | 1.94 1.99 | 1.47 2.00 | -0.14 -0.10 |   -8  -10 | +0.50 +0.44 | +1.21 +2.04
+  1.5 n13 | 1.69 1.76 | 1.40 1.95 | -0.18 -0.11 |  -10   -5 | +0.50 +0.44 | +1.87 +1.94
+  1.6 n13 | 1.52 1.62 | 1.69 2.20 | -0.17 -0.13 |   -9   -1 | +0.50 +0.44 | +1.31 +1.79
+  1.7 n12 | 1.51 1.60 | 2.25 2.22 | -0.15 -0.19 |   -9   -2 | +0.50 +0.44 | +1.39 +1.75
+  1.8 n12 | 1.51 1.56 | 2.62 2.25 | -0.15 -0.21 |   -8   +0 | +0.50 +0.44 | +1.60 +1.73
+  1.9 n12 | 1.53 1.73 | 3.09 2.40 | -0.14 -0.22 |   -6   +2 | +0.50 +0.44 | +1.38 +1.81
+  2.0 n10 | 2.04 2.19 | 3.70 2.60 | -0.14 -0.15 |   -4   +4 | +0.40 +0.44 | +1.37 +1.93
+  2.1 n 8 | 2.08 2.35 | 4.19 2.93 | -0.14 -0.24 |   -2   +4 | +0.26 +0.44 | +2.11 +2.04
+  2.2 n 7 | 2.90 2.98 | 4.52 3.35 | -0.14 -0.17 |   +3   +6 | +0.09 +0.44 | +2.63 +1.94
+  2.3 n 6 | 3.65 3.24 | 4.95 3.35 | -0.10 -0.15 |  +15   +7 | -0.02 +0.34 | +1.76 +1.70
+  2.4 n 6 | 4.05 3.67 | 5.13 3.35 | -0.06 -0.10 |  +19   +8 | -0.05 +0.10 | +1.46 +0.82
