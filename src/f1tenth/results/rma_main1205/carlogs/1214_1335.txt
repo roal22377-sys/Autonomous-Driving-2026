@@ -1,0 +1,6 @@
+== 1214_1335 (Qualify1213_l1207): 1 laps
+  lap times      15.12
+  sections (median laps 2+; plan) C0 nan (3.79) | S0 nan (2.34) | C1 nan (1.55) | S1 nan (0.10) | C2 nan (1.57) | S2 nan (0.19) | C3 nan (1.55) | S3 nan (2.26)
+  time < 2 m/s per lap  1.8
+  full-lock radius 1.6-2.6 m/s (brake/steady/accel) L 0.94/0.76/0.91 | R 0.97/0.86/1.17
+  VESC fault onsets: 0

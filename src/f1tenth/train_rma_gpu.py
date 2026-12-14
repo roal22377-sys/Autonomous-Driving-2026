@@ -66,6 +66,8 @@ def rma_args():
     p.add_argument('--desired_kl', type=float, default=0.01, help='KL-adaptive actor learning rate target')
     p.add_argument('--lr_min', type=float, default=1e-6)
     p.add_argument('--lr_max', type=float, default=1e-3)
+    p.add_argument('--bc_ref', default='init', help='(12/14 5090) BC reference: init = results/<init>/sim2real/actor.pt (old behaviour), '
+                   'start = the adapt start policy (frozen copy of pi at step 0, sees obs + z): a pull toward 91 against drift')
     p.add_argument('--z_dim', type=int, default=8)
     p.add_argument('--rma_steps', type=float, default=1e9, help='env steps of this phase')
     p.add_argument('--eval_every_steps', type=float, default=100e6)
@@ -452,6 +454,11 @@ def main():
         for prm in list(enc.parameters()) + list(phi.parameters()):
             prm.requires_grad_(False)
         ra.hist = sck['hist']
+        if ra.bc_ref == 'start':                     # (12/14 5090) anchor: BC toward the frozen start policy
+            ra.ref0 = copy.deepcopy(base).eval()
+            for prm in ra.ref0.parameters():
+                prm.requires_grad_(False)
+            cprint('[adapt] BC reference = frozen start policy (bc_ref start)', color='cyan', bold=True)
         cprint(f'[adapt] pi from {ck} ({tck["total"] / 1e6:.0f} M steps), phi from {sp} (history {sck["hist"]} steps, '
                f'{sck["total"] / 1e6:.0f} M steps)', color='cyan', bold=True)
     elif ra.phase == 'teacher':
@@ -787,7 +794,10 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         A, LP, OM = B['act'].reshape(M, 2), B['logp'].reshape(M), B['mean'].reshape(M, 2)
         ZB = B['z'].reshape(M, Z_DIM) if phi is not None else None
         with torch.no_grad():                         # BC teacher = the start policy (sees obs only)
-            REF = torch.cat([ref(S[i:i + 262144]).mean for i in range(0, M, 262144)])
+            if ra.phase == 'adapt' and ra.bc_ref == 'start':
+                REF = torch.cat([ra.ref0(torch.cat([S[i:i + 262144], ZB[i:i + 262144]], -1)).mean for i in range(0, M, 262144)])
+            else:
+                REF = torch.cat([ref(S[i:i + 262144]).mean for i in range(0, M, 262144)])
         old_std = torch.exp(torch.clamp(base.log_std.detach(), min=LOG_STD_MIN))
         # ---- update
         it += 1

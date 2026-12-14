@@ -1,0 +1,32 @@
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 0, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 1, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 2, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 3, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 4, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 5, "seed": 41, "finished": false, "total": null, "laps": [19.249999999999975, 37.949999999998916, 56.624999999997854]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 6, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 7, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 8, "seed": 41, "finished": false, "total": null, "laps": [18.825, 37.47499999999894]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 9, "seed": 41, "finished": false, "total": null, "laps": [19.249999999999975, 37.87499999999892]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 10, "seed": 41, "finished": false, "total": null, "laps": [19.17499999999998, 37.84999999999892]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 11, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 12, "seed": 41, "finished": false, "total": null, "laps": [19.624999999999954, 38.62499999999888]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 13, "seed": 41, "finished": false, "total": null, "laps": [19.474999999999962]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 14, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 15, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 16, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 17, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 18, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 19, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 20, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 21, "seed": 41, "finished": true, "total": 93.90000000000423, "laps": [18.949999999999992, 37.72499999999893, 56.52499999999786, 75.24999999999999, 93.90000000000423]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 22, "seed": 41, "finished": true, "total": 95.62500000000462, "laps": [19.474999999999962, 38.54999999999888, 57.674999999997794, 76.67500000000031, 95.62500000000462]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 23, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 24, "seed": 41, "finished": false, "total": null, "laps": [18.949999999999992, 37.799999999998924, 56.57499999999786, 75.24999999999999]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 25, "seed": 41, "finished": false, "total": null, "laps": [19.124999999999982, 37.92499999999892]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 26, "seed": 41, "finished": false, "total": null, "laps": [18.500000000000018, 37.52499999999894, 56.424999999997866, 75.35000000000001]}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 27, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 28, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 29, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 30, "seed": 41, "finished": false, "total": null, "laps": []}
+{"ckpt": "/home/kh/Research/ad_5090/src/f1tenth/results/rma_main1205/203/adapt/eval101M.pt", "dir": "forward", "env": 31, "seed": 41, "finished": true, "total": 94.87500000000445, "laps": [18.99999999999999, 37.974999999998914, 56.949999999997836, 75.92500000000014, 94.87500000000445]}
