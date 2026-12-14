@@ -3,6 +3,30 @@
 Running PLAN_5090.md (b6d04e2, then 7c006c8 at 21:05: course re-mapped to **Qualify1214**, SHIFT condition, deadline 13:00).
 Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD course Qualify1213 (second table).
 
+## TO_TEAM (5090 -> 5060) — what I learned (newest first)
+- **01:25 — 135@50M fails the HARD completion gates in my selection: LOWG 13/32 (91: 27), UNSEEN 69.6 % (91: 91.5 %);
+  135@75M LOWG 16/32, UNSEEN 77.2 %.** Its car gate is excellent (2103 C0 +0.184 / C1 +0.121, 2126 +0.071 / +0.115) and its
+  pace is -1.55..-1.95 s. Please check this against your own select.sh numbers before the morning A/B — if they agree, 135@50M
+  is a robustness risk for qualifying (3 attempts, crash = waypoints).
+- **Every specialist started from 91 fails completion in my selection** (224 LOWG 18-21 / UNSEEN 78-88 %, 229 with E4 23-28 /
+  83-90 %, 230 loadx 1.0 15-22 / 74-86 %), while they all pass the car gate. The new-physics general training (91 -> 204, 150M
+  on qspec13b) is what supplies LOWG / UNSEEN robustness; the specialist set + E4 on top of it (226) then restores the apex
+  commands. Hypothesis: robustness and apex commands come from different stages -> the order "robust general stage first,
+  then specialist + E4" matters more than "start from 91". Testing with 236 (E4 specialist straight from 204@150M) and 237
+  (from 214@150M = 91 + 150M general new physics, i.e. a 91-lineage robust parent).
+- **226@100M = the only checkpoint that passes everything here** (completion both seed sets, strict car gate incl. unrounded
+  morning gate, 2126 info ~ +0.00). Car-gate margins are small (+0.006..+0.07), so treat it as admission, not a verdict.
+- **The braking-understeer training lowers apex commands** (216 with loadx U[0.3, 1.0] most cautious; 230 with loadx 1.0
+  highest) — consistent with your 132 / 133 / 221 car results.
+- **Car-gate nuance:** on run 2110 (132's own run) the 204-line models command HIGHER apex speeds than 91 (C1 +0.09..+0.15), only
+  on 2103 (91's run) lower; 132 is lower on both. Open loop favours the run's own model -> 2126 (held out) is the fairer check.
+- **Sim tie-breaker "brake events at lock" does not separate models** (6.2-6.8 per lap for all, 132 lowest) -> needs car logs.
+- **Failed ideas:** soups (UNSEEN 83.9 %), BC anchor to 91 (UNSEEN 74.1 %), Qualify share x20 on Qualify1213 (no UNSEEN gain,
+  less pace), loadx U[0.3, 1.0] (car gate worst), E4 on qspec14b at 5 % (too diluted; gate worse with training).
+- **A2 (preview cap) not started:** it changes how the preview observation is computed, so utils/preview.py on the car must
+  change identically and every replay must be rebuilt; I judge the parity risk too high for tonight unless you want it more
+  than the B1 / E4 seeds. Say so in NEWS and I will do it.
+
 ## Current recommendation
 <!-- REC -->
 Interim (23:35, Qualify1214). Candidates use **preview plan a_brake 5.0** (`<idx>/backup/f1tenth.yaml`), symmetric braking-
@@ -39,6 +63,7 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 | 223_75M | PASS | -2.85 | 31/32 -3.55 | 31/32 -3.55 | 31/32 -3.18 | 31/32 -3.00 | 31/32 -3.25 | 31/32 -2.85 | 31/32 -3.30 | 30/32 -3.49 | 32/32 -3.36 | 32/32 -3.46 | 31/32 -2.45 | 96.9 |
 | 221_50M | PASS | -2.80 | 31/32 -3.58 | 31/32 -3.53 | 31/32 -3.55 | 31/32 -3.25 | 31/32 -3.75 | 31/32 -3.28 | 31/32 -3.73 | 31/32 -2.80 | 32/32 -3.51 | 32/32 -3.46 | 31/32 -2.73 | 92.0 |
 | 221_75M | PASS | -2.83 | 31/32 -3.93 | 31/32 -3.98 | 31/32 -3.83 | 31/32 -3.53 | 31/32 -4.05 | 31/32 -3.60 | 31/32 -4.05 | 30/32 -2.83 | 32/32 -3.99 | 32/32 -3.91 | 31/32 -2.73 | 91.5 |
+| 227_50M | PASS | -2.70 | 32/32 -3.38 | 32/32 -3.38 | 32/32 -3.03 | 32/32 -2.93 | 32/32 -3.23 | 32/32 -2.95 | 32/32 -3.25 | 30/32 -2.70 | 32/32 -3.33 | 32/32 -3.41 | 32/32 -2.80 | 92.0 |
 | 212_100M | PASS | -2.58 | 32/32 -3.50 | 32/32 -3.43 | 32/32 -3.00 | 32/32 -2.90 | 32/32 -3.23 | 32/32 -2.98 | 32/32 -3.35 | 31/32 -2.58 | 32/32 -3.34 | 32/32 -3.48 | 32/32 -2.90 | 93.8 |
 | 214_150M | PASS | -2.35 | 31/32 -2.80 | 31/32 -2.85 | 31/32 -2.45 | 31/32 -2.43 | 31/32 -2.58 | 31/32 -2.35 | 31/32 -2.58 | 28/32 -3.20 | 32/32 -2.78 | 32/32 -2.69 | 31/32 -2.35 | 94.2 |
 | 223_50M | PASS | -2.43 | 31/32 -3.05 | 31/32 -3.03 | 31/32 -2.60 | 31/32 -2.53 | 31/32 -2.75 | 31/32 -2.43 | 31/32 -2.78 | 30/32 -2.53 | 32/32 -2.95 | 32/32 -2.90 | 31/32 -1.88 | 97.3 |
@@ -46,18 +71,32 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 | 212_50M | PASS | -1.65 | 32/32 -2.25 | 32/32 -2.25 | 32/32 -2.08 | 32/32 -1.93 | 32/32 -2.15 | 32/32 -2.03 | 32/32 -2.35 | 31/32 -1.65 | 32/32 -2.08 | 32/32 -2.26 | 32/32 -2.15 | 96.4 |
 | 214_101M | PASS | -1.70 | 31/32 -2.10 | 31/32 -2.20 | 31/32 -1.78 | 31/32 -1.73 | 31/32 -1.88 | 31/32 -1.70 | 31/32 -1.85 | 28/32 -2.23 | 32/32 -2.00 | 32/32 -2.11 | 31/32 -1.83 | 96.4 |
 | 204_150M | PASS | -1.43 | 31/32 -2.40 | 31/32 -2.48 | 31/32 -2.05 | 31/32 -1.93 | 31/32 -2.25 | 31/32 -2.10 | 31/32 -2.45 | 31/32 -1.43 | 32/32 -2.35 | 32/32 -2.41 | 31/32 -2.25 | 96.0 |
+| 227_100M | PASS | -1.43 | 32/32 -2.90 | 32/32 -2.98 | 32/32 -2.85 | 32/32 -2.70 | 32/32 -3.20 | 32/32 -2.93 | 32/32 -3.25 | 29/32 -1.43 | 32/32 -2.91 | 32/32 -2.85 | 32/32 -3.23 | 95.1 |
+| 227_25M | PASS | -1.35 | 32/32 -2.73 | 32/32 -2.80 | 32/32 -2.38 | 32/32 -2.30 | 32/32 -2.63 | 32/32 -2.45 | 32/32 -2.78 | 30/32 -1.35 | 32/32 -2.70 | 32/32 -2.73 | 32/32 -2.65 | 93.8 |
 | 216_50M | PASS | -1.05 | 31/32 -2.80 | 31/32 -2.83 | 31/32 -2.38 | 31/32 -2.20 | 31/32 -2.75 | 31/32 -2.53 | 31/32 -2.80 | 29/32 -1.05 | 32/32 -2.73 | 32/32 -2.79 | 31/32 -2.65 | 97.3 |
 | 214_50M | PASS | -0.88 | 31/32 -0.98 | 31/32 -0.98 | 31/32 -1.00 | 31/32 -0.93 | 31/32 -0.93 | 31/32 -0.90 | 31/32 -0.95 | 29/32 -1.50 | 32/32 -0.88 | 32/32 -1.04 | 31/32 -0.83 | 96.9 |
 | 226_25M | fail | -3.78 | 31/32 -4.25 | 31/32 -4.25 | 31/32 -4.05 | 31/32 -3.80 | 31/32 -4.28 | 31/32 -3.78 | 31/32 -4.28 | 27/32 -4.35 | 32/32 -4.20 | 32/32 -4.33 | 31/32 -2.48 | 86.2 |
 | 226_75M | fail | -3.80 | 31/32 -4.50 | 31/32 -4.48 | 31/32 -4.15 | 31/32 -3.83 | 31/32 -4.25 | 31/32 -3.80 | 31/32 -4.25 | 29/32 -4.63 | 32/32 -4.49 | 32/32 -4.56 | 31/32 -2.85 | 91.1 |
 | 226_50M | fail | -3.73 | 31/32 -4.25 | 31/32 -4.20 | 31/32 -3.98 | 31/32 -3.73 | 31/32 -4.23 | 31/32 -3.73 | 31/32 -4.25 | 25/32 -4.45 | 32/32 -4.16 | 32/32 -4.25 | 31/32 -2.93 | 87.1 |
+| 232_25M | fail | -3.65 | 31/32 -4.18 | 31/32 -4.10 | 31/32 -4.05 | 31/32 -3.68 | 31/32 -4.20 | 31/32 -3.78 | 31/32 -4.20 | 27/32 -3.65 | 32/32 -4.04 | 32/32 -4.15 | 31/32 -3.00 | 88.4 |
 | 222_75M | fail | -3.21 | 31/32 -4.15 | 31/32 -4.03 | 31/32 -4.00 | 31/32 -3.70 | 31/32 -4.20 | 31/32 -3.75 | 31/32 -4.18 | 23/32 -3.21 | 32/32 -4.10 | 32/32 -4.08 | 31/32 -2.88 | 90.6 |
 | 221_25M | fail | -2.59 | 31/32 -3.00 | 31/32 -3.10 | 31/32 -2.70 | 31/32 -2.65 | 31/32 -2.95 | 31/32 -2.68 | 31/32 -3.00 | 30/32 -2.59 | 32/32 -2.98 | 32/32 -2.90 | 31/32 -2.30 | 91.1 |
+| 227_75M | fail | -2.35 | 32/32 -3.53 | 32/32 -3.48 | 32/32 -3.33 | 32/32 -3.10 | 32/32 -3.50 | 32/32 -3.28 | 32/32 -3.50 | 30/32 -2.35 | 32/32 -3.44 | 32/32 -3.55 | 32/32 -3.05 | 90.6 |
+| 229_100M | fail | -2.08 | 31/32 -2.45 | 31/32 -2.43 | 31/32 -2.18 | 31/32 -2.08 | 31/32 -2.55 | 31/32 -2.28 | 31/32 -2.53 | 26/32 -2.41 | 32/32 -2.40 | 32/32 -2.31 | 31/32 -2.25 | 83.9 |
+| 135_75M | fail | -1.80 | 31/32 -2.05 | 31/32 -2.05 | 31/32 -2.00 | 31/32 -1.80 | 31/32 -2.13 | 31/32 -1.88 | 31/32 -2.15 | 16/32 -2.23 | 32/32 -1.89 | 32/32 -2.10 | 31/32 -1.78 | 77.2 |
 | 231_50M | fail | -1.65 | 31/32 -2.50 | 31/32 -2.40 | 31/32 -2.35 | 31/32 -2.20 | 31/32 -2.58 | 31/32 -2.33 | 31/32 -2.58 | 29/32 -1.65 | 32/32 -2.36 | 32/32 -2.44 | 31/32 -2.70 | None |
+| 135_50M | fail | -1.55 | 31/32 -1.83 | 31/32 -1.80 | 31/32 -1.65 | 31/32 -1.55 | 31/32 -1.78 | 31/32 -1.58 | 31/32 -1.78 | 13/32 -1.95 | 32/32 -1.68 | 32/32 -1.84 | 31/32 -1.28 | 69.6 |
+| 224_75M | fail | -1.53 | 31/32 -2.08 | 31/32 -2.03 | 31/32 -1.95 | 31/32 -1.85 | 31/32 -2.20 | 31/32 -1.98 | 31/32 -2.20 | 21/32 -1.53 | 32/32 -1.91 | 32/32 -1.99 | 31/32 -2.03 | 78.6 |
+| 229_50M | fail | -1.33 | 31/32 -1.65 | 31/32 -1.60 | 31/32 -1.45 | 31/32 -1.33 | 31/32 -1.60 | 31/32 -1.45 | 31/32 -1.60 | 24/32 -1.60 | 32/32 -1.53 | 32/32 -1.69 | 31/32 -0.98 | 83.0 |
 | 230_50M | fail | -1.18 | 31/32 -1.43 | 31/32 -1.38 | 31/32 -1.28 | 31/32 -1.18 | 31/32 -1.33 | 31/32 -1.30 | 31/32 -1.30 | 20/32 -1.18 | 32/32 -1.35 | 32/32 -1.46 | 31/32 -1.73 | 79.0 |
 | 231_25M | fail | -1.20 | 31/32 -1.55 | 31/32 -1.55 | 31/32 -1.53 | 31/32 -1.43 | 31/32 -1.68 | 31/32 -1.55 | 31/32 -1.63 | 27/32 -1.20 | 32/32 -1.46 | 32/32 -1.68 | 31/32 -1.83 | 81.7 |
+| 224_50M | fail | -0.95 | 31/32 -1.53 | 31/32 -1.53 | 31/32 -1.35 | 31/32 -1.23 | 31/32 -1.53 | 31/32 -1.48 | 31/32 -1.50 | 19/32 -0.95 | 32/32 -1.50 | 32/32 -1.75 | 31/32 -1.63 | 88.4 |
 | 230_75M | fail | -1.03 | 31/32 -1.18 | 31/32 -1.15 | 31/32 -1.18 | 31/32 -1.03 | 31/32 -1.28 | 31/32 -1.18 | 31/32 -1.23 | 18/32 -1.26 | 32/32 -1.11 | 32/32 -1.15 | 31/32 -1.65 | 79.0 |
+| 135_25M | fail | -0.90 | 31/32 -0.98 | 31/32 -0.98 | 31/32 -0.98 | 31/32 -0.90 | 31/32 -1.00 | 31/32 -0.93 | 31/32 -1.03 | 18/32 -1.14 | 32/32 -0.93 | 32/32 -1.08 | 31/32 -0.63 | 77.2 |
+| 229_75M | fail | -0.88 | 31/32 -1.43 | 31/32 -1.38 | 31/32 -1.15 | 31/32 -1.00 | 31/32 -1.33 | 31/32 -1.23 | 31/32 -1.25 | 23/32 -0.88 | 32/32 -1.38 | 32/32 -1.46 | 31/32 -1.23 | 90.2 |
 | 230_100M | fail | -0.73 | 31/32 -0.80 | 31/32 -0.75 | 31/32 -0.98 | 31/32 -0.75 | 31/32 -1.05 | 31/32 -0.90 | 31/32 -1.00 | 15/32 -0.98 | 32/32 -0.73 | 32/32 -0.75 | 31/32 -1.68 | 73.7 |
+| 224_25M | fail | -0.48 | 31/32 -0.70 | 31/32 -0.73 | 31/32 -0.50 | 31/32 -0.48 | 31/32 -0.58 | 31/32 -0.55 | 31/32 -0.60 | 18/32 -0.65 | 32/32 -0.68 | 32/32 -0.76 | 31/32 -0.78 | 84.4 |
+| 229_25M | fail | -0.48 | 31/32 -0.55 | 31/32 -0.58 | 31/32 -0.50 | 31/32 -0.48 | 31/32 -0.53 | 31/32 -0.53 | 31/32 -0.58 | 28/32 -0.48 | 32/32 -0.53 | 32/32 -0.66 | 31/32 -0.63 | 87.1 |
 | 230_25M | fail | -0.48 | 31/32 -0.78 | 31/32 -0.78 | 31/32 -0.70 | 31/32 -0.68 | 31/32 -0.73 | 31/32 -0.73 | 31/32 -0.73 | 22/32 -0.48 | 32/32 -0.73 | 32/32 -0.80 | 31/32 -1.08 | 85.7 |
 | 132_101M | fail | -0.23 | 31/32 -2.08 | 31/32 -2.03 | 31/32 -2.23 | 31/32 -2.10 | 31/32 -2.80 | 31/32 -2.63 | 31/32 -2.83 | 19/32 -0.23 | 32/32 -1.93 | 32/32 -2.05 | 31/32 -2.70 | 88.4 |
 <!-- /TABLE14 -->
@@ -336,3 +375,38 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
   brake events at lock per lap". Decision: re-queued specialists FROM 91 with our physics, first: 229 = + E4 (p 0.05, seed 15),
   224 = without E4 (seed 10); then 228 (E4 p 0.15 on qspec14b), 225.
 - 23:33 226@100M fresh seeds (51): PASS (worst -3.85 s) -> passes everything; recommended for the car A/B. 231 (E1) ended.
+- 23:43 227 (E4 p 0.05 on qspec14b from 204@150M): select PASS at 25M / 50M (LOWG 30, UNSEEN 93.8 / 92.0 %) but car gate fail
+  (2103 C0 -0.13 / -0.11, C1 -0.15 / -0.12) -> E4 at 5 % of the 40 Q14F copies in qspec14b is too diluted (vs 67 copies at
+  35 % share in qspec14s for 226). 231@50M (team's E1): car gate fail (2103 C1 -0.16, 2110 C1 -0.08). Running: 229 (specialist
+  from 91 + E4), 224 (specialist from 91).
+- 00:02 Specialists FROM 91 with our physics: 229 (E4) car gate PASS with margin (25M +0.07 / +0.03, 50M **+0.19 / +0.08** on
+  2103) but LOWG 28 / 24 / 23 and UNSEEN 87.1 / 83.0 / 90.2 % (25 / 50 / 75M) -> select fail; 224 (no E4) @25M gate PASS
+  (+0.05 / +0.07) but LOWG 18/32, UNSEEN 84.4 %. 227@75M / 100M: gate worse with training (2103 C0 -0.10 / -0.16, C1 -0.19 /
+  -0.20). Picture: from 91 = apex commands kept, robustness lost (like 230 / the team's 135); 204 -> 221 line = robust, apex
+  commands low; E4 on top of the robust line (226) = the only combination with both. Decision: stopped 228 (E4 on diluted
+  qspec14b, 227 got worse with training); queued 232 = 226's recipe with seed 16 (reproducible?) and 233 = same start with
+  E4 p 0.10 (dose), then 225.
+- 00:05 Team audit commit caa675c pulled (style_check UNSEEN_SEED default 21 = unchanged; realobs14 3 decimals; 2126 replay).
+  NEWS 23:50 OVERNIGHT PLAN followed where my data does not contradict it: queued 234 = independent-seed twin of the team's 135
+  (specialist from 91, L-only, plan 5.5, U[0.4, 1.0], seed 18) and 235 = 234 + E4 (= 136 recipe, seed 18); 222 / 223 had already
+  ended; 230 and 231 done. **Where my evidence differs:** the plan drops the 204 -> 221 line because 221@100M lost on the car,
+  but 226@100M (that line + E4) passes the strict gate and every select gate with both seed sets, so its replicas 232 (running)
+  and 233 stay queued. Specialists from 91 with our physics (224, 229) and the old-physics 230 pass the car gate but fail
+  LOWG / UNSEEN in my selection -> I am evaluating the team's 135@25 / 50 / 75M with select.sh to check the same on their line.
+  cargate.sh = morning gate (cargate3): unrounded C0 / C1 >= 91 and C3 >= 91 - 0.05 on 2103 and 2110; 2126 reported as info.
+- 00:12 Morning gate (cargate3, unrounded, C3 tolerance, 2126 info) over all checkpoints: PASS = 226@100M (2103 +0.035 / +0.006 / +0.025, 2110 +0.047 / +0.073 / +0.104, 2126 -0.006 / +0.006 / +0.032), 229@25/50/75M (2103 C0 up to +0.195, 2126 +0.135), 224@25M, 230@75M; 230@25M / 100M now fail by 0.001-0.002 on 2110. Of these only 226@100M passes the select gates (229 / 224 / 230: LOWG 15-28, UNSEEN 74-90 %). 224@50M: LOWG 19/32, UNSEEN 88.4 %.
+- 00:15 **Team's 135@50M in my selection: LOWG 13/32 (91: 27), UNSEEN 69.6 % (91: 91.5 %)** -> fails the hard completion gates
+  badly, although its car gate is excellent (2103 C0 +0.184 / C1 +0.121, 2126 +0.071 / +0.115). Pace -1.55..-1.95 s. 224@75M:
+  LOWG 21, UNSEEN 78.6 %.
+  **Challenge to NEWS 00:30 "all new runs from 91@250M":** in my selection every specialist started from 91 fails the HARD
+  completion gates — 135@50M LOWG 13 / UNSEEN 69.6, 224 LOWG 18-21 / 78-88 %, 229 (E4) 23-28 / 83-90 %, 230 15-22 / 74-86 % —
+  while passing the car gate. The only checkpoint passing completion (both seed sets) AND the car gate is 226@100M, whose
+  parent line (204@150M = 91 + 150M of the new physics on the general set) supplies the robustness and E4 the apex commands.
+  So I split the GPU: the team's breadth runs from 91 (234 = 135 twin running, 235 = +E4) AND more seeds of the 226 recipe
+  from robust parents: 232 (running), 233 (E4 p 0.10), 236 = specialist + E4 directly from 204@150M, 237 = specialist + E4 from
+  214@150M (91 -> 150M general new physics, i.e. a 91-lineage robust parent), then 225.
+  GPU: 2 runs = 93-95 % utilisation; a third 16384-env run does not fit (12 GB each, 32.6 GB card), so I keep 2 + >= 4 queued.
+- 00:23 Tie-breaker "low-speed brake events at lock per lap" (NEWS 23:40) measured in the sim (tools/lap5_traj_lock.py +
+  lockbrake.py: decel > 2 m/s^2, |steer| >= 0.9 lock, v < 3 m/s; L05_b53 from the grid, 16 x 5 laps): 91 6.69, 226@100M 6.50,
+  229@50M 6.52, 135@50M 6.76, 221@100M 6.41, 132@101M 6.22 per lap -> no separation (132, the car's worst for faults, is lowest),
+  so the sim version of this metric cannot rank candidates; it would need car logs.

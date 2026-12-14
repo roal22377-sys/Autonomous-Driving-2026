@@ -1,0 +1,3 @@
+commanded speed [m/s] at -0.6 -0.4 -0.2 +0.0 +0.2 +0.4 s around the slowest point (median over the real passes), plus the model min command in -0.6..+0.4
+91/eval250M.pt: 2110 C0: 1.58 0.83 0.74 0.97 1.98 2.82 | min 0.65 | 2110 C1: 1.22 0.95 1.17 1.38 1.90 3.18 | min 0.87 | 2110 C3: 2.16 0.76 0.59 1.13 2.37 3.39 | min 0.59
+229/eval25M.pt: 2110 C0: 1.59 0.84 0.77 1.02 2.02 2.84 | min 0.67 | 2110 C1: 1.27 1.02 1.17 1.37 1.95 3.21 | min 0.95 | 2110 C3: 2.27 0.79 0.62 1.20 2.40 3.45 | min 0.62

@@ -8,7 +8,7 @@ while [ ! -f $R/autogate.stop ]; do
   todo=()
   # only checkpoints selected on Qualify1214 (after the 21:10 baseline line), not 91 itself
   for nm in $(awk '/^sel 91_250M 12-14 21:1/{f=1} f' $L | grep -oE "^sel [0-9a-z]+_[0-9a-zA-Z]+ [0-9]" | awk '{print $2}' | grep -v "^91_" | sort -u); do
-    grep -qE "^cargate2 $nm:" $L && continue
+    grep -qE "^cargate3 $nm:" $L && continue
     ck=$R/${nm%_*}/adapt/eval${nm##*_}.pt
     [ -f $ck ] && todo+=($ck)
   done

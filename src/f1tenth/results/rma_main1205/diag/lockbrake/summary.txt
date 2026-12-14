@@ -1,0 +1,6 @@
+91_0.npz: 552 lock-braking events in ~83 laps -> 6.69 per lap
+226_100M_0.npz: 503 lock-braking events in ~77 laps -> 6.50 per lap
+229_50M_0.npz: 527 lock-braking events in ~81 laps -> 6.52 per lap
+135_50M_0.npz: 545 lock-braking events in ~81 laps -> 6.76 per lap
+221_100M_0.npz: 500 lock-braking events in ~78 laps -> 6.41 per lap
+132_101M_0.npz: 500 lock-braking events in ~80 laps -> 6.22 per lap
