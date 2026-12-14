@@ -25,8 +25,12 @@ import map_to_track as M      # noqa: E402  (same folder; sets the src/f1tenth p
 
 
 def smooth_field(rng, shape, sigma_px):
-    f = ndimage.gaussian_filter(rng.standard_normal(shape), sigma_px, mode='nearest')
-    return f / max(np.abs(f).max(), 1e-9)
+    # (12/14 fix) normalise by the 99th percentile, not the single maximum: with the max, typical values were ~0.1-0.3, the
+    # wall shift stayed < 0.5 px almost everywhere and the nearest-neighbour remap returned the SOURCE walls unchanged
+    # (all Qualify1202 / Qualify1213 variants before 12/14 had identical walls; only the centerline / line changed)
+    # also mode 'wrap': with 'nearest' the replicated edges dominate the variance and the interior field is tiny
+    f = ndimage.gaussian_filter(rng.standard_normal(shape), sigma_px, mode='wrap')
+    return np.clip(f / max(2.5 * f.std(), 1e-9), -1.0, 1.0)      # typical |f| ~0.3, |f| = 1 at ~2.5 sigma
 
 
 def islands(free):
@@ -46,7 +50,7 @@ def variant(z, rng, a):
         L = rng.uniform(*a.corr) / res
         dx, dy = smooth_field(rng, (H, W), L) * A / res, smooth_field(rng, (H, W), L) * A / res
         yy, xx = np.mgrid[0:H, 0:W].astype(float)
-        free = ndimage.map_coordinates(free0.astype(np.uint8), [yy - dy, xx - dx], order=0, mode='constant') > 0
+        free = ndimage.map_coordinates(free0.astype(np.float32), [yy - dy, xx - dx], order=1, mode='constant') > 0.5
         t = smooth_field(rng, (H, W), L) * rng.uniform(0.0, a.width)
         din = ndimage.distance_transform_edt(free) * res
         dout = ndimage.distance_transform_edt(~free) * res
