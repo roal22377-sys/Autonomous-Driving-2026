@@ -20,8 +20,10 @@ set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}
 T7=$H5/data/installation_1207; TS=$H5/data/carset; R=$F/results/rma_main1205; O=$R/sel5090${SEL_TAG:-}; mkdir -p $O/cfg   # SEL_SEED=51 SEL_TAG=_s51 = fresh-seed check
 TH=${TH:-2}
+COURSE=${COURSE:-Qualify1214_l1207}; QS=${QS:-Qualify1214}   # (12/14 21:00) qualifying course re-mapped: Qualify1214 (Qualify1213 = old walls)
+GRIDP=${GRIDP:--7.93,-0.73,-0.26}   # car grid pose on Qualify1214 (old grid -1.9,-0.05 transformed); on Qualify1213 use -1.9,-0.05,0.0
 # name | left_only | loadx | right lock | car braking | grip base | grid
-CONDS="L05_b53|1|0.5|0.40|5.3|1211b| L05_b46|1|0.5|0.40|4.6|1211b| S05r42|0|0.5|0.42|5.3|1211b| S05r44|0|0.5|0.44|5.3|1211b| S06r42|0|0.6|0.42|5.3|1211b| S06r44|0|0.6|0.44|5.3|1211b| S06r42_b46|0|0.6|0.42|4.6|1211b| LOWG|1|0.5|0.40|5.3|1213| GRID|1|0.5|0.40|5.3|1211b|-1.9,-0.05,0.0| FRESH|0|1.0|0.40|5.3|1211b|"
+CONDS="L05_b53|1|0.5|0.40|5.3|1211b| L05_b46|1|0.5|0.40|4.6|1211b| S05r42|0|0.5|0.42|5.3|1211b| S05r44|0|0.5|0.44|5.3|1211b| S06r42|0|0.6|0.42|5.3|1211b| S06r44|0|0.6|0.44|5.3|1211b| S06r42_b46|0|0.6|0.42|4.6|1211b| LOWG|1|0.5|0.40|5.3|1213| GRID|1|0.5|0.40|5.3|1211b|GRIDPOSE| FRESH|0|1.0|0.40|5.3|1211b|"
 mkcfg() {  # plan(45|50|55) lock brake grip -> path of a generated eval yaml
   local base; case $1 in 45) base=s9;; 50) base=brk50;; *) base=brk;; esac
   local src=$F/configs/task/sim_eval_car$4_$base.yaml out=$O/cfg/car$4_p$1_r$2_b$3.yaml
@@ -38,15 +40,15 @@ evalck() {  # ckpt name plan
     f=$O/${2}_$nm.txt; [ -s $f ] && grep -q forward $f && continue
     rm -f $O/${2}_$nm.jsonl
     y=$(mkcfg $3 $lock $brk $grip)
-    (GRID_POSE=$grid SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$lb LOADX_ACC=1.0 LOADX_LEFT_ONLY=$lo TRIALS_OUT=$O/${2}_$nm.jsonl CUDA_VISIBLE_DEVICES= \
-      OMP_NUM_THREADS=$TH $PY $H5/tools/lap5_check.py $TS $y $1 --tracks Qualify1213_l1207 --n 32 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
+    ([ "$grid" = GRIDPOSE ] && grid=$GRIDP; GRID_POSE=$grid SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$lb LOADX_ACC=1.0 LOADX_LEFT_ONLY=$lo TRIALS_OUT=$O/${2}_$nm.jsonl CUDA_VISIBLE_DEVICES= \
+      OMP_NUM_THREADS=$TH $PY $H5/tools/lap5_check.py $TS $y $1 --tracks $COURSE --n 32 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
   done
   # SHIFT: 8 held-out wall-shifted variants (walls moved 5-15 cm, ORIGINAL race line = no re-mapping), 4 seeds each, L05 physics
   for v in 40 41 42 43 44 45 46 47; do
     f=$O/${2}_SHIFT$v.txt; [ -s $f ] && grep -q forward $f && continue
     rm -f $O/${2}_SHIFT$v.jsonl; y=$(mkcfg $3 0.40 5.3 1211b)
     (SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.5 LOADX_ACC=1.0 LOADX_LEFT_ONLY=1 TRIALS_OUT=$O/${2}_SHIFT$v.jsonl CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 \
-      $PY $H5/tools/lap5_check.py $H5/data/q13shift $y $1 --tracks Qualify1213v${v}o --n 4 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
+      $PY $H5/tools/lap5_check.py $H5/data/$( [ "$QS" = Qualify1213 ] && echo q13shift || echo q14shift ) $y $1 --tracks ${QS}v${v}o --n 4 --seed ${SEL_SEED:-41} > $f 2>&1 < /dev/null) &
   done
   f=$O/${2}_UNSEEN.txt
   if ! { [ -s $f ] && grep -q ALL $f; }; then

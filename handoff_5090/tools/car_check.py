@@ -36,6 +36,8 @@ for run in a.runs:
             t0, t1 = np.interp(lap * L + s0, sc, t), np.interp(lap * L + s1, sc, t); sec.append(t1 - t0)
         rows.append([tb - ta] + sec + [np.sum(dt[m & (v < 2.0)])])
     R = np.array(rows)
+    if R.ndim != 2 or len(R) == 0:
+        print('  no complete lap (localized) in this session'); continue
     names = [s[0] for s in segs]
     plan = [plan_time(vp, Ls, s0, s1) for _, s0, s1 in segs]
     print('  lap times      ' + ' '.join(f'{x:.2f}' for x in R[:, 0]))
