@@ -11,13 +11,15 @@
 #   S06r42_b46            the harshest symmetric case with braking 4.6
 #   LOWG                  12/13 low-grip car (front csf 0.45) + L05_b53
 #   GRID                  L05_b53 from the car's grid pose (-1.9, -0.05, 0.0)
+#   FRESH                 no braking understeer (loadx 1.0 = old physics, a rested car like run 1427): completion gate only,
+#                         pace = tiebreaker (debate r13)
 #   UNSEEN                unseen courses (style_check, 4 reps), deployed plan, slew 9, L05 physics: ALL % must stay >= 91
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}
 T7=$H5/data/installation_1207; TS=$H5/data/carset; R=$F/results/rma_main1205; O=$R/sel5090${SEL_TAG:-}; mkdir -p $O/cfg   # SEL_SEED=51 SEL_TAG=_s51 = fresh-seed check
 TH=${TH:-2}
 # name | left_only | loadx | right lock | car braking | grip base | grid
-CONDS="L05_b53|1|0.5|0.40|5.3|1211b| L05_b46|1|0.5|0.40|4.6|1211b| S05r42|0|0.5|0.42|5.3|1211b| S05r44|0|0.5|0.44|5.3|1211b| S06r42|0|0.6|0.42|5.3|1211b| S06r44|0|0.6|0.44|5.3|1211b| S06r42_b46|0|0.6|0.42|4.6|1211b| LOWG|1|0.5|0.40|5.3|1213| GRID|1|0.5|0.40|5.3|1211b|-1.9,-0.05,0.0"
+CONDS="L05_b53|1|0.5|0.40|5.3|1211b| L05_b46|1|0.5|0.40|4.6|1211b| S05r42|0|0.5|0.42|5.3|1211b| S05r44|0|0.5|0.44|5.3|1211b| S06r42|0|0.6|0.42|5.3|1211b| S06r44|0|0.6|0.44|5.3|1211b| S06r42_b46|0|0.6|0.42|4.6|1211b| LOWG|1|0.5|0.40|5.3|1213| GRID|1|0.5|0.40|5.3|1211b|-1.9,-0.05,0.0| FRESH|0|1.0|0.40|5.3|1211b|"
 mkcfg() {  # plan(45|50|55) lock brake grip -> path of a generated eval yaml
   local base; case $1 in 45) base=s9;; 50) base=brk50;; *) base=brk;; esac
   local src=$F/configs/task/sim_eval_car$4_$base.yaml out=$O/cfg/car$4_p$1_r$2_b$3.yaml
