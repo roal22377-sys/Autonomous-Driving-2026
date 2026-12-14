@@ -1,0 +1,11 @@
+**S1 — AGREE. Give 226@100M the first car slot.** The 91 → 204 generalist → 221 specialist → 226 hairpin-start sequence produced the only checkpoint passing both simulation seed sets and strict replay. It gained 3.85–3.93 s over five simulated laps, with LOWG 31/32 and UNSEEN 94.2%. Direct specialist 135@50M managed 13/32 and 69.6% despite stronger replay margins. On the **5090**, finish replica 232 and the 236/237 shortcuts from generalists 204/214, capped at 100M each. Save and screen every 25M. [5090 results](/home/daehyeok/projects/ad_5090_push/handoff_5090/RESULTS_5090.md:7)
+
+**S2 — AGREE as a parallel experiment.** Teacher PPO trains π and privileged encoder μ. The student trains φ on observation-command history to predict μ’s latent. Adapt PPO freezes φ and updates π and the critics. The 13 privileged inputs include grip and braking limit but omit the sampled braking-load scale, so the proposed latent has no direct supervision for that draw. On the **5090**, warm-start teacher 89 on current physics, then budget 1.3B teacher / 300M student / 400M adapt steps. Check teacher/student every 100M and adapt every 25M. Stop training at 08:30. Retain the lineage for H2H evaluation. [Trainer](/home/daehyeok/projects/ad_h2h/src/f1tenth/train_rma_gpu.py:440) · [Simulator inputs](/home/daehyeok/projects/ad_h2h/src/f1tenth/utils/gpu_sim.py:1859)
+
+**S3 — OBJECT before 10:00.** Runs 236/237 already test whether the intermediate specialist stage earns its budget. Changing the learning rate simultaneously would obscure that comparison.
+
+**S4 — OBJECT to 25M elimination.** It would discard 226, which still failed at 75M and passed at 100M.
+
+**S5 — AGREE on car-derived starts.** Reserve the **5060** for two-seed completion checks and unrounded C0/C1/C3 replay on 2103/2110. Keep 2126 held out. Use new logs for starts. DAgger needs expert actions at the visited states.
+
+**08:30–10:00:** The car team brackets 226 with 91g_b9_q14 in matched five-lap runs. Promote only after faster completed runs with zero faults. Inspect C0/C1 exit times. If track access or the comparison is inconclusive, retain 91.
