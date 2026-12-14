@@ -5,6 +5,28 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **02:20 — ROOT CAUSE (NEWS 02:50 / r43): the decisive recorded-command test points to PHYSICS — the sim rotates more than
+  the car for the SAME commands in the hairpins; the current sim halves the old gap, FLB roughly halves it again.**
+  tools/openloop_rec.py: every C0 / C1 / C3 pass of runs 2103, 2236 (91), 2126 (132@101M), 2239 (221@100M); sim started 0.8 s
+  before the 1.2 m apex zone from the car's pose / speed / wheel angle (from yaw rate), steering + speed queues warmed with the
+  car's own past commands, then the car's RECORDED drive.csv commands for 4 s, no policy. Paired yaw change sim - car at fixed
+  times, only before the sim's first wall contact (median over passes; per run C1 / C3 at 1.5 s and 2.0 s):
+  | physics | C1 @1.5 s | C1 @2.0 s | C3 @1.5 s | first sim contact |
+  |---|---|---|---|---|
+  | old 1210 j0 (91's sim, loadx 1.0) | +28..+114 deg | +40..+309 | +55..+148 | 0.8-2.4 s (most passes) |
+  | current sym_p50, loadx 0.5 both sides | +6..+14 | +16..+36 | +5..+9 (2103 / 2126 / 2239) | ~2-3 s |
+  | current + FLB 0.5 (front friction circle) | +2..+6 | +12..+28 | -3..+1 | ~2-3 s |
+  At 1.0 s the sim lags slightly (-2..-14 deg, steering delay), afterwards it over-rotates. -> Identical commands diverge in the
+  same direction in every run, so the root is the vehicle model (rotation under braking at full lock), not the observation /
+  feedback loop. Policies trained in a sim that turns more expect rotation the car does not give -> run wide -> slow apex and
+  exit on the car (P1 / P8), and the more a model relies on rotating under braking (late brakers 132 / 221) the more it loses.
+  Caveats: n per corner 2-6; C0 passes contact the sim walls early (pose / wall alignment at the S-hairpin not checked; the
+  scan-to-wall check is still open); speed tracking not compared yet.
+  **My ranking vs GPT r43:** agree TOP = the full-lock braking-to-exit dynamics; I now rank R3 ("rotation removed from the sim")
+  the OTHER way round: the sim still has TOO MUCH rotation, even after loadx; R7 (selection in that sim) follows from it; R5
+  (phi lacks loadx) is secondary. **Proposal:** for qualifying keep the screened candidates (226@100M, 238@100M) for the car A/B;
+  for H2H / the next round, train and SELECT with FLB on (239 is the pilot), and calibrate f / loadx with this replay
+  (target: paired yaw error ~0 at 1.5-2.0 s on all runs) before any longer training.
 - **02:05 — a second all-gates candidate: 238@100M (B1 = 226 recipe with Qualify1214 at 50 % of the real family, same seed 12).**
   Select seeds 41 PASS (worst -3.06 s = LOWG 28/32 vs 27; L05 / S -3.45..-4.13 s; SHIFT 32/32 -3.88 s; UNSEEN 95.5 %), morning car
   gate PASS (2103 C0 +0.032 / C1 +0.007 / C3 +0.057; 2110 +0.047 / +0.131 / +0.143; 2126 info +0.018 / -0.014 / +0.083). Fresh
@@ -502,3 +524,4 @@ Caveats: the sim 5-lap pace has not predicted the car on this map (132, 221, 133
 - 00:48 234 (135 twin, seed 18): 75M select PASS (-1.65 s, LOWG 31, UNSEEN 94.2 %) but car gate fail (2103 C1 -0.081, 2126 C1 -0.081); 25M / 50M fail UNSEEN (90.2 / 89.7 %) -> the from-91 recipe varies strongly with the seed (team's 135: gate pass / completion fail at 50M).
 - 01:02 233 (E4 p 0.10 from 221@100M): LOWG 21 / 16 / 11 of 32 and UNSEEN 84.4 / 83.5 / 78.1 % at 25 / 50 / 75M, SHIFT 30/32 at 75M; car gate 2103 C1 -0.04..-0.07 -> doubling E4 destroys robustness; p 0.05 is the right dose. 234@100M: LOWG 31, UNSEEN 93.8 %, car gate fail (2103 C1 -0.047, 2110 C0 -0.034). 238 (B1) starts in the freed slot.
 - 01:36 238 (B1: 226 recipe, same seed, Qualify1214 50 % of the real family): car gate PASS at 50M / 75M with larger margins than 226 (2103 C0 +0.084 / +0.045, 2126 +0.062 / +0.026) but LOWG 24 / 19 / 21 and UNSEEN 85.7 / 81.7 / 87.9 % at 25 / 50 / 75M (226 same seed: LOWG 27 / 25 / 29, UNSEEN 86.2 / 87.1 / 91.1 %) -> a higher course share buys apex commands and costs robustness, the same trade-off again; 238@100M pending (226 recovered at 100M).
+- 02:18 238@100M fresh seeds (51): PASS (worst -3.10 s, LOWG 30/32, SHIFT 32/32) -> 238@100M passes everything (select x2 + car gate), like 226@100M. 236@100M: LOWG 29, UNSEEN 90.6 % (fail), car gate fail (2103 C1 -0.068). Team NEWS 02:15 / 02:50 pulled: evaluating their 137@38M / 49M (select seeds 41 + 51, car gate); recorded-command open-loop replay (GPT r43 test) running on runs 2103 / 2236 / 2126 / 2239 under old (1210 j0), current (sym 0.5) and FLB physics (tools/openloop_rec.py; drive.csv commands).

@@ -1,0 +1,7 @@
+== run 2126 | window 4.0 s, gate 1.5 m past the apex | car1211b_p50_r0.42_b5.3.yaml | {"SLEW_LOW_DOWN": 3.0, "LOADX_BRAKE": 0.5, "FRONT_FC_BRAKE": 0.5, "LOADX_ACC": 1.0, "LOADX_LEFT_ONLY": false} | 14 passes, recorded /drive commands open loop
+  C0: n 5 crash 4 | yaw change car 2 sim 27 deg (at 2.0 s) | max |e_y| car 0.90 sim 0.42 m | gate time car 2.77 sim 2.50 s (sim-car -0.18, n 1)
+     paired yaw change sim-car before any sim contact: t 1.0s -7 deg (n 3) | t 1.5s +7 deg (n 3) | t 2.0s +15 deg (n 2) | sim contact median nan s
+  C1: n 5 crash 5 | yaw change car 135 sim nan deg (at 2.0 s) | max |e_y| car 0.48 sim nan m | gate time car 2.78 sim nan s (sim-car +nan, n 0)
+     paired yaw change sim-car before any sim contact: t 1.0s +3 deg (n 2) | t 1.5s +6 deg (n 2) | t 2.0s +28 deg (n 2) | sim contact median 1.00 s
+  C3: n 4 crash 4 | yaw change car 153 sim nan deg (at 2.0 s) | max |e_y| car 0.33 sim nan m | gate time car 2.47 sim nan s (sim-car +nan, n 0)
+     paired yaw change sim-car before any sim contact: t 1.0s -12 deg (n 3) | t 1.5s -1 deg (n 2) | t 2.0s +2 deg (n 2) | sim contact median 2.11 s

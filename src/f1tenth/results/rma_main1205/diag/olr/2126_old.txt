@@ -1,0 +1,7 @@
+== run 2126 | window 4.0 s, gate 1.5 m past the apex | sim_override_1210_car_j0.yaml | {} | 14 passes, recorded /drive commands open loop
+  C0: n 5 crash 5 | yaw change car 2 sim nan deg (at 2.0 s) | max |e_y| car 0.90 sim nan m | gate time car 2.77 sim nan s (sim-car +nan, n 0)
+     paired yaw change sim-car before any sim contact: t 1.0s -12 deg (n 1) | t 1.5s +76 deg (n 1) | sim contact median 0.83 s
+  C1: n 5 crash 5 | yaw change car 135 sim nan deg (at 2.0 s) | max |e_y| car 0.48 sim nan m | gate time car 2.78 sim nan s (sim-car +nan, n 0)
+     paired yaw change sim-car before any sim contact: t 1.0s +27 deg (n 1) | t 1.5s +114 deg (n 1) | t 2.0s +309 deg (n 1) | sim contact median 0.85 s
+  C3: n 4 crash 4 | yaw change car 153 sim nan deg (at 2.0 s) | max |e_y| car 0.33 sim nan m | gate time car 2.47 sim nan s (sim-car +nan, n 0)
+     paired yaw change sim-car before any sim contact: t 1.0s +5 deg (n 2) | t 1.5s +148 deg (n 1) | sim contact median 1.24 s
