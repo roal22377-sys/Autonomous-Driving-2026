@@ -1,0 +1,8 @@
+**AGREE with option (a). The smallest change I sign off on is a paired simulator evaluation for policy 132.** The car data support testing earlier acceleration, but they don’t establish that `rear_fc_drive` makes the policy wait.
+
+I checked six flying laps of run 2003. At C2, the median time from minimum speed to 25 A was **0.19 s**. The requested speed first exceeded measured speed by 1 m/s at **0.43 s**. Current crossed 25 A first on all six passes. At C3, current reached 25 A at **0.20 s**, while commanded steering first fell below 0.3 rad in magnitude at **0.54 s**. The car already drives through substantial steering lock. The 1 m/s threshold measures speed error and cannot identify throttle onset or motor latency. [Run 2003 log](/home/daehyeok/projects/ad_carnext/logs/run_1214_2003_extracted/driving.csv)
+
+Replay each exit from its logged state with the recorded steering and speed commands. Compare yaw rate, path widening, and time to a fixed downstream point against the car. Then repeat with only the speed-command rise advanced by 0.2 s. Start at nominal `rear_fc_drive=0.5` and hold `LOADX_ACC=1.0`, the value used for 132. Both affect rear lateral capacity during acceleration. [Simulator](/home/daehyeok/projects/ad_h2h/src/f1tenth/utils/gpu_sim.py:1170) · [132 training command](/home/daehyeok/projects/ad_carnext/docs/debate_1214/config/cmd_132.sh:1)
+
+I’d test a lower `rear_fc_drive` only if the recorded-command replay consistently overpredicts rotation. The claimed **0.3–0.4 s per lap** remains unverified until earlier acceleration reduces downstream time with adequate wall clearance.
+[exited with code 0]
