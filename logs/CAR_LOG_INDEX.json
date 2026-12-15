@@ -28,6 +28,15 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    10.08,
+    9.96,
+    9.95,
+    9.81,
+    9.84,
+    9.95,
+    9.97
+   ],
    "dir": "logs/run_1214_2103_extracted"
   },
   {
@@ -57,6 +66,14 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    10.19,
+    10.12,
+    10.11,
+    9.88,
+    10.12,
+    10.13
+   ],
    "dir": "logs/run_1214_2110_extracted"
   },
   {
@@ -83,6 +100,13 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    10.02,
+    9.96,
+    9.96,
+    10.11,
+    10.09
+   ],
    "dir": "logs/run_1214_2126_extracted"
   },
   {
@@ -111,6 +135,13 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    10.23,
+    10.04,
+    10.02,
+    9.79,
+    9.87
+   ],
    "dir": "logs/run_1214_2236_extracted"
   },
   {
@@ -143,6 +174,14 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    10.05,
+    10.05,
+    9.99,
+    10.13,
+    10.01,
+    9.59
+   ],
    "dir": "logs/run_1214_2239_extracted"
   },
   {
@@ -177,6 +216,17 @@
    ],
    "loc_valid_pct": 91.8,
    "auto_stops": 1,
+   "c0_wall_x": [
+    9.89,
+    9.94,
+    9.91,
+    9.8,
+    9.88,
+    9.89,
+    9.88,
+    10.1,
+    9.96
+   ],
    "dir": "logs/run_1214_2259_extracted"
   },
   {
@@ -207,6 +257,15 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 2,
+   "c0_wall_x": [
+    7.16,
+    9.9,
+    10.03,
+    8.97,
+    10.08,
+    10.36,
+    9.87
+   ],
    "dir": "logs/run_1215_1257_extracted"
   },
   {
@@ -237,6 +296,11 @@
    ],
    "loc_valid_pct": 82.9,
    "auto_stops": 0,
+   "c0_wall_x": [
+    9.84,
+    10.05,
+    8.6
+   ],
    "dir": "logs/run_1215_1305_extracted"
   },
   {
@@ -265,6 +329,12 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 1,
+   "c0_wall_x": [
+    8.46,
+    9.85,
+    8.61,
+    7.85
+   ],
    "dir": "logs/run_1215_1311_extracted"
   },
   {
@@ -302,6 +372,16 @@
    ],
    "loc_valid_pct": 98.4,
    "auto_stops": 2,
+   "c0_wall_x": [
+    9.94,
+    7.8,
+    10.13,
+    9.24,
+    10.08,
+    10.13,
+    10.09,
+    9.42
+   ],
    "dir": "logs/run_1215_1320_extracted"
   },
   {
@@ -330,6 +410,13 @@
    ],
    "loc_valid_pct": 99.9,
    "auto_stops": 1,
+   "c0_wall_x": [
+    7.94,
+    8.22,
+    8.3,
+    9.04,
+    8.55
+   ],
    "dir": "logs/run_1215_1346_extracted"
   },
   {
@@ -361,6 +448,16 @@
    ],
    "loc_valid_pct": 100.0,
    "auto_stops": 2,
+   "c0_wall_x": [
+    8.79,
+    8.0,
+    8.19,
+    9.88,
+    9.7,
+    9.68,
+    9.81,
+    8.05
+   ],
    "dir": "logs/run_1215_1349_extracted"
   },
   {
@@ -370,9 +467,10 @@
    "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
    "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
    "car_commit": "05b4c0f",
-   "notes": "91 reference after 14:05 plan; user: ended by hitting the wall (analysis pending)",
+   "notes": "91 crash at lap 6 C0 (right hairpin): PF behind (C0 wall check 8.97 vs ok 9.6-10.1), turned in late, front hit end wall at 164.2 s (front range 0.06 m), wheels spun 2 s at 30 A until manual stop; laps 1-5 sum 78.53, 0 VESC faults",
    "labels": [
-    "crash"
+    "crash",
+    "pf_behind"
    ],
    "laps": [
     15.95,
@@ -390,6 +488,14 @@
    ],
    "loc_valid_pct": 97.6,
    "auto_stops": 1,
+   "c0_wall_x": [
+    9.75,
+    9.84,
+    9.32,
+    9.89,
+    9.21,
+    8.97
+   ],
    "dir": "logs/run_1215_1410_extracted"
   }
  ]

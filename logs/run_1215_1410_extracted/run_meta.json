@@ -5,8 +5,9 @@
  "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
  "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
  "car_commit": "05b4c0f",
- "notes": "91 reference after 14:05 plan; user: ended by hitting the wall (analysis pending)",
+ "notes": "91 crash at lap 6 C0 (right hairpin): PF behind (C0 wall check 8.97 vs ok 9.6-10.1), turned in late, front hit end wall at 164.2 s (front range 0.06 m), wheels spun 2 s at 30 A until manual stop; laps 1-5 sum 78.53, 0 VESC faults",
  "labels": [
-  "crash"
+  "crash",
+  "pf_behind"
  ]
 }

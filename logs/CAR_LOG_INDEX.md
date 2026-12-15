@@ -2,18 +2,18 @@
 
 How the training PCs use it: docs/CAR_LOGS_FOR_TRAINING.md
 
-| run | model | laps | sum5 | VESC faults | stops | battery | labels | notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1214_2103 | preview_race91g_b9_q14 | 15.50, 15.57, 15.50, 15.53, 15.83, 16.05 | 77.93 | 0 | 1 | 16.0→15.9 | clean | new map first run, best 15.50, 0 faults |
-| 1214_2110 | preview_race132g_b9_q14 | 16.00, 15.57, 16.58, 16.22, 16.38 | 80.75 | 0 | 1 | 15.9→15.8 | clean | 132@101M, slower than 91, hairpin min 1.21 |
-| 1214_2126 | preview_race132g_b9_q14 | 16.65, 16.33, 16.32, 17.08 | - | 0 | 1 | 15.8→15.8 |  | 132@101M second run, best 16.32 |
-| 1214_2236 | preview_race91g_b9_q14 | 15.95, 15.42, 15.28, 15.27 | - | 0 | 1 | 16.55→16.3 | clean | full battery, best 15.27, 0 faults |
-| 1214_2239 | preview_race221g_b9_q14 | 15.13, 18.22, 15.34, 15.66, 15.89 | 80.24 | 2 | 1 | 16.4→16.1 | vesc_fault | best 15.13, 2 VESC faults at low speed, user: judder at low speed |
-| 1214_2259 | preview_race133g_b9_q14 | 15.48, 15.52, 15.58, 16.15, 16.25, 16.38, 16.12 | 78.98 | 2 | 1 | 16.2→16.0 | vesc_fault | 2 VESC faults, judder at low speed |
-| 1215_1257 | preview_race91g_b9_q14 | 15.56, 15.54, 16.13, 16.28, 15.90 | 79.41 | 0 | 2 | 16.5→16.3 | clean, reference | 12/15 reference, 0 faults, no contact |
-| 1215_1305 | preview_race249g_b9_q14 | 15.33, 15.07 | - | 1 | 0 | 16.3→16.3 | crash, vesc_fault, loc_jump | lap 3 right hairpin: loc jumped 2.4 m forward, early full lock + hard brake, VESC fault, hit wall x~10 |
-| 1215_1311 | preview_race249g_b9_q14 | 15.70, 15.53, 16.13 | - | 0 | 1 | 16.2→16.2 | crash, understeer_brake | lap 4 right hairpin: braking at full lock pushed car 0.5 m wide, hit outer wall x~10, no fault |
-| 1215_1320 | preview_race247g_b9_q14 | 15.72, 15.25, 19.78, 21.86, 15.55, 16.68 | 88.16 | 4 | 2 | 16.0→15.8 | offtrack, vesc_fault, late_brake | 4 VESC faults (all full lock + low-speed braking), 2 stops at right hairpin; user: brake feels late, off course often (braking starts 0.5-3 m later than 91) |
-| 1215_1346 | preview_race249g_b9_q14 | 16.15, 15.69, 15.71, 15.75 | - | 0 | 1 | 16.5→16.2 | retry | 249 retry on fresh battery: 4 laps 15.69-16.15, 0 VESC faults, manual stop on main straight at 5.5 m/s (no crash in log) |
-| 1215_1349 | preview_race247g_b9_q14 | 15.95, 16.63, 16.10, 16.30, 16.46, 16.45 | 81.44 | 0 | 2 | 16.4→16.2 | retry, offtrack | 247 retry: 0 VESC faults, laps 15.95-16.63 (slower than 91); auto stopped twice at right hairpin exit wide (y -0.9 / -0.7 at x 7.6 / 8.2), restarted once |
-| 1215_1410 | preview_race91g_b9_q14 | 15.95, 15.30, 15.88, 15.68, 15.72 | 78.53 | 0 | 1 | 16.1→16.0 | crash | 91 reference after 14:05 plan; user: ended by hitting the wall (analysis pending) |
+| run | model | laps | sum5 | VESC faults | stops | battery | C0 wall x (PF check, ok 9.6-10.1) | labels | notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1214_2103 | preview_race91g_b9_q14 | 15.50, 15.57, 15.50, 15.53, 15.83, 16.05 | 77.93 | 0 | 1 | 16.0→15.9 | 10.08 9.96 9.95 9.81 9.84 9.95 9.97 | clean | new map first run, best 15.50, 0 faults |
+| 1214_2110 | preview_race132g_b9_q14 | 16.00, 15.57, 16.58, 16.22, 16.38 | 80.75 | 0 | 1 | 15.9→15.8 | 10.19 10.12 10.11 9.88 10.12 10.13 | clean | 132@101M, slower than 91, hairpin min 1.21 |
+| 1214_2126 | preview_race132g_b9_q14 | 16.65, 16.33, 16.32, 17.08 | - | 0 | 1 | 15.8→15.8 | 10.02 9.96 9.96 10.11 10.09 |  | 132@101M second run, best 16.32 |
+| 1214_2236 | preview_race91g_b9_q14 | 15.95, 15.42, 15.28, 15.27 | - | 0 | 1 | 16.55→16.3 | 10.23 10.04 10.02 9.79 9.87 | clean | full battery, best 15.27, 0 faults |
+| 1214_2239 | preview_race221g_b9_q14 | 15.13, 18.22, 15.34, 15.66, 15.89 | 80.24 | 2 | 1 | 16.4→16.1 | 10.05 10.05 9.99 10.13 10.01 9.59 | vesc_fault | best 15.13, 2 VESC faults at low speed, user: judder at low speed |
+| 1214_2259 | preview_race133g_b9_q14 | 15.48, 15.52, 15.58, 16.15, 16.25, 16.38, 16.12 | 78.98 | 2 | 1 | 16.2→16.0 | 9.89 9.94 9.91 9.8 9.88 9.89 9.88 10.1 9.96 | vesc_fault | 2 VESC faults, judder at low speed |
+| 1215_1257 | preview_race91g_b9_q14 | 15.56, 15.54, 16.13, 16.28, 15.90 | 79.41 | 0 | 2 | 16.5→16.3 | 7.16 9.9 10.03 8.97 10.08 10.36 9.87 | clean, reference | 12/15 reference, 0 faults, no contact |
+| 1215_1305 | preview_race249g_b9_q14 | 15.33, 15.07 | - | 1 | 0 | 16.3→16.3 | 9.84 10.05 8.6 | crash, vesc_fault, loc_jump | lap 3 right hairpin: loc jumped 2.4 m forward, early full lock + hard brake, VESC fault, hit wall x~10 |
+| 1215_1311 | preview_race249g_b9_q14 | 15.70, 15.53, 16.13 | - | 0 | 1 | 16.2→16.2 | 8.46 9.85 8.61 7.85 | crash, understeer_brake | lap 4 right hairpin: braking at full lock pushed car 0.5 m wide, hit outer wall x~10, no fault |
+| 1215_1320 | preview_race247g_b9_q14 | 15.72, 15.25, 19.78, 21.86, 15.55, 16.68 | 88.16 | 4 | 2 | 16.0→15.8 | 9.94 7.8 10.13 9.24 10.08 10.13 10.09 9.42 | offtrack, vesc_fault, late_brake | 4 VESC faults (all full lock + low-speed braking), 2 stops at right hairpin; user: brake feels late, off course often (braking starts 0.5-3 m later than 91) |
+| 1215_1346 | preview_race249g_b9_q14 | 16.15, 15.69, 15.71, 15.75 | - | 0 | 1 | 16.5→16.2 | 7.94 8.22 8.3 9.04 8.55 | retry | 249 retry on fresh battery: 4 laps 15.69-16.15, 0 VESC faults, manual stop on main straight at 5.5 m/s (no crash in log) |
+| 1215_1349 | preview_race247g_b9_q14 | 15.95, 16.63, 16.10, 16.30, 16.46, 16.45 | 81.44 | 0 | 2 | 16.4→16.2 | 8.79 8.0 8.19 9.88 9.7 9.68 9.81 8.05 | retry, offtrack | 247 retry: 0 VESC faults, laps 15.95-16.63 (slower than 91); auto stopped twice at right hairpin exit wide (y -0.9 / -0.7 at x 7.6 / 8.2), restarted once |
+| 1215_1410 | preview_race91g_b9_q14 | 15.95, 15.30, 15.88, 15.68, 15.72 | 78.53 | 0 | 1 | 16.1→16.0 | 9.75 9.84 9.32 9.89 9.21 8.97 | crash, pf_behind | 91 crash at lap 6 C0 (right hairpin): PF behind (C0 wall check 8.97 vs ok 9.6-10.1), turned in late, front hit end wall at 164.2 s (front range 0.06 m), wheels spun 2 s at 30 A until manual stop; laps 1-5 sum 78.53, 0 VESC faults |
