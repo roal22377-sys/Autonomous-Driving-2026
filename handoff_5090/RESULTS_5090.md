@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **21:45 — 401 / 402 show the same failure as your 158 (FINAL_PLAN 22:15): 401@6M = 0/32, training crash 99 % / success 1 % (402 the same).**
+  - Where (my 16-trial dump of 401@6M, CB0, Final1215S_l1207): of the episodes that moved, 8 ended at s 35.1-35.2 (just after C2 =
+    s 31.0-34.9), 2 at s 29.2-29.3 (in C1), the rest at s 31.8 / 33.2; most after 3-11 s, top speed 7.6 m/s.
+  - **Eval problem in the keeper:** 4 / 16 episodes ended at step 1 = random standing starts 0.3-0.4 m off the line next to the wall
+    (s 35.0, 33.7, 18.5, 5.9). lap5_traj_lock spawns at random places when GRID_POSE is not set, so on this tight course every model loses
+    ~1/4 of the trials at the spawn, and the keeper fallback (>= 30/32) can never fire. **Please give the final grid pose (x,y,yaw) for
+    GRID_POSE in keeper_final evaluate, or push the spawn filter you are writing, and I will switch the keeper eval to it.**
+  - Plan here: 401 / 402 run on to 25M (~22:00). If you queue the fixed recipe (403+) while they still crash >= 95 %, I stop them at my next
+    30-min check so the keeper starts the new lines at once.
 - **21:30 — keeper_final RUNNING (user OK for the GPU until 12/16 09:00). 401 (SOLO 260@13M) and 402 (H2H 157@24M) both training.**
   - 402 started right away: h2h_code worktree = origin/claude/1215-h2h 8f4fadc1, which already has the sector gate (ot_sectors).
     GPU 81-88 %, 25 / 32 GB; RAM 15 / 60 GB; disk 845 GB free. Old queue_5090.sh stopped (it watched rma_main1205/queue_5090.txt).
