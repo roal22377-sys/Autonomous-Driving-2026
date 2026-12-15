@@ -194,6 +194,7 @@ class AgentNode(Node):
     self.declare_parameter('passage_ctrl', '')
     self.declare_parameter('passage_gains', '2.0,0.6,0.15')
     self.declare_parameter('passage_align', True)
+    self.declare_parameter('passage_noalign_v', 1.2)   # (12/16 r149) passage speed cap when the scan-to-map alignment was rejected
     self.declare_parameter('passage_alat', 0.0)        # > 0: passage speed = min(plan, sqrt(alat / |k|)) (curvature-limited) instead of vscale x plan
     self.declare_parameter('passage_pre', 6.0)
     self.declare_parameter('passage_lowv', 0.0)        # [m/s] below this the passage steering starts already in the braking zone (0 = off; 3.0 fixed 1 of 4 near-passage standing starts)          # [m] before s0: the passage speed envelope already applies (braking zone)
@@ -301,6 +302,8 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_pp_gains', '2.0,0.6,0.15')   # k_e, k_psi, delay [s]
     self.declare_parameter('h2h_trail_yaw_v', 99.0)     # (12/16) above this speed the trail steering uses the measured yaw rate
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
+    self.declare_parameter('relocate_search', 0.0)     # (12/16) lost for this long while standing -> search near the last valid pose (0 = off)
+    self.declare_parameter('relocate_yaws', '0.0,0.6,-0.6')   # heading offsets [rad] from the course direction, cycled per try
     self.declare_parameter('restart_pp_below', 0.0)    # (12/16) Stanley steering below this speed after a standstill (0 = off)
     self.declare_parameter('restart_pp_dist', 3.0)     # ... for this many metres after the car stood still
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -661,6 +664,30 @@ class AgentNode(Node):
     raw_scan = np.array(scan_msg.ranges[:1080])
     preview = None
     if self.carpv is not None:
+      rs_t = float(self.get_parameter('relocate_search').value or 0.0)
+      if rs_t > 0 and (self.carpv.started or getattr(self, 'reloc_active', False)) and self.lost_since is not None \
+         and getattr(self, 'last_valid_pose', None) is not None and int(getattr(self, 'reloc_k', 0)) < 12 \
+         and time.monotonic() - self.lost_since > rs_t and (self.odom_speed or 0.0) < 0.15 \
+         and time.monotonic() - getattr(self, 'reloc_t', -1e9) > 1.5:
+        # (12/16 race situations) lost while STANDING (carried and put back after a crash, odometry unchanged): search again near
+        # the last valid pose like a click, heading = the course direction there + an offset that cycles (0, +-0.6 rad); the node
+        # does not drive until the pose is found (no drive -> the watchdog holds the car)
+        try:
+          xy = np.asarray(self.carpv.tp.xy, float); lp = self.last_valid_pose
+          i = int(np.argmin((xy[:, 0] - lp[0]) ** 2 + (xy[:, 1] - lp[1]) ** 2)); j = (i + 1) % len(xy)
+          hl = float(np.arctan2(xy[j, 1] - xy[i, 1], xy[j, 0] - xy[i, 0]))
+          offs = [float(q) for q in str(self.get_parameter('relocate_yaws').value).split(',')]
+          k = int(getattr(self, 'reloc_k', 0)); self.reloc_k = k + 1
+          self.pose_hint = (float(lp[0]), float(lp[1]), float(np.arctan2(np.sin(hl + offs[k % len(offs)]), np.cos(hl + offs[k % len(offs)]))))
+          self.pose_hint_odom = self.odom_pose
+          self.carpv.started = False
+          self.start_try = -1e9
+          self.reloc_t = time.monotonic()
+          self.reloc_active = True
+          self.get_logger().warn(f'[preview] lost while standing: searching again near the last valid pose (try {k + 1})',
+                                 throttle_duration_sec=1.0)
+        except Exception as e:      # noqa: BLE001
+          self.get_logger().error(f'[preview] relocate search failed: {e!r}', throttle_duration_sec=2.0)
       preview = self.trackPreview(scan_msg)
       if preview is None and self.fb is None:
         self.resetHistories()
@@ -756,6 +783,8 @@ class AgentNode(Node):
           vsc = win[0][2]
           if s_now >= win[0][0]:
             v_t = float(vsc * env[h0 % len(env)])
+            if not getattr(self, 'pc_aligned', True):
+              v_t = min(v_t, float(self.get_parameter('passage_noalign_v').value))   # (r149 P0) unaligned pose: crawl
           else:                                         # braking zone: only the WINDOW points (scaled), at their distance
             d0 = win[0][0] - s_now
             kk = np.arange(max(int(round(3.0 / tp.ds)), 1))
@@ -1186,6 +1215,8 @@ class AgentNode(Node):
         self.get_logger().error(f'[diag] failed: {e!r}', throttle_duration_sec=10.0)
     if valid and pose is not None:
       self.pp_pose = self.carpv.ref_pose(pose)           # (12/16) restart steering without H2H
+      self.last_valid_pose = (float(pose[0]), float(pose[1]), float(pose[2]))   # (12/16) relocate search
+      self.reloc_k, self.reloc_active = 0, False
     if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
       try:                                               # (12/16) passage controller pose
         s_now = int(self.carpv.hint) * self.carpv.tp.ds
@@ -1212,6 +1243,8 @@ class AgentNode(Node):
             self.pc_r = 0.5 * getattr(self, 'pc_r', 0.0) + 0.5 * r_new
           else:
             self.pc_r = 0.0
+          # (12/16 GPT r149 P0) remember whether THIS pose is scan-aligned (with passage_align on, a rejected alignment -> slow fallback)
+          self.pc_aligned = (self.pc_det is None) or bool(locals().get('okA', False))
           self.pc_pose, self.pc_t = (px_, py_, yw_), t_now_
       except Exception as e:                             # noqa: BLE001
         self.get_logger().error(f'[passage] pose failed: {e!r}', throttle_duration_sec=2.0)
@@ -1312,12 +1345,12 @@ class AgentNode(Node):
     while True:
       self.det_ev.wait()
       self.det_ev.clear()
+      dt = time.monotonic() - last
+      if dt < min_dt:
+        time.sleep(min_dt - dt)                 # (12/16 GPT r149) sleep FIRST, then take the newest scan (not a stale one)
       job, self.det_job = self.det_job, None
       if job is None:
         continue
-      dt = time.monotonic() - last
-      if dt < min_dt:
-        time.sleep(min_dt - dt)
       last = time.monotonic()
       self.h2hDetect(*job)
 
@@ -1408,6 +1441,23 @@ class AgentNode(Node):
     else:
       # no cap now: the next cap starts from the current command (no limit from a stale value)
       self.h2h_vc_prev = float(action[1])
+      # (12/16 GPT r149 P0) a latched STOP holds while the cap is missing (detection gap / invalid scan): release only after a
+      # continuous h2h_go_time of clear, valid scans (the latch used to drop and the command jumped 0 -> 2 -> 0 m/s)
+      sb_, gt_ = float(self.get_parameter('h2h_stop_below').value or 0.0), float(self.get_parameter('h2h_go_time').value or 0.0)
+      if sb_ > 0 and getattr(self, 'h2h_stopped', False) and h.active:
+        now_ = time.monotonic()
+        clear_ = (not fb_now) and preview is not None and preview[-1] > 0.5 and h.res is not None and h.res.get('mode') == 'GB'
+        if clear_:
+          self.h2h_go_since = getattr(self, 'h2h_go_since', None) or now_
+          if now_ - self.h2h_go_since >= gt_:
+            self.h2h_stopped = False
+        else:
+          self.h2h_go_since = None
+        if getattr(self, 'h2h_stopped', False):
+          self.h2h_vc = 0.0
+          if float(action[1]) > 0.0:
+            action[1] = 0.0
+            applied = True
     h.write_log(before, float(action[1]), applied)
 
   def h2hMarkers(self):

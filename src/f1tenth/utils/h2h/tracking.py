@@ -43,7 +43,7 @@ TRACK_DEFAULT = dict(
                                       # meanwhile: 12/08 shadow replay, short-lived false clusters got a finite-difference
                                       # speed of 2-4 m/s and were carried ahead of the car for 1 s)
     fov_miss=3,                       # static: dropped after this many frames it should have been seen in
-    ttl_static=1.5,                   # (12/16 closed-loop sim) [s] static: also dropped after this long unseen, field of view or not
+    ttl_static=0.0,                   # (12/16 closed-loop sim; GPT r149: default OFF, enabled in the race config) [s] static: also dropped after this long unseen, field of view or not
                                       # (a nose-level static ghost outside the 'should have been seen' test held the car 10-11 s)
     fov_range=7.5, fov_ang=2.2,       # [m], [rad] "should have been seen": range from the laser, |bearing|
     R=(0.002, 0.2, 0.002, 0.2),

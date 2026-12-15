@@ -42,3 +42,7 @@ detect:
   n_theta: 30        # (12/16 car CPU: detection 9 ms median / 21 ms p90 / 40 ms max per 25 ms scan) rectangle fit 90 -> 30 angles
   align_iters: 2     # scan-to-map alignment iterations 4 -> 2
   align_stride: 8    # every 8th beam (was 4)
+track:
+  ttl_static: 1.5    # (12/16) static tracks expire 1.5 s unseen (ghost deadlock in the closed loop); default is off
+  confirm: 2         # (12/16 GPT r149 P0) detection runs at 20 Hz in its own thread: 2 associations + 4 measurements = the old
+  confirm_n: 4       #   3 / 8 at 40 Hz in time (8 at 20 Hz took 350 ms: a stopped car seen at 7 m was confirmed at 5.25 m at 5 m/s)
