@@ -301,6 +301,19 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_pp_below', 0.0)
     self.declare_parameter('h2h_trail_pp_gains', '2.0,0.6,0.15')   # k_e, k_psi, delay [s]
     self.declare_parameter('h2h_trail_yaw_v', 99.0)     # (12/16) above this speed the trail steering uses the measured yaw rate
+    # (12/16 GPT r153) CURVATURE CEILING after trailing: while TRAIL in h2h_trail_curv_sec (line s [m] 'a:b,c:d', race-line specific)
+    # latch, until the car leaves that window (also when the car ahead / TRAIL is gone), a speed ceiling over the next 5 m of line:
+    # min_j sqrt(alat / max(|k_j|, 0.01) + 2 * abrake * d_j). The following cap rose fast when the leader left the last left of the
+    # S and the car accelerated before its steering unwound -> outside wall at s 16-17.5. alat 0 = off
+    # (12/16) and in h2h_trail_pp_sec (line s [m] 'a:b,c:d'; '' = off) the race-line Stanley also steers up to h2h_trail_pp_sec_v m/s,
+    # latched the same way: the policy turned in early behind a slower car (4.5 -> 2 m/s, s 3-7) and hit the first hairpin's inside
+    # wall. ONLY together with the curvature ceiling (Stanley alone at speed was worse: 8/8 walls at the S exit)
+    self.declare_parameter('h2h_trail_kus', 0.0)
+    self.declare_parameter('h2h_trail_pp_sec', '')
+    self.declare_parameter('h2h_trail_pp_sec_v', 6.0)
+    self.declare_parameter('h2h_trail_curv_alat', 0.0)
+    self.declare_parameter('h2h_trail_curv_abrake', 3.5)
+    self.declare_parameter('h2h_trail_curv_sec', '5.5:18.0')
     self.declare_parameter('h2h_trail_out', 0.0)        # (12/16) trail/restart Stanley: target this far OUTSIDE the line at |k| >= 1/m (0 = line)
     self.declare_parameter('h2h_reset_hist_exit', False) # (12/16) reset the policy histories when TRAIL ends (the trailing history is off-distribution)
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
@@ -821,9 +834,22 @@ class AgentNode(Node):
     pp_pose_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
     trail_ok = tpb > 0 and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
        and (self.h2h.res or {}).get('path') is None and self.odom_speed is not None and self.odom_speed < tpb + 0.5
-    if (trail_ok or restart_ok) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+    sec_ok = False
+    sec_s = str(self.get_parameter('h2h_trail_pp_sec').value or '')
+    if sec_s and self.h2h is not None and self.h2h.active and self.carpv is not None and self.carpv.hint is not None \
+       and self.odom_speed is not None:
+      s_now = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+      in_sec = any(float(w.split(':')[0]) <= s_now <= float(w.split(':')[1]) for w in sec_s.split(',') if ':' in w)
+      if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None:
+        self.pps_latch = True
+      if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
+        self.pps_latch = False
+      sec_ok = bool(getattr(self, 'pps_latch', False))
+    if (trail_ok or restart_ok or sec_ok) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
-      if not trail_ok:
+      if sec_ok:
+        tpb = float(self.get_parameter('h2h_trail_pp_sec_v').value)
+      elif not trail_ok:
         tpb = rpb
       try:                                   # (12/16) race-line Stanley steering while trailing slowly / restarting
         ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('h2h_trail_pp_gains').value).split(','))
@@ -853,7 +879,11 @@ class AgentNode(Node):
           # (12/16 race situations) track a line moved OUTWARD in tight corners (|k| -> 1/m): slow behind a car the race line's
           # apex (0.30 m wall margin) put the inner body corner on the hairpin wall at 1-2 m/s (closed loop, s 7.4-8.2 and 33)
           ey = ey + float(np.sign(kl)) * out_ * float(np.clip(abs(kl), 0.0, 1.0))
-        delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
+        # understeer feedforward (h2h_trail_kus, 0 = off; CB1 traces: 0.02 rad s2/m below the grip limit): the kinematic one left the
+        # car 0.15-0.24 m outside the line through the long right at 4-5 m/s -> left wall at s 0.4-0.7. |k| clipped at 0.35: in the
+        # hairpins (k ~ 1.1) the full term cut 0.2 m inside (walls at s 8.0-8.2)
+        delta = np.arctan(Lwb * kl) + float(self.get_parameter('h2h_trail_kus').value or 0.0) * v * v * float(np.clip(kl, -0.35, 0.35)) \
+          - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
         w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
         lk_t = str(self.get_parameter('h2h_trail_link').value or '')
         if lk_t:                                   # (12/16) invert the steering linkage (as the passage controller)
@@ -946,6 +976,7 @@ class AgentNode(Node):
         if float(action[1]) < lim:
           action[1] = lim
           self.onset_hits += 1
+    v_guard = float(action[1])            # the command after the VESC guards (the stages below may only raise it)
     if self.lock_vfloor > 0 and abs(raw_steer) >= self.lock_cmd and float(action[1]) > 0.0 and not fb_now \
        and lost_for <= 0.0 and not teleop_active:                                                        # (12/15) full-lock floor
       hh = getattr(self, 'h2h', None)
@@ -1000,6 +1031,9 @@ class AgentNode(Node):
           self.sec_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
+    tc_ = getattr(self, 'tc_vc', None)
+    if tc_ is not None:                   # (12/16 r153) no floor / push above the ceiling; a guard-limited brake ramp is left alone
+      action[1] = min(float(action[1]), max(tc_, v_guard))
     scm = float(self.get_parameter('start_clear_m').value or 0.0)
     if scm > 0 and self.odom_speed is not None and float(self.odom_speed) < 0.3:
       # (not gated on teleop_active: the node's commands reach the car as soon as the keyboard lets go, while teleop_active stays
@@ -1466,8 +1500,43 @@ class AgentNode(Node):
       return True
     return now - self.enc_t < self.enc_hold
 
+  def trailCeiling(self, fb_now, preview):
+    '''(12/16 r153) latched curvature ceiling [policy speed] in the trailing windows, or None (see h2h_trail_curv_alat)'''
+    alat = float(self.get_parameter('h2h_trail_curv_alat').value or 0.0)
+    h = self.h2h
+    if alat <= 0 or h is None or not h.active or self.carpv is None:
+      return None
+    now_ = time.monotonic()
+    if fb_now or preview is None or not preview[-1] > 0.5 or self.carpv.hint is None:
+      # localization gap: the last ceiling holds for 0.5 s, then the latch is dropped (the position on the line is unknown)
+      if getattr(self, 'tc_latch', False) and now_ - self.tc_t < 0.5:
+        return self.tc_last
+      self.tc_latch = False
+      return None
+    tp = self.carpv.tp
+    i, ds = int(self.carpv.hint) % int(tp.n), float(tp.ds)
+    win = [tuple(float(q) for q in w.split(':')) for w in str(self.get_parameter('h2h_trail_curv_sec').value).split(',') if ':' in w]
+    now_in = next((w for w in win if w[0] <= i * ds <= w[1]), None)
+    if now_in is None:
+      self.tc_latch = False
+      return None
+    if (h.res or {}).get('mode') == 'TRAIL':
+      self.tc_latch = True
+    if not getattr(self, 'tc_latch', False):
+      return None
+    j = np.arange(int(round(5.0 / ds)) + 1)
+    k = np.abs(np.asarray(tp.k, float)[(i + j) % int(tp.n)])
+    v = float(np.sqrt(np.min(alat / np.maximum(k, 0.01) + 2.0 * float(self.get_parameter('h2h_trail_curv_abrake').value) * j * ds)))
+    vp = float(self.car_to_policy_speed(v))
+    if self.kick_cfg and (self.odom_speed or 0.0) < self.kick_cfg['below']:
+      vp = max(vp, float(self.kick_cfg['speed']))    # the motor must be able to start in the hairpin (the RSS cap / STOP still win)
+    self.tc_last, self.tc_t = vp, now_
+    self.tc_steps = getattr(self, 'tc_steps', 0) + 1
+    return vp
+
   def h2hClamp(self, action, fb_now, preview):
     '''active: speed command <= the trailing cap (car m/s -> policy speed); every scan: one log row'''
+    self.tc_vc = None
     h_ = self.h2h
     if h_ is not None and h_.active and bool(self.get_parameter('h2h_reset_hist_exit').value):
       md_ = (h_.res or {}).get('mode')
@@ -1532,6 +1601,13 @@ class AgentNode(Node):
           if float(action[1]) > 0.0:
             action[1] = 0.0
             applied = True
+    try:
+      self.tc_vc = self.trailCeiling(fb_now, preview)
+    except Exception as e:               # noqa: BLE001
+      self.get_logger().error(f'[h2h] curvature ceiling failed: {e!r}', throttle_duration_sec=2.0)
+    if self.tc_vc is not None and float(action[1]) > self.tc_vc:
+      action[1] = self.tc_vc             # a minimum with the RSS cap; the VESC guards below still shape the braking
+      applied = True
     h.write_log(before, float(action[1]), applied)
 
   def h2hMarkers(self):
