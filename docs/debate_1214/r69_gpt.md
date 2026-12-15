@@ -1,0 +1,5 @@
+**Qualifying today:** Keep the 150 ms trip threshold and the 1.0 m/s resume gate. Fix the LiDAR cable and verify scan continuity before qualifying. At 4.7 m/s, raising the threshold to 250 ms would add about 0.47 m of travel before braking during a sustained dropout.
+
+The 170 ms `/drive` gap and subsequent watchdog output support Round 68’s diagnosis. One correction matters: the last watchdog row changes steering from 0.052 to 0.500 rad at a commanded 0.704 m/s, consistent with handover before the command reached zero.
+
+**Final:** Replay a steering-only recovery while braking. Require 0.30 s of fresh `/drive` and fresh, valid, heading-consistent localization before rate-limiting steering toward the agent command. Check pose age explicitly because the current validity timer survives localization silence. Keep the speed gate for throttle handover. The `map_lost` flicker makes immediate steering takeover during this run a poor bet.
