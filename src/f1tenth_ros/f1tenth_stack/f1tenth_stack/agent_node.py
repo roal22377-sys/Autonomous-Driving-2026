@@ -284,6 +284,10 @@ class AgentNode(Node):
     # (12/16 closed-loop sim) the trailing cap may FALL at most h2h_cap_fall m/s^2 (per 40 Hz scan) unless it is below 1 m/s (close
     # obstacle: the full cap at once): no abrupt command steps when a car is first confirmed. 0 = off
     self.declare_parameter('h2h_cap_fall', 0.0)
+    # (12/16) localization under H2H: run the H2H detection in its own thread (newest scan only) at most h2h_detect_hz, instead of inside
+    # the localization worker after every PF step (loc valid fell to 32-67 % with H2H active, 98-100 % without). False = old behaviour
+    self.declare_parameter('h2h_detect_thread', False)
+    self.declare_parameter('h2h_detect_hz', 20.0)
     self.declare_parameter('h2h_stop_below', 0.0)    # (12/16 r139) stop/go hysteresis (m/s): 0 = off; race: 1.0
     self.declare_parameter('h2h_go_above', 2.0)
     self.declare_parameter('h2h_go_time', 0.25)
@@ -1211,7 +1215,10 @@ class AgentNode(Node):
         self.get_logger().error(f'[preview] localization step failed: {e!r}', throttle_duration_sec=2.0)
         continue
       if self.h2h is not None and valid and pose is not None:
-        self.h2hDetect(ranges, angles, pose, stamp)     # (12/10) the scan with its own pose, outside the loc lock
+        if bool(self.get_parameter('h2h_detect_thread').value):
+          self.h2hDetectSubmit(ranges, angles, pose, stamp)   # (12/16) own thread, latest scan only, rate-limited: the PF loop is not held
+        else:
+          self.h2hDetect(ranges, angles, pose, stamp)     # (12/10) the scan with its own pose, outside the loc lock
 
   # ------------------------------------------------------------------ (12/10) head-to-head (docs/H2H_CAR_1210.md)
   def initH2H(self, course):
@@ -1238,6 +1245,31 @@ class AgentNode(Node):
     what = ('computed and logged only, the policy input and speed are unchanged' if mode == 'shadow' else
             'ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed')
     self.get_logger().warn(f'[h2h] {mode}: {what}; log {log or "off"} ({time.monotonic() - t0:.2f} s)')
+
+  def h2hDetectSubmit(self, ranges, angles, pose, stamp):
+    '''(12/16) hand the newest scan to the detection thread (older pending scans are dropped)'''
+    self.det_job = (ranges, angles, pose, stamp)
+    if getattr(self, 'det_thread', None) is None:
+      self.det_ev = threading.Event()
+      self.det_thread = threading.Thread(target=self.h2hDetectWorker, daemon=True)
+      self.det_thread.start()
+    self.det_ev.set()
+
+  def h2hDetectWorker(self):
+    hz = float(self.get_parameter('h2h_detect_hz').value or 0.0)
+    min_dt = 1.0 / hz if hz > 0 else 0.0
+    last = 0.0
+    while True:
+      self.det_ev.wait()
+      self.det_ev.clear()
+      job, self.det_job = self.det_job, None
+      if job is None:
+        continue
+      dt = time.monotonic() - last
+      if dt < min_dt:
+        time.sleep(min_dt - dt)
+      last = time.monotonic()
+      self.h2hDetect(*job)
 
   def h2hDetect(self, ranges, angles, pose, stamp):
     try:

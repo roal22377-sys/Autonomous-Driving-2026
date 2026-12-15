@@ -70,6 +70,8 @@ agent_node:
     h2h_go_above: 2.0
     h2h_go_time: 0.25
     h2h_cap_fall: 3.5
+    h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
+    h2h_detect_hz: 20.0
     self_mask: '-132:-48:0.34'   # (12/16) our detection box out of the scan (VESC guard ON)
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
