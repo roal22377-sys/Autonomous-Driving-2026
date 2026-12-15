@@ -69,7 +69,7 @@ agent_node:
     h2h_stop_below: 1.0
     h2h_go_above: 2.0
     h2h_go_time: 0.25
-    h2h_cap_fall: 3.5
+    h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
     h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
     h2h_detect_hz: 20.0
     self_mask: '-132:-48:0.34'   # (12/16) our detection box out of the scan (VESC guard ON)
