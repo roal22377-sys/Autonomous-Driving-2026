@@ -1,0 +1,5 @@
+**AGREE. Run 91 on attempts 1 and 2. Keep 91 for attempt 3, even after two clean runs.** Secure the LiDAR cable and verify scan continuity before qualifying. End each run as soon as lap five is scored. At 14:10, 91 banked 78.53 s before hitting the C0 wall on lap six.
+
+Stock 249 has genuine upside. Its 13:05 opening pair totaled 30.40 s, so three more laps averaging 16.04 s would have beaten 78.53. But that run ended at C0 with an overcurrent fault, and the next run also crashed there. On fresh battery at 13:46, 249 completed four laps in 63.30 s before a manual stop. It needed a fifth lap under 15.23 s to beat 91.
+
+Banking a time protects the score. It still costs an attempt to switch, and today’s logs give no evidence that either 249 configuration offers a better expected improvement than another 91 run. `slew_low_v=3.0` remains untested on the car. [Car log index](/home/daehyeok/projects/ad_carnext/logs/CAR_LOG_INDEX.md)
