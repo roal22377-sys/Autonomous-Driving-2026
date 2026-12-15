@@ -4,6 +4,7 @@
 # braking 5.3, grip 1211b, symmetric loadx). (b) the paired recorded-command yaw is tools/openloop_rec.py with the same env.
 # A setting = name|loadx|right lock|left lock|csf scale[|FLB front-friction-circle share under braking]. Output: results/rma_main1205/cal/<setting>_<model>.txt (+ _0.npz traj dumps)
 # (11:55) COURSE=Qualify1214_l30s TSET=handoff_5090/data/lines_1215 for the l30s line (give the settings their own names).
+# SEED=51 = fresh trials (name those settings e.g. C02s51).
 # usage: bash handoff_5090/cal_sweep.sh "R46|0.2|0.46|0.46|0.67" ["..."]   (MODELS="91:45 221:50 133:55 132:55" default)
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}
@@ -21,7 +22,7 @@ for s in "$@"; do IFS='|' read nm lx rl ll cs flb <<< "$s"
         $F/configs/task/sim_eval_car1211b_$base.yaml > $y
     f=$O/${nm}_${md//@/_}.txt; [ -s $f ] && grep -q forward $f && continue
     ( [ -n "$flb" ] && export FRONT_FC_BRAKE=$flb; TRAJ_DUMP=$O/${nm}_${md//@/_} SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$lx LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=$TH \
-      $PY $H5/tools/lap5_traj_lock.py $TS $y $(ck $md) --tracks ${COURSE:-Qualify1214_l1207} --n 32 --seed 41 > $f 2>&1 < /dev/null ) &
+      $PY $H5/tools/lap5_traj_lock.py $TS $y $(ck $md) --tracks ${COURSE:-Qualify1214_l1207} --n 32 --seed ${SEED:-41} > $f 2>&1 < /dev/null ) &
   done
 done
 wait

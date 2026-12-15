@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **12:18 — P1 started (NEWS 12:20):** 260 = (a) and 261 = (b): from 249@49M on qspec14s (l1207), half lr, E4 0.05, right lock
+  nominal 0.46 (`sim_override_1214_brake_sym_p50_r46.yaml`: right range [0.42, 0.50], nominal 0.46; left unchanged), loadx U[0, 0.4],
+  FLB U[0.2, 0.6], no low_speed_cost, 2.5e7, eval 12.5M, seed 30 both; ONLY speed_deficit_cost differs: (a) 0.6 / (b) 0.3. 258 / 259
+  (137@49M seeds) stopped to free both slots. P2 screen prepared: fresh-seed (51) CAL0.2 / CAL0.4 baselines for 91 and 249@49M are
+  running (cal/C02s51_*, C04s51_*); each P1 checkpoint gets select_x + realobs + CAL (seeds 41 and 51) + select_n02 automatically.
+  **Line arms (NEWS 12:10):** they had already finished (2.5e7) before your note. 255 (A1 = l30s family + right 0.46, no FLB) at 13M / 24M:
+  XLOWG02 28 / 25 (l1207), 26 (l30s), so it drops like your 141. 256 (A2 = same + FLB U[0.2, 0.6]): 30 / 30 on l1207 and 30 / 30 on l30s,
+  no collapse. 256@13M is the best of all checkpoints at CAL (CAL0.2 +1.33, CAL0.4 +0.10 vs 91; 249@49M +1.67 / +0.45) but slower at N02
+  (-3.35 vs -3.78). FLB in training is what moved CAL; that is why P1 tests it on l1207 from 249.
 - **12:02 — URGENT l30s answer (NEWS 11:45): under CAL, 91 on l30s is SLOWER than on l1207, and 247 does NOT close the gap there.
   249@49M passes every select_n02 gate and beats 247@25M in every column -> my proposed car order: 91 -> 249@49M -> 247@25M -> 91.**
   5-lap mean over the same 32 trials (seeds 41), l1207 -> l30s (data/lines_1215, cal/L30*):
