@@ -16,14 +16,16 @@ ap.add_argument('--out',default=None); ap.add_argument('--base',default='qspec14
 ap.add_argument('--workers',type=int,default=6); ap.add_argument('--seed',type=int,default=0)
 ap.add_argument('--only',type=int,default=1,help='(12/15 user: overfit) 1 = ONLY the course family (no base courses)')
 ap.add_argument('--shift',type=float,nargs=2,default=(0.03,0.10))
+ap.add_argument('--min_half',type=float,default=0.32)
+ap.add_argument('--line',default=None,help='race line npz to use (default maps_real/NAME_l1207.npz)')
 a=ap.parse_args()
 out=a.out or f'{D5}/qspec_{a.name}'; tmp=out+'_work'; os.makedirs(tmp,exist_ok=True)
-line=dict(np.load(f'{I}/{a.name}_l1207.npz',allow_pickle=True))
+line=dict(np.load(a.line or f'{I}/{a.name}_l1207.npz',allow_pickle=True))
 # 1) wall-shift variants of the course (forward), O + V + held-out
 n_all=a.n_o+a.n_v+a.n_hold
 vd=f'{tmp}/variants'
 if not glob.glob(f'{vd}/*v*.npz'):
-    subprocess.check_call([sys.executable, f'{CN}/tools/real_variants.py', f'{I}/{a.name}.npz','--n',str(n_all),'--out',vd,'--seed',str(a.seed),'--min_half','0.32','--shift',str(a.shift[0]),str(a.shift[1])])
+    subprocess.check_call([sys.executable, f'{CN}/tools/real_variants.py', f'{I}/{a.name}.npz','--n',str(n_all),'--out',vd,'--seed',str(a.seed),'--min_half',str(a.min_half),'--shift',str(a.shift[0]),str(a.shift[1])])
 V=sorted(f for f in glob.glob(f'{vd}/{a.name}v*.npz') if not f.endswith('_rev.npz'))
 assert len(V)>=n_all, (len(V), n_all)
 def relined(src, dst):
@@ -60,7 +62,7 @@ for sub in os.listdir(f'{B}/train_root'):
     if sub!='maps_real': os.symlink(f'{B}/train_root/{sub}',f'{out}/train_root/{sub}')
 os.symlink(f'{B}/eval_root',f'{out}/eval_root')
 T=f'{out}/train_root/maps_real'
-for k in range(a.copies): shutil.copy(f'{I}/{a.name}_l1207.npz',f'{T}/{a.tag}F{k:02d}.npz')
+for k in range(a.copies): shutil.copy(a.line or f'{I}/{a.name}_l1207.npz',f'{T}/{a.tag}F{k:02d}.npz')
 for k,f in enumerate(V[:a.n_o]): relined(f,f'{T}/{a.tag}O{k:02d}.npz')
 for k,g in enumerate(ok_v): shutil.copy(g,f'{T}/{a.tag}V{k:02d}.npz')
 hd=f'{D5}/{a.tag.lower()}shift/maps_real'; os.makedirs(hd,exist_ok=True)

@@ -1,0 +1,6 @@
+Final1215L_rev.npz
+    round 0: lap 10.160 s (model), wall distance min 0.206
+    round 1: lap 10.205 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 10.114 s (combined table) clr 0.250/0.25 body 0.100 k 1.15 ok
+  -> 10.114 s (combined), 9.605 s (independent table), 14 s
+1/1 tracks with a new line

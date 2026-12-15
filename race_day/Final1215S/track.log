@@ -1,0 +1,4 @@
+$ /home/daehyeok/venv/f1tenth/bin/python tools/map_to_track.py /home/daehyeok/projects/ad_carnext/maps/run_1215_2022 --name Final1215S --out /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real --block=-3.5,1.5,-1.2,3.5 --block=-3.0,-1.6,0.8,0.8 --poses /tmp/claude-1000/s/822700645467/scratchpad/final/poses_short.csv
+[track] /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Final1215S.npz: length 42.2 m, half width left 0.20-1.18 m, right 0.33-1.68 m, race line 407 pts
+[track] /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Final1215S_rev.npz: length 42.2 m, half width left 0.33-1.68 m, right 0.20-1.18 m, race line 414 pts
+[next] check the png, then: python3 tools/check_track.py /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Final1215S.npz

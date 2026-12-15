@@ -1,0 +1,3 @@
+**AMEND.** Keep the 65/35 H2H/solo split, mixed obstacles, and near starts. For each respawn, require enough visible distance to stop at the current closing speed, especially behind a stationary obstacle. Defer the respawn if no safe gap exists.
+
+Add three gates alongside the proposed safety and solo-pace checks: zero H2H switches on empty-track laps, planner clearance around stopped obstacles on either side, and successful passes in clearly passable encounters. Score blocked encounters separately so safe trailing counts as success. On the final map, test real obstacles inside ignore zones before accepting those zones.
