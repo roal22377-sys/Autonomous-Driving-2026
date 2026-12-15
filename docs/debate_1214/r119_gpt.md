@@ -1,0 +1,6 @@
+**Agree. Make the shortcut the primary solo effort through Wednesday, Dec 16 at 18:00 KST.** The projected 0.8 s/lap warrants both GPUs. Keep `156+_vg` as tested insurance.
+
+1. **Tonight, fix the line first.** Center the passage, target 0.35 m wall clearance elsewhere, and check swept-body clearance at the entry and at x=5–7 m. Start geometric control before entry braking at a 1.5 m/s passage cap. Run identical switching logic in simulation and `agent_node`, behind a default-off parameter.
+2. **Make handover state-dependent.** Keep policy history current with live observations and any previous-action inputs set to executed commands. Release control after the exit turn once heading and lateral error settle. Use hysteresis to prevent repeated switching and rate-limit steering and acceleration across handover.
+3. **Train and test.** Continue 162 on 5060 and 403 on 5090. Queue corrected-line BC on 5090, then PPO fine-tuning with hybrid-generated exit states. Defer H2H. Require ≥31/32 clean five-lap simulations at candidate pace with perturbed starts.
+4. **Tomorrow, decide on-car.** Check clearance slowly, then raise the cap by 0.2 m/s after clean laps. Promote after ten consecutive contact- and fault-free laps if each five-lap block beats the matched-voltage boxed long-route benchmark by ≥0.4 s/lap.
