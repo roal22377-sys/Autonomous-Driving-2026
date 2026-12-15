@@ -7,6 +7,11 @@
 #                                               #   IL 11 at 2.0 m/s). Put the car on the course, press s in
 #                                               #   TELEOP, Enter in the agent tab, r in TELEOP -> it drives.
 #                                               #   Let it do 3+ laps (s = stop at any time), then s.
+#   tools/map_session.sh --keys [--max 1.5]   # (12/15) drive it YOURSELF with the keyboard instead of the agent
+#                                               #   (courses the mapping agent cannot follow, e.g. a shortcut branch):
+#                                               #   same tabs + bag, then a key window (tools/map_keys.py): hold W/A/S/D
+#                                               #   or arrows, several at once, speed <= 1.5 m/s, Space = brake.
+#                                               #   Do NOT press Enter in the agent tab. Drive every branch 3+ times.
 #   tools/map_session.sh --finish NAME [--t0 S --t1 S]
 #                                               # stop + fetch the bag + tools/map_offline.py -> maps/<run>/
 #                                               #   (map.pgm/.yaml, preview.png, report.txt) + tools/map_to_track.py
@@ -61,6 +66,16 @@ case "$1" in
     MAP="$2" NAME="$3"; [ -n "$MAP" ] && [ -n "$NAME" ] || { echo "usage: $0 --rebuild maps/<run> NAME [--block ...]"; exit 1; }
     shift 3
     track "$MAP" "$NAME" "$@"
+    exit 0 ;;
+  --keys)
+    shift
+    MAX=1.5
+    if [ "$1" = "--max" ]; then MAX="$2"; shift 2; fi
+    MODEL=mapping "$REPO/tools/drive_session.sh" "$@"
+    echo "[keys] key window in 8 s (do NOT press Enter in the agent tab; the key window holds the car while open)"
+    sleep 8
+    KPY="$HOME/venv/torch210/bin/python"; [ -x "$KPY" ] || KPY=python3
+    (cd "$REPO" && nohup "$KPY" tools/map_keys.py --max "$MAX" > /tmp/map_keys_$USER.log 2>&1 &)
     exit 0 ;;
 esac
 
