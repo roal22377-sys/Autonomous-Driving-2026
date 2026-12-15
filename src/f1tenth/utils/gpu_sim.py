@@ -1407,11 +1407,17 @@ class GpuF1Env:
         st[:, 4] = torch.where(yaw > 2 * np.pi, yaw - 2 * np.pi, torch.where(yaw < 0, yaw + 2 * np.pi, yaw))
         return st, accl, sv
 
-    def _sim_step(self, idx, steer, speed):
-        '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
+    def _dyn_prm(self, idx):
+        '''(12/16, GPT r151) the ONE dynamics-parameter builder for every simulator (gpu_h2h used to build its own and dropped the rear
+        friction circle, loadx_b, fcf_b and lowv_scale)'''
         prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx], fcf_b=self.fcf_b[idx])
         if self.fc_on:
             prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
+        return prm
+
+    def _sim_step(self, idx, steer, speed):
+        '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
+        prm = self._dyn_prm(idx)
         P = self.P
         st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
         yaw = st[:, 4]

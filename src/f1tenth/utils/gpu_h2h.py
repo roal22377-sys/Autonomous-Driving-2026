@@ -412,7 +412,7 @@ class GpuH2HEnv(GpuF1Env):
 
     def _sim_step(self, idx, steer, speed):
         '''GpuF1Env._sim_step with the opponent in the scan, in the TTC check and in a footprint contact check'''
-        prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx])
+        prm = self._dyn_prm(idx)       # (12/16, GPT r151) same physics as GpuF1Env (rear friction circle, loadx_b, fcf_b, lowv_scale)
         P = self.P
         st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
         yaw = st[:, 4]
