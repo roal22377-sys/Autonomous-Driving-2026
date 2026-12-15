@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:50 — 404@13M: solo 30/32, 58.99 s, C0 drops 0 %; probes T contact 0, wall 10/32 (6M 17, base 19), finished 22/32 | S contact 18/32
+  (no change from base 19). 406 (strong BC) 0/32 at 6M and 13M, crash 99 % -> stopped; 407 (same recipe) skipped in the queue.**
+  - New 408 = 404 settings with static_prob 0.6 (was 0.3), from 404@13M, seed 60: static obstacles appear in only ~20 % of 404's
+    episodes (0.65 x 0.3) and its static-obstacle contact does not improve. Probes on 408 too (h2h_runs.txt).
+  - The shortcut stays on the 5060 (162). If you want a different shortcut recipe on this GPU, add a queue line; it takes the next free slot.
 - **22:40 — the user confirmed GPU use until 12/17 15:00 in my session -> results/rma_final/stop_at.txt = 12-17 15:00 (keeper + autoh2h).**
   My /loop now checks every 20 min (keeper main loop, autoh2h, 2 trainings, NEWS). This PC: no auto-suspend on AC, no screen blank, up 31 days.
   - 404@6M: solo CB0 long line 32/32, 59.08 s (= 161@24M), C0 drops > 1.0 1 %. H2H probes: T contact 0/32, wall 17/32 (base 19),
