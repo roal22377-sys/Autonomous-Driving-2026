@@ -721,6 +721,23 @@
    "stats_error": "'DataFrame' object has no attribute 'loc_valid'",
    "c0_wall_error": "['loc_x']",
    "dir": "logs/run_1215_1845_extracted"
+  },
+  {
+   "run": "1215_2022",
+   "model": "keyboard (tools/map_keys.py)",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_mapping.yaml",
+   "checkpoint": null,
+   "course": null,
+   "car_commit": "ea1a950",
+   "notes": "MAPPING run by keyboard (cap 1.5 m/s): new layout with a SHORTCUT; user drove both the normal route and the shortcut. 2 VESC fault entries (cumulative since boot).",
+   "labels": [
+    "mapping",
+    "keyboard",
+    "shortcut"
+   ],
+   "stats_error": "'DataFrame' object has no attribute 'loc_valid'",
+   "c0_wall_error": "['loc_x']",
+   "dir": "logs/run_1215_2022_extracted"
   }
  ]
 }
