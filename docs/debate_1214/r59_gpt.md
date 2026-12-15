@@ -1,0 +1,11 @@
+### Tonight and before the 12/17 final
+
+1. **F1 — Remap the final course and verify localization first.** All seven bad C0 approaches placed the end wall near x=8 m on the old course. In 1311, LiDAR showed 0.77 m remaining while the pose implied 2.7 m. Replay good and bad approaches using scan timestamps. Keep odometry weighting for now. Test a longitudinal correction only when multiple beams identify the mapped wall across consecutive scans, and reject opponent occlusions. Use 91 for qualifying and as the final fallback. [Round 58](/home/daehyeok/projects/ad_carnext/docs/debate_1214/r58_claude.md)
+2. **F2 — Test the braking change on a challenger.** Compare `slew_low_v` at 2.5 and 3.0 m/s. The higher threshold covers only part of the 2.5–3.5 m/s fault window, and the agent bypasses this limiter during active trailing or overtaking. Check braking distance and the 0.30 m wall margin before promotion. 91 completed five fault-free laps. [Agent code](/home/daehyeok/projects/ad_carnext/src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py:631) · [Car logs](/home/daehyeok/projects/ad_carnext/logs/CAR_LOG_INDEX.md)
+3. **F3, then F4.** C0 and C1 cost 1.73 s/lap against plan. Test a wider feasible radius and finish braking before full lock. For fade, replay 1257 with continuous versus lap-reset RMA history. Compare commands at matched corner positions, then measured speed at matched commands to separate policy drift from grip loss.
+
+### Training from 15:30
+
+1. **Put both GPUs on H2H.** Start 92@200M on one and car-proven 91@250M on the other. Use 60% opponent episodes, slower leaders and a following-gap reward. Both had zero passes. 92 finished 27/32 half-lap-start trials but contacted the leader in 14/32 trailing trials. Rank contact-free finishes before passes. [5090 benchmarks](/home/daehyeok/projects/ad_5090_push/handoff_5090/RESULTS_5090.md:12)
+2. **F2 before F1 augmentation.** Penalize command drops exceeding 1 m/s over 0.2 s at 2.5–3.5 m/s. Then test sustained 1–2 m straightaway preview offsets.
+3. **F5 — Gate every checkpoint.** Use N02 for pace, CAL for sensitivity, realobs for car-command agreement, and `fault_risk` for C0 drops ≤5% and full-lock speed ≤3.35 m/s. Require a clean new-course car run.
