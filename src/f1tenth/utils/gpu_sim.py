@@ -1101,6 +1101,13 @@ class GpuF1Env:
     EXPERT_DELAY = 0.0                       # (12/16) [s] steer from the pose predicted this far ahead (0 = old expert)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90
+    # (12/16) PASSAGE TRACKER (utils/passage_tracker.py): the hybrid expert = an optimized trajectory through the shortcut + delay-aware
+    # tracking, instead of the Stanley expert. HYBRID_TRACKER = tables npz ('' = off); it drives while the car's progress is inside
+    # HYBRID_TRACKER_WIN [m] of the tables' lspr coordinate (past the lap end: + L), on tracks whose name starts with one of
+    # HYBRID_TRACKER_TRACKS. HYBRID_TRACKER_EST: 0 = true state / delay / lock (training: cheap), 1 = the car's estimator from a noisy pose
+    # (HYBRID_TRACKER_NOISE: correlated [m], white [m], correlated [deg], white [deg]) and the wheel speed. Independent of HYBRID_WIN.
+    HYBRID_TRACKER, HYBRID_TRACKER_EST, HYBRID_TRACKER_WIN, HYBRID_TRACKER_TRACKS = '', 0, (21.0, 43.0), 'Final1215S,FSR'
+    HYBRID_TRACKER_NOISE = (0.02, 0.02, 1.0, 1.0)
     HYBRID_ALAT = 0.0                        # (12/16) curvature-limited hybrid speed (car passage_alat 4.2); 0 = off   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
 
     def hybrid_mask(self):
@@ -1111,6 +1118,86 @@ class GpuF1Env:
         fr = i.to(torch.float64) / pv['n'][self.tid].to(torch.float64)
         lo, hi = float(self.HYBRID_WIN[0]), float(self.HYBRID_WIN[1])
         return (fr >= lo) & (fr <= hi)
+
+    def tracker_action(self):
+        '''(mask [N], actions [N, 2] in policy units) of the passage tracker (HYBRID_TRACKER) for the current state; call once per step'''
+        from utils import passage_tracker as PT
+        N, dev, st = self.N, self.device, self.state
+        if getattr(self, '_pt', None) is None:
+            self._pt = PT.PassageTracker(self.HYBRID_TRACKER, N, dev)
+            tags = tuple(t.strip() for t in str(self.HYBRID_TRACKER_TRACKS).split(',') if t.strip())
+            self._pt_tags = tags
+            self._pt_bank = None
+            self._pt_off = torch.zeros(N, 3, dtype=F64, device=dev)
+            lo, hi = (float(q) for q in self.HYBRID_TRACKER_WIN)
+            self._pt_lo = int(torch.searchsorted(self._pt.lspr, torch.tensor(lo, dtype=F64, device=dev)))
+            self._pt_hi = int(torch.searchsorted(self._pt.lspr, torch.tensor(hi, dtype=F64, device=dev)))
+        pt = self._pt
+        if self._pt_bank is not self.bank:                  # also after swap_tracks
+            self._pt_bank = self.bank
+            self._pt_ok = torch.as_tensor([os.path.basename(p).startswith(self._pt_tags) for p in self.bank.paths], dtype=torch.bool, device=dev)
+        est = int(self.HYBRID_TRACKER_EST)
+        new = ~(self.elapsed > 0)                            # first step of an episode
+        v = self.state[:, 3]
+        vc = self.prev_speed_cmd
+        if self.kick is not None:
+            vc = torch.where((v < self.kick['below']) & (vc > 0) & (vc < self.kick['speed']), torch.full_like(vc, self.kick['speed']), vc)
+        pt.push(PT.link(self.last_action[:, 0]) if est else self.prev_steer_out, vc)
+        if est:
+            sp, sw, yp, yw = self.HYBRID_TRACKER_NOISE
+            a = math.exp(-self.dt / 0.5)
+            sd = torch.as_tensor([sp, sp, math.radians(yp)], dtype=F64, device=dev)
+            n_ = self._normal(N, 3)
+            self._pt_off = torch.where(new[:, None], n_ * sd, a * self._pt_off + math.sqrt(1 - a * a) * n_ * sd)
+            w_ = self._normal(N, 3) * torch.as_tensor([sw, sw, math.radians(yw)], dtype=F64, device=dev)
+            z = torch.cat([st[:, :2], st[:, 4:5]], 1) + self._pt_off + w_
+            z = torch.cat([z, (v * self.speed_scale + self._normal(N) * 0.06)[:, None]], 1)
+        else:
+            z = torch.stack([st[:, 0], st[:, 1], st[:, 4], v], 1)
+        if bool(new.any()):
+            pt.reset(new, z)
+            mv = new & self.has_prev_speed                    # moving (approach) starts: the command history before the start
+            pt.uq = torch.where(mv[:, None], st[:, 2:3], pt.uq)
+            pt.vq = torch.where(mv[:, None], self.prev_speed_cmd[:, None], pt.vq)
+            pt.x = torch.where(mv[:, None], st, pt.x)
+            pt.xb = torch.where(mv[None, :, None], st[None], pt.xb)
+        if est:
+            if not bool(new.all()):
+                keep_x, keep_xb = pt.x.clone(), pt.xb.clone()
+                pt.update(z)
+                pt.x = torch.where(new[:, None], keep_x, pt.x)
+                pt.xb = torch.where(new[None, :, None], keep_xb, pt.xb)
+            x, dhat = pt.x, pt.dhat
+        else:
+            x, dhat = st, self.steer_delay.to(F64)
+        i = pt.index(x[:, 0], x[:, 1])
+        p_, chi = pt.at(i)
+        near = (x[:, 0] - p_[:, 0]) ** 2 + (x[:, 1] - p_[:, 1]) ** 2 < 1.0
+        m = self._pt_ok[self.tid] & near & (i >= self._pt_lo) & (i <= self._pt_hi) & (torch.cos(x[:, 4] - chi) > 0.0)
+        act = torch.zeros(N, 2, dtype=F64, device=dev)
+        if bool(m.any()):
+            up, dn = self.slew if self.slew is not None else (6.0, 9.0)
+            lo_dn, dt = (self.SLEW_LOW_DOWN if self.SLEW_LOW_DOWN > 0 else 3.0), self.dt
+
+            def lim(vp, vv, v3):
+                d_ = torch.where(v3 < 3.0, torch.full_like(v3, lo_dn), torch.full_like(v3, dn))
+                return torch.minimum(torch.maximum(vv, vp - d_ * dt), vp + up * dt)
+            j = torch.nonzero(m).squeeze(1)
+            u, vs = pt.command(lim, j, x, dhat)
+            if est:
+                xs = PT.unlink(u)
+            else:                                             # this car's own lock / linkage
+                left = u > 0
+                lock = torch.where(left, self.steer_left_max[j], self.steer_right_max[j])
+                k = torch.where(left, self.scale_l[j], self.scale_r[j])
+                r = (u.abs() / lock).clamp(max=1.0)
+                xs = r.clone()
+                for _ in range(6):
+                    xs = (xs - (xs * (k + (1 - k) * xs * xs) - r) / (k + 3 * (1 - k) * xs * xs).clamp(min=1e-3)).clamp(0.0, 1.0)
+                xs = torch.sign(u) * xs
+            half, mid = (self.max_speed - self.min_speed) / 2.0, (self.max_speed + self.min_speed) / 2.0
+            act[j] = torch.stack([xs, ((vs - mid) / half).clamp(-1.0, 1.0)], 1)
+        return m, act
 
     def expert_action(self, v_scale=None, v_tight=None, a_brake=None):
         '''[N, 2] expert actions in policy units for the current state of every env (no side effects)'''
@@ -1936,6 +2023,9 @@ class GpuF1Env:
         N = self.N
         idx = torch.arange(N, device=dev)
         cmd = torch.clamp(action.to(dev).to(F32), -1.0, 1.0).to(F64)
+        if self.HYBRID_TRACKER:                        # (12/16) the passage tracker overrides the policy inside its window
+            self.hyb_mask, ex = self.tracker_action()
+            cmd = torch.where(self.hyb_mask[:, None], ex, cmd)
         if self.HYBRID_WIN is not None:                # (12/16) the passage controller overrides the policy inside the window
             hm = self.hybrid_mask()
             if bool(hm.any()):
