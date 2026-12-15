@@ -1,0 +1,7 @@
+**Target 148@24M for solo pace. Keep 91 with a validated full-lock floor as fallback.** At step cost 1.0, 148 ran 76.96 s over five simulated laps and reduced C0 command drops from 249’s 71% to 44%. Raising the cost to 3.0 did worse on both measures. Run 1311 also hit the outer wall without a fault, so measure exit clearance separately. [Round 86](/home/daehyeok/projects/ad_carnext/docs/debate_1214/r86_claude.md) · [Car log](/home/daehyeok/projects/ad_carnext/logs/CAR_LOG_INDEX.md:15)
+
+**Tonight.** Keep 152 training on the 5060. If confirmed, use the 5090 to evaluate final-map lines, then fine-tune 148 with step cost 1.0, localization offsets and car-identical braking. First test extending the existing 3 m/s² downward command limit from 2.5 to 3.5 m/s. Check braking distance and floor release. Command drops are a proxy. Verify cut-outs on-car with VESC telemetry. Retain protections and the 8 m/s cap.
+
+Generate the line with 0.30 m wall margin and rear-axle radii converted from measured LiDAR radii (right 0.91/1.03/1.09 m by speed, left 0.95 m at 2.0–2.4 m/s).
+
+**December 16.** Require ≥31/32 paired-seed finishes and preserved fifth-percentile hairpin clearance. At matched voltage, compare lines on stock 91, then floor off versus 1.6 m/s at ≥88% lock. Challenge the winner with shaped 148, floor off. Promote on faster median five-lap time and ten consecutive fault- and contact-free laps with stable localization.
