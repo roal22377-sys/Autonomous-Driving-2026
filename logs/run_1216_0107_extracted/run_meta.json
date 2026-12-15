@@ -1,0 +1,15 @@
+{
+ "run": "1216_0107",
+ "model": "preview_race407g_finL_ngm",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_ngm.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "8ac933d",
+ "notes": "407 no guard + box mask: 1 VESC fault ABS_OVER_CURRENT -123 A -> no-guard runs stopped",
+ "labels": [
+  "final_map",
+  "long_route",
+  "no_guard",
+  "vesc_fault"
+ ]
+}

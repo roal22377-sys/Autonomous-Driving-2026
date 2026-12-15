@@ -1,0 +1,15 @@
+{
+ "run": "1216_0115",
+ "model": "preview_race407g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "723e628",
+ "notes": "407_vg: laps 11.61/12.10/11.37/11.84; lap 4 scraped the outer wall at the exit of the right S-complex last left corner (15-16, 8.5-9): race line radius 0.83 m < car full-lock radius 0.87-0.94 m",
+ "labels": [
+  "final_map",
+  "long_route",
+  "crash",
+  "line_radius"
+ ]
+}

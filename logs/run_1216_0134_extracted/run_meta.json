@@ -1,0 +1,16 @@
+{
+ "run": "1216_0134",
+ "model": "preview_race407g_finL_ngm_h2h_cap3_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_ngm_h2h_cap3_vg.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "aaed15c",
+ "notes": "BOX ACTIVE trailing with guard ON: stop/trail works (TRAIL 701 rows) but 6 VESC faults: trailing cap toggles 0 <-> 1.8-2.0 m/s every 0.1 s; agent_node skips the low-speed guard while h2h_busy (line 756). loc valid 67 %",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "box_test",
+  "vesc_fault",
+  "guard_bypass"
+ ]
+}

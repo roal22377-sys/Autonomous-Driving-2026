@@ -1,0 +1,14 @@
+{
+ "run": "1216_0122",
+ "model": "preview_race407g_finL95_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL95_vg.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_k95.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "95f6052",
+ "notes": "407 on k95 line (min radius 0.99 m): user says the corner still feels unsafe; line not optimal, hairpins slow",
+ "labels": [
+  "final_map",
+  "long_route",
+  "line_k95"
+ ]
+}
