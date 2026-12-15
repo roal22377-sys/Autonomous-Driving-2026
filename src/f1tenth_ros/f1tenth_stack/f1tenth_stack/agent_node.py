@@ -429,6 +429,27 @@ class AgentNode(Node):
     self.nobrake_min_cmd = float(self.get_parameter('nobrake_min_cmd').value)
     self.nobrake_hits = 0
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
+    # (12/16 shortcut) PASSAGE TRACKER (utils/passage_tracker.py, docs/SHORTCUT_TRACKER_1216.md): an optimized trajectory through the
+    # shortcut + delay-aware tracking drives while the car is inside passage_track_win ('s0:s1' [m] of the tables' line coordinate, past
+    # the lap end: + lap length). passage_track = tables npz ('' = off). passage_track_align: the tracker localizes itself by aligning every
+    # scan to the course map from its own prediction (the particle filter only starts it: its yaw jitters by 7-8 deg on the car).
+    # passage_track_vs: speed scale of the trajectory (< 1 = slower). Not while teleop / the fallback drives / H2H overtakes; while H2H
+    # trails it steers and the trailing cap keeps limiting the speed. passage_track_slow 's0:s1:v': the policies cannot drive the passage:
+    # where the tracker should drive but cannot (no pose), the speed is capped at v.
+    self.declare_parameter('passage_track', '')
+    self.declare_parameter('passage_track_win', '21.0:43.0')
+    self.declare_parameter('passage_track_align', True)
+    self.declare_parameter('passage_track_vs', 1.0)
+    self.declare_parameter('passage_track_slow', '26.6:34.8:1.2')
+    self.declare_parameter('passage_track_holdover', True)   # a lost scan (16-36 % on the car): send the command predicted for it, not the old one
+    self.ptk, self.ptk_pose, self.ptk_t, self.ptk_hits, self.ptk_on, self.ptk_scan, self.ptk_sent = None, None, None, 0, False, None, (0.0, 0.0)
+    self.ptk_next, self.ptk_held, self.ptk_seq, self.ptk_thread, self.ptk_hold_n, self.ptk_auto = None, None, 0, None, 0, True
+    self.ptk_pass, self.ptk_passes = None, 0
+    if str(self.get_parameter('passage_track').value or ''):
+      from utils.passage_tracker import PassageTracker
+      w_ = tuple(float(q) for q in str(self.get_parameter('passage_track_win').value).split(':'))
+      self.ptk = PassageTracker(str(self.get_parameter('passage_track').value), w_, vs=float(self.get_parameter('passage_track_vs').value))
+      self.get_logger().warn(f"[passage] TRACKER {self.get_parameter('passage_track').value} drives in s {w_[0]:.1f}-{w_[1]:.1f} m")
     self.slew_low_v = float(self.get_parameter('slew_low_v').value)
     self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
     self.push = {k: float(self.get_parameter('push_' + k).value) for k in ('dv', 'eps', 'steer', 'scale', 'abrake', 'win_m')}   # (12/16)
@@ -513,6 +534,8 @@ class AgentNode(Node):
         from utils.h2h.detect import CourseMap, Detector
         self.pc_det = Detector(CourseMap(course), float(self.get_parameter('laser_x').value), {'align_iters': 4})
         self.get_logger().warn(f'[passage] CONTROLLER {self.pc_win} with scan-to-map aligned pose')
+      if self.ptk is not None and bool(self.get_parameter('passage_track_align').value):
+        self.ptk.use_map(course)
       self.carpv = CarPreview(course, map_dir, self.obs_cfg['preview'], laser_x=float(self.get_parameter('laser_x').value),
                               lidar_pos_offset=lidar_off, log=self.get_logger().info,
                               stride=int(self.get_parameter('loc_stride').value),
@@ -818,6 +841,14 @@ class AgentNode(Node):
             self.pc_dbg['v_t'] = float(v_t)
         except Exception as e:                           # noqa: BLE001
           self.get_logger().error(f'[passage] control failed: {e!r}', throttle_duration_sec=2.0)
+    self.ptk_on = False
+    if self.ptk is not None and self.odom_speed is not None:
+      try:
+        st_p = scan_msg.header.stamp
+        self.ptk_on = self.ptkStep(float(st_p) if isinstance(st_p, (int, float)) else st_p.sec + 1e-9 * st_p.nanosec, action, pol, cap, fb_now,
+                                   teleop_active)
+      except Exception as e:                             # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[passage] tracker failed: {e!r}', throttle_duration_sec=2.0)
     tpb = float(self.get_parameter('h2h_trail_pp_below').value or 0.0)
     # (12/16 race situations) RESTART steering: for restart_pp_dist metres after the car stood still (a relocation / a stop behind a
     # car), below restart_pp_below m/s the same race-line Stanley tracker steers (the policy cannot steer at low speed; relocated
@@ -845,7 +876,7 @@ class AgentNode(Node):
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         self.pps_latch = False
       sec_ok = bool(getattr(self, 'pps_latch', False))
-    if (trail_ok or restart_ok or sec_ok) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
       if sec_ok:
         tpb = float(self.get_parameter('h2h_trail_pp_sec_v').value)
@@ -1108,6 +1139,25 @@ class AgentNode(Node):
     msg.drive.steering_angle = float(action[0])
     msg.drive.speed = float(self.policy_to_car_speed(action[1]))
     self.drive_pub.publish(msg)
+    if self.ptk is not None:
+      g_ = self.prim.cmd_gain[0] if steer_unmapped > 0 else self.prim.cmd_gain[1]
+      self.ptk_sent = (0.0, 0.0) if teleop_active else (steer_unmapped / side_gain / (self.prim.args.max_steer * g_), float(action[1]))
+      self.ptk_seq += 1
+      if self.ptk_on and not teleop_active and bool(self.get_parameter('passage_track_holdover').value):
+        try:
+          su, sv_ = self.ptk.ahead(self.ptk_sent[0], self.ptk_sent[1], self.ptk_lim)
+          if self.h2h is not None and self.h2h.active and self.h2h.v_cap is not None:
+            sv_ = min(sv_, float(action[1]))               # trailing: never above the capped command
+          self.ptk_next = (self.ptk_seq, su, min(sv_, cap) if cap > 0 else sv_, time.monotonic())
+          if self.ptk_auto:
+            if self.ptk_thread is None:
+              self.ptk_ev = threading.Event()
+              self.ptk_thread = threading.Thread(target=self.ptkHoldWorker, daemon=True)
+              self.ptk_thread.start()
+            self.ptk_ev.set()
+        except Exception as e:                           # noqa: BLE001
+          self.get_logger().error(f'[passage] hold-over failed: {e!r}', throttle_duration_sec=2.0)
+      self.ptk.push(*self.ptk_sent)
 
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
@@ -1316,6 +1366,9 @@ class AgentNode(Node):
       self.pp_pose = self.carpv.ref_pose(pose)           # (12/16) restart steering without H2H
       self.last_valid_pose = (float(pose[0]), float(pose[1]), float(pose[2]))   # (12/16) relocate search
       self.reloc_k, self.reloc_active = 0, False
+    if self.ptk is not None:
+      self.ptk_pose = tuple(float(v) for v in getattr(self, 'ptk_ref', self.carpv.ref_pose)(pose)) if (valid and pose is not None) else None
+      self.ptk_scan = (ranges, angles)
     if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
       try:                                               # (12/16) passage controller pose
         s_now = int(self.carpv.hint) * self.carpv.tp.ds
@@ -1352,6 +1405,90 @@ class AgentNode(Node):
         self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose
       feat = self.h2hStep(feat, pose, valid, info, stamp)
     return feat
+
+  def ptkHoldover(self, seq):
+    '''(12/16) the scan after command `seq` did not come through: send the command the tracker predicted for it (once)'''
+    nx = self.ptk_next
+    if nx is None or nx[0] != seq or self.ptk_seq != seq or self.ptk_held is not None        or (self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD):
+      return None
+    _, su, sv_, _ = nx
+    msg = AckermannDriveStamped()
+    g_ = self.prim.cmd_gain[0] if su > 0 else self.prim.cmd_gain[1]
+    sg_ = self.gain_left if su > 0 else self.gain_right
+    msg.drive.steering_angle = float(np.clip(su * self.prim.args.max_steer * g_ * sg_, self.steer_min, self.steer_max))
+    msg.drive.speed = float(self.policy_to_car_speed(sv_))
+    self.ptk_held = (su, sv_)
+    self.ptk_hold_n += 1
+    self.drive_pub.publish(msg)
+    return msg
+
+  def ptkHoldWorker(self):
+    while True:
+      self.ptk_ev.wait()
+      self.ptk_ev.clear()
+      nx = self.ptk_next
+      if nx is None:
+        continue
+      time.sleep(max(nx[3] + 0.033 - time.monotonic(), 0.0))     # the next command is due after 25 ms
+      try:
+        self.ptkHoldover(nx[0])
+      except Exception as e:                             # noqa: BLE001 (never kill the node)
+        self.get_logger().error(f'[passage] hold-over failed: {e!r}', throttle_duration_sec=2.0)
+
+  def ptkStep(self, stamp, action, pol, cap, fb_now, teleop_active):
+    '''(12/16) passage tracker: observer on every scan; inside its window it replaces the policy's action (True = it drives)'''
+    k = self.ptk
+    n = 1 if self.ptk_t is None else int(round((stamp - self.ptk_t) / 0.025))
+    self.ptk_t = stamp
+    if n > 20 or n < 0:                                  # a gap (node paused): start again
+      k.clear()
+    for _ in range(min(max(n - 1, 0), 4) if 0 <= n <= 20 else 0):     # lost scans: the model runs on with the command sent then
+      k.update(None, float(self.odom_speed or 0.0))
+      if self.ptk_held is not None:
+        self.ptk_sent = self.ptk_held                    # (hold-over command)
+      k.push(self.ptk_sent[0], self.ptk_sent[1])
+    self.ptk_held, self.ptk_next = None, None
+    v_ = float(self.car_to_policy_speed(self.odom_speed or 0.0))
+    if k.sl is not None and self.ptk_scan is not None:
+      k.update_scan(self.ptk_scan[0], self.ptk_scan[1], self.ptk_pose, v_)
+    else:
+      k.update(self.ptk_pose, v_)
+    hh = getattr(self, 'h2h', None)
+    ot_ = hh is not None and hh.active and ((hh.res or {}).get('mode') == 'OT' or (hh.res or {}).get('path') is not None)
+    if fb_now or teleop_active or ot_ or not k.inside():
+      self.ptkPassLog(stamp)
+      sl_ = [float(q) for q in str(self.get_parameter('passage_track_slow').value or '').split(':') if q]
+      if len(sl_) == 3 and not teleop_active and self.carpv is not None and self.carpv.hint is not None          and sl_[0] <= int(self.carpv.hint) * self.carpv.tp.ds <= sl_[1]:
+        action[1] = min(float(action[1]), normalize_speed(sl_[2], pol.args.min_speed, pol.args.max_speed))
+      return False
+    up = float(self.slew_cfg[0]) if self.slew_cfg else 6.0
+    dn = float(self.slew_cfg[1]) if self.slew_cfg else 9.0
+    lo, lv = (self.slew_low_down if self.slew_low_down > 0 else dn), self.slew_low_v
+    self.ptk_lim = lambda vp, v_, x3: min(max(v_, vp - (lo if x3 < lv else dn) * 0.025), vp + up * 0.025)
+    st, v = k.command(self.ptk_lim)
+    action[0] = st
+    action[1] = normalize_speed(min(v, cap) if cap > 0 else v, pol.args.min_speed, pol.args.max_speed)
+    self.ptk_hits += 1
+    q = self.ptk_pass                                    # one log line per pass (car test: the offset decides about the next speed step)
+    if q is None:
+      q = self.ptk_pass = dict(n=0, t0=stamp, d=0.0, s=0.0, up=k.n_up, al=k.n_al, hold=self.ptk_hold_n, vmin=9.0, frac=1.0)
+    q['n'] += 1
+    if 28.0 <= k.s_now <= 35.0:
+      q['vmin'], q['frac'] = min(q['vmin'], float(self.odom_speed or 0.0)), min(q['frac'], float(k.frac))
+      if k.d_now > q['d']:
+        q['d'], q['s'] = float(k.d_now), float(k.s_now)
+    return True
+
+  def ptkPassLog(self, stamp):
+    '''(12/16) the car left the tracker's window: report the pass'''
+    q, k = self.ptk_pass, self.ptk
+    self.ptk_pass = None
+    if q is None or q['n'] < 20:
+      return
+    self.ptk_passes += 1
+    self.get_logger().info(f"[passage] pass {self.ptk_passes}: {stamp - q['t0']:.2f} s, largest offset in the passage {q['d'] * 100:.1f} cm at s {q['s']:.1f}, "
+                           f"lowest speed {q['vmin']:.2f} m/s, scans aligned {k.n_al - q['al']}/{k.n_up - q['up']} (worst share of beams {q['frac']:.2f}), "
+                           f"steering delay {k.dhat * 25:.0f} ms, speed scale {k.q:.3f}, hold-over commands {self.ptk_hold_n - q['hold']}")
 
   def locAsync(self, ranges, angles, stamp):
     '''
