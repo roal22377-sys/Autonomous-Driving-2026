@@ -303,6 +303,65 @@
    "loc_valid_pct": 98.4,
    "auto_stops": 2,
    "dir": "logs/run_1215_1320_extracted"
+  },
+  {
+   "run": "1215_1346",
+   "model": "preview_race249g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race249g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/249/adapt/eval49M.pt   # (5090) 137@49M continued on loadx U[0,0.4], half lr, seed 29, E4: best of all candidates in N02 / CAL0.2 / CAL0.4 (still behind 91 under CAL)",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "249 retry on fresh battery: 4 laps 15.69-16.15, 0 VESC faults, manual stop on main straight at 5.5 m/s (no crash in log)",
+   "labels": [
+    "retry"
+   ],
+   "laps": [
+    16.15,
+    15.69,
+    15.71,
+    15.75
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 79.0,
+   "battery_v": [
+    16.5,
+    16.2
+   ],
+   "loc_valid_pct": 99.9,
+   "auto_stops": 1,
+   "dir": "logs/run_1215_1346_extracted"
+  },
+  {
+   "run": "1215_1349",
+   "model": "preview_race247g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race247g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/247/adapt/eval25M.pt   # (5090) 226@100M + corrected physics loadx U[0,0.4] + low_speed_cost 0.2, E4",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "247 retry: 0 VESC faults, laps 15.95-16.63 (slower than 91); auto stopped twice at right hairpin exit wide (y -0.9 / -0.7 at x 7.6 / 8.2), restarted once",
+   "labels": [
+    "retry",
+    "offtrack"
+   ],
+   "laps": [
+    15.95,
+    16.63,
+    16.1,
+    16.3,
+    16.46,
+    16.45
+   ],
+   "sum5": 81.44,
+   "fault_t": [],
+   "auto_s": 152.0,
+   "battery_v": [
+    16.4,
+    16.2
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 2,
+   "dir": "logs/run_1215_1349_extracted"
   }
  ]
 }
