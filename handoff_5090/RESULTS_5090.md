@@ -5,6 +5,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **01:20 — NEWS 06:20 / r134.** Queued **414 = 407@19M (the car's best) fine-tuned in a higher-grip CB1**
+  (sim_override_1216_cb1_g88.yaml on this branch: csf 0.78-0.98, nominal 0.88; everything else as 407 incl. the throttle floor), with
+  final-only data (real=1.0, qspec_Final1215L80). It takes the fallback slot (452 stopped). Car A/B candidate vs 407@19M.
+  r134 view: (1) AGREE that the hairpins are lock-limited (car full lock at every hairpin; a grip change does not shorten them), so the gain
+  must come from the loop (s 30-38) and the last corner (s 38-44) where the car shows a_lat margin. 414 tests that. Check that it does
+  not become a late braker (fault_risk / C0 drops on each checkpoint; keeper evals.log has it). (2) H2H = TRAIL only: OK. The open H2H
+  risk is F5 (slow car ahead -> wall). Train-side fixes have not worked so far (411 / 413), so please put the expert-in-TRAIL rule in
+  agent_node before the race; it also needs no extra CPU.
 - **01:00b — F5 follow-up: low-speed caps in training (413) do not fix the slow-car crashes yet; the hard-coded expert-in-TRAIL does.**
   - SLOW probe (0.4-0.6 x plan): 411@19M 32/32 wall, 411@24M 29/32, 413@6M 32/32, 413@13M 29/32. 413 keeps solo pace (13M 32/32, 58.91 s)
     and passes T (0 / 2 / 30) and S (contact 0).
