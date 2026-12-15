@@ -7,9 +7,11 @@
 - VESC USB 고정, 벽 보드 위치 확인, 배터리 16.0 V 이상. **VESC 보호 켠 설정(_vg)만 사용.**
 
 ## 1. 혼자 주행 모델 (같은 배터리, 5랩씩 번갈아)
-1. `agent_preview_race407g_finL_vg.yaml` (기준, 어젯밤 11.51 s)
-2. `agent_preview_race171g_finL_vg.yaml` (**새 최고**: 보정 시뮬 5랩 56.76 s vs 407 57.71)
-3. 407 다시 → 171 다시
+1. `agent_preview_race407g_finL_vg.yaml` (기준, 어젯밤 11.51 s, 보정 시뮬 57.71 s)
+2. `agent_preview_race180g_finL_vg.yaml` (**밤새 최고: 180@24M, 보정 시뮬 5랩 56.25 s 32/32**)
+3. `agent_preview_race171g_finL_vg.yaml` (171, 56.76 s) — 시간 되면
+4. 407 다시 → 180 다시
+- 이후 2~4번 항목의 171 설정은 승자 모델로 바꿔 씀 (180은 `agent_preview_race180g_finL_vgm.yaml`, `_vgm_h2h.yaml` 있음)
 
 ## 2. 라인 (1의 승자로; 171 기준 설정)
 1. `agent_preview_race171g_finr100_a55_vg.yaml` (S자 출구 반경 1.0 m)

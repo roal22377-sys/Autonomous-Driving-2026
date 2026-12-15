@@ -1,4 +1,4 @@
-# 12/16 03:00 180@19M (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.35 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm
+# 12/16 03:00 180@24M (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.25 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm
 # 12/16 02:45 171@24M (5060 fixed-map PPO chain 161 -> 177 -> 171, CB1 5 laps 56.76 s 31/32, flying 11.22 vs 407 57.71). MODEL=preview_race171g_finL_vgm
 # 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
 # 12/15 12:35 model 260@13M (5090 TO_TEAM 12:35); otherwise identical to agent_preview_race249g_b9_q14.yaml
@@ -21,7 +21,7 @@ agent_node:
   ros__parameters:
     name: rma_main1205
     algo_idx: 180
-    rma_ckpt: results/rma_main1205/180/adapt/eval19M.pt
+    rma_ckpt: results/rma_main1205/180/adapt/eval24M.pt
     scan_topic: scan
     drive_topic: drive
     odom_topic: odom
