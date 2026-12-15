@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # (12/15 19:05, debate r96/r97) committed copy; tested end-to-end on Qualify1215f (variants need --min_half 0.32 on narrow courses)
-'''12/15 evening: final-course SPECIALIST training set (as qspec14s for Qualify1214, debate r96/r97).
+'''12/15 evening (19:25: default = OVERFIT, r98/r99: 100 % course family = 80 copies + 40 course-line + 40 own-line variants, shift 0.03-0.10 m): final-course SPECIALIST training set (as qspec14s for Qualify1214, debate r96/r97).
 usage: make_spec.py NAME [--n_o 40] [--n_v 40] [--n_hold 8] [--copies 67] [--tag FIN] [--out DIR] [--base qspec14s] [--keep_q14 0]
 needs: race_day.py NAME already run (maps_real/NAME.npz + NAME_l1207.npz on the car checkout).
 builds: DIR/train_root/maps_real = base set without its Q14* files (unless --keep_q14) + TAGF (copies of NAME_l1207) + TAGO (wall-shift
@@ -11,9 +11,11 @@ CN='/home/daehyeok/projects/ad_carnext'; I=f'{CN}/src/f1tenth/installation/maps_
 D5='/home/daehyeok/projects/ad_5090/handoff_5090/data'
 MLTS_REPO=os.path.expanduser('~/projects/raceline_ext/wt1201'); MLTS_PY=os.path.expanduser('~/venv/mlts/bin/python')
 ap=argparse.ArgumentParser(); ap.add_argument('name'); ap.add_argument('--n_o',type=int,default=40); ap.add_argument('--n_v',type=int,default=40)
-ap.add_argument('--n_hold',type=int,default=8); ap.add_argument('--copies',type=int,default=67); ap.add_argument('--tag',default='FIN')
+ap.add_argument('--n_hold',type=int,default=8); ap.add_argument('--copies',type=int,default=80); ap.add_argument('--tag',default='FIN')
 ap.add_argument('--out',default=None); ap.add_argument('--base',default='qspec14s'); ap.add_argument('--keep_q14',type=int,default=0)
 ap.add_argument('--workers',type=int,default=6); ap.add_argument('--seed',type=int,default=0)
+ap.add_argument('--only',type=int,default=1,help='(12/15 user: overfit) 1 = ONLY the course family (no base courses)')
+ap.add_argument('--shift',type=float,nargs=2,default=(0.03,0.10))
 a=ap.parse_args()
 out=a.out or f'{D5}/qspec_{a.name}'; tmp=out+'_work'; os.makedirs(tmp,exist_ok=True)
 line=dict(np.load(f'{I}/{a.name}_l1207.npz',allow_pickle=True))
@@ -21,7 +23,7 @@ line=dict(np.load(f'{I}/{a.name}_l1207.npz',allow_pickle=True))
 n_all=a.n_o+a.n_v+a.n_hold
 vd=f'{tmp}/variants'
 if not glob.glob(f'{vd}/*v*.npz'):
-    subprocess.check_call([sys.executable, f'{CN}/tools/real_variants.py', f'{I}/{a.name}.npz','--n',str(n_all),'--out',vd,'--seed',str(a.seed),'--min_half','0.32'])
+    subprocess.check_call([sys.executable, f'{CN}/tools/real_variants.py', f'{I}/{a.name}.npz','--n',str(n_all),'--out',vd,'--seed',str(a.seed),'--min_half','0.32','--shift',str(a.shift[0]),str(a.shift[1])])
 V=sorted(f for f in glob.glob(f'{vd}/{a.name}v*.npz') if not f.endswith('_rev.npz'))
 assert len(V)>=n_all, (len(V), n_all)
 def relined(src, dst):
@@ -51,6 +53,7 @@ if os.path.exists(out): shutil.rmtree(out)
 os.makedirs(f'{out}/train_root/maps_real')
 for f in glob.glob(f'{B}/train_root/maps_real/*.npz'):
     b=os.path.basename(f)
+    if a.only: continue
     if b.startswith('Q14') and not a.keep_q14: continue
     os.link(f,f'{out}/train_root/maps_real/{b}')
 for sub in os.listdir(f'{B}/train_root'):
