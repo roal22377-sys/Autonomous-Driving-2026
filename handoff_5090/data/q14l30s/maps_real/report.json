@@ -1,0 +1,3168 @@
+{
+ "limits": {
+  "a_lat": 7.0,
+  "a_acc": 4.3,
+  "a_brake": 4.5,
+  "v_max": 8.0,
+  "v_min": 0.5,
+  "steer": "car1214"
+ },
+ "clearance": 0.3,
+ "kmax": [
+  1.16,
+  1.05,
+  1.22,
+  1.1
+ ],
+ "tracks": [
+  {
+   "track": "Q14F05.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.43116044998169,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F03.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.522586822509766,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F12.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.535999059677124,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F02.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.762977600097656,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F01.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.78646755218506,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F06.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 33.974933385849,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F07.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 34.09121561050415,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F08.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 34.143242835998535,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F11.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 34.33626627922058,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F10.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 34.43438005447388,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F04.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 34.49831795692444,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F09.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 35.03833889961243,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F18.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.126725673675537,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F16.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.05331802368164,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F14.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.695558786392212,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F13.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.83045506477356,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F19.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.462512493133545,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F17.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.896795511245728,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F20.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 31.676920652389526,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F15.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.991034269332886,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F21.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.69387197494507,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F22.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.621532917022705,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F23.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.88154983520508,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F24.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.43368864059448,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F25.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.493948459625244,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F28.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.02978515625,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F27.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.649871349334717,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F30.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.53174114227295,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F29.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.717261791229248,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F26.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 31.52519917488098,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F31.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.530001878738403,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F34.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 31.120887517929077,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F33.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 31.8220055103302,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F35.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 31.539693593978882,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F32.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.84299087524414,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F36.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 32.57538866996765,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F39.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.256338119506836,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F37.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.75403642654419,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F43.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.05240821838379,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F38.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.223753213882446,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F41.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.806191444396973,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F42.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.225552797317505,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F40.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.48904061317444,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F44.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.938385009765625,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F45.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.82450771331787,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F47.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.677340269088745,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F46.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 30.34013605117798,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F48.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.905338287353516,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F49.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 26.28449821472168,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F51.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 26.30846929550171,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F50.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.146411180496216,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F52.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.24798560142517,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F53.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.76346468925476,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F56.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 25.746301412582397,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F57.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 25.499523878097534,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F55.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.7356595993042,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F54.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.21005606651306,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F58.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 26.959078788757324,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F59.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 28.381700038909912,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F60.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 29.175234079360962,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F62.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 25.141984939575195,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F61.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 26.112142324447632,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F66.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 23.88381266593933,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F65.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 24.50264549255371,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F67.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 25.120516300201416,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F63.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.582863569259644,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  },
+  {
+   "track": "Q14F64.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": true,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.0539227420289339,
+     "max_curv_left": 1.0491266895061258,
+     "max_curv_right": 1.0539227420289339,
+     "length_m": 55.35450687034775,
+     "lap_s_combined": 13.524273535159292,
+     "lap_s_independent": 13.004007244740457,
+     "model_lap_s": 14.804378410675783
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 27.602015495300293,
+   "best": {
+    "smooth": 0.02,
+    "kmax": [
+     1.16,
+     1.05
+    ],
+    "status": "Solve_Succeeded",
+    "feasible": true,
+    "clearance_m": 0.29154759474226505,
+    "clearance_needed": 0.3,
+    "body_clearance_m": 0.1,
+    "max_curv": 1.0539227420289339,
+    "max_curv_left": 1.0491266895061258,
+    "max_curv_right": 1.0539227420289339,
+    "length_m": 55.35450687034775,
+    "lap_s_combined": 13.524273535159292,
+    "lap_s_independent": 13.004007244740457,
+    "model_lap_s": 14.804378410675783
+   }
+  }
+ ]
+}

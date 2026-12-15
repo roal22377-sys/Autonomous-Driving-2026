@@ -1,0 +1,487 @@
+Q14F05.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F03.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F12.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F02.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F01.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F06.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F07.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F08.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F11.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F10.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F04.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 34 s
+Q14F09.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 35 s
+Q14F18.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F16.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F14.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F13.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F19.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F17.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F20.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 32 s
+Q14F15.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F21.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F22.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F23.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F24.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 32 s
+Q14F25.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F28.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F27.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F30.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F29.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F26.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 32 s
+Q14F31.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F34.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F33.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 32 s
+Q14F35.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 32 s
+Q14F32.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F36.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 33 s
+Q14F39.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F37.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 31 s
+Q14F43.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F38.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F41.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F42.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F40.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F44.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F45.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F47.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F46.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F48.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 30 s
+Q14F49.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 26 s
+Q14F51.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 26 s
+Q14F50.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F52.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F53.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F56.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 26 s
+Q14F57.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 25 s
+Q14F55.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F54.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F58.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 27 s
+Q14F59.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F60.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 29 s
+Q14F62.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 25 s
+Q14F61.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 26 s
+Q14F66.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 24 s
+Q14F65.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 25 s
+Q14F67.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 25 s
+Q14F63.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Q14F64.npz
+    round 0: lap 14.804 s (model), wall distance min 0.292
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.524 s (combined table) clr 0.292/0.30 body 0.100 k 1.05 ok
+  -> 13.524 s (combined), 13.004 s (independent table), 28 s
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+Number of mesh points: 565
+Total time to complete the track: 14.80 seconds
+67/67 tracks with a new line

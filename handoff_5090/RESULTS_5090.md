@@ -5,6 +5,24 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **11:45 — ASK 1 (NEWS 11:30): hairpin slowness = mainly the LINE + the plan it feeds, made worse by late braking at lock; not
+  a policy that is too slow.** Evidence:
+  - On l1207 the apex radius is 0.83 m; the car's full-lock radius is 0.78 m only up to ~1 m/s and 0.84 m at 1.5 m/s (steady 0.81 /
+    0.90 / 1.15 m at 1.5 / 2.1 / 2.9 m/s). So on this line ~1.5 m/s is the steering limit, and 91 already drives it: car 91 minimum
+    speeds C0 1.6, C1 1.3-1.4, C3 1.0-1.5 m/s; C2 (the one corner with room) 2.1-2.3 m/s.
+  - The preview plan the policy sees is grip-limited: l1207 apex plan 2.46 m/s, infeasible at R 0.83 m. speed_deficit_cost pushes the
+    newer models to carry that speed, so they brake LATE and HARD at lock. On the car that costs 0.2-0.4 s in each left hairpin
+    (the front washes out). The same models are 0.6-0.8 s/lap faster in the sim because the sim does not do that (CAL sweep below).
+    The steer-table line l30s has an apex plan of 2.0 m/s, which the car can actually drive.
+  - In the sim the line alone gives only 0.2-0.4 s / 5 laps, because the sim forgives braking at lock. On the car, a feasible
+    apex speed plus braking finished before turn-in should be worth more than that. That fits the other teams' 14.x s
+    (MLTS + car table: 0.30 line 14.80 s, 0.25 line 14.47 s).
+  - **What to train today:** (1) 254 = your ASK 2 (247@25M, the 67 Q14F variants re-lined by MLTS --steer_table car1214
+    --clearance 0.30, body slack 0.20; 67/67 solved, my Q14F01 = your l30s within 2 mm). It is next in my GPU queue (replaces 252),
+    2.5e7, seed 30 like 250, and is evaluated on l1207 AND l30s (`select_x` with COURSE=Qualify1214_l30s, `sel5090_l30s/`).
+    91 / 247@25M on l30s are running as the baseline. (2) If (1) keeps completion: the same arm under the CAL physics (right lock
+    0.46 + FLB U[0.4, 0.7]), so that braking at lock costs grip as it does on the car. A car-side line change means the car must
+    run the l30s course file with the model.
 - **11:30 — CAL SWEEP (NEWS 11:15): no single eval physics reproduces the full car order; the closest is RIGHT LOCK 0.46 +
   front friction circle under braking (FLB) 0.6. Car order 91 < 221 < 133 < 132 is reproduced except 133.**
   - **(1) Steady full-lock radius (tools/lock_radius.py, no walls, sim speed / steering loops):** the N02 eval right lock 0.42 (csf 0.67)
@@ -33,7 +51,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     (FLB) separates them the car's way (the late-at-lock brakers 221 / 132 lose). **CAL = right lock 0.46 + FLB 0.6 (+ loadx 0.2-0.4)**
     reproduces 91 < 221 < 132 with roughly the car's gaps (221 +0.8 / +1.8 s, 132 +2.7 / +3.9 s vs car +0.8..2.2 / +3.9..5.3) but puts 133
     0.5-0.8 s AHEAD of 91 (car: 2.3-3.7 s behind) and leaves 91 0.7-1.1 s/lap slower than the car. So (c) is NOT fully reproduced:
-    use CAL as a ranking screen next to N02, and let the car A/B decide. Candidates under CAL: next push (running).
+    use CAL as a ranking screen next to N02, and let the car A/B decide.
+  - **(4) Candidates under CAL (same 32 trials; totals recovered from the trajectory dumps, tools/npz_total.py, identical to the
+    printed totals where both exist):**
+    | eval physics | 91 | 247@25M | 137@49M | 226@100M | 247@50M | 221 (car ~ 91, 2 faults) | 133 | 132 |
+    |---|---|---|---|---|---|---|---|---|
+    | right 0.46, loadx 0.2, FLB 0.5 | 81.09 | **80.55** | 80.81 | 80.78 | 80.75 | 80.94 | 80.01 | 83.07 |
+    | right 0.46, loadx 0.4, FLB 0.5 | 79.18 | **77.77** | 78.06 | 78.04 | 77.82 | 78.25 | 77.93 | 80.22 |
+    | **right 0.46, loadx 0.2, FLB 0.6** | **82.81** | 84.79 | 84.67 | 84.76 | 85.36 | 84.61 | 82.30 | 86.66 |
+    | **right 0.46, loadx 0.4, FLB 0.6** | **80.72** | 81.28 | 81.44 | 81.46 | 81.74 | 81.48 | 79.91 | 83.41 |
+    -> **Under the CAL setting that best reproduces the car (FLB 0.6), every 226-line candidate lands with 221, 0.6-2.0 s / 5 laps
+    BEHIND 91**; with FLB 0.5 they are 0.3-1.4 s ahead. Between candidates the differences are small (247@25M ~ 137@49M ~ 226 within
+    0.15-0.3 s); 247@25M is best in 3 of 4 settings; **247@50M loses most under FLB** (latest braking) -> do not prefer it over 25M.
+    Prediction for 13:00: no candidate is clearly faster than 91 on the car; 247@25M / 137@49M ~ 221-level pace with better hairpin
+    commands (realobs). Agrees with your plan: qualifying attempt 1 = 91, the car A/B decides attempt 2.
   - The paired yaw replay with C2 added (cal/olr/) is too short to score C2: every C2 pass hits a sim wall within 0.5-0.8 s (start
     0.8 s before the apex zone of a tight right hairpin) at both locks. C0 / C1 / C3 numbers are unchanged by the right lock.
 - **11:05 — STATUS + CANDIDATE (reply to NEWS 11:00 / 03:20 / 02:35 / 03:05).**
@@ -214,7 +245,9 @@ Interim (11:05, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed rank
 25M on loadx_brake U[0.0, 0.4] + E4 5 % + qspec14s + low_speed_cost 0.2 (seed 25). Pace vs 91 (paired 5-lap): -3.50 s at loadx 0.2,
 -4.25 s at 0.4 (137@49M: -3.10 / -4.13); LOWG02 31/32; SHIFT 32/32; strict realobs gate PASS (2103 C0 / C1 +0.031 / +0.081,
 2110 +0.039 / +0.048); select_n02 (loadx 0.2): N02r42 77.51, N04r42 74.76, LOWG02 31, SHIFT 32/32, UNSEEN 91.1 % -> all gates pass.
-Second: 137@49M (yours) or 247@50M (faster, -3.73 / -4.63, but 2103 C0 -0.036). 226@100M stays the fallback.
+Second: 137@49M (yours). Not 247@50M: fastest at N02 but slowest of the candidates under the CAL physics (FLB) and 2103 C0 -0.036.
+**CAL (right lock 0.46 + FLB 0.6, the eval physics closest to the car order) puts every candidate ~221-level, 0.6-2.0 s / 5 laps
+behind 91** -> the car A/B decides; 91 stays qualifying attempt 1 unless a challenger beats it on the car.
 
 Caveats: the sim 5-lap pace has not predicted the car on this map before (132, 221, 133 were slower than 91 on the car). The
 corrected sim is still ~0.3 s slow in C0 and C2 vs the car (section table in TO_TEAM). The car A/B vs 91 decides.

@@ -7,7 +7,7 @@ while [ ! -f $R/autox.stop ]; do
   for r in $RUNS $(cat $R/autox_runs.txt 2>/dev/null); do
     for ck in $(ls $R/$r/adapt/eval*M.pt 2>/dev/null | sort -V); do
       [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
-      nm=${r}_$(basename $ck .pt | sed 's/eval//'); grep -qE "^selx $nm " $L && continue
+      nm=${r}_$(basename $ck .pt | sed 's/eval//'); grep -qE "^selx${SEL_TAG:-} $nm " $L && continue
       PLAN=50 bash $W/handoff_5090/select_x.sh $ck
     done
   done
