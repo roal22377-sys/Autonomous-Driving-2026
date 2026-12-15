@@ -51,7 +51,18 @@ SCENARIOS = {
                    speed_scale=(0.6, 0.85), fast_prob=0.0),
     'behind': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(1.05, 1.15),
                    fast_prob=0.0, offset_prob=0.3, offset_max=0.25),
+    # (12/16) RACE SITUATIONS (run_sit): the opponent is scripted after the spawn (set_opp / opp_mod)
+    'reloc': dict(prob=0.0),                       # relocation after a stop: heading offsets, node keeps running (odom continuous)
+    'reloc_fresh': dict(prob=0.0),                 # ... node restarted at the new pose + initial-pose click
+    'rearstart': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(0.6, 0.8),
+                      fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
+    'modesw': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(0.6, 0.8),
+                   fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
+    'passby': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(1.2, 1.4),
+                   fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
+    'grid': dict(prob=0.0),                        # race start: standing on the grid (s ~0 or ~L/2), keyboard hold 2 s, release, 2 laps
 }
+SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid')
 
 
 # ====================================================================== simulator process
@@ -84,7 +95,7 @@ def sim_worker(conn, scenario, seed, laps):
 
     h2h = dict(SCENARIOS[scenario], planner=False, respawn=False)
     env = Env(args, {'all': bank.paths}, np.zeros(1, int), 1, dev,
-              reward=dict(CORNER_DRAG=1.0, START_FREE_CHECK=True), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
+              reward=dict(CORNER_DRAG=1.0, START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
     # the node applies the command filters: off here (no double slew / guards / kick)
     env.slew, env.kick = None, None
     env.SLEW_LOW_DOWN, env.BRAKE_ONSET_RATE, env.LOCK_VFLOOR, env.PUSH_DV = 0.0, 0.0, 0.0, 0.0
@@ -145,6 +156,49 @@ def sim_worker(conn, scenario, seed, laps):
                        elapsed=float(info['elapsed'][0]), collision=bool(env.collision[0]) if hasattr(env, 'collision') else False,
                        overtake=bool(env.overtake[0]), passed=bool(env.passed[0]))
             conn.send(out)
+        elif cmd == 'reset_at':                                     # (12/16) episode reset at a pose on / near the line
+            freeze[0] = True
+            i = int(round(msg['s'] / ds_line)) % len(P)
+            j = (i + 1) % len(P)
+            hx, hy = P[j, 0] - P[i, 0], P[j, 1] - P[i, 1]
+            hl = math.atan2(hy, hx)
+            x0 = P[i, 0] - math.sin(hl) * msg.get('d', 0.0)
+            y0 = P[i, 1] + math.cos(hl) * msg.get('d', 0.0)
+            pose = torch.tensor([[x0, y0, hl + math.radians(msg.get('dyaw_deg', 0.0))]], dtype=F64)
+            env.reset(tracks=torch.zeros(1, dtype=torch.int64), poses=pose, start_modes=torch.zeros(1, dtype=torch.int64))
+            env.fixed_cap[:] = 8.0
+            env.laps = laps + 1
+            env.max_steps[:] = 10 ** 7
+            if not msg.get('keep_opp', False):
+                env.o_on[0] = False
+            conn.send(state())
+        elif cmd == 'set_opp':                                      # (12/16) scripted opponent: gap [m] along the line from the ego
+            e = int(env._ego_index(torch.arange(1), full=True)[0])
+            env.e_i[0] = e
+            env.o_on[0] = bool(msg.get('on', True))
+            env.o_p[0] = float(e) + float(msg['gap']) / ds_line
+            env.o_static[0] = bool(msg.get('static', False))
+            env.o_scale[0] = 0.0 if env.o_static[0] else float(msg.get('scale', 0.7))
+            env.o_v[0] = float(msg.get('v', 0.0))
+            env.o_d[0] = float(msg.get('d', 0.0))
+            env.o_dt[0] = float(msg.get('d_target', msg.get('d', 0.0)))
+            env.o_hold[0] = 1e9
+            env.gap[0] = float(msg['gap'])
+            env.passed[0] = False
+            env.behind[0] = False
+            env._opp_pose_update(torch.arange(1))
+            conn.send(state())
+        elif cmd == 'opp_mod':                                      # (12/16) change the scripted opponent mid-run
+            if 'on' in msg:
+                env.o_on[0] = bool(msg['on'])
+            if 'static' in msg:
+                env.o_static[0] = bool(msg['static'])
+            if 'scale' in msg:
+                env.o_scale[0] = float(msg['scale'])
+            if 'd_target' in msg:
+                env.o_dt[0] = float(msg['d_target'])
+                env.o_hold[0] = 1e9
+            conn.send(state())
         elif cmd == 'quit':
             conn.send(True)
             return
@@ -354,6 +408,301 @@ def run(a):
     return results
 
 
+def run_sit(a):
+    '''(12/16) RACE SITUATIONS with scripted events (new code path; run() is unchanged):
+       reloc        drive, then the car is put back near the line at a random s with a heading offset (0 / +-15 / +-30 / +-45 deg),
+                    held 2 s, released; the node keeps running and the ODOMETRY STAYS CONTINUOUS (carried, wheels still)
+       reloc_fresh  same placement, but a fresh node at the new pose + an initial-pose click (team restart)
+       rearstart    our car stopped 0.8-2.0 m (centre gap) behind a STOPPED opponent; it leaves after 2 s (half the runs) or 10 s
+       modesw       events every ~6 s: cut-in from the side 2-3 m ahead, opponent disappears, opponent stops in the S-complex
+       passby       a 1.2-1.4x faster opponent from 3 m behind, held 0.5 m to the side, passes us'''
+    import multiprocessing as mp
+    out_dir = a.out
+    os.makedirs(out_dir, exist_ok=True)
+    AR, mod, clock, params = load_node(a.config, a.set, a.h2h_cfg, 'none')
+    mod.TELEOP_HOLD = 0.25                 # (run_sit) holds use the keyboard as on the car
+    ctx = mp.get_context('spawn')
+    pa, pb = ctx.Pipe()
+    proc = ctx.Process(target=sim_worker, args=(pb, a.scenario, a.seed, 50), daemon=True)
+    proc.start()
+    info0 = pa.recv()
+    dt, L, line = info0['dt'], info0['L'], info0['line']
+    vmid, vhalf = (info0['max_speed'] + info0['min_speed']) / 2.0, (info0['max_speed'] - info0['min_speed']) / 2.0
+    rng = np.random.default_rng(a.seed + 2000)
+    car_ang = CAR_A0 + np.arange(CAR_N) * CAR_INC
+    LXO = 0.17 - float(params.get('laser_x', 0.13))
+    Odom = AR._msg(pose=AR._msg(pose=AR._msg(position=AR._msg(x=0.0, y=0.0, z=0.0), orientation=AR._msg(x=0.0, y=0.0, z=0.0, w=1.0))),
+                   twist=AR._msg(twist=AR._msg(linear=AR._msg(x=0.0))))
+    Scan = AR._msg(header=AR._msg(stamp=0.0), ranges=None, angle_min=float(CAR_A0), angle_increment=float(CAR_INC), range_max=30.0)
+    S_LIST = [1.0, 5.0, 7.5, 9.0, 11.0, 13.5, 15.0, 17.0, 22.0, 28.0, 31.0, 34.0, 37.0, 40.0, 43.0, 46.0]
+    results = []
+    for r in range(a.runs):
+        ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[])
+
+        def new_node():
+            node = mod.AgentNode()
+            rows = []
+            orig_wl = node.h2h.write_log if node.h2h is not None else None
+            if orig_wl is not None:
+                def wl(before=None, after=None, applied=False, _o=orig_wl, _n=node):
+                    if _n.h2h.row is not None:
+                        rw = dict(_n.h2h.row)
+                        rw.update(act_v_before=before, act_v_after=after, applied=int(bool(applied)))
+                        rows.append(rw)
+                    _o(before, after, applied)
+                node.h2h.write_log = wl
+            install_filters(node, a, dt)
+            ctx_.update(node=node, rows=rows, odom_cb=node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom')),
+                        scan_cb=node.subs[params.get('scan_topic', 'scan')], drive_pub=node.pubs[params.get('drive_topic', 'drive')])
+
+        def odom_pose(st):                 # odometry = OFF transform o true pose (continuous across a carried relocation)
+            ox, oy, oth = ctx_['off']
+            bx, by = st['x'] + LXO * math.cos(st['yaw']), st['y'] + LXO * math.sin(st['yaw'])
+            c, s_ = math.cos(oth), math.sin(oth)
+            return ox + c * bx - s_ * by, oy + s_ * bx + c * by, st['yaw'] + oth
+
+        def feed(st, t):
+            clock.now, clock.t_call = float(t), time.perf_counter()
+            o = Odom()
+            x_, y_, yw_ = odom_pose(st)
+            o.pose.pose.position.x, o.pose.pose.position.y = x_, y_
+            o.pose.pose.orientation.z, o.pose.pose.orientation.w = math.sin(yw_ / 2), math.cos(yw_ / 2)
+            o.twist.twist.linear.x = float(st['v'])
+            ctx_['odom_cb'](o)
+            sim_ang = st['beam0'] + np.arange(len(st['scan'])) * st['inc']
+            j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
+            rr = st['scan'][j].astype(float) + rng.normal(0.0, 0.01, CAR_N)
+            rr[rr > 10.0] = np.inf
+            rr[rng.random(CAR_N) < 0.003] = np.inf
+            sc = Scan()
+            sc.header.stamp = float(t)
+            sc.ranges = list(rr)
+            n0 = len(ctx_['drive_pub'].msgs)
+            ctx_['scan_cb'](sc)
+            return ctx_['drive_pub'].msgs[-1] if len(ctx_['drive_pub'].msgs) > n0 else None
+
+        def pose_err(node, st):
+            try:
+                p = np.asarray(node.carpv.loc.pose, float)
+                bx, by = st['x'] + LXO * math.cos(st['yaw']), st['y'] + LXO * math.sin(st['yaw'])
+                return float(math.hypot(p[0] - bx, p[1] - by)), float(abs(wrap(p[2] - st['yaw'])))
+            except Exception:      # noqa: BLE001
+                return float('nan'), float('nan')
+
+        def click(st):
+            c = AR._msg(header=AR._msg(frame_id='sim_click'), pose=AR._msg(pose=AR._msg(
+                position=AR._msg(x=st['x'] + LXO * math.cos(st['yaw']), y=st['y'] + LXO * math.sin(st['yaw']), z=0.0),
+                orientation=AR._msg(x=0.0, y=0.0, z=math.sin(st['yaw'] / 2), w=math.cos(st['yaw'] / 2)))))()
+            ctx_['node'].subs['initialpose'](c)
+
+        def hold(st, t, secs, need_drive=False):
+            '''feed the standing car for secs (the car does not move); returns t, the first drive msg, time to a valid pose.
+            As on the car, the car is held with the keyboard (TELEOP 's': /teleop messages -> the node does not drive / push
+            histories) unless HOLD_TELEOP=0; need_drive waits (without teleop) for the node's first drive command.'''
+            w0, t0, d, t_valid = time.perf_counter(), t, None, None
+            tele = os.environ.get('HOLD_TELEOP', '1') == '1'
+            while time.perf_counter() - w0 < max(secs, 0.0) + (30.0 if need_drive else 0.0):
+                t += dt
+                if tele and time.perf_counter() - w0 < secs:
+                    clock.now, clock.t_call = float(t), time.perf_counter()
+                    ctx_['node'].teleopCallback(None)
+                dd = feed(st, t)
+                if dd is not None:
+                    d = dd
+                if t_valid is None and bool(getattr(ctx_['node'].carpv, 'was_valid', False)):
+                    t_valid = t - t0
+                if time.perf_counter() - w0 >= secs and (not need_drive or d is not None):
+                    break
+                time.sleep(0.02)
+            return t, d, t_valid
+
+        new_node()
+        sc_ = a.scenario
+        s0 = float(rng.choice(S_LIST))
+        if sc_ == 'grid':
+            s0 = ((0.0 if r % 2 == 0 else L / 2.0) + float(rng.uniform(-1.0, 1.0))) % L
+        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
+        st = pa.recv()
+        if sc_ == 'rearstart':
+            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
+            st = pa.recv()
+        t = 0.0
+        feed(st, t)
+        click(st)
+        t, d, t_valid0 = hold(st, t, 2.0 if sc_ == 'grid' else 1.0, need_drive=True)
+        if d is None:
+            results.append(dict(run=r, error='no localization in 30 s'))
+            continue
+        pa.send(dict(cmd='go'))
+        pa.recv()
+        ev_t = {'reloc': float(rng.uniform(5.0, 12.0)), 'reloc_fresh': float(rng.uniform(5.0, 12.0))}.get(sc_, None)
+        leave_t = (2.0 if r % 2 == 0 else 10.0) if sc_ == 'rearstart' else None
+        reloc_info = {}
+        events, next_ev = [], 3.0
+        dur = {'reloc': ev_t + 2.0 + 14.0 if ev_t else 30.0, 'reloc_fresh': (ev_t or 8.0) + 2.0 + 14.0, 'rearstart': (leave_t or 2) + 20.0,
+               'modesw': 45.0, 'passby': 18.0, 'grid': 25.0}[sc_]
+        if sc_ == 'passby':
+            pa.send(dict(cmd='set_opp', gap=-3.0, d=0.5 * (1 if r % 2 == 0 else -1), scale=float(rng.uniform(1.2, 1.4)), v=2.0))
+            st = pa.recv()
+        steer_cmd, speed_cmd = 0.0, 0.0
+        T, t_start, wall0, done, crash, contact_any = [], t, time.perf_counter(), False, False, False
+        reloc_done = False
+        last_drive_t = t
+        while (t - t_start) < dur:
+            if params.get('loc_async'):
+                lag = (t - t_start) - (time.perf_counter() - wall0)
+                if lag > 0:
+                    time.sleep(lag)
+            te = t - t_start
+            # ---- scripted events
+            if sc_ in ('reloc', 'reloc_fresh') and not reloc_done and te >= ev_t:
+                s_new = (float(st['s']) - 0.5) % L                                # put back 0.5 m behind where it stopped (marshal relocation)
+                dy = [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 30.0][r % 8]     # fixed per run index (paired comparisons)
+                dd_ = 0.0
+                old = odom_pose(st)
+                pa.send(dict(cmd='reset_at', s=s_new, d=dd_, dyaw_deg=dy))
+                st = pa.recv()
+                # odometry continuity: OFF_new o true_new = OFF_old o true_old (carried, wheels still)
+                bx, by = st['x'] + LXO * math.cos(st['yaw']), st['y'] + LXO * math.sin(st['yaw'])
+                oth = old[2] - st['yaw']
+                c, s_ = math.cos(oth), math.sin(oth)
+                ctx_['off'] = np.array([old[0] - (c * bx - s_ * by), old[1] - (s_ * bx + c * by), oth])
+                if sc_ == 'reloc_fresh':
+                    ctx_['off'] = np.zeros(3)
+                    new_node()
+                    feed(st, t)
+                    click(st)
+                t, d, t_valid = hold(st, t, 2.0, need_drive=(sc_ == 'reloc_fresh'))
+                reloc_info = dict(s_new=round(s_new, 1), dyaw=dy, d=round(dd_, 2), t_valid_in_hold=None if t_valid is None else round(t_valid, 2))
+                pa.send(dict(cmd='go'))
+                pa.recv()
+                t_rel = t
+                wall0 = time.perf_counter() - (t - t_start)
+                reloc_done = True
+                te = t - t_start
+            if sc_ == 'rearstart' and leave_t is not None and te >= leave_t:
+                pa.send(dict(cmd='opp_mod', static=False, scale=float(rng.uniform(0.6, 0.8))))
+                st = pa.recv()
+                events.append(('opp leaves', round(te, 1)))
+                leave_t = None
+            if sc_ == 'modesw' and te >= next_ev:
+                kind = ['cutin', 'vanish', 'stop_in_S'][len(events) % 3]
+                if kind == 'cutin':
+                    side = 0.55 * (1 if rng.random() < 0.5 else -1)
+                    pa.send(dict(cmd='set_opp', gap=float(rng.uniform(2.0, 3.0)), d=side, d_target=0.0, scale=float(rng.uniform(0.6, 0.8)),
+                                 v=max(float(st['v']) * 0.7, 0.5)))
+                elif kind == 'vanish':
+                    pa.send(dict(cmd='opp_mod', on=False))
+                else:                                       # a car stops ahead: placed where it is visible / stoppable (v^2/8 + 3 m)
+                    pa.send(dict(cmd='set_opp', gap=max(3.0, float(st['v']) ** 2 / 8.0 + 3.0), d=0.0, static=True))
+                st = pa.recv()
+                events.append((kind, round(te, 1), round(float(st['s']), 1)))
+                next_ev = te + 6.0
+                if kind == 'stop_in_S':
+                    next_ev = te + 4.0
+            if sc_ == 'modesw' and events and events[-1][0] == 'stop_in_S' and te >= events[-1][1] + 3.5 and not any(e[0] == 'go' and e[1] > events[-1][1] for e in events):
+                pa.send(dict(cmd='opp_mod', static=False, scale=0.7))
+                st = pa.recv()
+                events.append(('go', round(te, 1)))
+            if d is not None:
+                steer_cmd, speed_cmd = float(d.drive.steering_angle), float(d.drive.speed)
+                last_drive_t = t
+            elif t - last_drive_t > 0.1:                          # car: drive_watchdog sends 0 m/s when /drive stops
+                speed_cmd = 0.0
+            node = ctx_['node']
+            g = node.prim.cmd_gain[0] if steer_cmd > 0 else node.prim.cmd_gain[1]
+            sg = node.gain_left if steer_cmd > 0 else node.gain_right
+            x = float(np.clip(steer_cmd / (node.prim.args.max_steer * g * sg), -1.0, 1.0))
+            vp = float(node.car_to_policy_speed(speed_cmd))
+            s_v = float(np.clip((vp - vmid) / vhalf, -1.0, 1.0))
+            pa.send(dict(cmd='step', a=[x, s_v]))
+            st = pa.recv()
+            t += dt
+            rows = ctx_['rows']
+            row = rows[-1] if rows else {}
+            contact_any |= bool(st['contact'])
+            T.append((t - t_start, st['x'], st['y'], st['v'], st['s'], st['gap'] if st['opp']['on'] else np.nan, speed_cmd, steer_cmd,
+                      {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1), row.get('v_cap') if row.get('v_cap') is not None else np.nan,
+                      float(bool(getattr(node.carpv, 'was_valid', False))), int(st['contact']), st['opp']['d'] if st['opp']['on'] else np.nan,
+                      *pose_err(node, st)))
+            if st['done']:
+                done = True
+                crash = not st['success']
+                break
+            d = feed(st, t)
+        T = np.array(T, dtype=float)
+        res = dict(run=r, scenario=sc_, seed=a.seed, s0=round(s0, 1), sim_time=round(float(T[-1, 0]), 1) if len(T) else 0.0,
+                   crash=bool(crash), contact=bool(contact_any), events=events, t_valid_start=None if t_valid0 is None else round(t_valid0, 2))
+        res.update(reloc_info)
+        if len(T):
+            v = T[:, 3]
+            acc = np.diff(v) / dt
+            acc = acc[np.abs(acc) < 20.0]                    # the relocation step is a teleport, not a deceleration
+            res['max_decel'] = round(float(-acc.min()), 2) if len(acc) else 0.0
+            ev_ = T[:, 13]
+            vm = T[:, 10] > 0.5
+            res['pose_err_valid_p95'] = round(float(np.nanpercentile(ev_[vm], 95)), 3) if vm.any() else None
+            res['pose_err_valid_max'] = round(float(np.nanmax(ev_[vm])), 3) if vm.any() else None
+            res['loc_valid'] = round(float(T[:, 10].mean()), 3)
+            res['dist'] = round(float(np.sum(np.hypot(np.diff(T[:, 1]), np.diff(T[:, 2])))), 1)
+            if crash:
+                j = max(len(T) - 2, 0)
+                res['crash_s'] = round(float(T[j, 4]), 1)
+                res['crash_v'] = round(float(T[j, 3]), 2)
+                res['crash_kind'] = 'contact' if contact_any else 'wall'
+            cap = T[:, 9]
+            zc = np.isfinite(cap) & (cap < 0.5)
+            res['stopgo_toggles'] = int(np.sum(np.diff(zc.astype(int)) != 0))
+            big_drop = (np.diff(T[:, 6]) < -0.8) & (v[1:] > 0.3)
+            res['cmd_drops_moving'] = int(big_drop.sum())
+            gap = T[:, 5]
+            ah = np.isfinite(gap) & (gap > 0)
+            res['min_gap_ahead'] = round(float(gap[ah].min()), 2) if ah.any() else None
+            res['t_trail'] = round(float(np.sum(T[:, 8] == 1) * dt), 1)
+            if sc_ in ('reloc', 'reloc_fresh') and reloc_done:
+                after = T[:, 0] >= (t_rel - t_start)
+                va = T[after, 10]
+                k_ = np.where(va > 0.5)[0]
+                res['t_valid_after_release'] = round(float(k_[0] * dt), 2) if len(k_) else None
+                res['dist_after_reloc'] = round(float(np.sum(np.hypot(np.diff(T[after, 1]), np.diff(T[after, 2])))), 1)
+                res['loc_valid_after'] = round(float(va.mean()), 3) if len(va) else None
+                ea = T[after, 13]
+                good = np.where(ea < 0.15)[0]
+                res['t_pose_ok_after'] = round(float(good[0] * dt), 2) if len(good) else None
+                res['pose_err_after_max_while_valid'] = round(float(np.nanmax(np.where(va > 0.5, ea, np.nan))), 3) if (va > 0.5).any() else None
+            if sc_ == 'rearstart':
+                k_ = np.where(v > 0.3)[0]
+                res['t_first_move'] = round(float(T[k_[0], 0]), 2) if len(k_) else None
+            if sc_ == 'passby':
+                od = T[:, 12]
+                res['passed'] = bool(np.isfinite(gap).any() and np.nanmin(gap) < -0.0 and np.nanmax(gap) > 0.5)
+        try:                                       # PF work done vs simulated time (loc_async starves under CPU load)
+            stt = dict(getattr(ctx_['node'].carpv.loc, 'stats', {}) or {})
+            res['pf_stats'] = {k: int(v) for k, v in stt.items() if isinstance(v, (int, float))}
+            res['pf_steps_per_s'] = round(int(stt.get('steps', 0)) / max(res['sim_time'], 1e-3), 1)
+        except Exception:      # noqa: BLE001
+            pass
+        if len(T):
+            big = np.where(T[:, 13] > 1.0)[0]
+            res['first_big_pose_err'] = None if not len(big) else dict(t=round(float(T[big[0], 0]), 2), s=round(float(T[big[0], 4]), 1),
+                                                                        err=round(float(T[big[0], 13]), 2), valid=int(T[big[0], 10]))
+        np.save(os.path.join(out_dir, f'{a.tag}_{sc_}_run{r}.npy'), T)       # t x y v s gap cmd_v cmd_st mode cap valid contact o_d err_xy err_yaw
+        results.append(res)
+        print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
+        try:
+            if ctx_['node'].h2h is not None:
+                ctx_['node'].h2h.close()
+        except Exception:      # noqa: BLE001
+            pass
+    pa.send(dict(cmd='quit'))
+    pa.recv()
+    proc.join(5)
+    base = os.path.join(out_dir, f'{a.tag}_{a.scenario}')
+    json.dump(results, open(base + '.json', 'w'), indent=1, default=float)
+    print(f'-> {base}.json')
+    return results
+
+
 def install_filters(node, a, dt):
     '''PROTOTYPE filters (monkeypatched here only; the car code is unchanged):
        f_prior     a not yet classified ('new') track reports at least f_prior x the race-line plan speed at its position
@@ -528,7 +877,10 @@ def main():
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')
     ap.add_argument('--tag', default='t')
     a = ap.parse_args()
-    run(a)
+    if a.scenario in SIT:
+        run_sit(a)
+    else:
+        run(a)
 
 
 if __name__ == '__main__':
