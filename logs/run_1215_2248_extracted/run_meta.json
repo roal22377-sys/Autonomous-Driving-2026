@@ -1,0 +1,16 @@
+{
+ "run": "1215_2248",
+ "model": "preview_race161g_finL_vgpx",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vgpx.yaml",
+ "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "d25de1c",
+ "notes": "FINAL MAP long route: 161 + throttle floor on exits (_vgpx). Laps 11.39/11.70/11.49/11.75/11.74, 0 faults, I>=27 A 55 % when accelerating. FIRST START: agent did not localize (no /loc_pose) twice (sessions 2241/2245, both _vgpx); third start OK. Then drive_watchdog LATCHED at 0 (two /drive gaps within 10 s) until TELEOP s->r. loc valid 85.9 %, mode toggles auto<->idle at 93-110 s",
+ "labels": [
+  "final_map",
+  "long_route",
+  "throttle_ab",
+  "startup_issue",
+  "watchdog_latch"
+ ]
+}

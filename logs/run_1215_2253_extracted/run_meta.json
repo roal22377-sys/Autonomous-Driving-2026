@@ -1,0 +1,14 @@
+{
+ "run": "1215_2253",
+ "model": "preview_race161g_finL_vgp",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vgp.yaml",
+ "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "d25de1c",
+ "notes": "FINAL MAP long route: 161 + throttle floor everywhere (_vgp). Laps 11.44/11.50/11.79/11.85/12.04/11.82/11.72 (slower, fades), 0 faults, I>=27 A 46 % when accelerating",
+ "labels": [
+  "final_map",
+  "long_route",
+  "throttle_ab"
+ ]
+}

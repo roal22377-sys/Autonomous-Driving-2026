@@ -2407,3 +2407,270 @@ GitHub에 새로 올라온 주행은 없습니다. 오늘 밤 계획(91, 260, 15
 - `21:51` 도구: Count shadow-mode decisions and false detections
 
 - `21:51` 도구: Write metadata, the handoff summary for both training PCs, update the conversation record and push everything
+
+- `21:52` 도구: Check the upload progress
+
+### 21:53 Claude
+네, 다 올렸습니다(`77dd1b5`). 로그 4개와 추월 판단 기록 모두 차와 체크섬이 일치합니다.
+
+**결승 맵 긴 경로 결과**
+
+| 주행 | 모델 | 랩 (초) | VESC 고장 |
+|---|---|---|---|
+| 2134 | 91 | 11.74–11.97 | 0 |
+| 2137 | 260 (VESC 보호) | 11.72–11.85 | 0 |
+| **2140** | **156 (VESC 보호, 처음 탐)** | **11.54–11.72 (가장 빠름)** | 0 |
+| 2144 | 91 + 추월 판단 섀도 | 12.20–12.46 | 0 |
+
+- 네 주행 모두 위치를 100% 잡았고, 끝은 모두 직접 멈춘(`s`) 것이었습니다.
+- **156이 260보다 랩당 약 0.15초, 91보다 약 0.2초 빨랐습니다.** 시뮬 순위와 같습니다.
+- **섀도 주행 (트랙에 상대 차 없음):** 그런데도 "앞에 차 있음" 판단이 나왔습니다(추종 34번, 추월 23번). 상대가 없었으니 **모두 잘못 감지한 것**이고, 위치까지 기록에 남아 있습니다.
+
+**연구실 PC와 5090이 알 수 있게 한 것**
+- **`docs/CAR_RUNS_1215_NIGHT_FINAL.md`**: 이번 4번 주행 표와 오검출 집계, 파일 위치를 정리한 요약
+- **두 학습 PC 안내서**(`docs/CAR_LOGS_FOR_TRAINING.md`): "12/15 밤 결승 맵 주행" 항목 추가
+- **로그 목록**(`logs/CAR_LOG_INDEX`): 4개 주행을 `final_map`, `long_route`, `h2h_shadow` 표시로 추가
+- 커밋 메시지 맨 앞에 **"FOR LAB PC + 5090"**
+- 오늘 대화 기록도 갱신했습니다(이메일 0개 확인).
+
+두 학습 PC가 이 파일들을 자동으로 읽는지는 제가 확인할 방법이 없습니다. 확실히 하려면 각 세션에 "`docs/CAR_RUNS_1215_NIGHT_FINAL.md` 확인"이라고 한 줄 전해 주세요.
+
+### 22:34 사용자
+지금 핳거 주행창 띄워줘
+
+- `22:34` 도구: Pull GitHub and look for a new run plan
+
+- `22:34` 도구: Read the newest sections of the final plan
+
+- `22:35` 도구: Check the new 161 configs and whether the car's install links to source (needs rebuild or not)
+
+- `22:35` 도구: Deploy with a rebuild so the new agent_node (throttle floor) is installed, then verify
+
+- `22:36` 도구: Read the full build error
+
+### 22:36 Claude
+차 빌드가 실패해서 고치는 중입니다. 지워진 옛 설정 파일의 링크가 남아 있어서 빌드가 멈췄습니다.
+
+- `22:36` 도구: Find broken links left in the car's install folder
+
+- `22:36` 도구: Inspect the car's build and install folders for the failing file
+
+- `22:36` 도구: Move the broken package build aside and rebuild it cleanly on the car
+
+- `22:37` 도구: Check GitHub for changes and confirm the rebuilt agent imports with the car's environment
+
+- `22:37` 도구: Launch 161 (long route, VESC protection) and verify all streams
+
+### 22:38 Claude
+GitHub 계획(`FINAL_PLAN_1215.md` "가속 최대 사용")의 **1번 기준 주행, 161 긴 경로** 창을 띄웠습니다. 바로 출발해도 됩니다.
+
+## 오늘 계획 (긴 경로, 가속 최대 사용 실험)
+| 순서 | 설정 | 내용 |
+|---|---|---|
+| **1 (지금)** | **`preview_race161g_finL_vg`** | **161**(긴 경로 과적합 학습, 시뮬 5랩 59.46초) + VESC 보호. **기준** |
+| 2 | `preview_race161g_finL_vgpx` | 같은 모델 + **가속 바닥값을 탈출 구간에만** 적용(직선, 마지막 코너 탈출, 출발 직선) |
+| 3 | `preview_race161g_finL_vgp` | 같은 모델 + **가속 바닥값을 전 구간**에 적용 |
+
+- **가속 바닥값:** 실차 로그를 보니 가속할 때 최대 전류를 쓰는 시간이 40%뿐이었습니다. 모델이 가속을 원할 때 명령을 "현재 속도 + 1.5 m/s"까지 올려서 **VESC가 최대 전류(30 A)를 내게** 하는 기능입니다. 감속 판단은 모델 그대로입니다.
+- 판정은 5랩 시간, 코너 정점 뒤 전류, VESC 고장으로 합니다. **고장이 나면 즉시 중단**합니다.
+
+## 차 쪽 수리 (띄우기 전)
+- 새 가속 기능 때문에 차에서 다시 빌드해야 했습니다. **그런데 지워진 옛 설정 파일 때문에 빌드가 실패해서, 잠깐 차에서 주행 프로그램이 실행되지 않는 상태가 됐습니다.**
+- 옛 빌드 폴더를 백업(`~/ws_backup_1216/`)으로 옮기고 **깨끗하게 다시 빌드했습니다.** 지금은 정상입니다.
+- 새 가속 기능 코드가 들어간 것과, 실제 주행 환경에서 불러오기가 되는 것까지 확인했습니다.
+
+## 점검
+| 항목 | 상태 |
+|---|---|
+| 차 커밋 | `d25de1c` |
+| LiDAR / VESC / 속도 | 39.9 / 50 / 50 Hz |
+| 로그 | `run_1215_2237` 기록 중 |
+| 배터리 | **16.6 V** |
+
+**출발:** 위치 창 OK → TELEOP `s` → agent 탭 Enter → `r`. **5랩**
+
+끝나면 "주행 끝"이라고 말해 주세요. 다음은 **2번 `_vgpx`**입니다.
+
+### 22:41 사용자
+다음 주행 창 띄워줘
+
+- `22:41` 도구: Read faults, stop the 161 baseline, launch 161 with exit-only throttle floor and verify
+
+- `22:42` 도구: Recheck the car processes and battery
+
+- `22:43` 도구: Check the car link and the LiDAR link
+
+- `22:43` 도구: Relaunch the exit-only throttle-floor session and check the LiDAR stream is live
+
+- `22:43` 도구: Check relaunch progress
+
+- `22:44` 도구: Wait for the relaunch checks
+
+- `22:45` 도구: Show the relaunch check results
+
+- `22:45` 도구: Check the recorder process and whether LiDAR scans arrive live
+
+- `22:45` 도구: See how the bag tab records and what happened to its folder
+
+- `22:45` 도구: Restart the recorder on the car, detached so Wi-Fi drops cannot stop it
+
+### 22:45 Claude
+**창을 다시 띄웠고, 이제 바로 출발해도 됩니다**(161 `_vgpx`, 탈출 구간 가속 바닥값).
+
+## 무엇이 문제였나
+1. **LiDAR 자체는 정상**이었습니다. 지금 차에서 직접 받아 보면 4초에 160개(40 Hz)가 들어옵니다. 처음 띄울 때 차 쪽 프로그램이 제대로 안 떠서 LiDAR 값이 안 보였던 것이라 다시 띄웠습니다.
+2. 다시 띄운 뒤 보니 **녹화 프로그램이 시작 직후 꺼져 있었습니다.** 녹화 창의 Wi-Fi 연결이 끊기면서 같이 죽은 것입니다.
+   - **녹화를 차 안에서 따로 돌도록 다시 켰습니다**(`run_1215_2245`). 이제 Wi-Fi가 끊겨도 녹화는 계속됩니다. 토픽 8개 모두 기록 중입니다.
+3. 오래 걸린 건 **차 Wi-Fi가 자주 끊겨서** 정리, 재시작, 확인을 여러 번 반복했기 때문입니다.
+
+## 지금 상태
+| 항목 | 상태 |
+|---|---|
+| 모델 | **`preview_race161g_finL_vgpx`**(161 + 탈출 구간 가속 바닥값) |
+| LiDAR | **40 Hz 실시간 수신** |
+| VESC, LiDAR, 안전장치 | 실행 중 |
+| 녹화 | **`run_1215_2245`**(차에서 독립 실행) |
+| 배터리 | **16.4 V** |
+| 방금 161 기준 주행(2237) | VESC 고장 0 |
+
+- **가속 바닥값을 처음 실차에 켜는 주행입니다.** 탈출 구간에서 더 세게 가속합니다. **VESC가 꺼지면 바로 중단**합니다.
+
+**출발:** 위치 창 OK → TELEOP `s` → agent 탭 Enter → `r`. **5랩**
+
+끝나면 "주행 끝"이라고 말해 주세요. 다음은 **3번 `_vgp`(전 구간)**입니다.
+
+### 22:46 사용자
+이정도면 로컬 정확하게 잡아주는데 왜 못잡는거임
+
+- `22:46` 도구: Read what the localization check tool reports
+
+- `22:46` 도구: Run the live localization check once on the car
+
+- `22:47` 도구: See which agent processes are running on the car and how long
+
+- `22:47` 도구: Check whether earlier sessions tonight produced localization poses
+
+- `22:47` 도구: Read the agent's own log on the car to see why it has not localized
+
+### 22:47 Claude
+차 위치를 정확하게 놓으셨어도 **위치 추정 자체가 시작되지 않은 상태입니다.** 차 놓은 위치 문제가 아니라 프로그램 쪽 문제로 보입니다.
+
+**확인한 것**
+| 세션 | 설정 | 위치(`/loc_pose`) | 주행 명령 |
+|---|---|---|---|
+| 2237 (아까 161 기준) | `_vg` | **3,698개, 정상** | 정상 |
+| 2241 (처음 `_vgpx`) | `_vgpx` | **0** | 0 |
+| 2245 (지금 `_vgpx`) | `_vgpx` | **0** | 0 |
+
+- agent는 약 3분째 **켜져 있는데 위치를 한 번도 내보내지 않았습니다.** 보통은 Enter를 누르고 몇 초 안에 시작 위치를 찾습니다.
+- LiDAR(40 Hz)와 VESC는 정상입니다.
+- **같은 모델에서 `_vg`는 잘 됐고, 가속 바닥값(`push_*`)을 켠 `_vgpx`만 안 됩니다.** 그래서 새로 들어간 가속 바닥값 코드가 시작할 때 멈추거나 오류를 내는 것으로 의심됩니다. 연구실 PC가 오늘 새로 추가한 기능이고 실차에서는 처음입니다.
+
+**확인 부탁드립니다**
+- **agent 탭(6번 창) 마지막 몇 줄**에 무엇이 떠 있는지 알려 주세요. 빨간 오류(Traceback)나 `[preview] localization: ...` 같은 줄이 있을 겁니다. 그 내용을 보면 바로 원인을 알 수 있습니다. 차 쪽에는 agent 로그 파일이 따로 남지 않아서 제가 직접 볼 수가 없습니다.
+
+**바로 달리고 싶으시면:** 가속 바닥값 없는 **161 `_vg`(2237에서 정상 작동)**로 바꿔 띄울 수 있습니다. 가속 바닥값 시험은 원인을 고친 뒤에 하면 됩니다. 어느 쪽으로 할지 말씀해 주세요.
+
+### 22:47 사용자
+창 다시 띄워줘
+
+- `22:48` 도구: Cleanly stop everything and relaunch the exit-only throttle-floor session
+
+- `22:48` 도구: Watch for the agent to start after Enter and whether it publishes poses
+
+### 22:49 Claude
+161 `_vgpx` 창을 깨끗하게 다시 띄웠습니다.
+
+| 항목 | 상태 |
+|---|---|
+| 모델 | `preview_race161g_finL_vgpx` |
+| 정리 | 이전 agent, VESC, 녹화 모두 종료 확인(남은 프로세스 0) |
+| 차 프로그램 | VESC, LiDAR, 안전장치 정상 |
+| 녹화 | `run_1215_2248`: LiDAR, 속도, VESC, TELEOP 모두 기록 중 |
+
+**이번엔 agent 탭에서 Enter를 누르면 제가 위치 추정이 시작되는지 바로 지켜보겠습니다.**
+- Enter 후 **몇 초 안에 위치가 나오면** 정상이니 그대로 출발하시면 됩니다.
+- **40초가 지나도 안 나오면** 가속 바닥값 코드 문제로 판단하고 알려 드리겠습니다. 그때는 agent 탭에 뜬 내용을 알려 주시거나, **161 `_vg`(정상 작동 확인)**로 바꾸면 됩니다.
+
+**출발:** TELEOP `s` → agent 탭 Enter → 위치 창 OK 확인 → `r`
+
+### 22:51 사용자
+왜 출발 안해
+
+- `22:51` 도구: Check whether the agent localized after Enter
+
+- `22:51` 도구: Check the car link, the agent and whether poses and drive commands exist
+
+- `22:51` 도구: See which command source is holding the car and what it sends
+
+### 22:51 Claude
+**지금 안전장치(watchdog)가 차를 정지 상태로 붙잡고 있어서 출발을 안 합니다.** 모델과 위치 추정은 정상입니다.
+
+**확인한 것 (지금 이 순간)**
+| 명령 | 값 |
+|---|---|
+| 모델 명령 (`/drive`) | **6.2 m/s 전진** → 모델은 달리려고 함 |
+| 위치 추정 | 정상(2,576개 나옴). 이번엔 위치를 잘 잡았습니다 |
+| **안전장치 (`/watchdog`)** | **0 m/s를 계속 보내는 중** → 모델보다 우선순위가 높아서 차가 멈춰 있음 |
+| 실제 모터 명령 | 0 m/s |
+| TELEOP | 104초 전부터 입력 없음 |
+
+**왜 이런가:** 안전장치는 모델 명령이 0.15초 이상 끊기면 차를 세웁니다. 그런데 **10초 안에 두 번 끊기면 "잠금" 상태**가 되어, 사람이 TELEOP으로 다시 허락할 때까지 계속 0을 보냅니다. agent가 시작하면서 위치를 찾는 동안 명령이 잠깐씩 끊겨 잠긴 것으로 보입니다.
+
+**해결: TELEOP 탭(2번 창)에서 `s`를 누른 뒤 `r`을 눌러 주세요.** 그러면 잠금이 풀리고 출발합니다.
+
+출발 후에도 안전장치가 다시 잠기면 알려 주세요. 가속 바닥값 설정에서 명령이 끊기는지 로그로 확인하겠습니다.
+
+### 22:53 사용자
+주행끝 다음 주행창 띄워줘
+
+- `22:53` 도구: Read faults, stop, launch 161 with the throttle floor everywhere and verify
+
+### 22:54 Claude
+**3번: 161 `_vgp`(전 구간 가속 바닥값)** 창을 띄웠습니다. 바로 출발해도 됩니다.
+
+- **방금 `_vgpx` 주행(`run_1215_2248`): VESC 고장 0번.**
+
+| 항목 | 상태 |
+|---|---|
+| 모델 | **`preview_race161g_finL_vgp`**: 161 + **모든 구간**에서 가속 바닥값 |
+| 차 프로그램 | VESC, LiDAR, 안전장치 정상(이전 세션 완전히 정리됨) |
+| 녹화 | `run_1215_2253`: LiDAR, 속도, VESC, TELEOP 기록 중 |
+| 배터리 | **16.2 V** |
+
+- **가속이 가장 센 설정입니다.** 코너 안에서도 세게 가속합니다. **VESC가 꺼지면 바로 중단**합니다.
+- 아까처럼 **Enter 후 출발을 안 하면** 안전장치가 잠긴 것입니다. TELEOP에서 **`s` → `r`**을 누르면 풀립니다.
+
+**출발:** TELEOP `s` → agent 탭 Enter → 위치 창 OK → `r`. **5랩**
+
+끝나면 "주행 끝"이라고 말해 주세요. 오늘 계획(161 기준, `_vgpx`, `_vgp`)이 끝나니 로그 3개를 한 번에 올리겠습니다.
+
+### 22:56 사용자
+주행끝 주행로그 다 올려줘 5090이랑 학습컴 다 볼수 있게
+
+- `22:56` 도구: Read faults, stop, and see which tonight's bags contain driving
+
+### 22:56 Claude
+Uploading 2237 (161 baseline), 2248 (`_vgpx`) and 2253 (`_vgp`); the three short sessions had no driving.
+
+- `22:57` 도구: Extract and fetch the three 161 runs with checksums
+
+### 22:57 Claude
+로그를 받는 중입니다. **실제로 달린 3개**를 올립니다.
+
+| 로그 | 설정 | VESC 고장 |
+|---|---|---|
+| `run_1215_2237` | 161 `_vg`(기준) | 0 |
+| `run_1215_2248` | 161 `_vgpx`(탈출 구간 가속 바닥값) | 0 |
+| `run_1215_2253` | 161 `_vgp`(전 구간 가속 바닥값) | 0 |
+
+- 2241, 2244, 2245는 창을 다시 띄우느라 생긴 **주행 없는 세션**이라 올리지 않습니다. 차에는 남아 있습니다.
+- 받고 나면 아래까지 한 번에 올리고 알려 드리겠습니다. 연구실 PC와 5090이 볼 수 있게 하는 것들입니다.
+  - 각 주행 메모
+  - 랩, 전류 요약 문서
+  - 로그 목록, 두 학습 PC 안내서 갱신
+  - **오늘 생긴 문제 두 가지**: 가속 바닥값 첫 시작 때 위치를 못 잡은 것, 안전장치가 잠겨 출발을 안 한 것
+
+- `22:59` 도구: Confirm downloads and summarize laps and acceleration current for the three runs
+
+- `23:00` 도구: Write metadata and the handoff summary, update the conversation record and push everything
