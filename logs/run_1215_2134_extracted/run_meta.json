@@ -1,0 +1,13 @@
+{
+ "run": "1215_2134",
+ "model": "preview_race91g_finL",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_finL.yaml",
+ "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "83c67f8",
+ "notes": "FINAL MAP run_1215_2022, LONG route (Final1215L_l1207): 91, laps 11.97/11.74/11.77/11.87, 0 VESC faults, loc 100 %",
+ "labels": [
+  "final_map",
+  "long_route"
+ ]
+}

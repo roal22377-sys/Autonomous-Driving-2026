@@ -1,0 +1,13 @@
+{
+ "run": "1215_2140",
+ "model": "preview_race156g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race156g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/156/adapt/eval13M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "83c67f8",
+ "notes": "FINAL MAP long route: 156 + _vg, FIRST car run of 156, fastest tonight: laps 11.72/11.69/11.55/11.54/11.62/11.67, 0 faults, loc 100 %",
+ "labels": [
+  "final_map",
+  "long_route"
+ ]
+}

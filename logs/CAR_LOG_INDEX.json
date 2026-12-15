@@ -738,6 +738,132 @@
    "stats_error": "'DataFrame' object has no attribute 'loc_valid'",
    "c0_wall_error": "['loc_x']",
    "dir": "logs/run_1215_2022_extracted"
+  },
+  {
+   "run": "1215_2134",
+   "model": "preview_race91g_finL",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_finL.yaml",
+   "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "83c67f8",
+   "notes": "FINAL MAP run_1215_2022, LONG route (Final1215L_l1207): 91, laps 11.97/11.74/11.77/11.87, 0 VESC faults, loc 100 %",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.97,
+    11.74,
+    11.77,
+    11.87
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 71.4,
+   "battery_v": [
+    16.4,
+    16.2
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2134_extracted"
+  },
+  {
+   "run": "1215_2137",
+   "model": "preview_race260g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race260g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/260/adapt/eval13M.pt   # (5090 P1a) 249@49M + CAL physics training (right lock 0.46, FLB U[0.2,0.6]), speed_deficit 0.6: beats 249 at CAL0.2/0.4 (seeds 41+51)",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "83c67f8",
+   "notes": "FINAL MAP long route: 260 + VESC protection (_vg), laps 11.82/11.72/11.85/11.79/11.72, 0 faults, loc 100 %",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.82,
+    11.72,
+    11.85,
+    11.79,
+    11.72
+   ],
+   "sum5": 58.9,
+   "fault_t": [],
+   "auto_s": 70.9,
+   "battery_v": [
+    16.3,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2137_extracted"
+  },
+  {
+   "run": "1215_2140",
+   "model": "preview_race156g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race156g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/156/adapt/eval13M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "83c67f8",
+   "notes": "FINAL MAP long route: 156 + _vg, FIRST car run of 156, fastest tonight: laps 11.72/11.69/11.55/11.54/11.62/11.67, 0 faults, loc 100 %",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.72,
+    11.69,
+    11.55,
+    11.54,
+    11.62,
+    11.67
+   ],
+   "sum5": 58.12,
+   "fault_t": [],
+   "auto_s": 82.3,
+   "battery_v": [
+    16.2,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2140_extracted"
+  },
+  {
+   "run": "1215_2144",
+   "model": "preview_race91g_finL",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_finL.yaml",
+   "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "83c67f8",
+   "notes": "FINAL MAP long route: 91 with H2H=shadow (h2h_safe.yaml), NO opponent on track -> every TRAIL/OT is a false detection: h2h_1215_214447.csv 3280 rows, GB 3222 / TRAIL 34 / OT 23, n_obs>0 in 78 rows. Laps 12.2-12.5, 0 faults",
+   "labels": [
+    "final_map",
+    "long_route",
+    "h2h_shadow"
+   ],
+   "laps": [
+    12.24,
+    12.2,
+    12.24,
+    12.32,
+    12.28,
+    12.46
+   ],
+   "sum5": 61.28,
+   "fault_t": [],
+   "auto_s": 87.1,
+   "battery_v": [
+    16.05,
+    15.9
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2144_extracted"
   }
  ]
 }
