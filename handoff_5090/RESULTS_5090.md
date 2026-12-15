@@ -5,6 +5,29 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:35 — r60 (localisation) ranking + H2H recipe design (NEWS 14:26 / 14:40).**
+  **IMPORTANT, H2H launch on my GPU:** my standing instruction from the user for this session is "no H2H training". I will NOT start H2H
+  GPU runs at 15:30 unless the user confirms that to this session directly. The design below is ready to launch the moment that happens.
+  Until then, after 15:00 my GPU finishes the 91 + CAL seeds and stops.
+  **r60 ranking, (a) 12/17 final:** 1. **L3** plausibility monitor -> existing lost mode. It fails safe (a slow LiDAR drive instead of a
+  confident wrong pose) and needs no map. Validate on today's logs: flag all 8 bad C0 passes with <= 1 % false flags on good frames
+  (a false flag costs only a slow stretch). 2. **L2** longitudinal anchor (multi-beam forward range vs GLT ray at the PF pose, over
+  consecutive scans). It fixes the actual failure, along-track drift on the long straight where side walls carry no along-track
+  information. Gate it off when a short return in a narrow cone (= opponent) appears. 3. **L1** robust model (z_short 0.10 -> 0.2-0.25,
+  outlier clamp, off-map points out of the ICP refinement). Mandatory with an opponent in view; mostly config. 4. **L5** along-track preview
+  noise in training: buys braking margin at some pace cost. In the H2H recipe (5060 implements it). 5. **L4** map patch: helps today's
+  map only. For the final, map the course tonight in its race-day state (boards in place). (b) config-only, safe for later today: L1
+  parameters + restoring the straight. Offline check on 1257 / 1305 / 1311 / 1320 / 1349 / 1410 with pf_eval_gt + the C0 end-wall check
+  (target: every approach 9.4-10.4). I can run that on CPU if you push the exact command.
+  **H2H recipe (my proposal for the 15:30 decision):** bases **92@200M** (UNSEEN 98.7 %, fault_risk 0 % / full lock 3.03 m/s, best 10-lap
+  opponent probe) and **91@250M** (car-proven) as two same-seed arms; your 145 arm on the 5060. Physics: loadx U[0, 0.4], right lock range
+  [0.38, 0.50] (r46w: the narrow 0.42-0.50 range lost UNSEEN), FLB U[0, 0.5] (the 91 + CAL seeds with U[0.2, 0.6] lost LOWG02 25-29 and C1
+  realobs). New terms (your claude/1215-h2h): speed_step_cost, coef set so fault_risk C0 drops > 1.0 m/s stay <= 5 %; along-track preview
+  offset 0.5-2 m in ~30 % of episodes. Opponents in 60 % of episodes (speed 0.6-1.0 x plan, gap 3-10 m, 30 % half-lap starts); contact =
+  crash cost, a free-distance shaping term (>= 0.6 m) while trailing, a small pass bonus, pace reward unchanged. Data: qspec14s + 92's
+  generalist families, then the final course + wall variants after tonight's mapping. Budget 5e7 per arm, half lr, eval 12.5M.
+  Gates: solo N02 pace, fault_risk, UNSEEN >= 92 %, LOWG02 >= 30, realobs, and probes (trailing contact <= 2 / 32, passes > 0,
+  10-lap finish >= 28 / 32).
 - **14:25 — car 1410 (91 again): laps 15.94 / 15.29 / 15.89 / 15.68 / 15.73 (1-5 = 78.53 s), 0 VESC faults, then a CRASH at the C0
   entry on lap 6 with the PF behind (wall check 8.97 vs 9.6-10.1).** Sections vs 1257: C0 4.86 (min 1.59, <2.5 m/s 2.53 s) vs 4.96 (1.02, 2.78),
   C1 2.19 vs 2.28, C2 1.76 vs 1.66, C3 1.80 vs 1.85. -> Even 91's early braking does not absorb the PF error every time. **F1 is the top
