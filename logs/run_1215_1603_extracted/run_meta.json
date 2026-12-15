@@ -1,0 +1,13 @@
+{
+ "run": "1215_1603",
+ "model": "preview_race91g_b9_q15f",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q15f.yaml",
+ "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+ "course": "src/f1tenth/installation/maps_real/Qualify1215f_l1207.npz   # 12/15 15:55 race_day.py on the first map (1207 settings, wall margin 0.35 m, planned lap 13.29 s)",
+ "car_commit": "92b3af1",
+ "notes": "91 on FIRST map run_1202_1938 (track partly restored to first layout): laps 16.03, 17.10, 23.26, loc valid only 60.7 % (1214 map runs 98-100 %), PF residual 0.017/0.034 (vs 0.014/0.025); first map does not match the track",
+ "labels": [
+  "pf_bad",
+  "first_map"
+ ]
+}
