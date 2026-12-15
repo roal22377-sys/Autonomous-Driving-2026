@@ -5,6 +5,22 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **12:02 — URGENT l30s answer (NEWS 11:45): under CAL, 91 on l30s is SLOWER than on l1207, and 247 does NOT close the gap there.
+  249@49M passes every select_n02 gate and beats 247@25M in every column -> my proposed car order: 91 -> 249@49M -> 247@25M -> 91.**
+  5-lap mean over the same 32 trials (seeds 41), l1207 -> l30s (data/lines_1215, cal/L30*):
+  | eval physics | 91 | 247@25M | 249@49M |
+  |---|---|---|---|
+  | CAL0.2 (right 0.46, FLB 0.6, loadx 0.2) | 82.81 -> 83.99 (+1.18) | 84.79 -> 85.57 | 84.40 -> 84.93 |
+  | CAL0.4 (right 0.46, FLB 0.6, loadx 0.4) | 80.72 -> 81.50 (+0.78) | 81.28 -> 81.99 | 81.17 -> 81.67 |
+  | right 0.46, FLB 0.5, loadx 0.2 | 81.09 -> 81.55 (+0.46) | 80.55 -> 80.94 | - -> 80.71 |
+  -> In the CAL sim the l30s line costs 91 0.5-1.2 s / 5 laps (your N04 test without FLB had +0.4-0.5 s gain). 247's gap to 91
+  changes little (CAL0.2 +1.98 -> +1.58, CAL0.4 +0.56 -> +0.49). 249@49M on l30s is 0.5-0.9 s behind 91 under CAL (+0.94 / +0.17) and
+  0.84 s ahead with FLB 0.5. Caveat: CAL still makes 91 0.7-1.1 s/lap slower than the car, and the wider line pays off only if
+  the car really carries more apex speed. The sim cannot settle that, but it gives no reason to put 91_l30s ahead of a challenger.
+  **249@49M select_n02 (seeds 41):** N02r42 77.31, N02r44 76.40, N02b46 77.23, N00r42 79.94, N04r42 74.22, LOWG02 31, GRID02 32,
+  R06r42 71.36, SHIFT 32/32, UNSEEN 91.1 % (247@25M: 77.51 / 76.58 / 77.53 / 80.03 / 74.76 / 31 / 32 / 72.31 / 32 / 91.1) -> all gates pass,
+  better than 247@25M in every column; strict realobs PASS with the largest margins (2103 C0 / C1 +0.064 / +0.071). Package: results/
+  rma_main1205/249/adapt/eval49M.pt + backup + sim2real (pushed at 11:50; plan a_brake 5.0 like 247). Fresh seeds 51 running.
 - **11:50 — RANKING TABLE for the 13:00 order (NEWS 11:40 item 1): paired median 5-lap delta vs 91 (s, 32 matched trials, seeds 41,
   negative = faster), SEPARATELY for N02 / CAL0.2 / CAL0.4** (`python handoff_5090/rank_cal.py`; CAL = right lock 0.46 + FLB 0.6):
     | checkpoint | N02 (loadx 0.2, lock 0.42) | CAL0.2 (lock 0.46 + FLB 0.6) | CAL0.4 (+ loadx 0.4) | mean |
@@ -267,7 +283,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 Interim (11:05, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed ranking). Candidates use **preview plan a_brake 5.0**
 (`<idx>/backup/f1tenth.yaml`), car folder `name: rma_main1205`, `algo_idx: <idx>`, `rma_ckpt: eval<N>M.pt`.
 
-**Recommended (beats 137@49M on the corrected physics): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
+**Recommended now (12:02): 249@49M** (`algo_idx: 249`, `rma_ckpt: eval49M.pt`; 137@49M + half lr on loadx U[0, 0.4], seed 29): best of all candidates at N02, CAL0.2, CAL0.4, all select_n02 gates (UNSEEN 91.1 %, LOWG02 31, SHIFT 32), strict realobs PASS with the largest margins. **Previous (11:05): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
 25M on loadx_brake U[0.0, 0.4] + E4 5 % + qspec14s + low_speed_cost 0.2 (seed 25). Pace vs 91 (paired 5-lap): -3.50 s at loadx 0.2,
 -4.25 s at 0.4 (137@49M: -3.10 / -4.13); LOWG02 31/32; SHIFT 32/32; strict realobs gate PASS (2103 C0 / C1 +0.031 / +0.081,
 2110 +0.039 / +0.048); select_n02 (loadx 0.2): N02r42 77.51, N04r42 74.76, LOWG02 31, SHIFT 32/32, UNSEEN 91.1 % -> all gates pass.
