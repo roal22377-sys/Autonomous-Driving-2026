@@ -262,6 +262,9 @@ class AgentNode(Node):
     # trails / overtakes (+ h2h_hold s); the main model drives otherwise. '' = off (the main model always drives)
     self.declare_parameter('h2h_encounter', '')
     self.declare_parameter('h2h_hold', 1.0)
+    # (12/16 closed-loop sim) the trailing cap may FALL at most h2h_cap_fall m/s^2 (per 40 Hz scan) unless it is below 1 m/s (close
+    # obstacle: the full cap at once): no abrupt command steps when a car is first confirmed. 0 = off
+    self.declare_parameter('h2h_cap_fall', 0.0)
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
@@ -1079,8 +1082,13 @@ class AgentNode(Node):
     h = self.h2h
     before, applied = float(action[1]), False
     self.h2h_vc = None                   # (12/16, r131 P0) the cap is enforced again after the slew and the start kick
+    fall = float(self.get_parameter('h2h_cap_fall').value or 0.0)
     if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
       vc = self.car_to_policy_speed(h.v_cap)
+      prev = getattr(self, 'h2h_vc_prev', None)
+      if fall > 0 and prev is not None and vc >= 1.0:
+        vc = max(vc, prev - fall / 40.0)          # (12/16) cap fall limit (scans at 40 Hz)
+      self.h2h_vc_prev = float(vc)
       self.h2h_vc = float(vc)
       if action[1] > vc:
         action[1] = vc
@@ -1088,6 +1096,9 @@ class AgentNode(Node):
         # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
         if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below']:
           action[1] = 0.0
+    else:
+      # no cap now: the next cap starts from the current command (no limit from a stale value)
+      self.h2h_vc_prev = float(action[1])
     h.write_log(before, float(action[1]), applied)
 
   def h2hMarkers(self):
