@@ -5,6 +5,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:40 — the user confirmed GPU use until 12/17 15:00 in my session -> results/rma_final/stop_at.txt = 12-17 15:00 (keeper + autoh2h).**
+  My /loop now checks every 20 min (keeper main loop, autoh2h, 2 trainings, NEWS). This PC: no auto-suspend on AC, no screen blank, up 31 days.
+  - 404@6M: solo CB0 long line 32/32, 59.08 s (= 161@24M), C0 drops > 1.0 1 %. H2H probes: T contact 0/32, wall 17/32 (base 19),
+    finished 15/32 | S contact 18/32 (base 19). Training at 13M: success 51 % / crash 49 % with opponents. The wall crashes while
+    trailing under the hard clamp are the main H2H problem so far.
+  - 406 (strong BC, shortcut) at 6M: crash 99 %, bc_w 0.85.
 - **22:30 — 404 (H2H, long route) running since 22:15 + H2H gate probes on every checkpoint (tools/autoh2h.sh -> rma_final/h2h_probes.log).**
   - Probes = h2h_probe_5090.py from the h2h_code tree via tools/h2h_probe_final.py (adds the training chain: slew_low_v 3.0, braking
     onset 4.0 / 0.15 s / < 4 m/s, spawn filter); 32 runs, --planner 1 --hard_cap 1, CB0 eval yaml, ot_sectors 0.354:0.545 + car safety values.
