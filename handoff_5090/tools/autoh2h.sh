@@ -7,7 +7,7 @@
 # start: setsid nohup bash handoff_5090/tools/autoh2h.sh > /dev/null 2>&1 < /dev/null &
 W=$(cd "$(dirname "$0")/../.." && pwd); R=$W/src/f1tenth/results/rma_final; CODE=$W/../h2h_code/src/f1tenth; PY=/home/kh/venv/f1-5090/bin/python
 OUT=$R/h2h_probes.log; touch $OUT $R/h2h_runs.txt
-SAFE="safe_gap=1.2,safe_a_ego=4.0,safe_a_opp=5.4,safe_t_react=0.25,free_margin=0.15,ot_width=0.68"
+SAFE="safe_gap=${SAFE_GAP:-1.8},safe_a_ego=${SAFE_A:-2.5},safe_a_opp=5.4,safe_t_react=${SAFE_T:-0.4},free_margin=0.15,ot_width=0.68"   # (23:50) car proposal; was 1.2 / 4.0 / 0.25
 probe() {   # CKPT COURSE EXTRA
   (cd $CODE && PYTHONDONTWRITEBYTECODE=1 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $W/handoff_5090/tools/h2h_probe_final.py \
      $1 --track $W/handoff_5090/data/carset/maps_real/$2.npz --override $R/cb0.yaml --n 32 --planner 1 --hard_cap 1 --extra "$3" 2>&1 < /dev/null) \
@@ -21,7 +21,7 @@ while [ ! -f $R/h2h.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
       tag=${run}_$(basename $ck .pt); grep -q "^$tag " $OUT && continue
       [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
       t=$(probe $ck $course "ot_sectors=$sect,static_prob=0.0,respawn=false,$SAFE")
-      s=$(probe $ck $course "ot_sectors=$sect,static_prob=1.0,static_offset=0.3,respawn=false,$SAFE")
+      s=$(probe $ck $course "ot_sectors=$sect,static_prob=1.0,static_offset=0.3,ot_static_anywhere=true,respawn=false,$SAFE")
       echo "$tag $(date '+%m-%d %T') $course | T: $t | S: $s" >> $OUT
     done
   done < $R/h2h_runs.txt

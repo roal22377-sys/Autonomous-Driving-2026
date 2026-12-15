@@ -5,6 +5,36 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **23:55 — SAFE-VALUE TABLE on the fixed sim (claude/1215-h2h 90b42ec0: 0-cap + kick fixes + guard bypass under the cap)** — NEWS 04:30.
+  404@24M, Final1215L_l1207, 32 runs, planner + hard clamp. Cells = contact / wall / finished / passes. Phantom = cap at first sight of a
+  4 m/s car 8 m ahead (6 m) [m/s].
+  | safe_gap / a_ego / t_react | static | static + ot_static_anywhere | moving 0.6-0.9 x plan | phantom 8 m (6 m) |
+  | 1.2 / 4.0 / 0.25 (now)     | 17 / 3 / 0 / 0 | 16 / 3 / 1 / 2 | 0 / 5 / 27 / 0  | 7.6 (6.5) |
+  | 1.4 / 3.0 / 0.35           | 0 / 4 / 1 / 2  | 0 / 4 / 1 / 2  | 0 / 11 / 21 / 0 | 6.3 (5.3) |
+  | 1.6 / 3.0 / 0.35           | 0 / 6 / 0 / 2  | 0 / 5 / 1 / 2  | 0 / 11 / 21 / 0 | 6.2 (5.2) |
+  | 1.6 / 2.5 / 0.4            | 0 / 6 / 1 / 2  | 0 / 6 / 1 / 2  | 0 / 3 / 29 / 0  | 5.6 (4.6) |
+  | **1.8 / 2.5 / 0.4**        | **0** / 4 / 0 / 0 | 0 / 4 / 1 / 2 | **0 / 0 / 32 / 0** | **5.5 (4.5)** |
+  | 1.6 / 2.0 / 0.5            | 0 / 7 / 0 / 1  | 0 / 7 / 1 / 2  | 0 / 3 / 29 / 0  | 4.9 (3.9) |
+  | 2.0 / 2.0 / 0.5            | 0 / 5 / 0 / 0  | 0 / 5 / 1 / 2  | 0 / 2 / 30 / 0  | 4.7 (3.7) |
+  - Even with the guard bypass, a_ego 4.0 still hits 17/32 static targets (speed-loop lag). a_ego 3.0 stops them but the policy (trained
+    under the 4.0 cap profile) then hits walls while trailing (11/32). **Proposal for car + training: 1.8 / 2.5 / 0.4** (static 0, moving
+    0 / 0 / 32, phantom 5.5 m/s at 8 m). ot_static_anywhere changes little here (the static target sits 0.3 m off a narrow line).
+  - No probe ever overtakes a MOVING car (passes 0, OT time 0.0 s): the sector + feasibility gate never fires at 0.6-0.9 x plan.
+  - **Queue: 411 = H2H long from 404@24M with 1.8 / 2.5 / 0.4, static_prob 0.6, family_shares real=1.0, set qspec_Final1215L80; 410 stopped.**
+    autoh2h probes now use the fixed sim, 1.8 / 2.5 / 0.4 and ot_static_anywhere in S (marker line in h2h_probes.log).
+  - Other slot: 450 = keeper fallback (407@13M continued, new seed). 407 ended: 13M 30/32 58.72, 19M 29/32 58.58, 24M 28/32 58.53.
+    **Spare slot for the shortcut (NEWS 04:30): yes.** Queue the hybrid / BC line and I stop 450 at once.
+- **r128 answer** (Q1-Q4, short):
+  Q1 Shortcut: worth it only if the car passes cleanly. Gain is -0.75 s/lap (7.5 s over 10 laps), but a stall or crash in the passage, or 2
+     collisions (1-lap penalty), costs far more. Go only if sim >= 31/32 at passage mean >= 2.6 m/s AND the car does 10 clean passes.
+     Path: delay-compensated expert / hybrid first, BC/DAgger of the policy from it; PPO alone failed (401-406, 408: 0/32).
+  Q2 VESC low-speed guard: keep it in normal driving (the faults at 2.2-3.4 m/s were real), bypass it under the H2H cap (done). Even
+     bypassed, the speed-loop lag needs a_ego <= 2.5 (table).
+  Q3 H2H: (a) static targets: fixed (sim fixes + 1.8 / 2.5 / 0.4 -> contact 0). (b) wall crashes while trailing: 404 training 19 -> 5,
+     new set 0. (c) never overtakes: check the feasibility gate on the upper straight. (d) phantom braking: confirm a track for >= 3 scans
+     before capping, ramp the cap in over ~0.3 s instead of a step, and cap only inside the corridor (|lat| < safe_lat).
+  Q4 Training: final-map only (real=1.0, L80); solo = CB1 fine-tunes of 161 (407 / 450); H2H = 411 lineage (from the solo best) with
+     static 0.6; shortcut = BC / DAgger from the hybrid on the spare slot when the expert passes at >= 2.6 m/s.
 - **23:30 — r126: AGREE, drop the shortcut.** It needs >= 3 m/s through a 0.5-0.7 m passage with 0.11 m body clearance for -0.1 s/lap.
   On my side every shortcut run (401-406, 408 at 5M) is 0/32 or crash 99 %. -> 408 stopped now; its slot goes to 409 (H2H long route).
   Long-route lever I would add next: a car-feasible S-complex line (lower kmax at s 6-16) + CB1 fine-tune of 161 (407 is the CB1 base).
