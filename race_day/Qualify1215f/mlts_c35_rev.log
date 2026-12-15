@@ -1,0 +1,38 @@
+Qualify1215f_rev.npz
+    round 0: lap 13.619 s (model), wall distance min 0.316
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.379 s (combined table) clr 0.335/0.34 body 0.150 k 1.16 INFEASIBLE
+    round 0: lap 14.143 s (model), wall distance min 0.320
+  smooth 0.05 kmax (1.16, 1.05): Solve_Succeeded lap 13.628 s (combined table) clr 0.350/0.34 body 0.150 k 1.17 INFEASIBLE
+    round 0: lap 13.636 s (model), wall distance min 0.316
+  smooth 0.02 kmax (1.1099999999999999, 1.05): Solve_Succeeded lap 13.391 s (combined table) clr 0.335/0.34 body 0.141 k 1.11 INFEASIBLE
+    round 0: Infeasible_Problem_Detected
+  smooth 0.02 kmax (1.16, 1.0): Infeasible_Problem_Detected 
+    round 0: Maximum_CpuTime_Exceeded
+  smooth 0.02 kmax (1.1099999999999999, 1.0): Maximum_CpuTime_Exceeded 
+  -> no feasible line: stored line kept
+  -> stored, 218 s
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.032
+Number of mesh points: 557
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 13.62 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.026
+Number of mesh points: 549
+Total time to complete the track: 14.14 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.032
+Number of mesh points: 557
+Total time to complete the track: 13.64 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.032
+Number of mesh points: 557
+WARNING: solver did not converge (Infeasible_Problem_Detected), returning the last iterate.
+Total time to complete the track: 20.74 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.032
+Number of mesh points: 557
+WARNING: solver did not converge (Maximum_CpuTime_Exceeded), returning the last iterate.
+Total time to complete the track: 15.55 seconds
+0/1 tracks with a new line

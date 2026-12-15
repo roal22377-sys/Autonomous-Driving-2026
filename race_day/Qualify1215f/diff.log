@@ -1,0 +1,6 @@
+$ /home/daehyeok/venv/f1tenth/bin/python tools/map_diff.py maps/run_1202_1938 /home/daehyeok/projects/ad_carnext/maps/run_1202_1938 --out /home/daehyeok/projects/ad_carnext/race_day/Qualify1215f/map_diff.png --json /home/daehyeok/projects/ad_carnext/race_day/Qualify1215f/map_diff.json --course /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1215f.npz
+aligned: new -> old yaw 360.00 deg, t (0.00, 0.00) m
+walls near the course: new cells within 5 / 10 cm of an old wall 100.0 / 100.0 %, old within 10 cm of a new wall 100.0 %, median 0.0 cm
+added (new wall, not in the old map): 0 clusters of >= 6 cells
+removed (old wall, not in the new map): 0 clusters of >= 6 cells
+-> /home/daehyeok/projects/ad_carnext/race_day/Qualify1215f/map_diff.png, /home/daehyeok/projects/ad_carnext/race_day/Qualify1215f/map_diff.json

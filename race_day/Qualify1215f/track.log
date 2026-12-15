@@ -1,0 +1,4 @@
+$ /home/daehyeok/venv/f1tenth/bin/python tools/map_to_track.py /home/daehyeok/projects/ad_carnext/maps/run_1202_1938 --name Qualify1215f --out /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real
+[track] /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1215f.npz: length 57.8 m, half width left 0.35-1.25 m, right 0.35-2.10 m, race line 557 pts
+[track] /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1215f_rev.npz: length 57.8 m, half width left 0.35-2.10 m, right 0.35-1.25 m, race line 558 pts
+[next] check the png, then: python3 tools/check_track.py /home/daehyeok/projects/ad_carnext/src/f1tenth/installation/maps_real/Qualify1215f.npz

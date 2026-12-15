@@ -1,0 +1,102 @@
+{
+ "limits": {
+  "a_lat": 7.0,
+  "a_acc": 4.3,
+  "a_brake": 4.5,
+  "v_max": 8.0,
+  "v_min": 0.5
+ },
+ "clearance": 0.35,
+ "kmax": [
+  1.16,
+  1.05,
+  1.22,
+  1.1
+ ],
+ "tracks": [
+  {
+   "track": "Qualify1215f_rev.npz",
+   "clearance": 0.35,
+   "clearance_used": 0.3405124837953327,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.3354101966249685,
+     "clearance_needed": 0.3405124837953327,
+     "body_clearance_m": 0.15000000000000002,
+     "max_curv": 1.1630960764733318,
+     "max_curv_left": 1.1630960764733318,
+     "max_curv_right": 1.0596870340326283,
+     "length_m": 54.44513964782497,
+     "lap_s_combined": 13.378997462073281,
+     "lap_s_independent": 12.706094479164054,
+     "model_lap_s": 13.61939536474718
+    },
+    {
+     "smooth": 0.05,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.35000000000000003,
+     "clearance_needed": 0.3405124837953327,
+     "body_clearance_m": 0.15000000000000002,
+     "max_curv": 1.1670416635528615,
+     "max_curv_left": 1.1670416635528615,
+     "max_curv_right": 1.0626792899070892,
+     "length_m": 55.189141949199964,
+     "lap_s_combined": 13.628129539173234,
+     "lap_s_independent": 12.942431033310573,
+     "model_lap_s": 14.142782615483835
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.1099999999999999,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.3354101966249685,
+     "clearance_needed": 0.3405124837953327,
+     "body_clearance_m": 0.14142135623730953,
+     "max_curv": 1.114014482341733,
+     "max_curv_left": 1.114014482341733,
+     "max_curv_right": 1.0624074346324552,
+     "length_m": 54.477601738520384,
+     "lap_s_combined": 13.390925753532368,
+     "lap_s_independent": 12.728222503138518,
+     "model_lap_s": 13.63611271531598
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.0
+     ],
+     "status": "Infeasible_Problem_Detected"
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.1099999999999999,
+      1.0
+     ],
+     "status": "Maximum_CpuTime_Exceeded"
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 217.63996005058289,
+   "best": null,
+   "kept_stored": true
+  }
+ ]
+}

@@ -1,0 +1,113 @@
+{
+ "limits": {
+  "a_lat": 7.0,
+  "a_acc": 4.3,
+  "a_brake": 4.5,
+  "v_max": 8.0,
+  "v_min": 0.5
+ },
+ "clearance": 0.3,
+ "kmax": [
+  1.16,
+  1.05,
+  1.22,
+  1.1
+ ],
+ "tracks": [
+  {
+   "track": "Qualify1215f_rev.npz",
+   "clearance": 0.3,
+   "clearance_used": 0.3,
+   "attempts": [
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.28284271247461906,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1118033988749895,
+     "max_curv": 1.1641822528423327,
+     "max_curv_left": 1.1641822528423327,
+     "max_curv_right": 1.0607810736344567,
+     "length_m": 53.86032387803439,
+     "lap_s_combined": 13.18625757059452,
+     "lap_s_independent": 12.509128183242773,
+     "model_lap_s": 13.383836153235878
+    },
+    {
+     "smooth": 0.05,
+     "kmax": [
+      1.16,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.29154759474226505,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.170292410172928,
+     "max_curv_left": 1.170292410172928,
+     "max_curv_right": 1.0623644148250944,
+     "length_m": 54.46475943841273,
+     "lap_s_combined": 13.399766887837117,
+     "lap_s_independent": 12.717812142219671,
+     "model_lap_s": 13.59280383622021
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.1099999999999999,
+      1.05
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.30000000000000004,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1118033988749895,
+     "max_curv": 1.1148915407514082,
+     "max_curv_left": 1.1148915407514082,
+     "max_curv_right": 1.0614920416373932,
+     "length_m": 53.88261617743462,
+     "lap_s_combined": 13.194611762188671,
+     "lap_s_independent": 12.525622755501711,
+     "model_lap_s": 13.39955019869288
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.16,
+      1.0
+     ],
+     "status": "Solve_Succeeded",
+     "feasible": false,
+     "clearance_m": 0.2692582403567252,
+     "clearance_needed": 0.3,
+     "body_clearance_m": 0.1,
+     "max_curv": 1.164135004576469,
+     "max_curv_left": 1.164135004576469,
+     "max_curv_right": 1.0432439276938132,
+     "length_m": 56.396020019115475,
+     "lap_s_combined": 13.640590537636742,
+     "lap_s_independent": 12.982904351371726,
+     "model_lap_s": 14.266830836535169
+    },
+    {
+     "smooth": 0.02,
+     "kmax": [
+      1.1099999999999999,
+      1.0
+     ],
+     "status": "Infeasible_Problem_Detected"
+    }
+   ],
+   "mesh_m": 0.1,
+   "seconds": 208.66455960273743,
+   "best": null,
+   "kept_stored": true
+  }
+ ]
+}

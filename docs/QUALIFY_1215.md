@@ -68,3 +68,14 @@
 - q14 설정과 다른 점은 두 줄뿐: course `Qualify1202_l1207`(최초 맵 좌표, 레이스 방향, 벽 여유 0.35 m 이상), map_dir `maps/run_1202_1938`.
 - 출발 전 LOC status 창 OK + RViz에서 라이다 점이 지도 벽과 겹치는지(직선 끝 / C0) 확인. CHECK / WRONG / LOST면 출발하지 않음.
 - 249 판정: 로그의 C0 벽 검사(최초 맵 자세를 1214 좌표로 변환, 지도 간 정합 오차 약 5 cm)가 모든 통과에서 9.6~10.2이고 통과 간 차이가 작을 때만.
+
+## 15:58 최초 맵 + 예선 당일 파이프라인 완료 (Qualify1215f) — **1차 = 91, 최초 맵**
+- `tools/race_day.py Qualify1215f --map maps/run_1202_1938 --base preview_race91g_b9_q14 --lines 1207` → `race_day/Qualify1215f/report.md` **all OK**
+  - 코스: 길이 57.8 m, 최소 반폭 0.35 m / 재중심 중앙선 59.39 m, 최소 폭 0.84 m
+  - 정방향 라인 `Qualify1215f_l1207`: 벽 여유 0.35 m, 차체 모서리 0.18 m, 최소 반경 좌 0.85 / 우 0.95 m(한계 0.82 / 0.91), 54.2 m, 계획 랩 13.29 s
+  - 정방향 = 지금 레이스 방향(확인). 12/07에 같은 맵으로 만든 `Qualify1202_l1207`과 완전히 같은 라인(차이 0 cm) → q02 설정과 사실상 동일
+  - 위치 추정 표(nn_grid, GLT)는 맵 폴더에 이미 있음
+- **실행:**
+  - 1차: `MODEL=preview_race91g_b9_q15f tools/drive_session.sh`
+  - (249 조건 충족 시) `MODEL=preview_race249g_b9_q15f tools/drive_session.sh`
+- 1차 로그로 비교: 최초 맵(run_1202_1938) vs 어제 맵(run_1214_2025) 중 어느 쪽이 지금 트랙과 더 맞는지(지도 밖 라이다 점 수, PF 잔차, C0 벽 검사).

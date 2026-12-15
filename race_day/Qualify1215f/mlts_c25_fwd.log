@@ -1,0 +1,36 @@
+Qualify1215f.npz
+    round 0: lap 13.093 s (model), wall distance min 0.224
+    round 1: lap 13.188 s (model), wall distance min 0.224
+    round 2: lap 13.241 s (model), wall distance min 0.250
+  smooth 0.02 kmax (1.16, 1.05): Solve_Succeeded lap 13.090 s (combined table) clr 0.250/0.25 body 0.071 k 1.17 INFEASIBLE
+    round 0: lap 13.235 s (model), wall distance min 0.224
+    round 1: lap 13.281 s (model), wall distance min 0.224
+    round 2: lap 13.287 s (model), wall distance min 0.250
+  smooth 0.05 kmax (1.16, 1.05): Solve_Succeeded lap 13.145 s (combined table) clr 0.250/0.25 body 0.100 k 1.17 ok
+  -> 13.145 s (combined), 12.425 s (independent table), 51 s
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.027
+Number of mesh points: 561
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total time to complete the track: 13.09 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.027
+Number of mesh points: 561
+Total time to complete the track: 13.19 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.027
+Number of mesh points: 561
+Total time to complete the track: 13.24 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.023
+Number of mesh points: 546
+Total time to complete the track: 13.23 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.023
+Number of mesh points: 546
+Total time to complete the track: 13.28 seconds
+WARNING: track data not consistent, max |dC/ds - tangent| = 0.023
+Number of mesh points: 546
+Total time to complete the track: 13.29 seconds
+1/1 tracks with a new line

@@ -1,0 +1,15 @@
+{
+ "transform_new_to_old": {
+  "yaw_deg": 360.0,
+  "tx": 0.0,
+  "ty": 0.0
+ },
+ "cells_new": 6377,
+ "cells_old": 6377,
+ "new_within_5cm": 1.0,
+ "new_within_10cm": 1.0,
+ "old_within_10cm": 1.0,
+ "median_cm": 0.0,
+ "added": [],
+ "removed": []
+}
