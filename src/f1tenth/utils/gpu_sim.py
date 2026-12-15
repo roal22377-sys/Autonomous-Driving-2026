@@ -1090,6 +1090,7 @@ class GpuF1Env:
     # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
     HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
     SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5
+    WALL_SEC = ()                            # (12/16) ((lo, hi, margin [m], cost), ...) lap fractions: replaces WALL_MARGIN / WALL_COST there
     SECTION_FLOOR = ()                       # (12/16) section speed floors ((lo, hi, scale), ...) x plan braking envelope; () = off   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
     STEER_LEAD, STEER_LEAD_WIN = 0.0, None   # (12/16 r135) [s] steering-reversal lead inside a lap-fraction window (car steer_lead)
     PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
@@ -1797,7 +1798,17 @@ class GpuF1Env:
         r['straight_heading_cost'], r['straight_offset_cost'] = sh, so
         r['straight_cost'] = straight_cost
         r['time_cost'] = torch.full_like(z, self.TIME_COST)
-        r['wall_cost'] = self.WALL_COST * torch.clamp(self.WALL_MARGIN - self.min_wall[idx], min=0.0)
+        wm_, wc_ = self.WALL_MARGIN, self.WALL_COST
+        if self.WALL_SEC:                              # (12/16 GPT r153) own wall margin / cost in parts of the lap (S exit, left loop)
+            pv_, t_ = self.line, self.tid[idx]
+            i_ = nearest_point(pv_['xy'], pv_['n'], t_, self.state[idx, 0], self.state[idx, 1])
+            fr_ = i_.to(F64) / pv_['n'][t_].to(F64)
+            wm_, wc_ = torch.full_like(z, float(wm_)), torch.full_like(z, float(wc_))
+            for lo_, hi_, m_, c_ in self.WALL_SEC:
+                in_ = (fr_ >= lo_) & (fr_ <= hi_)
+                wm_ = torch.where(in_, torch.full_like(z, m_), wm_)
+                wc_ = torch.where(in_, torch.full_like(z, c_), wc_)
+        r['wall_cost'] = wc_ * torch.clamp(wm_ - self.min_wall[idx], min=0.0)
         lat = self.lat_acc[idx]
         if self.LAT_ACC_MODE == 'path_normal':
             prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx], fcf_b=self.fcf_b[idx])
