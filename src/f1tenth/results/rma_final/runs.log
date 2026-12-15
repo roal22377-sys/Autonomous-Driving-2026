@@ -55,3 +55,6 @@ keeper 12-16 01:09:18: pushed 1f8cb4cd
 keeper 12-16 01:24:53: pushed 92174a4b
 keeper 12-16 01:36:32: FALLBACK 454 from 414_eval19M
 keeper 12-16 01:36:32: launch 454 START=/home/kh/Research/ad_5090/src/f1tenth/results/rma_final/414/adapt/eval19M.pt TRAIN=qspec_Final1215L80 STEPS=2.5e7 seed=461 SET=front_fc_brake=0.0 front_fc_brake_min=0.0 speed_step_cost=1.0 slew_low_v=3.0 brake_onset_rate=4.0 brake_onset_t=0.15 brake_onset_vmax=4.0 loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 lr=1e-05 lr_max=0.0005 eval_every_steps=6.25e6 family_shares=real=1.0 start_free_check=1 corner_drag=1.0 push_dv=1.5 push_scale=0.9 push_steer=0.6 push_eps=-0.05
+keeper 12-16 01:41:18: pushed 06add184
+keeper 12-16 01:44:18: FALLBACK 455 from 414_eval19M
+keeper 12-16 01:44:18: launch 455 START=/home/kh/Research/ad_5090/src/f1tenth/results/rma_final/414/adapt/eval19M.pt TRAIN=qspec_Final1215L80 STEPS=2.5e7 seed=462 SET=front_fc_brake=0.0 front_fc_brake_min=0.0 speed_step_cost=1.0 slew_low_v=3.0 brake_onset_rate=4.0 brake_onset_t=0.15 brake_onset_vmax=4.0 loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 lr=1e-05 lr_max=0.0005 eval_every_steps=6.25e6 family_shares=real=1.0 start_free_check=1 corner_drag=1.0 push_dv=1.5 push_scale=0.9 push_steer=0.6 push_eps=-0.05
