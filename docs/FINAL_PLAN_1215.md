@@ -98,3 +98,14 @@ VESC 보호 비용(5랩, 91 / 148 / 260): 필터 3.0만 +0.05 / +0.17 / +0.13 ·
 5. (선택) `agent_preview_race161g_finL_vgo8.yaml`: 저속 제동 시작 제한 0.15 → 0.08초 (더 빨리 세게 제동). **VESC 폴트가 한 번이라도 나면 즉시 중단.**
 - 위치 추정이 10초 안에 시작 안 되면(오늘 _vgpx 2번처럼) loc_gui에서 초기 위치 클릭 후 시작. PC 재생 시험에서도 시작 탐색이 가끔 실패함(설정과 무관).
 - 지름길은 중단(통로 3 m/s 이상 필요, GPT r127 동의). 통로 수동 통과 시험은 안 해도 됨.
+
+## 01:55 지금 주행 목록 (우선순위 순, 모두 긴 경로 Final1215L)
+| 순서 | 설정 | 목적 |
+|---|---|---|
+| 1 | `agent_preview_race407g_finL_vg.yaml` | **5090 새 모델 407@19M** (161을 보정 시뮬 CB1 + 가속 바닥값으로 추가 학습). CB1 5랩 **57.71 s 32/32** (161 57.95), CB0 58.58 (161 59.08) |
+| 2 | `agent_preview_race161g_finL_vg.yaml` | 같은 배터리 기준 |
+| 3 | `agent_preview_race161g_finL_ng.yaml` | **VESC 보호 없음** (사용자 요청). 폴트 4 한 번이면 즉시 중단 |
+| 4 | `agent_preview_race161g_finL_vg_sh.yaml` | H2H shadow + self_mask: 주행 중 오검출 확인 (`logs/h2h_*.csv`도 업로드) |
+| 5 | `agent_preview_race161g_finL95_vg.yaml` | S자 덜 꺾는 라인 |
+| 6 | `agent_preview_race404g_finL_vg.yaml` | (선택) 5090 H2H 모델의 혼자 주행 속도 (CB1 58.02 s 30/32) |
+- 위치 추정이 10초 안에 시작 안 되면 초기 위치 클릭. PC 재생에서도 CPU가 바쁠 때 시작 탐색이 실패함(설정 무관) → 차 CPU 부하도 의심.
