@@ -775,3 +775,14 @@ run 317 start 12-15 13:26:18 OV=configs/task/sim_override_1214_brake_sym_p50_r46
 cal R46F6 (R46F6|0.2|0.46|0.46|0.67|0.6) 12-15 13:26:20: 264@24M finished 31/32 5-lap total 84.05 | 
 cal R46L4F6 (R46L4F6|0.4|0.46|0.46|0.67|0.6) 12-15 13:26:20: 264@24M finished 31/32 5-lap total 80.89 | 
 seln02 263_13M 12-15 13:27:16: N02r42 finished 31/32 5-lap total 77.26 | N02r44 finished 31/32 5-lap total 76.34 | N02b46 finished 31/32 5-lap total 77.24 | N00r42 finished 31/32 5-lap total 79.95 | N04r42 finished 31/32 5-lap total 74.05 | LOWG02 finished 29/32 5-lap total 95.41 | GRID02 finished 32/32 5-lap total 76.99 | R06r42 finished 31/32 5-lap total 71.07 |  SHIFT 32/32 UNSEEN ALL 87.1% 
+keeper 12-15 13:28:59: pushed 93dbc4fb
+selx 265_13M 12-15 13:29:44: XS02r42 finished 31/32 5-lap total 77.50 | XS00r42 finished 31/32 5-lap total 80.12 | XS04r42 finished 31/32 5-lap total 74.45 | XS02F finished 31/32 5-lap total 82.40 | XLOWG02 finished 31/32 5-lap total 95.71 | XGRID02 finished 32/32 5-lap total 77.21 | 
+cal C02s51 (C02s51|0.2|0.46|0.46|0.67|0.6) 12-15 13:30:06: 263@24M finished 32/32 5-lap total 84.87 | 
+cal C04s51 (C04s51|0.4|0.46|0.46|0.67|0.6) 12-15 13:30:06: 263@24M finished 32/32 5-lap total 81.59 | 
+seln02 265_13M 12-15 13:30:48: N02r42 finished 31/32 5-lap total 77.50 | N02r44 finished 31/32 5-lap total 76.54 | N02b46 finished 31/32 5-lap total 77.41 | N00r42 finished 31/32 5-lap total 80.12 | N04r42 finished 31/32 5-lap total 74.45 | LOWG02 finished 31/32 5-lap total 95.71 | GRID02 finished 32/32 5-lap total 77.21 | R06r42 finished 31/32 5-lap total 71.48 |  SHIFT 32/32 UNSEEN ALL 94.2% 
+cargate3 265_13M: PASS | 2103 C0/C1/C3 1.296(+0.010) 1.032(+0.049) 0.723(+0.048) | 2110 C0/C1/C3 0.707(+0.056) 0.986(+0.119) 0.717(+0.128) | 2126 (info) C0/C1/C3 0.872(-0.027) 0.983(+0.039) 0.791(+0.083)
+cal R46F6 (R46F6|0.2|0.46|0.46|0.67|0.6) 12-15 13:32:34: 265@13M finished 31/32 5-lap total 84.07 | 
+cal R46L4F6 (R46L4F6|0.4|0.46|0.46|0.67|0.6) 12-15 13:32:34: 265@13M finished 31/32 5-lap total 80.97 | 
+cal FRN02 (FRN02|0.2|0.42|0.46|0.67) 12-15 13:33:12: 91 finished 31/32 5-lap total 81.08 | 249@49M finished 31/32 5-lap total 77.31 | 247@25M finished 31/32 5-lap total 77.51 | 260@13M finished 31/32 5-lap total 77.12 | 260@24M finished 31/32 5-lap total 77.07 | 261@24M finished 31/32 5-lap total 77.05 | 264@13M finished 31/32 5-lap total 77.22 | 262@13M finished 31/32 5-lap total 77.05 | 
+cal C02s51 (C02s51|0.2|0.46|0.46|0.67|0.6) 12-15 13:33:25: 265@24M finished 32/32 5-lap total 84.06 | 
+cal C04s51 (C04s51|0.4|0.46|0.46|0.67|0.6) 12-15 13:33:25: 265@24M finished 32/32 5-lap total 80.90 | 

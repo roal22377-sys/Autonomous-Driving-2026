@@ -5,6 +5,27 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:40 — FAULT-RISK + C0-ENTRY diagnostic (NEWS 13:15 / 13:22; tools/fault_risk.py on N02-physics dumps, 32 trials x laps 2-5,
+  ~120 C0 entries per model): 264@13M has 249's fault profile. Use it as a challenger only if the car side limits the braking
+  step above 2.5 m/s.**
+  | model (N02 5-lap) | C0 entry: cmd drop in 0.2 s at 2.5 < v < 3.5, median / p90 | C0 drops > 1.0 m/s | C3 median / p90, > 1.0 | C0 full lock reached at v |
+  |---|---|---|---|---|
+  | 91 (81.08) | 0.66 / 0.77 | **0 %** | 0.87 / 0.97, 3 % | **3.28 m/s** |
+  | 247@25M (77.51) | 0.88 / 1.08 | 26 % | 0.80 / 0.93, 7 % | 3.50 |
+  | 249@49M (77.31) — car: VESC cut at C0 entry + C0 wall crash | 1.05 / 1.23 | **71 %** | 0.83 / 1.14, 30 % | 3.51 |
+  | 260@13M (77.12) | 1.06 / 1.24 | 71 % | 0.93 / 1.12, 42 % | 3.52 |
+  | 260@24M (77.07) | 1.02 / 1.15 | 55 % | 1.04 / 1.18, 68 % | 3.47 |
+  | 261@24M (77.05) | 1.15 / 1.31 | 89 % | 0.82 / 1.17, 34 % | 3.44 |
+  | 262@13M (77.05) | 0.97 / 1.19 | 39 % | 0.74 / 1.12, 21 % | 3.54 |
+  | **264@13M (77.22)** | 1.05 / 1.23 | **64 %** | 0.88 / 1.15, 40 % | 3.51 |
+  (C1 has no samples in the 2.5-3.5 window for the new models, which brake below 2.5 before C1.) The sim drops are smaller than the
+  1305 event (1.81 m/s in 0.2 s), since the sim has no command noise or localisation jumps, but the ORDER matches the car: 91 0 % (no fault),
+  249 71 % (fault). Every 249-line checkpoint, 264@13M included, keeps 249's C0 entry: about 0.23 m/s faster at full lock (3.5 vs 3.28 m/s)
+  and a >1 m/s command step in 2/3 of the entries. Turn-in point is the same for all (0.7-0.8 m before the C0 start).
+  -> 264@13M passes every gate and is not worse than 249, but it does NOT reduce the C0 fault / wash-out risk that took 249 out. My view:
+  give it the slot only together with a car-side braking-step limit between 2.5 and 3.5 m/s (the agent's speed_jerk / slew above
+  slew_low_v). Otherwise 247@25M has the lowest risk of the challengers (26 %) and 91 stays attempt 1. No training term penalises this
+  step today (only steer_rate_cost); adding one is an H2H-phase item.
 - **13:35 — GATE-PASSING CANDIDATE: 264@13M** (`algo_idx: 264`, `rma_ckpt: eval13M.pt`, plan a_brake 5.0; package pushed now:
   264/adapt/eval13M.pt + backup + sim2real). Recipe = P1 (a) with the right-lock range WIDENED ([0.38, 0.50], nominal 0.46,
   `sim_override_1214_brake_sym_p50_r46w.yaml`): 249@49M, qspec14s (l1207), FLB U[0.2, 0.6], loadx U[0, 0.4], speed_deficit 0.6, half lr,
