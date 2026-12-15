@@ -532,6 +532,11 @@ class GpuF1Env:
     # car: near-stops in hairpins -> 0.6-1.0 m/s -> judder + fault 4): LOW_SPEED_COST per step x (LOW_SPEED_V - speed)
     # while slower than LOW_SPEED_V, after the first LOW_SPEED_T s of an episode (standing starts). 0 = off
     LOW_SPEED_COST, LOW_SPEED_V, LOW_SPEED_T = 0.0, 1.3, 1.5
+    # (12/15 debate r58/r59) the car's VESC cuts out (ABS_OVER_CURRENT) when the policy steps its speed command down hard while the car
+    # is at 2.5-3.5 m/s (above the car's slew_low_v 2.5, nothing limits the step there; 12/15: 249 / 247 faulted, 91 never steps).
+    # SPEED_STEP_COST per step x max(0, fall of the RAW policy speed command in this step - SPEED_STEP_RATE x dt) while
+    # SPEED_STEP_VLO < speed < SPEED_STEP_VHI (after the first 0.3 s of an episode). 0 = off
+    SPEED_STEP_COST, SPEED_STEP_RATE, SPEED_STEP_VLO, SPEED_STEP_VHI = 0.0, 5.0, 2.5, 3.6
     # (12/13) VESC fault model (the car: ABS_OVER_CURRENT when it brakes at 1.0-2.0 m/s, the motor is then off ~1.5 s: no drive,
     # no brake; 12/13 evening 12 faults, a crash with no brakes at 7.8 m/s). A drive -> brake switch below VESC_FAULT_V cuts the
     # motor with probability VESC_FAULT_P for VESC_CUT_T s (the car coasts); below VESC_WEAK_V the drive accel is x VESC_WEAK_ACC
@@ -768,6 +773,7 @@ class GpuF1Env:
         # localization noise (utils/preview.py LocalizationNoise)
         self.loc_off, self.loc_jump = z64(3), z64(2)
         self.jump_left, self.lost_left = z64(), z64()
+        self.along_left, self.along_d = z64(), z64()      # (12/15) along-track localisation offset events
         self.lost_ep, self.full_lost = zb(), zb()
         self.yaw_jit = z64()      # 12/08 per-episode scale of the turn-rate dependent heading jitter (0 = off)
 
@@ -1156,6 +1162,8 @@ class GpuF1Env:
         self.loc_off[idx] = self._normal(n, 3) * sd
         self.loc_jump[idx] = 0.0
         self.jump_left[idx] = 0.0
+        self.along_left[idx] = 0.0
+        self.along_d[idx] = 0.0
         self.lost_left[idx] = 0.0
         train = self.mode == 'train'
         self.lost_ep[idx] = (self._u(n) < c['lost_episode_prob']) if train else False
@@ -1457,6 +1465,22 @@ class GpuF1Env:
             jl = jl - self.dt
             self.jump_left[idx] = jl
             j = torch.where((jl > 0)[:, None], jump, torch.zeros_like(jump))
+            # (12/15 debate r58-r61) along-track localisation error: the car PF sat 1-2.3 m BEHIND the true position at the
+            # C0 turn-in on 12/15 (end of the main straight changed vs the map), valid flag on -> crashes of late brakers.
+            # Training only: events start with along_prob per step, hold along_time s, offset U[along_lo, along_hi] m along the
+            # true heading, behind (negative) with share along_back. Default off (along_prob 0).
+            ap = float(c.get('along_prob', 0.0))
+            if train and ap > 0:
+                al, ad = self.along_left[idx], self.along_d[idx]
+                new_al = (al <= 0) & (self._u(n) < ap)
+                mag = self._u(n, float(c.get('along_lo', 0.5)), float(c.get('along_hi', 2.0)))
+                sgn = torch.where(self._u(n) < float(c.get('along_back', 0.75)), -torch.ones_like(mag), torch.ones_like(mag))
+                ad = torch.where(new_al, mag * sgn, ad)
+                t_lo, t_hi = (float(q) for q in c.get('along_time', (1.5, 4.0)))
+                al = torch.where(new_al, self._u(n, t_lo, t_hi), al) - self.dt
+                self.along_left[idx], self.along_d[idx] = al, ad
+                d_al = torch.where(al > 0, ad, torch.zeros_like(ad))
+                j = j + torch.stack([d_al * torch.cos(st[:, 4]), d_al * torch.sin(st[:, 4])], 1)
             ll = self.lost_left[idx]
             lo, hi = (float(q) for q in c['lost_len'])
             new_lost = self.lost_ep[idx] & (ll <= 0) & (self._u(n) < c['lost_rate'] * self.dt)
@@ -1699,9 +1723,16 @@ class GpuF1Env:
         r['low_cost'] = torch.where(self.current_time[idx] > self.LOW_SPEED_T,
                                     self.LOW_SPEED_COST * torch.clamp(self.LOW_SPEED_V - st[:, 3], min=0.0), z) \
             if self.LOW_SPEED_COST > 0 else z
+        if self.SPEED_STEP_COST > 0:
+            half = (self.max_speed - self.min_speed) / 2.0
+            fall = half * (self.prev_cmd[idx, 1] - cmd[:, 1]) - self.SPEED_STEP_RATE * self.dt
+            win = (st[:, 3] > self.SPEED_STEP_VLO) & (st[:, 3] < self.SPEED_STEP_VHI) & (self.current_time[idx] > 0.3)
+            r['step_cost'] = torch.where(win, self.SPEED_STEP_COST * torch.clamp(fall, min=0.0), z)
+        else:
+            r['step_cost'] = z
         rew = (r['forward_reward'] - r['collision_cost'] - r['steer_cost'] - r['straight_cost'] - r['time_cost']
                - r['wall_cost'] - r['lat_cost'] - r['bay_cost'] - r['line_cost'] - r['deficit_cost'] + r['lap_bonus']
-               - r['corner_cost'] + r['pace_reward'] - r['slip_cost'] - r['low_cost'])
+               - r['corner_cost'] + r['pace_reward'] - r['slip_cost'] - r['low_cost'] - r['step_cost'])
         return rew, r
 
     # ------------------------------------------------------------------ privileged state
