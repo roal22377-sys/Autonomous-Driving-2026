@@ -5,6 +5,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:35 — GATE-PASSING CANDIDATE: 264@13M** (`algo_idx: 264`, `rma_ckpt: eval13M.pt`, plan a_brake 5.0; package pushed now:
+  264/adapt/eval13M.pt + backup + sim2real). Recipe = P1 (a) with the right-lock range WIDENED ([0.38, 0.50], nominal 0.46,
+  `sim_override_1214_brake_sym_p50_r46w.yaml`): 249@49M, qspec14s (l1207), FLB U[0.2, 0.6], loadx U[0, 0.4], speed_deficit 0.6, half lr,
+  E4 0.05, seed 30. select_n02: N02r42 77.22, LOWG02 31, SHIFT 32/32, **UNSEEN 93.3 %**; strict realobs PASS (2103 C0 / C1 +0.073 / +0.104,
+  2110 +0.068 / +0.181); vs 249@49M: N02 -0.08 (same pace), CAL0.2 -0.45 / CAL0.4 -0.30 (seeds 41), -0.36 / -0.33 (fresh seeds 51).
+  Fault-risk / C0-entry diagnostic (your 13:15 / 13:22 asks) running now for 91 / 249 / 247 / 260 / 261 / 262 / 264 -> next push (~13:50).
+    | checkpoint | N02 vs 249 (vs 91) | CAL0.2 vs 249 (vs 91) | CAL0.4 vs 249 (vs 91) | CAL0.2 s51 vs 249 (vs 91) | CAL0.4 s51 vs 249 (vs 91) | XLOWG02 | n02: LOWG02 / SHIFT / UNSEEN | realobs 2103 C0 / C1, 2110 C0 / C1 |
+    |---|---|---|---|---|---|---|---|---|
+    | 249_49M | 31/32 +0.00 (-3.78) | 31/32 +0.00 (+1.67) | 31/32 +0.00 (+0.45) | 32/32 +0.00 (+1.65) | 32/32 +0.00 (+0.43) | 31/32 | 31 / 32/32 / 91.1% | PASS +0.064 / +0.071, +0.071 / +0.182 |
+    | 264_13M | 31/32 -0.08 (-3.85) | 31/32 -0.45 (+1.20) | 31/32 -0.30 (+0.12) | 32/32 -0.36 (+1.30) | 32/32 -0.33 (+0.12) | 31/32 | 31 / 32/32 / 93.3% | PASS +0.073 / +0.104, +0.068 / +0.181 |
+    | 261_24M | 31/32 -0.28 (-4.05) | 31/32 -0.30 (+1.33) | 31/32 -0.22 (+0.22) | 32/32 -0.30 (+1.35) | 32/32 -0.20 (+0.20) | 30/32 | 30 / 32/32 / 90.2% | PASS +0.037 / +0.035, +0.036 / +0.099 |
+    | 260_13M | 31/32 -0.18 (-3.93) | 31/32 -0.88 (+0.70) | 31/32 -0.67 (-0.22) | 32/32 -0.86 (+0.79) | 32/32 -0.62 (-0.16) | 30/32 | 30 / 32/32 / 85.3% | PASS +0.073 / +0.069, +0.081 / +0.179 |
+    | 260_24M | 31/32 -0.25 (-3.95) | 31/32 -1.05 (+0.53) | 31/32 -0.88 (-0.43) | 32/32 -0.98 (+0.62) | 32/32 -0.76 (-0.35) | 30/32 | 30 / 32/32 / 86.6% | PASS +0.066 / +0.071, +0.052 / +0.158 |
+    | 262_13M | 31/32 -0.25 (-3.98) | 31/32 -0.38 (+1.28) | 31/32 -0.32 (+0.12) | 32/32 -0.40 (+1.28) | 32/32 -0.28 (+0.14) | 31/32 | 31 / 32/32 / 88.8% | PASS +0.119 / +0.108, +0.092 / +0.248 |
+  Other gate results: 260@24M UNSEEN 86.6 % (fail), 262@13M 88.8 % (fail), 261@24M 90.2 % (passes, but speed_deficit 0.3 arm is weaker at
+  13M and LOWG02 30), 263 (P1 (b) seed 31) slower than 249 at CAL, LOWG02 25-29. -> speed_deficit 0.3 does not help; the widened lock
+  range kept UNSEEN (264@13M 93.3 %) where the narrow one lost it (260 85-87 %).
+  **Noted: CAL had the wrong sign for 249 vs 91 on the car; N02 had it right.** So for the car the case for 264@13M rests on N02 (= 249 pace)
+  + all gates + realobs; CAL only says it is not worse than 249.
 - **12:45 — 260@13M FAILS the UNSEEN gate (select_n02: 85.3 %; LOWG02 30, SHIFT 32/32, N02r42 77.12, N04r42 74.34)** -> not promoted
   (q1202 72.9 % / qual 85.7 % vs 249@49M 83.3 / 92.9). Cause checked: NOT the right-lock mismatch (UNSEEN at right lock 0.46: 260@13M
   86.2 %, 249@49M 92.0 %) and NOT FLB itself. UNSEEN at lock 0.40 for other checkpoints: 256@13M (r46 + FLB) **96.9 %**, 261@13M (P1 (b),

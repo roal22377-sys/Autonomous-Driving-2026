@@ -70,7 +70,7 @@ def main():
                 hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), act], 1)[:, None]], 1)
                 obs, _, _, te, tr, info = env.step(act)
                 lock_ = torch.where(env.state[:, 2] > 0, env.steer_left_max, env.steer_right_max)
-                TR.append(torch.stack([env.state[:, 0], env.state[:, 1], env.state[:, 3], info['elapsed'].float(), done.float(), env.state[:, 2], lock_], 1).cpu().numpy())
+                TR.append(torch.cat([torch.stack([env.state[:, 0], env.state[:, 1], env.state[:, 3], info['elapsed'].float(), done.float(), env.state[:, 2], lock_], 1).float(), act.float().clamp(-1, 1)], 1).cpu().numpy())   # + (13:30) raw policy actions [steer, speed] (cols 7, 8)
                 lc = info['lap_count'].double()
                 inc = (lc > prev_lc) & ~done
                 for e in torch.nonzero(inc).flatten().tolist():
