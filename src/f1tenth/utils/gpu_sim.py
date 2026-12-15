@@ -553,7 +553,7 @@ class GpuF1Env:
     # (12/15, debate r98/r99) VESC cut-out guard, same as the car agent_node: SLEW_LOW_CMD -> the low-speed fall limit uses
     # min(speed, previous command); BRAKE_ONSET_RATE [m/s^2] for BRAKE_ONSET_T [s] after a braking onset (command < speed - 0.3 after not
     # braking), at any speed (not for a 0 command). 0 / False = off
-    SLEW_LOW_CMD, BRAKE_ONSET_RATE, BRAKE_ONSET_T = False, 0.0, 0.2
+    SLEW_LOW_CMD, BRAKE_ONSET_RATE, BRAKE_ONSET_T, BRAKE_ONSET_VMAX = False, 0.0, 0.2, 4.0   # onset limit only below VMAX
     # (12/15 user idea, debate r82/r83) car-side speed FLOOR while the steering command is near full lock (|cmd steer| >= LOCK_CMD):
     # the speed command is raised to LOCK_VFLOOR (sim 91: 1.8 -> 80.22 s 31/32, 2.0 -> 80.75 30/32, >= 2.2 -> 0/32). 0 = off.
     LOCK_VFLOOR, LOCK_CMD = 0.0, 0.88
@@ -1810,7 +1810,7 @@ class GpuF1Env:
             brk = speed < self.state[:, 3] - 0.3
             self.brake_t_ = torch.where(brk & ~self.braking_, torch.zeros_like(self.brake_t_), self.brake_t_ + self.dt)
             self.braking_ = brk
-            act = self.has_prev_speed & brk & (self.brake_t_ < self.BRAKE_ONSET_T) & (speed > 0.0)
+            act = self.has_prev_speed & brk & (self.brake_t_ < self.BRAKE_ONSET_T) & (speed > 0.0) & (self.state[:, 3] < self.BRAKE_ONSET_VMAX)
             lim = self.prev_speed_cmd - self.BRAKE_ONSET_RATE * self.dt
             speed = torch.where(act & (speed < lim), lim, speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
