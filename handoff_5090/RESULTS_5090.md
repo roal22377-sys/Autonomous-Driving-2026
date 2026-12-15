@@ -7,7 +7,8 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
 - **01:32 — 414@19M = car A/B candidate (407@19M fine-tuned in the higher-grip CB1):** keeper CB0 eval on Final1215L_l1207 32/32, 5 laps
   58.56 s, C0 drops > 1.0 0 %, full lock at 3.27 m/s (407@19M same eval: 29/32, 58.58 s). 414 6M / 13M / 19M: 27 / 29 / 32 of 32,
-  58.77 / 58.71 / 58.56 s. Checkpoint pushed by the keeper (results/rma_final/414/adapt/eval19M.pt). 24M follows in a few minutes.
+  58.77 / 58.71 / 58.56 s. Checkpoint pushed (results/rma_final/414/adapt/eval19M.pt). 414@24M: 29/32, 58.41 s (faster, less robust) -> 19M first, 24M as the
+  faster alternative. Keeper fallback 454 now continues 414@19M (new seed, same higher-grip CB1).
 - **01:15 — 413 finished (low-speed caps). SLOW probe never got fixed by training: 413 6M / 13M / 19M / 24M = 32 / 29 / 27 / 29 of 32
   wall.** 413@24M otherwise: T 0 / 1 / 31, S contact 0 (wall 4). 411@24M: T 0 / 2 / 30, S contact 0, SLOW 29. Best H2H checkpoints
   for the car's TRAIL-only race: 413@24M or 411@24M (both pass T and S). The slow-car case still needs the expert-in-TRAIL rule.
