@@ -1,0 +1,1786 @@
+[
+ {
+  "sim_time": 58.02,
+  "laps": 3.0,
+  "done": false,
+  "contact": false,
+  "crash": false,
+  "success": false,
+  "lap_times": [
+   15.85,
+   15.95,
+   15.9
+  ],
+  "t_GB": 16.07,
+  "t_TRAIL": 41.95,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 30.18,
+  "min_gap_ahead": 1.52,
+  "phantom_n": 0,
+  "phantom_t": 0.0,
+  "phantom_max_speed_drop": 0.0,
+  "phantom_events": [],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 36.7,
+    "true_gap": [
+     3.8,
+     3.9,
+     3.9,
+     3.8
+    ],
+    "trk_gap": [
+     3.7,
+     3.7,
+     3.6,
+     3.6
+    ],
+    "true_v": [
+     2.86,
+     2.98,
+     3.16,
+     3.27
+    ],
+    "trk_v": [
+     2.71,
+     2.65,
+     2.51,
+     2.64
+    ],
+    "v_cap": [
+     4.16,
+     4.11,
+     4.02,
+     4.03
+    ],
+    "ego_v": [
+     3.34,
+     3.37,
+     3.45,
+     3.53
+    ]
+   },
+   {
+    "id": 1,
+    "s": 11.5,
+    "true_gap": [
+     2.9,
+     2.9,
+     2.9,
+     2.8
+    ],
+    "trk_gap": [
+     2.9,
+     2.9,
+     2.8,
+     2.7
+    ],
+    "true_v": [
+     1.52,
+     1.51,
+     1.51,
+     1.52
+    ],
+    "trk_v": [
+     1.43,
+     1.52,
+     1.29,
+     1.13
+    ],
+    "v_cap": [
+     2.98,
+     3.0,
+     2.88,
+     2.76
+    ],
+    "ego_v": [
+     1.85,
+     1.86,
+     1.9,
+     1.94
+    ]
+   },
+   {
+    "id": 5,
+    "s": 32.6,
+    "true_gap": [
+     3.3,
+     3.2,
+     3.2,
+     3.1
+    ],
+    "trk_gap": [
+     3.5,
+     3.4,
+     3.2,
+     3.2
+    ],
+    "true_v": [
+     2.52,
+     2.51,
+     2.51,
+     2.51
+    ],
+    "trk_v": [
+     4.11,
+     3.39,
+     2.97,
+     2.7
+    ],
+    "v_cap": [
+     4.64,
+     4.2,
+     3.88,
+     3.71
+    ],
+    "ego_v": [
+     3.7,
+     3.6,
+     3.61,
+     3.58
+    ]
+   },
+   {
+    "id": 6,
+    "s": 11.4,
+    "true_gap": [
+     2.9,
+     2.8,
+     2.8,
+     2.9
+    ],
+    "trk_gap": [
+     2.9,
+     2.8,
+     2.8,
+     2.7
+    ],
+    "true_v": [
+     1.53,
+     1.52,
+     1.51,
+     1.52
+    ],
+    "trk_v": [
+     1.42,
+     1.48,
+     1.39,
+     1.17
+    ],
+    "v_cap": [
+     2.97,
+     2.97,
+     2.9,
+     2.78
+    ],
+    "ego_v": [
+     1.87,
+     1.88,
+     1.86,
+     1.89
+    ]
+   },
+   {
+    "id": 9,
+    "s": 32.6,
+    "true_gap": [
+     3.3,
+     3.3,
+     3.1,
+     3.1
+    ],
+    "trk_gap": [
+     3.4,
+     3.3,
+     3.2,
+     3.1
+    ],
+    "true_v": [
+     2.52,
+     2.52,
+     2.51,
+     2.51
+    ],
+    "trk_v": [
+     3.72,
+     3.18,
+     2.85,
+     2.67
+    ],
+    "v_cap": [
+     4.39,
+     4.05,
+     3.81,
+     3.66
+    ],
+    "ego_v": [
+     3.71,
+     3.6,
+     3.58,
+     3.53
+    ]
+   }
+  ],
+  "approach": {
+   "n": 204,
+   "v_in": 7.91,
+   "v_min": 3.92,
+   "cmd_decel_max": 9.0,
+   "speed_decel_max": 101.3,
+   "cmd_reversals": 29,
+   "t_trail": 2.25,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 64,
+   "ofree": 22,
+   "sector": 4
+  },
+  "trail_reasons_all": {
+   "bounds": 1525,
+   "sector": 93,
+   "ofree": 56,
+   "hyst": 5
+  },
+  "run": 0,
+  "seed": 11,
+  "steps": 2321,
+  "h2h_stats": {
+   "trail_trig": 5,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 643,
+    "TRAIL": 1679
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 58.02,
+  "laps": 3.0,
+  "done": false,
+  "contact": false,
+  "crash": false,
+  "success": false,
+  "lap_times": [
+   13.17,
+   16.87,
+   16.87
+  ],
+  "t_GB": 15.28,
+  "t_TRAIL": 42.75,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 33.58,
+  "min_gap_ahead": 1.4,
+  "phantom_n": 1,
+  "phantom_t": 1.07,
+  "phantom_max_speed_drop": -0.13,
+  "phantom_events": [
+   {
+    "s": 16.9,
+    "dur": 1.07,
+    "cmd_drop": 1.27,
+    "speed_drop": -0.13,
+    "true_gap": 8.0,
+    "trk_gap": 7.8,
+    "trk_vs": 4.82
+   }
+  ],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 14.6,
+    "true_gap": [
+     6.0,
+     6.3,
+     6.6,
+     6.8
+    ],
+    "trk_gap": [
+     5.9,
+     6.1,
+     6.3,
+     6.5
+    ],
+    "true_v": [
+     4.34,
+     4.49,
+     4.59,
+     4.7
+    ],
+    "trk_v": [
+     4.02,
+     3.99,
+     3.81,
+     3.94
+    ],
+    "v_cap": [
+     6.11,
+     6.22,
+     6.25,
+     6.43
+    ],
+    "ego_v": [
+     1.65,
+     1.74,
+     1.92,
+     2.18
+    ]
+   }
+  ],
+  "approach": {
+   "n": 270,
+   "v_in": 4.86,
+   "v_min": 3.73,
+   "cmd_decel_max": 4.13,
+   "speed_decel_max": 37.15,
+   "cmd_reversals": 65,
+   "t_trail": 6.08,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 149,
+   "sector": 48,
+   "ofree": 47
+  },
+  "trail_reasons_all": {
+   "bounds": 1394,
+   "sector": 207,
+   "ofree": 110
+  },
+  "run": 1,
+  "seed": 11,
+  "steps": 2321,
+  "h2h_stats": {
+   "trail_trig": 2,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 611,
+    "TRAIL": 1711
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 52.57,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   11.12,
+   13.9,
+   14.85
+  ],
+  "t_GB": 26.28,
+  "t_TRAIL": 26.3,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 18.9,
+  "min_gap_ahead": 1.55,
+  "phantom_n": 5,
+  "phantom_t": 1.12,
+  "phantom_max_speed_drop": 1.12,
+  "phantom_events": [
+   {
+    "s": 46.9,
+    "dur": 0.4,
+    "cmd_drop": 1.0,
+    "speed_drop": 0.46,
+    "true_gap": 7.4,
+    "trk_gap": 7.4,
+    "trk_vs": 3.56
+   },
+   {
+    "s": 16.8,
+    "dur": 0.08,
+    "cmd_drop": 0.23,
+    "speed_drop": -0.12,
+    "true_gap": 6.0,
+    "trk_gap": 5.7,
+    "trk_vs": 5.29
+   },
+   {
+    "s": 17.7,
+    "dur": 0.6,
+    "cmd_drop": 1.19,
+    "speed_drop": -0.13,
+    "true_gap": 6.2,
+    "trk_gap": 6.0,
+    "trk_vs": 5.58
+   },
+   {
+    "s": 21.4,
+    "dur": 0.03,
+    "cmd_drop": 1.19,
+    "speed_drop": 0.09,
+    "true_gap": 6.0,
+    "trk_gap": 5.8,
+    "trk_vs": 5.42
+   },
+   {
+    "s": 9.5,
+    "dur": 0.03,
+    "cmd_drop": 1.46,
+    "speed_drop": 1.12,
+    "true_gap": 6.1,
+    "trk_gap": 1.6,
+    "trk_vs": 1.58
+   }
+  ],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 44.3,
+    "true_gap": [
+     7.9,
+     7.9,
+     7.8,
+     7.8
+    ],
+    "trk_gap": [
+     7.8,
+     7.8,
+     7.8,
+     7.8
+    ],
+    "true_v": [
+     4.26,
+     4.09,
+     3.91,
+     3.72
+    ],
+    "trk_v": [
+     4.71,
+     4.43,
+     4.39,
+     4.28
+    ],
+    "v_cap": [
+     7.4,
+     7.26,
+     7.25,
+     7.19
+    ],
+    "ego_v": [
+     4.49,
+     4.49,
+     4.43,
+     4.44
+    ]
+   },
+   {
+    "id": 1,
+    "s": 8.7,
+    "true_gap": [
+     2.3,
+     2.3,
+     2.4,
+     2.4
+    ],
+    "trk_gap": [
+     2.4,
+     2.4,
+     2.4,
+     2.4
+    ],
+    "true_v": [
+     1.79,
+     1.73,
+     1.72,
+     1.7
+    ],
+    "trk_v": [
+     2.76,
+     2.6,
+     2.32,
+     2.15
+    ],
+    "v_cap": [
+     3.0,
+     2.96,
+     2.82,
+     2.76
+    ],
+    "ego_v": [
+     1.83,
+     1.68,
+     1.63,
+     1.61
+    ]
+   },
+   {
+    "id": 2,
+    "s": 11.4,
+    "true_gap": [
+     3.1,
+     3.1,
+     3.0,
+     3.1
+    ],
+    "trk_gap": [
+     3.0,
+     3.0,
+     2.9,
+     2.9
+    ],
+    "true_v": [
+     1.63,
+     1.63,
+     1.64,
+     1.68
+    ],
+    "trk_v": [
+     1.17,
+     1.35,
+     1.22,
+     1.23
+    ],
+    "v_cap": [
+     3.04,
+     3.08,
+     3.0,
+     2.98
+    ],
+    "ego_v": [
+     1.89,
+     1.86,
+     1.86,
+     1.87
+    ]
+   },
+   {
+    "id": 3,
+    "s": 32.8,
+    "true_gap": [
+     4.0,
+     4.0,
+     3.9,
+     3.8
+    ],
+    "trk_gap": [
+     4.1,
+     4.0,
+     3.9,
+     3.8
+    ],
+    "true_v": [
+     2.69,
+     2.69,
+     2.69,
+     2.69
+    ],
+    "trk_v": [
+     3.41,
+     3.08,
+     2.74,
+     2.41
+    ],
+    "v_cap": [
+     4.75,
+     4.54,
+     4.32,
+     4.1
+    ],
+    "ego_v": [
+     3.76,
+     3.71,
+     3.8,
+     3.83
+    ]
+   }
+  ],
+  "approach": {
+   "n": 130,
+   "v_in": 7.5,
+   "v_min": 3.86,
+   "cmd_decel_max": 11.22,
+   "speed_decel_max": 113.54,
+   "cmd_reversals": 23,
+   "t_trail": 2.08,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 54,
+   "ofree": 27,
+   "sector": 3
+  },
+  "trail_reasons_all": {
+   "bounds": 939,
+   "ofree": 59,
+   "sector": 52,
+   "hyst": 2
+  },
+  "run": 2,
+  "seed": 11,
+  "steps": 2103,
+  "h2h_stats": {
+   "trail_trig": 4,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 1051,
+    "TRAIL": 1052
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 54.12,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   12.38,
+   13.77,
+   13.8
+  ],
+  "t_GB": 9.75,
+  "t_TRAIL": 44.38,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 28.55,
+  "min_gap_ahead": 1.63,
+  "phantom_n": 6,
+  "phantom_t": 3.8,
+  "phantom_max_speed_drop": 3.38,
+  "phantom_events": [
+   {
+    "s": 18.3,
+    "dur": 0.38,
+    "cmd_drop": 0.44,
+    "speed_drop": -0.13,
+    "true_gap": 9.7,
+    "trk_gap": 8.8,
+    "trk_vs": 4.8
+   },
+   {
+    "s": 24.6,
+    "dur": 0.35,
+    "cmd_drop": 0.97,
+    "speed_drop": 2.68,
+    "true_gap": 7.4,
+    "trk_gap": 7.5,
+    "trk_vs": 3.98
+   },
+   {
+    "s": 17.7,
+    "dur": 1.03,
+    "cmd_drop": 0.89,
+    "speed_drop": -0.13,
+    "true_gap": 7.2,
+    "trk_gap": 6.9,
+    "trk_vs": 5.98
+   },
+   {
+    "s": 17.8,
+    "dur": 1.03,
+    "cmd_drop": 0.9,
+    "speed_drop": -0.13,
+    "true_gap": 7.3,
+    "trk_gap": 7.0,
+    "trk_vs": 6.0
+   },
+   {
+    "s": 18.0,
+    "dur": 1.0,
+    "cmd_drop": 0.88,
+    "speed_drop": -0.13,
+    "true_gap": 7.5,
+    "trk_gap": 7.3,
+    "trk_vs": 6.06
+   },
+   {
+    "s": 35.0,
+    "dur": 0.03,
+    "cmd_drop": 0.73,
+    "speed_drop": 3.38,
+    "true_gap": 23.9,
+    "trk_gap": 2.9,
+    "trk_vs": 3.21
+   }
+  ],
+  "first_det": [
+   {
+    "id": 1,
+    "s": 11.5,
+    "true_gap": [
+     3.0,
+     3.1,
+     3.0,
+     3.0
+    ],
+    "trk_gap": [
+     3.0,
+     2.9,
+     2.9,
+     2.8
+    ],
+    "true_v": [
+     1.75,
+     1.76,
+     1.77,
+     1.8
+    ],
+    "trk_v": [
+     1.29,
+     1.33,
+     1.25,
+     1.3
+    ],
+    "v_cap": [
+     3.05,
+     3.03,
+     2.95,
+     2.9
+    ],
+    "ego_v": [
+     2.11,
+     2.05,
+     2.13,
+     2.22
+    ]
+   },
+   {
+    "id": 2,
+    "s": 14.5,
+    "true_gap": [
+     5.5,
+     5.7,
+     6.0,
+     6.4
+    ],
+    "trk_gap": [
+     5.4,
+     5.7,
+     5.9,
+     6.2
+    ],
+    "true_v": [
+     5.04,
+     5.22,
+     5.4,
+     5.58
+    ],
+    "trk_v": [
+     5.68,
+     5.27,
+     5.18,
+     5.05
+    ],
+    "v_cap": [
+     6.67,
+     6.57,
+     6.67,
+     6.73
+    ],
+    "ego_v": [
+     1.32,
+     1.36,
+     1.46,
+     1.56
+    ]
+   },
+   {
+    "id": 3,
+    "s": 24.6,
+    "true_gap": [
+     7.4,
+     7.1,
+     6.7,
+     6.5
+    ],
+    "trk_gap": [
+     7.5,
+     7.1,
+     6.8,
+     6.5
+    ],
+    "true_v": [
+     3.46,
+     3.38,
+     3.28,
+     3.23
+    ],
+    "trk_v": [
+     3.98,
+     3.78,
+     3.65,
+     3.16
+    ],
+    "v_cap": [
+     6.93,
+     6.68,
+     6.46,
+     6.15
+    ],
+    "ego_v": [
+     7.87,
+     7.59,
+     7.33,
+     7.07
+    ]
+   }
+  ],
+  "approach": {
+   "n": 311,
+   "v_in": 3.89,
+   "v_min": 3.89,
+   "cmd_decel_max": 41.24,
+   "speed_decel_max": 59.03,
+   "cmd_reversals": 32,
+   "t_trail": 4.3,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 163,
+   "ofree": 14
+  },
+  "trail_reasons_all": {
+   "bounds": 1532,
+   "sector": 134,
+   "ofree": 102,
+   "hyst": 7
+  },
+  "run": 3,
+  "seed": 11,
+  "steps": 2165,
+  "h2h_stats": {
+   "trail_trig": 7,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 390,
+    "TRAIL": 1775
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 58.02,
+  "laps": 3.0,
+  "done": false,
+  "contact": false,
+  "crash": false,
+  "success": false,
+  "lap_times": [
+   14.55,
+   16.32,
+   16.32
+  ],
+  "t_GB": 5.3,
+  "t_TRAIL": 52.73,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 37.6,
+  "min_gap_ahead": 1.48,
+  "phantom_n": 0,
+  "phantom_t": 0.0,
+  "phantom_max_speed_drop": 0.0,
+  "phantom_events": [],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 8.7,
+    "true_gap": [
+     2.8,
+     2.7,
+     2.7,
+     2.7
+    ],
+    "trk_gap": [
+     2.8,
+     2.8,
+     2.7,
+     2.6
+    ],
+    "true_v": [
+     1.54,
+     1.54,
+     1.55,
+     1.57
+    ],
+    "trk_v": [
+     1.43,
+     1.57,
+     1.51,
+     1.3
+    ],
+    "v_cap": [
+     2.92,
+     2.92,
+     2.82,
+     2.64
+    ],
+    "ego_v": [
+     2.02,
+     2.16,
+     2.31,
+     2.4
+    ]
+   },
+   {
+    "id": 1,
+    "s": 11.7,
+    "true_gap": [
+     2.4,
+     2.4,
+     2.5,
+     2.4
+    ],
+    "trk_gap": [
+     2.5,
+     2.4,
+     2.4,
+     2.4
+    ],
+    "true_v": [
+     1.53,
+     1.49,
+     1.48,
+     1.48
+    ],
+    "trk_v": [
+     1.68,
+     1.56,
+     1.57,
+     1.53
+    ],
+    "v_cap": [
+     2.64,
+     2.57,
+     2.55,
+     2.51
+    ],
+    "ego_v": [
+     1.85,
+     1.83,
+     1.88,
+     1.98
+    ]
+   }
+  ],
+  "approach": {
+   "n": 272,
+   "v_in": 3.91,
+   "v_min": 3.7,
+   "cmd_decel_max": 4.83,
+   "speed_decel_max": 24.01,
+   "cmd_reversals": 55,
+   "t_trail": 6.8,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 151,
+   "ofree": 84,
+   "sector": 37
+  },
+  "trail_reasons_all": {
+   "bounds": 1699,
+   "sector": 252,
+   "ofree": 158,
+   "hyst": 1
+  },
+  "run": 4,
+  "seed": 11,
+  "steps": 2321,
+  "h2h_stats": {
+   "trail_trig": 2,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 212,
+    "TRAIL": 2110
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 45.2,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   11.18,
+   11.12,
+   11.12
+  ],
+  "t_GB": 42.3,
+  "t_TRAIL": 2.9,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 2.75,
+  "min_gap_ahead": 3.52,
+  "phantom_n": 2,
+  "phantom_t": 0.9,
+  "phantom_max_speed_drop": 2.73,
+  "phantom_events": [
+   {
+    "s": 17.3,
+    "dur": 0.55,
+    "cmd_drop": 0.72,
+    "speed_drop": -0.13,
+    "true_gap": 9.4,
+    "trk_gap": 8.6,
+    "trk_vs": 4.83
+   },
+   {
+    "s": 24.9,
+    "dur": 0.35,
+    "cmd_drop": 0.83,
+    "speed_drop": 2.73,
+    "true_gap": 7.3,
+    "trk_gap": 7.4,
+    "trk_vs": 4.4
+   }
+  ],
+  "first_det": [
+   {
+    "id": 1,
+    "s": 14.6,
+    "true_gap": [
+     5.9,
+     6.3,
+     6.6,
+     7.1
+    ],
+    "trk_gap": [
+     5.7,
+     6.0,
+     6.4,
+     6.8
+    ],
+    "true_v": [
+     5.7,
+     5.94,
+     6.13,
+     6.35
+    ],
+    "trk_v": [
+     4.74,
+     5.05,
+     5.3,
+     5.57
+    ],
+    "v_cap": [
+     6.35,
+     6.65,
+     6.96,
+     7.28
+    ],
+    "ego_v": [
+     1.68,
+     1.76,
+     1.91,
+     2.15
+    ]
+   },
+   {
+    "id": 2,
+    "s": 24.9,
+    "true_gap": [
+     7.3,
+     7.0,
+     6.6,
+     6.4
+    ],
+    "trk_gap": [
+     7.4,
+     7.1,
+     6.7,
+     6.4
+    ],
+    "true_v": [
+     3.7,
+     3.58,
+     3.49,
+     3.44
+    ],
+    "trk_v": [
+     4.4,
+     4.17,
+     3.62,
+     2.93
+    ],
+    "v_cap": [
+     7.05,
+     6.79,
+     6.42,
+     6.01
+    ],
+    "ego_v": [
+     7.87,
+     7.63,
+     7.38,
+     7.1
+    ]
+   }
+  ],
+  "approach": {
+   "n": 74,
+   "v_in": 6.83,
+   "v_min": 4.97,
+   "cmd_decel_max": 35.74,
+   "speed_decel_max": 70.03,
+   "cmd_reversals": 13,
+   "t_trail": 0.5,
+   "t_ot": 0.0
+  },
+  "passes": 2,
+  "trail_reasons_upper": {
+   "bounds": 21
+  },
+  "trail_reasons_all": {
+   "bounds": 115,
+   "sector": 1
+  },
+  "run": 5,
+  "seed": 11,
+  "steps": 1808,
+  "h2h_stats": {
+   "trail_trig": 2,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 1692,
+    "TRAIL": 116
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 58.02,
+  "laps": 3.0,
+  "done": false,
+  "contact": false,
+  "crash": false,
+  "success": false,
+  "lap_times": [
+   16.77,
+   16.82
+  ],
+  "t_GB": 7.38,
+  "t_TRAIL": 50.65,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 37.5,
+  "min_gap_ahead": 1.37,
+  "phantom_n": 0,
+  "phantom_t": 0.0,
+  "phantom_max_speed_drop": 0.0,
+  "phantom_events": [],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 33.0,
+    "true_gap": [
+     4.4,
+     4.3,
+     4.2,
+     4.0
+    ],
+    "trk_gap": [
+     4.3,
+     4.1,
+     4.0,
+     3.9
+    ],
+    "true_v": [
+     2.37,
+     2.37,
+     2.37,
+     2.38
+    ],
+    "trk_v": [
+     2.36,
+     2.35,
+     2.34,
+     2.34
+    ],
+    "v_cap": [
+     4.45,
+     4.35,
+     4.24,
+     4.18
+    ],
+    "ego_v": [
+     3.99,
+     3.93,
+     3.93,
+     3.91
+    ]
+   }
+  ],
+  "approach": {
+   "n": 306,
+   "v_in": 7.91,
+   "v_min": 3.75,
+   "cmd_decel_max": 15.94,
+   "speed_decel_max": 117.67,
+   "cmd_reversals": 70,
+   "t_trail": 6.95,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 150,
+   "sector": 83,
+   "ofree": 44
+  },
+  "trail_reasons_all": {
+   "bounds": 1643,
+   "sector": 267,
+   "ofree": 114,
+   "hyst": 3
+  },
+  "run": 6,
+  "seed": 11,
+  "steps": 2321,
+  "h2h_stats": {
+   "trail_trig": 1,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 295,
+    "TRAIL": 2027
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 45.82,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   11.15,
+   11.12,
+   11.15
+  ],
+  "t_GB": 41.83,
+  "t_TRAIL": 4.0,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 2.23,
+  "min_gap_ahead": 3.13,
+  "phantom_n": 0,
+  "phantom_t": 0.0,
+  "phantom_max_speed_drop": 0.0,
+  "phantom_events": [],
+  "first_det": [
+   {
+    "id": 1,
+    "s": 11.5,
+    "true_gap": [
+     3.2,
+     3.1,
+     3.2,
+     3.2
+    ],
+    "trk_gap": [
+     3.1,
+     3.1,
+     3.1,
+     3.0
+    ],
+    "true_v": [
+     1.86,
+     1.87,
+     1.93,
+     1.98
+    ],
+    "trk_v": [
+     1.7,
+     1.5,
+     1.5,
+     1.48
+    ],
+    "v_cap": [
+     3.31,
+     3.2,
+     3.18,
+     3.14
+    ],
+    "ego_v": [
+     2.2,
+     2.13,
+     2.14,
+     2.17
+    ]
+   },
+   {
+    "id": 2,
+    "s": 14.6,
+    "true_gap": [
+     7.7,
+     8.1,
+     8.4,
+     8.8
+    ],
+    "trk_gap": [
+     7.4,
+     7.8,
+     8.2,
+     8.5
+    ],
+    "true_v": [
+     6.28,
+     6.28,
+     6.28,
+     6.28
+    ],
+    "trk_v": [
+     5.36,
+     5.73,
+     5.93,
+     5.38
+    ],
+    "v_cap": [
+     7.48,
+     7.85,
+     8.12,
+     8.0
+    ],
+    "ego_v": [
+     1.12,
+     1.2,
+     1.33,
+     1.51
+    ]
+   },
+   {
+    "id": 3,
+    "s": 32.9,
+    "true_gap": [
+     4.4,
+     4.3,
+     4.2,
+     4.2
+    ],
+    "trk_gap": [
+     4.4,
+     4.3,
+     4.2,
+     4.1
+    ],
+    "true_v": [
+     3.05,
+     3.05,
+     3.06,
+     3.06
+    ],
+    "trk_v": [
+     3.34,
+     3.05,
+     2.79,
+     2.57
+    ],
+    "v_cap": [
+     4.88,
+     4.69,
+     4.55,
+     4.39
+    ],
+    "ego_v": [
+     3.94,
+     3.92,
+     3.99,
+     4.04
+    ]
+   }
+  ],
+  "approach": {
+   "n": 43,
+   "v_in": 7.12,
+   "v_min": 6.71,
+   "cmd_decel_max": 8.82,
+   "speed_decel_max": 4.6,
+   "cmd_reversals": 3,
+   "t_trail": 0.0,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {},
+  "trail_reasons_all": {
+   "bounds": 149,
+   "ofree": 8,
+   "hyst": 2,
+   "sector": 1
+  },
+  "run": 7,
+  "seed": 11,
+  "steps": 1833,
+  "h2h_stats": {
+   "trail_trig": 2,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 1673,
+    "TRAIL": 160
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 53.17,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   11.2,
+   11.8,
+   15.07
+  ],
+  "t_GB": 25.95,
+  "t_TRAIL": 27.23,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 19.18,
+  "min_gap_ahead": 1.57,
+  "phantom_n": 2,
+  "phantom_t": 0.45,
+  "phantom_max_speed_drop": 3.3,
+  "phantom_events": [
+   {
+    "s": 17.4,
+    "dur": 0.43,
+    "cmd_drop": 1.16,
+    "speed_drop": -0.13,
+    "true_gap": 6.0,
+    "trk_gap": 5.7,
+    "trk_vs": 5.31
+   },
+   {
+    "s": 15.1,
+    "dur": 0.03,
+    "cmd_drop": 0.78,
+    "speed_drop": 3.3,
+    "true_gap": 9.6,
+    "trk_gap": 2.9,
+    "trk_vs": 2.97
+   }
+  ],
+  "first_det": [
+   {
+    "id": 2,
+    "s": 32.6,
+    "true_gap": [
+     3.2,
+     3.1,
+     3.0,
+     2.9
+    ],
+    "trk_gap": [
+     3.4,
+     3.2,
+     3.1,
+     3.0
+    ],
+    "true_v": [
+     2.67,
+     2.66,
+     2.66,
+     2.65
+    ],
+    "trk_v": [
+     3.69,
+     3.19,
+     2.92,
+     2.74
+    ],
+    "v_cap": [
+     4.32,
+     3.97,
+     3.77,
+     3.58
+    ],
+    "ego_v": [
+     4.13,
+     3.96,
+     3.82,
+     3.68
+    ]
+   },
+   {
+    "id": 3,
+    "s": 11.5,
+    "true_gap": [
+     2.8,
+     2.8,
+     2.9,
+     2.8
+    ],
+    "trk_gap": [
+     2.8,
+     2.8,
+     2.8,
+     2.7
+    ],
+    "true_v": [
+     1.62,
+     1.6,
+     1.6,
+     1.61
+    ],
+    "trk_v": [
+     1.49,
+     1.58,
+     1.46,
+     1.23
+    ],
+    "v_cap": [
+     2.93,
+     2.95,
+     2.9,
+     2.76
+    ],
+    "ego_v": [
+     1.89,
+     1.87,
+     1.83,
+     1.83
+    ]
+   },
+   {
+    "id": 5,
+    "s": 32.7,
+    "true_gap": [
+     4.0,
+     4.0,
+     3.9,
+     3.7
+    ],
+    "trk_gap": [
+     4.1,
+     4.0,
+     3.9,
+     3.8
+    ],
+    "true_v": [
+     2.65,
+     2.64,
+     2.64,
+     2.64
+    ],
+    "trk_v": [
+     4.14,
+     3.44,
+     3.02,
+     2.62
+    ],
+    "v_cap": [
+     5.1,
+     4.68,
+     4.4,
+     4.15
+    ],
+    "ego_v": [
+     3.73,
+     3.67,
+     3.75,
+     3.83
+    ]
+   }
+  ],
+  "approach": {
+   "n": 168,
+   "v_in": 7.54,
+   "v_min": 3.9,
+   "cmd_decel_max": 10.33,
+   "speed_decel_max": 112.44,
+   "cmd_reversals": 22,
+   "t_trail": 2.12,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 47,
+   "ofree": 31,
+   "sector": 7
+  },
+  "trail_reasons_all": {
+   "bounds": 949,
+   "sector": 74,
+   "ofree": 61,
+   "hyst": 5
+  },
+  "run": 8,
+  "seed": 11,
+  "steps": 2127,
+  "h2h_stats": {
+   "trail_trig": 3,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 1038,
+    "TRAIL": 1089
+   }
+  },
+  "loc_valid": 1.0
+ },
+ {
+  "sim_time": 48.3,
+  "laps": 4.0,
+  "done": true,
+  "contact": false,
+  "crash": false,
+  "success": true,
+  "lap_times": [
+   11.1,
+   11.47,
+   13.42
+  ],
+  "t_GB": 29.05,
+  "t_TRAIL": 19.25,
+  "t_OT": 0.0,
+  "t_invalid": 0.0,
+  "t_capped": 11.12,
+  "min_gap_ahead": 1.77,
+  "phantom_n": 2,
+  "phantom_t": 0.7,
+  "phantom_max_speed_drop": 1.19,
+  "phantom_events": [
+   {
+    "s": 19.0,
+    "dur": 0.03,
+    "cmd_drop": 0.08,
+    "speed_drop": -0.12,
+    "true_gap": 10.1,
+    "trk_gap": 8.9,
+    "trk_vs": 4.79
+   },
+   {
+    "s": 20.4,
+    "dur": 0.68,
+    "cmd_drop": 0.93,
+    "speed_drop": 1.19,
+    "true_gap": 7.7,
+    "trk_gap": 7.6,
+    "trk_vs": 6.13
+   }
+  ],
+  "first_det": [
+   {
+    "id": 0,
+    "s": 14.6,
+    "true_gap": [
+     7.2,
+     7.5,
+     7.9,
+     8.2
+    ],
+    "trk_gap": [
+     7.0,
+     7.3,
+     7.7,
+     8.0
+    ],
+    "true_v": [
+     5.98,
+     6.1,
+     6.1,
+     6.1
+    ],
+    "trk_v": [
+     5.36,
+     5.39,
+     5.51,
+     5.72
+    ],
+    "v_cap": [
+     7.28,
+     7.43,
+     7.67,
+     7.94
+    ],
+    "ego_v": [
+     1.69,
+     1.79,
+     1.97,
+     2.17
+    ]
+   },
+   {
+    "id": 3,
+    "s": 32.8,
+    "true_gap": [
+     3.4,
+     3.4,
+     3.3,
+     3.3
+    ],
+    "trk_gap": [
+     3.5,
+     3.5,
+     3.3,
+     3.3
+    ],
+    "true_v": [
+     2.97,
+     2.97,
+     2.96,
+     2.96
+    ],
+    "trk_v": [
+     3.49,
+     3.28,
+     3.07,
+     3.02
+    ],
+    "v_cap": [
+     4.35,
+     4.2,
+     4.01,
+     3.91
+    ],
+    "ego_v": [
+     4.01,
+     3.9,
+     3.85,
+     3.79
+    ]
+   }
+  ],
+  "approach": {
+   "n": 129,
+   "v_in": 7.03,
+   "v_min": 4.1,
+   "cmd_decel_max": 8.86,
+   "speed_decel_max": 106.37,
+   "cmd_reversals": 8,
+   "t_trail": 0.9,
+   "t_ot": 0.0
+  },
+  "passes": 0,
+  "trail_reasons_upper": {
+   "bounds": 37
+  },
+  "trail_reasons_all": {
+   "bounds": 687,
+   "ofree": 49,
+   "sector": 34
+  },
+  "run": 9,
+  "seed": 11,
+  "steps": 1932,
+  "h2h_stats": {
+   "trail_trig": 2,
+   "ot_trig": 0,
+   "modes": {
+    "GB": 1162,
+    "TRAIL": 770
+   }
+  },
+  "loc_valid": 1.0
+ }
+]

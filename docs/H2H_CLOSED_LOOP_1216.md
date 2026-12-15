@@ -174,3 +174,9 @@ The policy's own braking into the left loop at the end of the straight gives 130
 - **Far-object confirmation:** no ghost tracks while driving.
 
 **Untested** (time): localization loss inside TRAIL/OT (`agent_replay --blackout` style), relocation after a contact, overtakes near the sector end.
+
+## 12/16 03:00 추가: 저속 추종 조향 하드코딩 (agent_node `h2h_trail_pp_below`)
+- 원인(5090 F5): 정책이 2.5 m/s 이하에서 조향을 못 함 (학습 속도 상한이 4~8 m/s뿐).
+- 수정: TRAIL 중, 회피 경로 없음, 위치 정상, 속도 < 2.0 m/s(2.5까지 섞음)이면 레이스 라인 Stanley 추종기(지연 0.15 s 보정)가 조향. 속도는 정책 + 상한 그대로.
+- 실차 코드 폐루프(dyn, seed 11, 10회, 407 + 404 encounter, h2h_final_L_trail): **벽 사고 10/10 → 0/10**, 접촉 0/10, 느린 차 뒤 랩 중앙 13.8 s.
+  결과 파일 `docs/h2h_closed_loop_1216/trailpp_{off,2.0}_dyn.json`. 결선 H2H 후보 설정 `agent_preview_race407g_finL_ngm_h2h.yaml`.
