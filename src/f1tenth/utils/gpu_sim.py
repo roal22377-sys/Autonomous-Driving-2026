@@ -545,6 +545,8 @@ class GpuF1Env:
     # speed command may fall at most SLEW_LOW_DOWN m/s per s. 12/13 + 12/11 car: drive->brake switches at 0.5-2.5 m/s faulted
     # 0.5 % with command drops <= 7 m/s^2 vs 4.6 % above. 0 = off
     SLEW_LOW_DOWN, SLEW_LOW_V = 0.0, 2.5
+    # (12/15 user idea, debate r82-r85) speed FLOOR while |policy steer| >= LOCK_CMD (car agent_node lock_vfloor). 0 = off
+    LOCK_VFLOOR, LOCK_CMD = 0.0, 0.88
     # (12/14) measured car speed loop (12/08-12/14 logs, dv/dt = k * (cmd - v)): pulling away from low speed is weak
     # (sensorless FOC at low ERPM): k ~0.1-0.6 /s below 1.5 m/s, 0.6-1.9 at 1.5-2, 0.9-3.3 at 2-2.5, braking ~5.5 /s.
     # LOWV_ACC on: below LOWV_ACC_V[-1] the accelerating gain follows LOWV_ACC_K (x a per-episode scale drawn from
@@ -1749,6 +1751,9 @@ class GpuF1Env:
             lowv = self.has_prev_speed & (self.state[:, 3] < self.SLEW_LOW_V)
             floor_ = self.prev_speed_cmd - self.SLEW_LOW_DOWN * self.dt
             speed = torch.where(lowv & (speed < floor_), floor_, speed)
+        if self.LOCK_VFLOOR > 0:                       # (12/15) speed floor near full lock
+            lock = cmd[:, 0].abs() >= self.LOCK_CMD
+            speed = torch.where(lock & (speed < self.LOCK_VFLOOR), torch.full_like(speed, self.LOCK_VFLOOR), speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
         hold = (self.has_prev_speed & (torch.rand(N, dtype=F64, device=dev, generator=self.gen) < self.hold_prob)) \
             if self.hold_prob > 0 else torch.zeros(N, dtype=torch.bool, device=dev)
