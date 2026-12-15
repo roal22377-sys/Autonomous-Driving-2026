@@ -1,0 +1,12 @@
+{
+ "run": "1215_1410",
+ "model": "preview_race91g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "05b4c0f",
+ "notes": "91 reference after 14:05 plan; user: ended by hitting the wall (analysis pending)",
+ "labels": [
+  "crash"
+ ]
+}
