@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **01:00b — F5 follow-up: low-speed caps in training (413) do not fix the slow-car crashes yet; the hard-coded expert-in-TRAIL does.**
+  - SLOW probe (0.4-0.6 x plan): 411@19M 32/32 wall, 411@24M 29/32, 413@6M 32/32, 413@13M 29/32. 413 keeps solo pace (13M 32/32, 58.91 s)
+    and passes T (0 / 2 / 30) and S (contact 0).
+  - Solo with a whole-lap cap these are real crashes, not the eval time limit: 404@24M and 413@6M at cap 2.0 / 1.5: 14-15/16 crash, median
+    4 s after the start. The pure-pursuit expert at cap 2.0 finishes 16/16 (127 s), so the sim physics is fine at 2 m/s. (At cap 1.5 even
+    the expert hits lap5's 135 s limit: ~32 s per lap; read low-cap "finished" counts with that in mind.)
+  - Telling the policy the cap (fixed_cap = 2.0 / 1.5 in its speed-limit input) does not help either: 0/16 for 404 and 413@6M.
+  - => For the race, rely on the hard-coded fix (TRAIL + hard cap < 2.5 m/s -> expert steers; sim 31 -> 9 wall). 413 keeps running to 25M
+    and I report if SLOW improves.
 - **01:00 — r130, NEW FAILURE F5 (biggest so far): behind a SLOW car the policy crashes into the wall — 29-32/32, any model, any safe values.**
   - Trailing probe with the opponent at 0.4-0.6 x plan (32 runs, fixed sim): 404@24M wall 31/32 (1.8 / 2.5 / 0.4), 29/32 (1.2 / 4.0 / 0.25);
     161@24M 32/32 with both. At 0.6-0.9 x plan the same models are 0 / 0 / 32. The car crawls at ~1-2 m/s behind the opponent (gap ~2.5 m)
