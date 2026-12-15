@@ -640,6 +640,40 @@
     9.97
    ],
    "dir": "logs/run_1215_1643_extracted"
+  },
+  {
+   "run": "1215_1658",
+   "model": "preview_race260g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race260g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/260/adapt/eval13M.pt   # (5090 P1a) 249@49M + CAL physics training (right lock 0.46, FLB U[0.2,0.6]), speed_deficit 0.6: beats 249 at CAL0.2/0.4 (seeds 41+51)",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "92b3af1",
+   "notes": "260@13M (249 + CAL physics) first car run, after qualifying",
+   "labels": [
+    "first_car_run"
+   ],
+   "laps": [
+    17.11,
+    15.52
+   ],
+   "sum5": null,
+   "fault_t": [
+    372.5
+   ],
+   "auto_s": 106.7,
+   "battery_v": [
+    16.2,
+    16.2
+   ],
+   "loc_valid_pct": 95.5,
+   "auto_stops": 2,
+   "c0_wall_x": [
+    9.91,
+    10.15,
+    9.71,
+    9.89
+   ],
+   "dir": "logs/run_1215_1658_extracted"
   }
  ]
 }
