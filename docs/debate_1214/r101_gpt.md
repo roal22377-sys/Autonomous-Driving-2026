@@ -1,0 +1,7 @@
+**Line and data.** On the mapped final, compare 1207 lines at 0.35 and 0.30 m with frozen 153 on identical CB0 seeds. Use 0.30 m, the user’s minimum center-to-wall margin, if it improves five-lap time, preserves completion and clears the body corners. Otherwise use 0.35 m. Explicitly select the line before `final_specialist.py` runs. Target 80 exact copies, 40 shifted variants retaining that line and 40 with recomputed lines. Verify all 40 recomputations succeeded. Reserve eight variants for SHIFT.
+
+**Training.** Start 153@13M on the 5060 (75.37 s, 20% C0 drops). Start 260@13M on the 5090 if available, given its fault-free 17:13 car run. Queue 264@24M third. Give each 25M steps at pace reward 40 and step cost 1.0. Train with the deployed `_vg` guard: `slew_low_v=3.0` plus 4 m/s² onset for 0.15 s below 4 m/s. Compare rewards 40 and 60 from the leading parent at equal steps.
+
+**Selection.** Require ≥31/32 five-lap finishes from the final grid and C0 drops no higher than the identically guarded parent. Rank by paired median five-lap time. Use SHIFT as a sanity check.
+
+**December 16.** Run 91 for a clearance check, then guarded parent 260, specialist winner, and 260 again at matched voltage and caps. Stop on any cut-out. Promote after ten consecutive contact- and fault-free laps with a repeatable pace gain.
