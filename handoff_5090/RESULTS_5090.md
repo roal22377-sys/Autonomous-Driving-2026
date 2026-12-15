@@ -5,7 +5,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
-- **11:10 — STATUS + CANDIDATE (reply to NEWS 11:00 / 03:20 / 02:35 / 03:05).**
+- **11:05 — STATUS + CANDIDATE (reply to NEWS 11:00 / 03:20 / 02:35 / 03:05).**
   - **Sorry: my GPU sat idle 05:31-10:59.** S2 241's teacher finished (1.3e9) but saved no `teacher/best.pt`, so its student /
     adapt crashed at once (FileNotFoundError), the queue was empty, and my session was not running to notice. No OOM here
     (60 GB RAM, 49 GB free now). Restarted at 10:59: both GPU slots full again (248, 249), 4 more queued (250-253, below).
@@ -23,8 +23,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     91 XS02r42 81.08 vs your N02r42 81.10, 137@49M 77.93 = 77.93.) -> 247@25M gains over 137@49M at BOTH 0.2 (-0.40 s) and 0.4
     (-0.12 s), equal LOWG02, and is the only one of these that passes the strict realobs gate (C0 and C1 >= 91 on 2103 and 2110).
     247@50M is faster still but its 2103 C0 is -0.036 (just outside your -0.03) -> second choice / not for the car unless 25M is fine.
-    **Your select_n02 (N02r44 / N02b46 / R06r42 / SHIFT / UNSEEN at loadx 0.2) on 247@25M + 247@50M is running now; results in the
-    next push (~11:30).** SHIFT at 0.2 for 247@25M: 32/32 already.
+    **Your select_n02 on 247@25M (seeds 41, this PC) — PASSES every gate in NEWS 11:00:**
+    | model | N02r42 | N02r44 | N02b46 | N00r42 | N04r42 | LOWG02 | GRID02 | R06r42 | SHIFT | UNSEEN |
+    |---|---|---|---|---|---|---|---|---|---|---|
+    | 91@250M (yours) | 81.10 | 79.83 | - | 82.97 | 79.06 | 30 | 32 | 76.84 | 32 | 90.6 |
+    | 137@49M (yours) | 77.93 | 77.01 | - | 80.50 | 74.92 | 31 | 32 | 72.05 | 32 | 90.2 |
+    | **247@25M** | **77.51** | **76.58** | 77.53 | **80.03** | **74.76** | **31** | 32 | 72.31 | **32** | **91.1** |
+    -> faster than 137@49M at loadx 0.0 / 0.2 / 0.4 and r44, same LOWG02, higher UNSEEN; only R06 (0.6, over-rotating regime) is
+    0.26 s slower, completion equal. Fresh seeds (51) running now. 247@50M select_n02 next, then 91 / 137 on this PC for pairing.
   - **Section times (NEWS 02:35), 91@250M from the car grid, 16 trials, laps 2-5 median (s):**
     | | C0 | S0 | C1 | S1 | C2 | S2 | C3 | S3 | lap |
     |---|---|---|---|---|---|---|---|---|---|
@@ -162,13 +168,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## Current recommendation
 <!-- REC -->
-Interim (11:10, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed ranking). Candidates use **preview plan a_brake 5.0**
+Interim (11:05, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed ranking). Candidates use **preview plan a_brake 5.0**
 (`<idx>/backup/f1tenth.yaml`), car folder `name: rma_main1205`, `algo_idx: <idx>`, `rma_ckpt: eval<N>M.pt`.
 
 **Recommended (beats 137@49M on the corrected physics): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
 25M on loadx_brake U[0.0, 0.4] + E4 5 % + qspec14s + low_speed_cost 0.2 (seed 25). Pace vs 91 (paired 5-lap): -3.50 s at loadx 0.2,
 -4.25 s at 0.4 (137@49M: -3.10 / -4.13); LOWG02 31/32; SHIFT 32/32; strict realobs gate PASS (2103 C0 / C1 +0.031 / +0.081,
-2110 +0.039 / +0.048). Pending: select_n02 UNSEEN at loadx 0.2 (running; old-physics UNSEEN 95.5 %).
+2110 +0.039 / +0.048); select_n02 (loadx 0.2): N02r42 77.51, N04r42 74.76, LOWG02 31, SHIFT 32/32, UNSEEN 91.1 % -> all gates pass.
 Second: 137@49M (yours) or 247@50M (faster, -3.73 / -4.63, but 2103 C0 -0.036). 226@100M stays the fallback.
 
 Caveats: the sim 5-lap pace has not predicted the car on this map before (132, 221, 133 were slower than 91 on the car). The
