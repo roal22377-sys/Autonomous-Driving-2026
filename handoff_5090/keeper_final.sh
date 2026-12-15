@@ -79,7 +79,7 @@ fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue 
 push() {
   [ "$DRY" = 1 ] && { echo "DRY: push"; return; }
   (cd $W && git checkout -q -- handoff_5090/tools/__pycache__ 2>/dev/null
-   git add -f $LOG $EV $ST $R/cmd_*.sh $R/fallback_lines.txt $R/*/adapt/eval*M.pt $R/*/sim2real 2>/dev/null
+   for f in $LOG $EV $ST $R/cmd_*.sh $R/fallback_lines.txt $R/*/adapt/eval*M.pt $R/*/sim2real; do [ -e "$f" ] && echo "$f"; done | xargs -r git add -f 2>/dev/null   # one missing path made the whole add fail
    if ! git diff --cached --quiet; then
      git commit -qm "5090 keeper_final $(date +%H:%M): runs / evals / checkpoints
 
