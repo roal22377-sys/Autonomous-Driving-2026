@@ -1,0 +1,3 @@
+**AMEND.** Keep right lock at 0.46. Run 154 from 152@24M with seed 43 for 25M steps, using the 152 simulator and acceleration settings. Change only the reward package (`pace_reward` 40→60, `corner_time_cost` 0.6→1.0). This tests whether stronger pace pressure closes the C0 gap. Test the lower acceleration range separately. Compare 154 with 152 on N02, floor, fault_risk, UNSEEN, and realobs. Require C0 fault risk to remain at 0%.
+
+Proceed with the frozen-91 CPU sweep. Rank settings by relative timing error across all four corners, then check the best setting against a held-out car run. If it improves the match, run 155 from 152@24M with the original rewards.

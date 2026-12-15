@@ -1,0 +1,5 @@
+**Amend.** Run 154 on the 5060 from 152@24M, seed 43, for 25M steps. Keep the 1.8 m/s floor, FLB and loadx 0–0.4. Raise nominal right lock to 0.46 rad, retain 0.42 in the training range (0.42–0.48), and keep left lock unchanged. The C0/C2 timing gaps justify testing the calibration. Validate it against measured right-turn radii by speed. Apply the 9% acceleration reduction only at full current over 4–6 m/s.
+
+Compare frozen 152 and 154 on identical seeds at both 0.42 and 0.46 right lock. Require ≥31/32 finishes at each, faster paired median five-lap times, preserved fifth-percentile clearance per hairpin, and no regression on `fault_risk`, UNSEEN or `realobs`.
+
+Keep 1.8/1.8 for the first car comparison after the LiDAR remount and scan check. Sim-test right 1.9 alone, then left 1.6 separately. Prioritize C0. C2 rarely engages the floor. Defer right 2.0, given 30/32 finishes with the symmetric 2.0 floor.
