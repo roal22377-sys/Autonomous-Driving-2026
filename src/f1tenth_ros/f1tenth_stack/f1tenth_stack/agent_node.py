@@ -773,7 +773,8 @@ class AgentNode(Node):
         x, y, yaw = self.h2h_pose
         Lwb = 0.33
         dprev = float(getattr(self, 'prev_steer_rad', 0.0))
-        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
+        r_m = float(np.clip(getattr(self, 'h2h_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
+        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_m * tdel   # measured yaw rate (12/16)
         xy = np.asarray(self.carpv.tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
         idx = (h0 + np.arange(-20, 40)) % n
         i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
@@ -1250,7 +1251,15 @@ class AgentNode(Node):
       if info.get('switched'):
         h.reset()                         # the course direction flipped: the tracks' s belong to the other line
       if valid and pose is not None and self.carpv.hint is not None:
-        self.h2h_pose = self.carpv.ref_pose(pose)        # (12/16) for the TRAIL steering override
+        pose_r_ = self.carpv.ref_pose(pose)              # (12/16) for the TRAIL steering override
+        t_r_ = time.monotonic()
+        if getattr(self, 'h2h_pose', None) is not None and 0.0 < t_r_ - getattr(self, 'h2h_pose_t', 0.0) < 0.2:
+          # (12/16, as the passage controller) measured yaw rate (EMA) for the delay compensation (kinematic tan(delta) oscillated)
+          r_n = ((pose_r_[2] - self.h2h_pose[2] + np.pi) % (2 * np.pi) - np.pi) / (t_r_ - self.h2h_pose_t)
+          self.h2h_r = 0.5 * getattr(self, 'h2h_r', 0.0) + 0.5 * r_n
+        else:
+          self.h2h_r = 0.0
+        self.h2h_pose, self.h2h_pose_t = pose_r_, t_r_
         out = h.step(feat, self.carpv.tp, self.carpv.hint, self.h2h_pose,
                      float(self.odom_speed or 0.0), stamp)
         if self.h2h_mk is not None:
