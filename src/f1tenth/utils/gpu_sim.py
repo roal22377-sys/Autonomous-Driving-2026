@@ -557,6 +557,9 @@ class GpuF1Env:
     # (12/15) H2H: the car agent_node h2hClamp caps the SPEED COMMAND at the planner's safe-following speed (active mode); True = same
     # hard cap in the sim (GpuH2HEnv pace_cap from the last preview), False = preview only (soft, what the policy may ignore)
     H2H_HARD_CAP = False
+    # (12/15 r112/r113) spawn filter for narrow courses (final shortcut): centreline starts whose car footprint (+ START_FREE_MARGIN)
+    # touches a wall are re-drawn (up to 12 times) and the heading uses a smoothed tangent (i +- 5 points). False = old behaviour.
+    START_FREE_CHECK, START_FREE_MARGIN = False, 0.08
     # (12/15 user idea, debate r82/r83) car-side speed FLOOR while the steering command is near full lock (|cmd steer| >= LOCK_CMD):
     # the speed command is raised to LOCK_VFLOOR (sim 91: 1.8 -> 80.22 s 31/32, 2.0 -> 80.75 30/32, >= 2.2 -> 0/32). 0 = off.
     LOCK_VFLOOR, LOCK_CMD = 0.0, 0.88
@@ -1077,6 +1080,41 @@ class GpuF1Env:
                           torch.as_tensor(counts, dtype=torch.int64, device=dev),
                           torch.as_tensor(flat if flat else [0], dtype=torch.int64, device=dev))
 
+    # (12/15 r114/r115, user: use BC too) pure-pursuit EXPERT on the preview race line (BC target for narrow courses like the final shortcut)
+    EXPERT_LD = (0.7, 0.25, 0.7, 2.0)        # lookahead [m] = a + b * v, clamped to [lo, hi] (12/15 tuned: shortcut 24/32, long 31/32)
+    EXPERT_V_SCALE = 0.5                      # x the preview plan speed (12/15 tuned; the expert is a BC teacher, PPO adds the pace)
+    EXPERT_V_TIGHT, EXPERT_K_TIGHT = 0.9, 0.7    # speed cap within the window of a tight turn (|k| > K_TIGHT 1/m, e.g. the passage)
+    EXPERT_WIN = 30                           # [line points] speed look-ahead window (~3 m)
+
+    def expert_action(self):
+        '''[N, 2] expert actions in policy units for the current state of every env (no side effects)'''
+        pv = self.line
+        st = self.state
+        dev = self.device
+        tid = self.tid
+        x, y, yaw, v = st[:, 0], st[:, 1], st[:, 4], torch.clamp(st[:, 3], min=0.0)
+        i = nearest_point(pv['xy'], pv['n'], tid, x, y)
+        n = pv['n'][tid]
+        ds = pv['ds'][tid]
+        a_, b_, lo, hi = self.EXPERT_LD
+        Ld = torch.clamp(a_ + b_ * v, lo, hi)
+        j = torch.remainder(i + torch.round(Ld / ds).to(torch.int64), n)
+        dx, dy = pv['xy'][tid, j, 0] - x, pv['xy'][tid, j, 1] - y
+        lx = torch.cos(yaw) * dx + torch.sin(yaw) * dy
+        ly = -torch.sin(yaw) * dx + torch.cos(yaw) * dy
+        L = self.P['lf'] + self.P['lr']
+        delta = torch.atan(2.0 * L * ly / torch.clamp(lx * lx + ly * ly, min=1e-4))
+        steer = torch.clamp(delta / self.max_steer, -1.0, 1.0)
+        jj = torch.remainder(i[:, None] + torch.arange(self.EXPERT_WIN, device=dev)[None, :], n[:, None])
+        vp = pv['v'][tid[:, None], jj] * self.EXPERT_V_SCALE
+        tight = pv['k'][tid[:, None], jj].abs() > self.EXPERT_K_TIGHT
+        vp = torch.where(tight, torch.clamp(vp, max=self.EXPERT_V_TIGHT), vp)
+        vt = vp.min(1).values
+        half = (self.max_speed - self.min_speed) / 2.0
+        mid = (self.max_speed + self.min_speed) / 2.0
+        spd = torch.clamp((vt - mid) / half, -1.0, 1.0)
+        return torch.stack([steer, spd], 1).to(torch.float32)
+
     def _start_pose(self, tid, modes=None):
         dev = self.device
         n = tid.numel()
@@ -1086,9 +1124,25 @@ class GpuF1Env:
         nc = b.n_c[tid]
         i = torch.floor(self._u(n) * nc.to(F64)).to(torch.int64).clamp(max=nc - 1)
         xy = b.cxy
+        sm = 5 if self.START_FREE_CHECK else 1
         p_i = xy[tid, i]
-        t = xy[tid, (i + 1) % nc] - xy[tid, torch.remainder(i - 1, nc)]
+        t = xy[tid, (i + sm) % nc] - xy[tid, torch.remainder(i - sm, nc)]
         yaw = torch.atan2(t[:, 1], t[:, 0])
+        if self.START_FREE_CHECK:                          # (12/15) re-draw starts whose footprint touches a wall
+            mg = float(self.START_FREE_MARGIN)
+            u_lo, u_hi = float(self.fp_u.min()) - mg, float(self.fp_u.max()) + mg
+            v_hi = float(self.fp_v.abs().max()) + mg
+            for _ in range(12):
+                cs, sn = torch.cos(yaw), torch.sin(yaw)
+                bad = torch.zeros(n, dtype=torch.bool, device=dev)
+                for uu, vv in ((u_hi, v_hi), (u_hi, -v_hi), (u_lo, v_hi), (u_lo, -v_hi), (u_hi, 0.0), (0.0, v_hi), (0.0, -v_hi)):
+                    bad |= ~b.free_cell(tid, p_i[:, 0] + uu * cs - vv * sn, p_i[:, 1] + uu * sn + vv * cs)
+                if not bool(bad.any()):
+                    break
+                i = torch.where(bad, torch.floor(self._u(n) * nc.to(F64)).to(torch.int64).clamp(max=nc - 1), i)
+                p_i = xy[tid, i]
+                t = xy[tid, (i + sm) % nc] - xy[tid, torch.remainder(i - sm, nc)]
+                yaw = torch.atan2(t[:, 1], t[:, 0])
         if modes is None:
             if self.mode == 'train':
                 names, pr = zip(*self.TRAIN_START_MIX)

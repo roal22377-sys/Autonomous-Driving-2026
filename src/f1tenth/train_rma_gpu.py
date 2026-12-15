@@ -680,6 +680,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         im = imitation_multiplier(args.line_cost, line_cost, args.anneal_imitation_with_line) if args.line_cost > 0 else 1.0
         bc_w = min(args.bc_start * args.bc_max, args.bc_start * (args.bc_end / args.bc_start) ** frac) * im
         # ---- rollout
+        if ra.bc_ref == 'expert' and ra.phase == 'adapt':
+            EXPB = torch.empty(T, N, 2, dtype=F32, device=dev)   # (12/15) expert labels of the visited states (DAgger-style BC)
         B = dict(obs=torch.empty(T, N, args.obs_dim, dtype=F32, device=dev), nobs=torch.empty(T, N, args.obs_dim, dtype=F32, device=dev),
                  priv=torch.empty(T, N, P, dtype=F32, device=dev), npriv=torch.empty(T, N, P, dtype=F32, device=dev),
                  ext=torch.empty(T, N, E_DIM, dtype=F32, device=dev), act=torch.empty(T, N, 2, dtype=F32, device=dev),
@@ -701,6 +703,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
                 d = base(torch.cat([norm(obs), zin], -1))
                 a = d.sample()
                 logp = d.log_prob(a).sum(-1)
+            if ra.bc_ref == 'expert' and ra.phase == 'adapt':
+                EXPB[t] = env.expert_action()
             nobs, npriv, rew, term, trunc, info = env.step(torch.clamp(a, -1, 1))
             done = term | trunc
             if phi is not None:
@@ -796,7 +800,9 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
         A, LP, OM = B['act'].reshape(M, 2), B['logp'].reshape(M), B['mean'].reshape(M, 2)
         ZB = B['z'].reshape(M, Z_DIM) if phi is not None else None
         with torch.no_grad():                         # BC teacher = the start policy (sees obs only)
-            if ra.phase == 'adapt' and ra.bc_ref == 'start':
+            if ra.phase == 'adapt' and ra.bc_ref == 'expert':   # (12/15) BC toward the pure-pursuit expert (narrow final shortcut)
+                REF = EXPB.reshape(M, 2)
+            elif ra.phase == 'adapt' and ra.bc_ref == 'start':
                 REF = torch.cat([ra.ref0(torch.cat([S[i:i + 262144], ZB[i:i + 262144]], -1)).mean for i in range(0, M, 262144)])
             else:
                 REF = torch.cat([ref(S[i:i + 262144]).mean for i in range(0, M, 262144)])
