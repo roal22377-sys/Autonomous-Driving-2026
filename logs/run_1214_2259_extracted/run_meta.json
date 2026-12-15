@@ -1,0 +1,12 @@
+{
+ "run": "1214_2259",
+ "model": "preview_race133g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race133g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/133/adapt/eval101M.pt   # (12/14) symmetric braking understeer U[0.4,1.0] + late braking 5.5",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "9d0f319",
+ "notes": "2 VESC faults, judder at low speed",
+ "labels": [
+  "vesc_fault"
+ ]
+}

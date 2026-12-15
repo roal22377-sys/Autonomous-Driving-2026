@@ -1,0 +1,12 @@
+{
+ "run": "1214_2239",
+ "model": "preview_race221g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race221g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/221/adapt/eval100M.pt   # (5090) Qualify1214 specialist from 204@150M, plan a_brake 5.0, symmetric",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "9d0f319",
+ "notes": "best 15.13, 2 VESC faults at low speed, user: judder at low speed",
+ "labels": [
+  "vesc_fault"
+ ]
+}

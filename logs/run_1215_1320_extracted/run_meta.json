@@ -1,0 +1,14 @@
+{
+ "run": "1215_1320",
+ "model": "preview_race247g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race247g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/247/adapt/eval25M.pt   # (5090) 226@100M + corrected physics loadx U[0,0.4] + low_speed_cost 0.2, E4",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "177f3d5",
+ "notes": "4 VESC faults (all full lock + low-speed braking), 2 stops at right hairpin; user: brake feels late, off course often (braking starts 0.5-3 m later than 91)",
+ "labels": [
+  "offtrack",
+  "vesc_fault",
+  "late_brake"
+ ]
+}

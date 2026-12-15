@@ -1,0 +1,13 @@
+{
+ "run": "1215_1257",
+ "model": "preview_race91g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "177f3d5",
+ "notes": "12/15 reference, 0 faults, no contact",
+ "labels": [
+  "clean",
+  "reference"
+ ]
+}

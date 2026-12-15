@@ -1,0 +1,10 @@
+{
+ "run": "1214_2126",
+ "model": "preview_race132g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race132g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/132/adapt/eval101M.pt   # (12/14) best 132 checkpoint: car-matched sim 5 laps ~2 s faster than 91, low grip 27/32 vs 10/32",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "9d0f319",
+ "notes": "132@101M second run, best 16.32",
+ "labels": []
+}
