@@ -38,6 +38,8 @@ DEFAULT_H2H = dict(
     # leaves the sector while still behind falls back to TRAIL. None = everywhere (old behaviour).
     ot_sectors=None,             # (lo, hi) lap fraction, e.g. (0.42, 0.59) = s 16.8-23.5 m of Final1215S_l1207
     pass_back=1.0,               # [m] the pass counts as done this far ahead of the opponent (car sm.pass_back)
+    trail_expert_below=0.0,      # (12/16) [m/s] expert steering while trailing below this speed (car h2h_trail_pp_below); 0 = off
+    trail_expert_stanley=True,   # ... with the car's Stanley tracker (else the pure-pursuit expert)
     ot_static_anywhere=False,    # (12/16) static obstacles may be evaded outside ot_sectors (car sm.ot_static_anywhere)
     ot_brake_margin=2.0,         # [m] left before the sector end to merge and brake
     gap_half_prob=0.4,           # opponent half a lap ahead (the race start), else gap_near [m] ahead
@@ -465,6 +467,24 @@ class GpuH2HEnv(GpuF1Env):
             if ridx.numel() > 0:
                 self._spawn(ridx, respawn=True, gmin=dstop[ridx])
                 self.respawns += int(ridx.numel())
+        tb = float(self.h2h.get('trail_expert_below', 0.0) or 0.0)
+        if tb > 0 and self.h2h.get('trail_expert_stanley', True) and self.EXPERT_STANLEY is None:
+            # same tracker as the car (agent_node trail steering): Stanley 2.0 / 0.6, curvature feedforward, 0.15 s delay compensation
+            self.EXPERT_STANLEY, self.EXPERT_DELAY, self.EXPERT_INVERT = (2.0, 0.6, 1.0), 0.15, True
+        if tb > 0:
+            # (12/16, car agent_node h2h_trail_pp_below; 5090 F5) while TRAILING with a hard cap below tb (+0.5 blend) the expert
+            # (race-line tracker, EXPERT_* settings) steers; the policy keeps the speed command (the cap still clamps it)
+            pc = getattr(self, 'pace_cap', None)
+            if pc is not None:
+                v = self.state[:, 3]
+                w = torch.clamp((tb + 0.5 - v) / 0.5, 0.0, 1.0)
+                m = (self.mode == TRAIL) & (pc > 0) & (w > 0)
+                if bool(m.any()):
+                    ex = self.expert_action().to(action.device)
+                    a = action.clone()
+                    w_ = (w * m.to(w.dtype)).to(a.dtype).to(a.device)
+                    a[:, 0] = w_ * ex[:, 0].to(a.dtype) + (1.0 - w_) * a[:, 0]
+                    action = a
         return super().step(action)
 
     def _reward(self, idx, cmd, lap_done):
