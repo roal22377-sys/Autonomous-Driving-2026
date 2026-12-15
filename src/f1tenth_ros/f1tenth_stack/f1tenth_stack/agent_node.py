@@ -183,6 +183,13 @@ class AgentNode(Node):
     # |policy steer| <= push_steer, the command is raised to min(odom + push_dv, braking envelope of the preview plan x push_scale over
     # push_win_m at push_abrake, cap) -> full motor current out of corners. Braking stays the policy's. Not while localization is lost, the
     # fallback drives, teleop, or H2H trails / overtakes. Same rule in the simulator (gpu_sim PUSH_DV). 0 = off (default)
+    # (12/16, user: corners far too slow) SECTION SPEED FLOOR: 's0:s1:scale;...' [m along the course line]: inside a section the speed
+    # command is at least scale x the braking envelope of the preview plan (min over section_win_m ahead of sqrt(v_j^2 + 2 a d_j), a =
+    # section_abrake) -> a true minimum speed (also while the policy brakes) that never exceeds what the plan can still brake for.
+    # Not while localization is lost, the fallback drives, teleop, or H2H trails / overtakes. Same rule in the sim (SECTION_FLOOR). '' = off
+    self.declare_parameter('section_floor', '')
+    self.declare_parameter('section_abrake', 3.5)
+    self.declare_parameter('section_win_m', 12.0)
     self.declare_parameter('push_dv', 0.0)
     self.declare_parameter('push_eps', -0.05)          # -0.05: engage only on a positive speed demand (cmd >= odom + 0.05, r123)
     self.declare_parameter('push_sectors', '')        # 's0:s1;...' [m along the course line] where the floor may act; '' = everywhere
@@ -265,6 +272,12 @@ class AgentNode(Node):
     # (12/16 closed-loop sim) the trailing cap may FALL at most h2h_cap_fall m/s^2 (per 40 Hz scan) unless it is below 1 m/s (close
     # obstacle: the full cap at once): no abrupt command steps when a car is first confirmed. 0 = off
     self.declare_parameter('h2h_cap_fall', 0.0)
+    # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
+    # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
+    # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
+    # ~55 % (the policy drifted 0.3 m inside at ~1 m/s). 0 = off
+    self.declare_parameter('h2h_trail_pp_below', 0.0)
+    self.declare_parameter('h2h_trail_pp_gains', '2.0,0.6,0.15')   # k_e, k_psi, delay [s]
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
@@ -374,6 +387,8 @@ class AgentNode(Node):
     self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
     self.push = {k: float(self.get_parameter('push_' + k).value) for k in ('dv', 'eps', 'steer', 'scale', 'abrake', 'win_m')}   # (12/16)
     self.push_hits, self.push_env = 0, {}
+    self.sec_floor = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('section_floor').value or '').split(';') if p.strip()]
+    self.sec_env, self.sec_hits = {}, 0
     self.push_sectors = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('push_sectors').value or '').split(';') if p.strip()]
     self.self_mask = []
     for part in str(self.get_parameter('self_mask').value or '').split(';'):
@@ -393,6 +408,8 @@ class AgentNode(Node):
     if self.slew_low_cmd or self.brake_onset_rate > 0:
       self.get_logger().warn(f'[speed] VESC GUARD: low-speed limit on min(odom, prev cmd) {self.slew_low_cmd}, braking onset '
                              f'<= {self.brake_onset_rate:.1f} m/s^2 for {self.brake_onset_t:.2f} s')
+    if self.sec_floor:
+      self.get_logger().warn(f'[speed] SECTION FLOOR {self.sec_floor}: cmd >= scale x plan braking envelope inside the sections')
     if self.push['dv'] > 0:
       self.get_logger().warn(f"[speed] THROTTLE FLOOR: not braking and |steer| <= {self.push['steer']:.2f} -> cmd >= min(odom + "
                              f"{self.push['dv']:.1f}, plan x {self.push['scale']:.2f} braking envelope at {self.push['abrake']:.1f} m/s^2)")
@@ -650,6 +667,33 @@ class AgentNode(Node):
         else:
           self.enc_actor.override_last(action)
     
+    tpb = float(self.get_parameter('h2h_trail_pp_below').value or 0.0)
+    if tpb > 0 and not fb_now and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
+       and (self.h2h.res or {}).get('path') is None and lost_for <= 0.0 and getattr(self, 'h2h_pose', None) is not None \
+       and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None and self.odom_speed < tpb + 0.5:
+      try:                                   # (12/16) race-line Stanley steering while trailing slowly
+        ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('h2h_trail_pp_gains').value).split(','))
+        v = float(self.odom_speed)
+        x, y, yaw = self.h2h_pose
+        Lwb = 0.33
+        dprev = float(getattr(self, 'prev_steer_rad', 0.0))
+        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
+        xy = np.asarray(self.carpv.tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
+        idx = (h0 + np.arange(-20, 40)) % n
+        i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
+        t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
+        ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
+        epsi = (yaw - hl + np.pi) % (2 * np.pi) - np.pi
+        j0, j1 = (i + 2) % n, (i + 5) % n
+        h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
+        kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
+        delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
+        w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
+        a_pp = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+        action[0] = w * a_pp + (1.0 - w) * float(action[0])
+        self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1
+      except Exception as e:                  # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[h2h] trail steering failed: {e!r}', throttle_duration_sec=2.0)
     # transform action
     raw_steer = float(np.clip(action[0], -1.0, 1.0))     # (12/15) policy steering in [-1, 1] for the full-lock floor
     # policy angle [rad] -> servo command: calibration says command = angle * steer_cmd_gain
@@ -660,6 +704,7 @@ class AgentNode(Node):
     side_gain = self.gain_left if action[0] > 0 else self.gain_right
     action[0] = np.clip(action[0] * side_gain, self.steer_min, self.steer_max)
     steer_unmapped = float(action[0])
+    self.prev_steer_rad = steer_unmapped                 # (12/16) for the trail steering delay compensation
     smap = self.steer_map[0] if action[0] > 0 else self.steer_map[1]
     if smap is not None:
       mag = abs(action[0])
@@ -754,6 +799,28 @@ class AgentNode(Node):
         if float(action[1]) < tgt:
           action[1] = tgt
           self.push_hits += 1
+    if self.sec_floor and not fb_now and lost_for <= 0.0 and not teleop_active and self.carpv is not None \
+       and self.carpv.hint is not None:                                                              # (12/16) section speed floor
+      hh = getattr(self, 'h2h', None)
+      h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      if not h2h_busy:
+        tp = self.carpv.tp
+        env = self.sec_env.get(id(tp))
+        if env is None:
+          w = max(int(round(float(self.get_parameter('section_win_m').value) / tp.ds)), 1)
+          vv = np.asarray(tp.v, float)
+          d = np.arange(w) * tp.ds
+          idx = (np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n
+          env = np.sqrt(vv[idx] ** 2 + 2.0 * float(self.get_parameter('section_abrake').value) * d[None, :]).min(1)
+          self.sec_env[id(tp)] = env
+        hi_ = int(self.carpv.hint) % len(env)
+        s_now = hi_ * tp.ds
+        fl = max([sc * float(env[hi_]) for a_, b_, sc in self.sec_floor if a_ <= s_now <= b_] or [0.0])
+        if cap > 0:
+          fl = min(fl, cap)
+        if float(action[1]) < fl:
+          action[1] = fl
+          self.sec_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     vc_ = getattr(self, 'h2h_vc', None)
@@ -1053,7 +1120,8 @@ class AgentNode(Node):
       if info.get('switched'):
         h.reset()                         # the course direction flipped: the tracks' s belong to the other line
       if valid and pose is not None and self.carpv.hint is not None:
-        out = h.step(feat, self.carpv.tp, self.carpv.hint, self.carpv.ref_pose(pose),
+        self.h2h_pose = self.carpv.ref_pose(pose)        # (12/16) for the TRAIL steering override
+        out = h.step(feat, self.carpv.tp, self.carpv.hint, self.h2h_pose,
                      float(self.odom_speed or 0.0), stamp)
         if self.h2h_mk is not None:
           self.h2h_mk_n += 1
