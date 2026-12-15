@@ -1,0 +1,308 @@
+{
+ "runs": [
+  {
+   "run": "1214_2103",
+   "model": "preview_race91g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "new map first run, best 15.50, 0 faults",
+   "labels": [
+    "clean"
+   ],
+   "laps": [
+    15.5,
+    15.57,
+    15.5,
+    15.53,
+    15.83,
+    16.05
+   ],
+   "sum5": 77.93,
+   "fault_t": [],
+   "auto_s": 103.6,
+   "battery_v": [
+    16.0,
+    15.9
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2103_extracted"
+  },
+  {
+   "run": "1214_2110",
+   "model": "preview_race132g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race132g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/132/adapt/eval101M.pt   # (12/14) best 132 checkpoint: car-matched sim 5 laps ~2 s faster than 91, low grip 27/32 vs 10/32",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "132@101M, slower than 91, hairpin min 1.21",
+   "labels": [
+    "clean"
+   ],
+   "laps": [
+    16.0,
+    15.57,
+    16.58,
+    16.22,
+    16.38
+   ],
+   "sum5": 80.75,
+   "fault_t": [],
+   "auto_s": 90.8,
+   "battery_v": [
+    15.9,
+    15.8
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2110_extracted"
+  },
+  {
+   "run": "1214_2126",
+   "model": "preview_race132g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race132g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/132/adapt/eval101M.pt   # (12/14) best 132 checkpoint: car-matched sim 5 laps ~2 s faster than 91, low grip 27/32 vs 10/32",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "132@101M second run, best 16.32",
+   "labels": [],
+   "laps": [
+    16.65,
+    16.33,
+    16.32,
+    17.08
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 77.8,
+   "battery_v": [
+    15.8,
+    15.8
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2126_extracted"
+  },
+  {
+   "run": "1214_2236",
+   "model": "preview_race91g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "full battery, best 15.27, 0 faults",
+   "labels": [
+    "clean"
+   ],
+   "laps": [
+    15.95,
+    15.42,
+    15.28,
+    15.27
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 77.9,
+   "battery_v": [
+    16.55,
+    16.3
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2236_extracted"
+  },
+  {
+   "run": "1214_2239",
+   "model": "preview_race221g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race221g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/221/adapt/eval100M.pt   # (5090) Qualify1214 specialist from 204@150M, plan a_brake 5.0, symmetric",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "best 15.13, 2 VESC faults at low speed, user: judder at low speed",
+   "labels": [
+    "vesc_fault"
+   ],
+   "laps": [
+    15.13,
+    18.22,
+    15.34,
+    15.66,
+    15.89
+   ],
+   "sum5": 80.24,
+   "fault_t": [
+    70.9,
+    144.9
+   ],
+   "auto_s": 100.1,
+   "battery_v": [
+    16.4,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2239_extracted"
+  },
+  {
+   "run": "1214_2259",
+   "model": "preview_race133g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race133g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/133/adapt/eval101M.pt   # (12/14) symmetric braking understeer U[0.4,1.0] + late braking 5.5",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "9d0f319",
+   "notes": "2 VESC faults, judder at low speed",
+   "labels": [
+    "vesc_fault"
+   ],
+   "laps": [
+    15.48,
+    15.52,
+    15.58,
+    16.15,
+    16.25,
+    16.38,
+    16.12
+   ],
+   "sum5": 78.98,
+   "fault_t": [
+    115.3,
+    201.1
+   ],
+   "auto_s": 154.5,
+   "battery_v": [
+    16.2,
+    16.0
+   ],
+   "loc_valid_pct": 91.8,
+   "auto_stops": 1,
+   "dir": "logs/run_1214_2259_extracted"
+  },
+  {
+   "run": "1215_1257",
+   "model": "preview_race91g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race91g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/91/adapt/eval250M.pt",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "12/15 reference, 0 faults, no contact",
+   "labels": [
+    "clean",
+    "reference"
+   ],
+   "laps": [
+    15.56,
+    15.54,
+    16.13,
+    16.28,
+    15.9
+   ],
+   "sum5": 79.41,
+   "fault_t": [],
+   "auto_s": 160.0,
+   "battery_v": [
+    16.5,
+    16.3
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 2,
+   "dir": "logs/run_1215_1257_extracted"
+  },
+  {
+   "run": "1215_1305",
+   "model": "preview_race249g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race249g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/249/adapt/eval49M.pt   # (5090) 137@49M continued on loadx U[0,0.4], half lr, seed 29, E4: best of all candidates in N02 / CAL0.2 / CAL0.4 (still behind 91 under CAL)",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "lap 3 right hairpin: loc jumped 2.4 m forward, early full lock + hard brake, VESC fault, hit wall x~10",
+   "labels": [
+    "crash",
+    "vesc_fault",
+    "loc_jump"
+   ],
+   "laps": [
+    15.33,
+    15.07
+   ],
+   "sum5": null,
+   "fault_t": [
+    139.1
+   ],
+   "auto_s": 41.1,
+   "battery_v": [
+    16.3,
+    16.3
+   ],
+   "loc_valid_pct": 82.9,
+   "auto_stops": 0,
+   "dir": "logs/run_1215_1305_extracted"
+  },
+  {
+   "run": "1215_1311",
+   "model": "preview_race249g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race249g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/249/adapt/eval49M.pt   # (5090) 137@49M continued on loadx U[0,0.4], half lr, seed 29, E4: best of all candidates in N02 / CAL0.2 / CAL0.4 (still behind 91 under CAL)",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "lap 4 right hairpin: braking at full lock pushed car 0.5 m wide, hit outer wall x~10, no fault",
+   "labels": [
+    "crash",
+    "understeer_brake"
+   ],
+   "laps": [
+    15.7,
+    15.53,
+    16.13
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 52.0,
+   "battery_v": [
+    16.2,
+    16.2
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "dir": "logs/run_1215_1311_extracted"
+  },
+  {
+   "run": "1215_1320",
+   "model": "preview_race247g_b9_q14",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race247g_b9_q14.yaml",
+   "checkpoint": "results/rma_main1205/247/adapt/eval25M.pt   # (5090) 226@100M + corrected physics loadx U[0,0.4] + low_speed_cost 0.2, E4",
+   "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+   "car_commit": "177f3d5",
+   "notes": "4 VESC faults (all full lock + low-speed braking), 2 stops at right hairpin; user: brake feels late, off course often (braking starts 0.5-3 m later than 91)",
+   "labels": [
+    "offtrack",
+    "vesc_fault",
+    "late_brake"
+   ],
+   "laps": [
+    15.72,
+    15.25,
+    19.78,
+    21.86,
+    15.55,
+    16.68
+   ],
+   "sum5": 88.16,
+   "fault_t": [
+    751.4,
+    770.4,
+    782.2,
+    821.9
+   ],
+   "auto_s": 186.0,
+   "battery_v": [
+    16.0,
+    15.8
+   ],
+   "loc_valid_pct": 98.4,
+   "auto_stops": 2,
+   "dir": "logs/run_1215_1320_extracted"
+  }
+ ]
+}
