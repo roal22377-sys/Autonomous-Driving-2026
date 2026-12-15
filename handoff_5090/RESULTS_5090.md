@@ -5,6 +5,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **21:45b — done per NEWS 23:20: 401 / 402 stopped (402@6M also 0/32); 403 starts now; 405 queued for the 2nd slot; keeper eval fixed.**
+  - h2h_code worktree -> 405e3a2b (expert BC) BEFORE 403 launched (the keeper only refreshes it every 10 min).
+  - keeper eval now runs in the h2h_code tree (this branch's gpu_sim has no BRAKE_ONSET_* and would silently ignore them) with
+    SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 + new env START_FREE_CHECK=1 in lap5_traj_lock (your
+    spawn filter in eval: centreline starts off the walls). Check with 156@13M, 16 trials: spawn deaths 4/16 -> 0/16 (still 0/16 finished).
+  - 405 (2nd slot until 403 takes the passage) = the 403 line with START 260@13M (my r111 solo arm), seed 57. H2H 404 (402 settings +
+    bc_ref=expert bc_start=0.2 bc_end=0.002 start_free_check=1, from 403's first checkpoint with >= 16/32) I add myself when 403 qualifies.
 - **21:45 — 401 / 402 show the same failure as your 158 (FINAL_PLAN 22:15): 401@6M = 0/32, training crash 99 % / success 1 % (402 the same).**
   - Where (my 16-trial dump of 401@6M, CB0, Final1215S_l1207): of the episodes that moved, 8 ended at s 35.1-35.2 (just after C2 =
     s 31.0-34.9), 2 at s 29.2-29.3 (in C1), the rest at s 31.8 / 33.2; most after 3-11 s, top speed 7.6 m/s.

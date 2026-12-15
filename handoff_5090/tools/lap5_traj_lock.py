@@ -49,6 +49,8 @@ def main():
             env = GpuF1Env(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=dict(([('NOBRAKE_V', float(os.environ['NOBRAKE_V']))] if os.environ.get('NOBRAKE_V') else []) + ([('SLEW_LOW_DOWN', float(os.environ['SLEW_LOW_DOWN']))] if os.environ.get('SLEW_LOW_DOWN') else []) + ([('SLEW_LOW_V', float(os.environ['SLEW_LOW_V']))] if os.environ.get('SLEW_LOW_V') else []) + ([('SLEW_LOW_CMD', True)] if os.environ.get('SLEW_LOW_CMD') == '1' else []) + ([('BRAKE_ONSET_RATE', float(os.environ['BRAKE_ONSET_RATE'])), ('BRAKE_ONSET_T', float(os.environ.get('BRAKE_ONSET_T', '0.2'))), ('BRAKE_ONSET_VMAX', float(os.environ.get('BRAKE_ONSET_VMAX', '4.0')))] if os.environ.get('BRAKE_ONSET_RATE') else []) + ([('LOADX_BRAKE', float(os.environ['LOADX_BRAKE'])), ('LOADX_ACC', float(os.environ.get('LOADX_ACC', '1'))), ('LOADX_LEFT_ONLY', os.environ.get('LOADX_LEFT_ONLY', '0') == '1')] if os.environ.get('LOADX_BRAKE') else []) + ([('FRONT_FC_BRAKE', float(os.environ['FRONT_FC_BRAKE']))] if os.environ.get('FRONT_FC_BRAKE') else []) + ([('LOCK_VFLOOR', float(os.environ['LOCK_VFLOOR'])), ('LOCK_CMD', float(os.environ.get('LOCK_CMD', '0.88')))] if os.environ.get('LOCK_VFLOOR') else [])), mode=a.mode, obs_noise=True,
                            seed=a.seed + t, bank=bank)
             env.fixed_cap[:] = 8.0
+            if os.environ.get('START_FREE_CHECK') == '1':   # (5090 12/15) centreline starts with the footprint off the walls (needs the claude/1215-h2h sim)
+                env.START_FREE_CHECK = True
             env.laps = a.laps
             gp = None
             if os.environ.get('GRID_POSE'):                  # (12/14 debate) standing start at the car's grid pose x,y,yaw (+ small jitter)

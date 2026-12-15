@@ -47,7 +47,7 @@ F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/result
   say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
   run "$c"; [ "$DRY" = 1 ] || echo "$idx" >> $ST; return 0
 }
-evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk
+evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = training code in $CODE; filters as in training; spawns off the walls)
   local y=$R/cb0.yaml
   [ -f $y ] || sed -e "s/^  steer_right_max_nominal: .*/  steer_right_max_nominal: 0.46/" -e "s/^  steer_left_max_nominal: .*/  steer_left_max_nominal: 0.46/" \
       -e "s/^  csf_scale_nominal: .*/  csf_scale_nominal: 0.67/" -e "s/^  a_brake_nominal: .*/  a_brake_nominal: 5.3/" $F/configs/task/sim_eval_car1211b_brk50.yaml > $y
@@ -56,7 +56,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk
     [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
     local out=$R/eval_$tag.txt
-    (cd $F && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
+    (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 START_FREE_CHECK=1 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
        timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $COURSE --n 32 --seed 41 > $out 2>&1 < /dev/null)
     local fr=$(cd $H5/tools && COURSE=$COURSE timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
