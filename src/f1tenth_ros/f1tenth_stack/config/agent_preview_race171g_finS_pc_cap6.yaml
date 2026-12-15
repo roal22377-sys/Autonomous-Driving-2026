@@ -1,3 +1,4 @@
+# 12/16 05:15 DO NOT DRIVE: on the corrected sim physics this passage controller (a_lat 4.2) crashes 6/6 at the passage entry (s 30.0, 2.5 m/s)
 # 12/16 05:05 SHORTCUT car test stage 6.0 m/s (whole lap): does the real car pass the passage with the controller?
 # 12/16 05:00 SHORTCUT with 171 outside the passage + tuned passage controller (fork: 407 version 25/25, flying 10.95 vs long 11.15 in the real-stack closed loop). FIRST CAR TEST: cap 3 m/s slow pass.
 # 12/16 01:50 FINAL map LONG route: 407@19M (5090; 161 fine-tuned in CB1 + throttle floor, CB0 5 laps 58.58 s vs 161 59.08; CB1 57.71 s 32/32 vs 161 57.95) + VESC guard. MODEL=preview_race407g_finL_vg

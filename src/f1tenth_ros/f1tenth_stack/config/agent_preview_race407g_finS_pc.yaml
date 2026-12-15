@@ -1,3 +1,4 @@
+# 12/16 05:15 DO NOT DRIVE: on the corrected sim physics this passage controller (a_lat 4.2) crashes 6/6 at the passage entry (s 30.0, 2.5 m/s)
 # 12/16 05:00 SHORTCUT (Final1215S_lspr) with the passage controller (real-stack closed loop: 25/25 runs from normal starts pass, flying 10.95 s vs long 11.15; standing starts 0-7 m before the passage fail 7/7): 407 outside, Stanley + scan-aligned pose inside the passage. SIM ONLY until the closed-loop test passes.
 # 12/16 01:50 FINAL map LONG route: 407@19M (5090; 161 fine-tuned in CB1 + throttle floor, CB0 5 laps 58.58 s vs 161 59.08; CB1 57.71 s 32/32 vs 161 57.95) + VESC guard. MODEL=preview_race407g_finL_vg
 # 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
