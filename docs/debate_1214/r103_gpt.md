@@ -1,0 +1,5 @@
+**Agree on 157’s recipe. Amend the evaluation and transfer order.** Keep planner and hard cap active in training. Start with 50% opponent episodes, the proposed speed and gap ranges, and the current rewards. Keep contact terminal because rear-ending incurs a penalty. In simulation, the cap reduced contacts but increased wall crashes for all three policies. The cause remains open.
+
+Run 156@13M through the same capped A/B probes on matched seeds. Keep the proposed gates and report clean completions, passes, and time spent following. A safe finish behind a slower car has value. Confirm the selected checkpoint on fresh seeds.
+
+On the final map, test 156@13M first for its 6% C0 drop rate, then compare 156@24M for its faster solo time. Keep 260@13M in parallel. Transfer the best qualifying 157 checkpoint and reapply the gates before selecting the H2H arm.
