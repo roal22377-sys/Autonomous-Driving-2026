@@ -36,6 +36,8 @@ SM_DEFAULT = dict(
     side_hyst=0.2,         # [s] after a side change OVERTAKE is refused this long
     ttl=2.0,               # [s] a frozen spline is kept at most this long
     ot_sectors=None,       # optional [[s0, s1], ...] [m] along the race line where OVERTAKE is allowed (None: all)
+    ot_static_anywhere=False,  # (12/16) True: evading a STATIC target (a stopped car / object, kind 'static') is allowed outside
+                               # ot_sectors too (with ot_sectors alone the car waited behind a stopped car outside the sector forever)
     # trailing speed (B2.7): RSS stop distance, simulator DEFAULT_H2H safe_*
     safe_gap=1.0,          # [m] centre-to-centre gap left at standstill
     safe_a_ego=3.0, safe_a_opp=4.5, safe_t_react=0.2,
@@ -138,7 +140,8 @@ class StateMachine:
                             break
             reason = plan['reason']
         hyst_ok = t - self.t_side >= c['side_hyst']
-        sector_ok = self._in_sector(s_e)
+        sector_ok = self._in_sector(s_e) or (bool(c.get('ot_static_anywhere')) and target is not None
+                                             and target.get('kind') == 'static')
         ot_ok = plan is not None and plan['valid'] and hyst_ok and sector_ok
         if plan is not None and plan['valid'] and not ot_ok:
             reason = 'hyst' if not hyst_ok else 'sector'
