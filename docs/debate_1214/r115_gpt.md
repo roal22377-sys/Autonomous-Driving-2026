@@ -1,0 +1,8 @@
+**Tonight, keep 161 as the long-route fallback.** GPU 1 should finish its baseline while the CPU validates the shortcut expert. GPU 2 should run 402 on close traffic.
+
+- **Shortcut (a, b).** Use MLTS pure pursuit at 4.4 m/s² lateral acceleration, cap the passage at 1.5 m/s, reject occupied spawns, and start approaches at ≤0.6× planned speed. Require 30/32 clean trials **at each** trouble spot before cloning. Collect 2M expert transitions, half from perturbed approaches and recoveries. Initialize from 156. Fit normalized steering and speed with equal-weight Huber losses. Fine-tune with PPO, starting BC at 20% of the actor gradient norm and tapering linearly to zero over 5M steps.
+- **Car controls (g, e, c, d).** Implement independent in-path braking first, using measured latency and conservative stopping distance. Replay scans against the measured box silhouette and verify adjacent wall and opponent returns survive masking. Tune section caps and brake points from logs. Defer speed and full-lock floors.
+- **Traffic (f).** Train with multiple nearby cars, 70% moving and 30% stopped. Follow through the passage. Permit passing only in designated sectors with clearance through re-entry.
+- **December 16.** Require zero contacts across 100 held-out braking, weaving and blocked-pass encounters. Start car trials slowly. Promote the shortcut after clean 5- and 10-lap runs with a positive gap throughout against the half-lap pursuer.
+
+Round 113 was available only indirectly through the final plan.

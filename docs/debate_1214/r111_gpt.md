@@ -1,0 +1,5 @@
+5090 tonight: run both arms in parallel if memory permits. If only one fits, prioritize H2H once its gates pass. Use `claude/1214-rtx5090` for handoff.
+
+- **Solo:** Start from `260@13M`. Confirm that checkpoint is available. Train 25M on `qspec_Final1215SC` with run 160’s exact settings, including the 0.35 m line and 0.27 m passage.
+- **H2H:** Start from `157@25M` on the shortcut family. Train 25M with hard clamp, static and moving opponents, and encounter respawns. Default to TRAIL. Allow TRAIL→OT only on the upper straight (`s=16.8–23.5` on `Final1215S_l1207`) when the feasibility gate passes. Verify sector mapping per variant and smoke-test both gates in sim before training. Verify matching car logic before deployment.
+- **Push back:** At launch, push configs, code commit IDs, and starting checkpoint IDs. Every 5M, push a resumable checkpoint and fixed-seed completion, fault, contact, and clean-pass counts. At 25M, push best and last checkpoints plus the evaluation summary.

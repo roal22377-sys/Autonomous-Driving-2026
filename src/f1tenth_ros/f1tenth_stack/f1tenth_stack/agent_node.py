@@ -173,6 +173,10 @@ class AgentNode(Node):
     # 1.8 -> 80.22 s 31/32 (none 81.10 31/32), 2.0 -> 80.75 30/32, >= 2.2 -> 0/32 (outer wall). Not while localization is lost,
     # the fallback drives, the command is a stop, or H2H trails / overtakes. The simulator has the same rule (gpu_sim LOCK_VFLOOR).
     # 0 = off (default)
+    # (12/15, debate r114/r115) LiDAR SELF-MASK for our own detection box: 'deg_lo:deg_hi:r_max;...' -> returns closer than r_max [m] in
+    # [deg_lo, deg_hi] (0 = straight ahead, + = left) are replaced by range_max before the policy, the localization and the H2H detector
+    # see the scan (1658 / 1713: the box at 0.22-0.31 m on the right, -130..-50 deg, in 13-52 % of moving scans). '' = off
+    self.declare_parameter('self_mask', '')
     self.declare_parameter('lock_vfloor', 0.0)
     self.declare_parameter('lock_cmd', 0.88)
     # (12/15, debate r98/r99) VESC cut-out guard (ABS_OVER_CURRENT at drive->brake 2.2-3.4 m/s on 12/15), VESC limits untouched:
@@ -353,6 +357,14 @@ class AgentNode(Node):
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
     self.slew_low_v = float(self.get_parameter('slew_low_v').value)
     self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
+    self.self_mask = []
+    for part in str(self.get_parameter('self_mask').value or '').split(';'):
+      if part.strip():
+        lo_, hi_, rm_ = (float(q) for q in part.split(':'))
+        self.self_mask.append((np.radians(lo_), np.radians(hi_), rm_))
+    self.self_mask_hits = 0
+    if self.self_mask:
+      self.get_logger().warn(f'[scan] SELF-MASK {self.get_parameter("self_mask").value}: own-box returns ignored')
     self.lock_cmd = float(self.get_parameter('lock_cmd').value)
     self.lock_hits = 0
     self.slew_low_cmd = bool(self.get_parameter('slew_low_cmd').value)            # (12/15)
@@ -533,6 +545,15 @@ class AgentNode(Node):
         self.odom_pose = pose
 
   def scanCallback(self, scan_msg: LaserScan):
+    if self.self_mask:                            # (12/15) ignore our own detection box (see the parameter)
+      r_ = np.asarray(scan_msg.ranges, np.float32).copy()
+      ang_ = scan_msg.angle_min + np.arange(len(r_)) * scan_msg.angle_increment
+      for lo_, hi_, rm_ in self.self_mask:
+        m_ = (ang_ >= lo_) & (ang_ <= hi_) & (r_ < rm_)
+        if m_.any():
+          r_[m_] = scan_msg.range_max
+          self.self_mask_hits += int(m_.sum())
+      scan_msg.ranges = r_.tolist()
     # the model needs the current speed; without a fresh reading, don't drive
     if self.use_speed and (self.odom_time is None or time.monotonic() - self.odom_time > ODOM_TIMEOUT):
       self.get_logger().warn(f'no /{self.odom_topic} in the last {ODOM_TIMEOUT}s, not publishing drive. '

@@ -1,0 +1,5 @@
+**Round 113 — Use C + D, then add B if the expert passes a rollout check.** Keep the long route ready for tomorrow. The speed cap still lost 21–22 of 32 episodes, and it cannot fix first-step collisions. The current evidence does not support high confidence in an overnight shortcut run.
+
+- **Spawns and preview.** Exclude spawns where corridor half-width is below 0.35 m. Align headings to the smoothed MLTS tangent and reject any pose whose footprint intersects a wall. Use the 4.4 m/s² MLTS line for preview. Start passage approaches at ≤0.6× plan speed.
+- **BC.** Test the closed-loop MLTS follower from 32 varied approaches per direction at both the passage entry and right complex. Require ≥30/32 clean exits in each group before cloning. Cap expert passage speed at 1.5 m/s initially. On expert trajectories, target steering and speed. Start BC at 20% of the PPO actor-gradient norm and taper to zero over 5M steps.
+- **5090.** Pause 401/402. Use one slot for expert validation and the other for the long-route fallback. Evaluate shortcut PPO uncapped every 0.5M steps. If it still scores 0/32 full laps at 2M, stop and inspect the first failing turn.
