@@ -10,7 +10,7 @@ OUT=$R/h2h_probes.log; touch $OUT $R/h2h_runs.txt
 SAFE="safe_gap=${SAFE_GAP:-1.8},safe_a_ego=${SAFE_A:-2.5},safe_a_opp=5.4,safe_t_react=${SAFE_T:-0.4},free_margin=0.15,ot_width=0.68"   # (23:50) car proposal; was 1.2 / 4.0 / 0.25
 probe() {   # CKPT COURSE EXTRA
   (cd $CODE && PYTHONDONTWRITEBYTECODE=1 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $W/handoff_5090/tools/h2h_probe_final.py \
-     $1 --track $W/handoff_5090/data/carset/maps_real/$2.npz --override $R/cb0.yaml --n 32 --planner 1 --hard_cap 1 --extra "$3" 2>&1 < /dev/null) \
+     $1 --track $W/handoff_5090/data/carset/maps_real/$2.npz --override $R/cb0.yaml --n 32 --planner 1 --hard_cap 1 --extra "$3" ${4:+$4 $5 $6} 2>&1 < /dev/null) \
    | grep -m1 "contact with the opponent" | sed -E 's/contact with the opponent/contact/; s/ \(runs with[^)]*\)//; s/closest free distance median/closest/; s/planner 1: //; s/^ +//'
 }
 stop_at() { [ -s $R/stop_at.txt ] && head -1 $R/stop_at.txt || echo "12-17 15:00"; }
@@ -22,7 +22,8 @@ while [ ! -f $R/h2h.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
       [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
       t=$(probe $ck $course "ot_sectors=$sect,static_prob=0.0,respawn=false,$SAFE")
       s=$(probe $ck $course "ot_sectors=$sect,static_prob=1.0,static_offset=0.3,ot_static_anywhere=true,respawn=false,$SAFE")
-      echo "$tag $(date '+%m-%d %T') $course | T: $t | S: $s" >> $OUT
+      l=$(probe $ck $course "ot_sectors=$sect,static_prob=0.0,respawn=false,$SAFE" --scale 0.4 0.6)
+      echo "$tag $(date '+%m-%d %T') $course | T: $t | S: $s | SLOW(0.4-0.6): $l" >> $OUT
     done
   done < $R/h2h_runs.txt
   sleep 60

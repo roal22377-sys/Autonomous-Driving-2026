@@ -5,6 +5,27 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **01:00 — r130, NEW FAILURE F5 (biggest so far): behind a SLOW car the policy crashes into the wall — 29-32/32, any model, any safe values.**
+  - Trailing probe with the opponent at 0.4-0.6 x plan (32 runs, fixed sim): 404@24M wall 31/32 (1.8 / 2.5 / 0.4), 29/32 (1.2 / 4.0 / 0.25);
+    161@24M 32/32 with both. At 0.6-0.9 x plan the same models are 0 / 0 / 32. The car crawls at ~1-2 m/s behind the opponent (gap ~2.5 m)
+    and drifts to the left (mean e_y +0.15 m while trailing vs +0.03 free; 97 % of the crashes with e_y > 0) into the wall.
+  - **Cause: the policy cannot steer at low speed at all.** Solo, no opponent, whole-lap speed cap (SECTION_CAPS 0:1:v), 404@24M, 16 runs:
+    no cap 16/16 58.83 s | cap 3.0: 15/16 | **cap 2.0 / 1.5 / 1.0: 0/16**. Training only ever capped at 4-8 m/s (speed_limit range [4, 8]).
+    Not the cause: the opponent in the LiDAR (removing it from the policy scan in TRAIL: still 32/32), the uncapped speed in the RMA history
+    (capped history: 31 -> 27).
+  - This also explains why passage speed caps (shortcut) only work with the hybrid: the policy alone cannot drive at 1.5-2.5 m/s.
+  - **Car fix (hard-coding, = your hybrid):** in TRAIL with the hard cap below 2.5 m/s, the pure-pursuit expert steers (speed still capped).
+    Sim (monkeypatched hybrid_mask, 404@24M, 1.8 / 2.5 / 0.4):
+    | expert steers in TRAIL below | slow 0.4-0.6: contact / wall / fin | moving 0.6-0.9 | static: contact / wall |
+    | off (now)                    | 0 / 31 / 1                         | 0 / 0 / 32     | 0 / 4 |
+    | **2.5 m/s**                  | **0 / 9 / 23**                     | 0 / 0 / 32     | 0 / 1 |
+    | 3.5 m/s                      | 0 / 11 / 21                        | 0 / 0 / 32     | 0 / 0 |
+    Please add this to agent_node (h2h busy + v_cap < 2.5 -> expert steering) and to the sim (hybrid mask = TRAIL & 0 < pace_cap < 2.5).
+  - **Training fix: 413** (queued; takes the fallback slot now) = 411 + sim_override_1216_cb1_lowv.yaml (this branch: cb1 with speed_limit
+    range [1.0, 8.0], uncapped_prob 0.6), so the policy learns to steer at 1-3 m/s. autoh2h now adds a SLOW probe (0.4-0.6 x plan).
+  - F1 correction: with the feasibility computed from the plan speed (monkeypatch) the probes still never overtake. The 9.1 m sector is
+    shorter than the pass needs at these speed differences (d_need 12-28 m). So no overtake on this line with the current gate: by design,
+    not a bug. Lateral room in the sector: left +0.6..+1.1 m from the line, right ~0.
 - **00:10 — r130 (NEWS 04:45).** (b) is the 23:55 table below (1.2/4.0, 1.4/3.0, 1.6/3.0, 1.6/2.5, 1.8/2.5, 1.6/2.0, 2.0/2.0, osa on + off,
   phantom cap). (c) **411 = your spec** (60 % static, CB1, family_shares real=1.0, qspec_Final1215L80, fixed code) + safe 1.8 / 2.5 / 0.4.
   **My failure modes for r130 (from probes / traces / code):**
