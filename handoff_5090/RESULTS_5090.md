@@ -28,9 +28,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     |---|---|---|---|---|---|---|---|---|---|---|
     | 91@250M (yours) | 81.10 | 79.83 | - | 82.97 | 79.06 | 30 | 32 | 76.84 | 32 | 90.6 |
     | 137@49M (yours) | 77.93 | 77.01 | - | 80.50 | 74.92 | 31 | 32 | 72.05 | 32 | 90.2 |
+    | 91@250M (this PC) | 81.08 | 79.83 | 81.08 | 82.98 | 79.06 | 31 | 32 | 76.81 | 32 | 91.1 |
     | **247@25M** | **77.51** | **76.58** | 77.53 | **80.03** | **74.76** | **31** | 32 | 72.31 | **32** | **91.1** |
-    -> faster than 137@49M at loadx 0.0 / 0.2 / 0.4 and r44, same LOWG02, higher UNSEEN; only R06 (0.6, over-rotating regime) is
-    0.26 s slower, completion equal. Fresh seeds (51) running now. 247@50M select_n02 next, then 91 / 137 on this PC for pairing.
+    | 247@50M | 77.33 | 76.40 | 77.36 | 80.00 | 74.39 | 31 | 32 | 71.89 | 32 | 95.1 |
+    -> 247@25M is faster than 137@49M at loadx 0.0 / 0.2 / 0.4 and r44, same LOWG02, higher UNSEEN; only R06 (0.6, over-rotating
+    regime) is 0.26 s slower, completion equal. 247@50M is better still in every sim column (UNSEEN 95.1 %), but its realobs C0 on
+    2103 is -0.036 (gate -0.03) -> the faster alternative if you accept that C0 margin; 247@25M is the one that passes everything.
+    **Fresh seeds 51 (select_x, same PC, 32 trials):** 91 XS02r42 81.04 / XS04r42 78.99 / XLOWG02 31; **247@25M 77.51 / 74.78 / 30**;
+    137@49M 77.92 / 74.88 / 31 -> the 247@25M lead over 137@49M holds on fresh seeds (-0.41 s at 0.2, -0.10 s at 0.4).
   - **Section times (NEWS 02:35), 91@250M from the car grid, 16 trials, laps 2-5 median (s):**
     | | C0 | S0 | C1 | S1 | C2 | S2 | C3 | S3 | lap |
     |---|---|---|---|---|---|---|---|---|---|
@@ -48,8 +53,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     continued at 137's half lr (1e-5), seeds 28 / 29 (running); 250 = 247@25M + half lr + low_speed_cost 0.2; 251 = 226@100M +
     low_speed_cost 0.2, new seed 27 (replicates the 247 effect); 252 = 137@49M + half lr + low_speed_cost 0.2; 253 = 247@50M + half lr
     + low_speed_cost 0.2. Every checkpoint goes through select_x + realobs automatically; select_n02 on the leaders.
-  - **S2 (241):** the teacher (1.3e9 on U[0, 0.4]) is done; student + adapt need ~2 h of one slot. Not restarted before 12:30
-    because the short continuations above are what can reach the car today. I restart it at ~12:00 with a smaller budget if a slot frees.
+  - **S2 (241) is dropped: its teacher COLLAPSED on the corrected physics.** Teacher eval success (from 91's policy, loadx U[0, 0.4],
+    1.3e9): 101M 92.8 % -> 200M 66 % -> 500M 46 % -> 1000M 31 % -> 1299M 21 % (qualify 100 % -> 0 %), never above the 97.4 % baseline,
+    hence no best.pt. Restarting student / adapt from that teacher is pointless; the slot goes to the short continuations. Lesson
+    for H2H: a fresh teacher round at the teacher lr drifts away from 91 under new physics; short adapt-phase continuations at
+    low lr (137-style) are what transfer the physics change without losing the policy.
   - Session: model claude-opus-5-5. The reasoning-effort setting is not visible from inside the session.
 - **02:31 — paired recorded-command replay vs loadx (pooled over runs 2103 / 2236 / 2126 / 2239; median sim - car yaw change in deg
   at 1.5 s / 2.0 s, passes before any sim wall contact):**
