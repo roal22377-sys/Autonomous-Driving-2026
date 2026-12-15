@@ -1089,7 +1089,9 @@ class GpuF1Env:
     # (12/16 r118/r119) HYBRID: inside the lap-fraction window HYBRID_WIN = (lo, hi) of the race line the expert drives (the car's
     # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
     HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
-    SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
+    SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5
+    SECTION_FLOOR = ()                       # (12/16) section speed floors ((lo, hi, scale), ...) x plan braking envelope; () = off   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
+    STEER_LEAD, STEER_LEAD_WIN = 0.0, None   # (12/16 r135) [s] steering-reversal lead inside a lap-fraction window (car steer_lead)
     PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
     EXPERT_STANLEY = None                    # (12/16) (k_e, k_psi, k_ff) Stanley tracker instead of pure pursuit; None = pure pursuit
@@ -1918,6 +1920,20 @@ class GpuF1Env:
             if bool(hm.any()):
                 ex = self.expert_action(self.HYBRID_V_SCALE, self.HYBRID_V_TIGHT, self.HYBRID_A_BRAKE).to(F64)
                 cmd = torch.where(hm[:, None], ex, cmd)
+        if self.STEER_LEAD > 0 and self.STEER_LEAD_WIN is not None:   # (12/16 r135) earlier steering reversal in a lap-fraction window:
+            # cmd_steer += lead x d(cmd_steer)/dt (only while the command moves toward / through zero = a reversal), clipped to [-1, 1]
+            pv_ = self.line
+            i_ = nearest_point(pv_['xy'], pv_['n'], self.tid, self.state[:, 0], self.state[:, 1])
+            fr_ = i_.to(F64) / pv_['n'][self.tid].to(F64)
+            inw = (fr_ >= self.STEER_LEAD_WIN[0]) & (fr_ <= self.STEER_LEAD_WIN[1])
+            rp = getattr(self, '_raw_prev_steer', None)
+            if rp is None or rp.shape[0] != cmd.shape[0]:
+                rp = cmd[:, 0].clone()
+            rate = (cmd[:, 0] - rp) / self.dt                  # from the RAW policy commands (no feedback of the lead itself)
+            self._raw_prev_steer = cmd[:, 0].clone()
+            rev = (cmd[:, 0] * rate < 0) | (cmd[:, 0] * rp < 0)
+            lead = torch.clamp(cmd[:, 0] + self.STEER_LEAD * rate, -1.0, 1.0)
+            cmd = torch.stack([torch.where(inw & rev, lead, cmd[:, 0]), cmd[:, 1]], 1)
         self.prev_cmd = self.last_action.clone()
         self.last_action = cmd.clone()
         # speed command: cap, slew, start kick
@@ -1970,6 +1986,22 @@ class GpuF1Env:
             cv_ = self._capv[self.tid[:, None], jj_]
             capenv = torch.sqrt(cv_ * cv_ + 2.0 * self.SECTION_ABRAKE * ar_[None, :].to(F64) * pv['ds'][self.tid][:, None].to(F64)).min(1).values
             speed = torch.minimum(speed, capenv)
+        if self.SECTION_FLOOR:                         # (12/16, user: corners far too slow) SECTION SPEED FLOOR (car agent_node section_floor):
+            # inside lap-fraction windows ((lo, hi, scale), ...) the command is raised to at least scale x the braking envelope of the
+            # race-line plan (min over the next SECTION_WIN points of sqrt(v_j^2 + 2 a d_j)) -> never above what the plan can brake for
+            pv = self.line
+            v_pl = pv['v'][self.tid].to(F64)
+            i_ = nearest_point(pv['xy'], pv['n'], self.tid, self.state[:, 0], self.state[:, 1])
+            fr_ = i_.to(F64) / pv['n'][self.tid].to(F64)
+            ar_ = torch.arange(self.SECTION_WIN, device=dev)
+            jj_ = torch.remainder(i_[:, None] + ar_[None, :], pv['n'][self.tid][:, None])
+            vj = pv['v'][self.tid[:, None], jj_].to(F64)
+            env_ = torch.sqrt(vj * vj + 2.0 * self.SECTION_ABRAKE * ar_[None, :].to(F64) * pv['ds'][self.tid][:, None].to(F64)).min(1).values
+            fl = torch.zeros_like(speed)
+            for lo_, hi_, sc_ in self.SECTION_FLOOR:
+                fl = torch.where((fr_ >= lo_) & (fr_ <= hi_), torch.maximum(fl, float(sc_) * env_), fl)
+            fl = torch.minimum(fl, self.speed_cap)
+            speed = torch.maximum(speed, fl)
         if self.PUSH_DV > 0:                           # (12/16, user: use the full acceleration) THROTTLE FLOOR (car agent_node push_dv):
             # while the policy is not braking (speed cmd >= v - PUSH_EPS) and the steering is below PUSH_STEER, the command is raised to
             # min(v + PUSH_DV, braking envelope of the plan x PUSH_SCALE over PUSH_WIN points, cap) -> full motor current on exits / straights
