@@ -31,7 +31,7 @@ code_setup() {   # training code = branch claude/1215-h2h in its own worktree; i
 }
 nrun() { pgrep -fc "[t]rain_rma_gpu.py .*--name $NAME" || true; }
 launch() {   # IDX OV SEED SET ENV
-  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED=
+  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED= EVAL=
   eval "$envs"
   if [ "$NEED" = sector_gate ] && ! grep -q "ot_sectors" $CODE/src/f1tenth/utils/gpu_h2h.py 2>/dev/null; then say "hold $idx: needs the sector gate in $CODE_BR"; return 1; fi
   local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
@@ -45,6 +45,7 @@ family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $
 --steps $STEPS --eval_every 50e6 --rotate 0 --map_max 0 --real $T7/maps_real/Practice1126b.npz $T7/maps_real/Practice1126b_rev.npz) && \
 echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
 F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
+  [ -n "$EVAL" ] && echo "$idx $EVAL" >> $R/eval_course.txt   # (12/16) per-run evaluation course (ENV EVAL=...)
   say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
   run "$c"; [ "$DRY" = 1 ] || echo "$idx" >> $ST; return 0
 }
@@ -57,9 +58,10 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
     local out=$R/eval_$tag.txt
+    local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
     (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 START_FREE_CHECK=1 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
-       timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $COURSE --n 32 --seed 41 > $out 2>&1 < /dev/null)
-    local fr=$(cd $H5/tools && COURSE=$COURSE timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
+       timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
+    local fr=$(cd $H5/tools && COURSE=$CRS timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
     rm -f $R/traj_${tag}_*.npz
   done
