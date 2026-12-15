@@ -175,6 +175,15 @@ class AgentNode(Node):
     # 0 = off (default)
     self.declare_parameter('lock_vfloor', 0.0)
     self.declare_parameter('lock_cmd', 0.88)
+    # (12/15, debate r98/r99) VESC cut-out guard (ABS_OVER_CURRENT at drive->brake 2.2-3.4 m/s on 12/15), VESC limits untouched:
+    # slew_low_cmd: the low-speed fall limit (slew_low_down below slew_low_v) is applied when min(odom, previous command) < slew_low_v
+    # (12/15 logs: 2-5 % of low-speed steps fell faster than the limit, 76-96 % of them at odom 2.0-2.5 m/s).
+    # brake_onset_rate / brake_onset_t: for brake_onset_t [s] after a braking onset (command drops below odom - 0.3 m/s after not
+    # braking) the command falls at most brake_onset_rate [m/s^2], at any speed. Not for stops (command 0), lost localization,
+    # the fallback, teleop or H2H trailing. The simulator has the same rules (gpu_sim SLEW_LOW_CMD / BRAKE_ONSET_*). 0 / False = off
+    self.declare_parameter('slew_low_cmd', False)
+    self.declare_parameter('brake_onset_rate', 0.0)
+    self.declare_parameter('brake_onset_t', 0.2)
     self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
@@ -345,6 +354,13 @@ class AgentNode(Node):
     self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
     self.lock_cmd = float(self.get_parameter('lock_cmd').value)
     self.lock_hits = 0
+    self.slew_low_cmd = bool(self.get_parameter('slew_low_cmd').value)            # (12/15)
+    self.brake_onset_rate = float(self.get_parameter('brake_onset_rate').value)
+    self.brake_onset_t = float(self.get_parameter('brake_onset_t').value)
+    self.braking, self.brake_since, self.onset_hits = False, -1e9, 0
+    if self.slew_low_cmd or self.brake_onset_rate > 0:
+      self.get_logger().warn(f'[speed] VESC GUARD: low-speed limit on min(odom, prev cmd) {self.slew_low_cmd}, braking onset '
+                             f'<= {self.brake_onset_rate:.1f} m/s^2 for {self.brake_onset_t:.2f} s')
     if self.lock_vfloor > 0:
       self.get_logger().warn(f'[speed] FULL-LOCK FLOOR: |policy steer| >= {self.lock_cmd:.2f} -> speed >= {self.lock_vfloor:.2f} m/s')
     if self.slew_low_down > 0:
@@ -645,8 +661,25 @@ class AgentNode(Node):
     if self.slew_low_down > 0 and self.prev_cmd_time is not None and self.odom_speed is not None:     # (12/13)
       hh = getattr(self, 'h2h', None)
       h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
-      if not h2h_busy and float(self.car_to_policy_speed(self.odom_speed)) < self.slew_low_v:
+      vref = float(self.car_to_policy_speed(self.odom_speed))
+      if self.slew_low_cmd:                       # (12/15) a stale / high odom cannot bypass the limit
+        vref = min(vref, float(self.prev_speed_cmd))
+      if not h2h_busy and vref < self.slew_low_v:
         action[1] = max(float(action[1]), self.prev_speed_cmd - self.slew_low_down * dt)
+    if self.brake_onset_rate > 0 and self.prev_cmd_time is not None and self.odom_speed is not None:   # (12/15) braking onset
+      vo = float(self.car_to_policy_speed(self.odom_speed))
+      brk = float(action[1]) < vo - 0.3
+      if brk and not self.braking:
+        self.brake_since = now_t
+      self.braking = brk
+      hh = getattr(self, 'h2h', None)
+      h2h_busy2 = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      if brk and now_t - self.brake_since < self.brake_onset_t and float(action[1]) > 0.0 and lost_for <= 0.0 \
+         and not fb_now and not teleop_active and not h2h_busy2:
+        lim = self.prev_speed_cmd - self.brake_onset_rate * dt
+        if float(action[1]) < lim:
+          action[1] = lim
+          self.onset_hits += 1
     if self.lock_vfloor > 0 and abs(raw_steer) >= self.lock_cmd and float(action[1]) > 0.0 and not fb_now \
        and lost_for <= 0.0 and not teleop_active:                                                        # (12/15) full-lock floor
       hh = getattr(self, 'h2h', None)
