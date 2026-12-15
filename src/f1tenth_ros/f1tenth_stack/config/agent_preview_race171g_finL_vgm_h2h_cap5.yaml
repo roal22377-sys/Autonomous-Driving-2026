@@ -64,13 +64,14 @@ agent_node:
     h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail.yaml'
     h2h_log: ''
     h2h_trail_pp_below: 2.5
-    h2h_trail_pp_gains: '2.0,0.6,0.15'
-    # (12/16 docs/RACE_SITUATIONS_1216.md, fixed physics) TRAILING in the twisty parts (line Final1215L_l1207 s [m]): while / after TRAIL
-    # inside these windows the race-line tracker steers and the speed stays under the curvature ceiling. Real-node loop with 191:
-    # walls behind a slower car 10/20 -> 0/30, cut-in / stop-and-go 13/16 -> 1/24. Only together; LINE-SPECIFIC windows.
+    h2h_trail_pp_gains: '2.0,0.8,0.10'
+    # (12/16 docs/RACE_SITUATIONS_1216.md, CAR-FIT physics r159) TRAILING from the loop over the start line to the S exit (line
+    # Final1215L_l1207 s [m]): while / after TRAIL inside these windows the race-line tracker steers and the speed stays under the
+    # curvature ceiling; the policy gets the car back on the upper straight. Gains re-tuned for the real yaw inertia / delay: the
+    # morning set (2.0,0.6,0.15, windows 2.5:19,29:45; tuned on the old physics) hit the s 8 hairpin wall in 6 of 10 runs.
     h2h_trail_curv_alat: 4.2
-    h2h_trail_curv_sec: '2.5:19,29:45'
-    h2h_trail_pp_sec: '2.5:19,29:45'
+    h2h_trail_curv_sec: '0:19,29:48'
+    h2h_trail_pp_sec: '0:19,29:48'
     h2h_trail_yaw_v: 2.5
     h2h_trail_link: '0.46,0.46,1.05,0.90'
     h2h_trail_kus: 0.02
@@ -82,6 +83,9 @@ agent_node:
     h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
     h2h_detect_hz: 20.0
     start_clear_m: 1.6   # (12/16 race situations) standing + something (not a mapped wall) within 1.6 m ahead -> do not start (restart behind a stopped car: rear-ends 3/8 -> 0/8)
+    start_clear_match: 0.6   # (12/16) the start gate needs a pose that explains 60 % of the scan (a turned relocation stood 15 s at the gate)
+    relocate_search: 0.5     # (12/16) standing + localization lost > 0.5 s -> search near the last valid pose, heading +-35 deg
+    h2h_stop_lost_max: 3.0   # (12/16) an H2H STOP is released after 3 s without localization (it stood for the rest of the run)
     self_mask: '-132:-48:0.34'   # (12/16) our detection box out of the scan (VESC guard ON)
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)

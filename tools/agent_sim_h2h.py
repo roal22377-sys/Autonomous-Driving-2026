@@ -38,6 +38,7 @@ import numpy as np
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM_TREE = '/home/daehyeok/projects/ad_h2h15/src/f1tenth'
 CB1 = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CB1_p50.yaml'
+CAR = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CAR_p50.yaml'     # (12/16 r159) fit on the car logs
 TRACK = os.environ.get('SIM_TRACK', '/tmp/claude-1000/s/822700645467/scratchpad/tsetF/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
 CAR_A0, CAR_INC, CAR_N = -0.75 * np.pi, np.radians(0.25), 1081      # UST-10LX layout the node checks
 UPPER = (16.9, 29.3)                                                # upper straight of Final1215L_l1207 [m]
@@ -75,7 +76,8 @@ def sim_worker(conn, scenario, seed, laps):
     from train_ppo_s2r import merge_sim_override
     tmp = f'/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/cfg_{os.getpid()}'
     os.makedirs(tmp, exist_ok=True)
-    os.environ['F1_TASK_CONFIG'] = merge_sim_override('results/rma/9/backup/f1tenth.yaml', CB1, tmp)
+    car = os.environ.get('SIM_PHYS', 'car') == 'car'
+    os.environ['F1_TASK_CONFIG'] = merge_sim_override('results/rma/9/backup/f1tenth.yaml', CAR if car else CB1, tmp)
     import train_il_s2r as IL
     from utils.gpu_sim import GpuTrackBank, F64
     from utils.gpu_h2h import GpuH2HEnv
@@ -95,11 +97,13 @@ def sim_worker(conn, scenario, seed, laps):
 
     h2h = dict(SCENARIOS[scenario], planner=False, respawn=False)
     env = Env(args, {'all': bank.paths}, np.zeros(1, int), 1, dev,
-              reward=dict(CORNER_DRAG=1.0, START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
+              reward=dict(CORNER_DRAG=1.0, START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
+                          **(dict(PROC_NOISE=(0.05, 0.01, 0.03, 0.1, 0.2)) if car else {})), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
     # the node applies the command filters: off here (no double slew / guards / kick)
     env.slew, env.kick = None, None
     env.SLEW_LOW_DOWN, env.BRAKE_ONSET_RATE, env.LOCK_VFLOOR, env.PUSH_DV = 0.0, 0.0, 0.0, 0.0
-    env.hold_prob = 0.0
+    if not car:
+        env.hold_prob = 0.0      # car: action_hold_prob_eval 0.17 stands for the scans the real node loses (the command is held)
     env.min_speed = 0.0          # the car can be told 0 m/s (trailing stop, braking); the policy's floor 0.5 is the node's business
     ln = env.line
     P = ln['xy'][0, :int(ln['n'][0])].numpy().astype(float)
@@ -874,10 +878,13 @@ def main():
     ap.add_argument('--f_prior', type=float, default=0.0, help='filter prototype: new-track speed prior x plan speed')
     ap.add_argument('--f_capslew', type=float, default=0.0, help='filter prototype: cap fall limit [m/s^2] outside the RSS gap')
     ap.add_argument('--f_farconfirm', type=int, default=0, help='filter prototype: measurements needed for a track > 5 m ahead')
+    ap.add_argument('--phys', default=os.environ.get('SIM_PHYS', 'car'), choices=['car', 'cb1'], help='car = fit on the car logs (12/16 r159: CAR_p50 '
+                    '+ process noise + held commands for lost scans), cb1 = the older calibration (yaw inertia ~4x too small)')
     ap.add_argument('--h2h_csv', action='store_true', help='also write the node\'s h2h CSV log')
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')
     ap.add_argument('--tag', default='t')
     a = ap.parse_args()
+    os.environ['SIM_PHYS'] = a.phys                                 # read by the simulator child process
     if a.scenario in SIT:
         run_sit(a)
     else:

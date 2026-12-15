@@ -308,6 +308,7 @@ class AgentNode(Node):
     # (12/16) and in h2h_trail_pp_sec (line s [m] 'a:b,c:d'; '' = off) the race-line Stanley also steers up to h2h_trail_pp_sec_v m/s,
     # latched the same way: the policy turned in early behind a slower car (4.5 -> 2 m/s, s 3-7) and hit the first hairpin's inside
     # wall. ONLY together with the curvature ceiling (Stanley alone at speed was worse: 8/8 walls at the S exit)
+    self.declare_parameter('h2h_stop_lost_max', 0.0)    # (12/16) a latched H2H STOP is released after this long without localization [s] (0 = never)
     self.declare_parameter('h2h_trail_kus', 0.0)
     self.declare_parameter('h2h_trail_pp_sec', '')
     self.declare_parameter('h2h_trail_pp_sec_v', 6.0)
@@ -318,6 +319,7 @@ class AgentNode(Node):
     self.declare_parameter('h2h_reset_hist_exit', False) # (12/16) reset the policy histories when TRAIL ends (the trailing history is off-distribution)
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
     self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
+    self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
     self.declare_parameter('start_clear_max', 15.0)    # ... at most this long in one block [s]
     self.declare_parameter('start_clear_deg', 20.0)    # ... in this +- cone around straight ahead (H2H detections; raw LiDAR without H2H)
     self.declare_parameter('relocate_search', 0.0)     # (12/16) lost for this long while standing -> search near the last valid pose (0 = off)
@@ -1077,6 +1079,24 @@ class AgentNode(Node):
         blocked = False
         det_ = getattr(self.h2h, 'last_det', None) if self.h2h is not None else None
         lvp = getattr(self, 'last_valid_pose', None)
+        mmin = float(self.get_parameter('start_clear_match').value or 0.0)
+        if self.h2h is not None and mmin > 0:
+          # (12/16 race situations) the gate trusts "not a mapped wall" only with a pose that explains the scan: after a relocation
+          # with the heading turned >= 30 deg the stale pose made every wall an obstacle -> the car stood for start_clear_max (4 of 8)
+          ok_m = False
+          if lvp is not None:
+            r_a = np.asarray(scan_msg.ranges, float)[::8]
+            a_a = scan_msg.angle_min + np.arange(len(scan_msg.ranges))[::8] * scan_msg.angle_increment
+            u_ = np.isfinite(r_a) & (r_a > 0.3) & (r_a < 8.0) & (np.abs(a_a) > np.radians(25.0))   # not the cone a car ahead covers
+            lxw_ = float(self.get_parameter('laser_x').value)
+            qx = lvp[0] + lxw_ * np.cos(lvp[2]) + r_a[u_] * np.cos(lvp[2] + a_a[u_])
+            qy = lvp[1] + lxw_ * np.sin(lvp[2]) + r_a[u_] * np.sin(lvp[2] + a_a[u_])
+            ok_m = bool(u_.sum() >= 20 and np.mean(np.abs(self.h2h.cmap.signed(qx, qy)[0]) < 0.15) >= mmin)
+          if not ok_m:
+            lvp, det_ = None, None                    # pose not trusted: only a near raw return dead ahead holds the car
+            rr_ = np.asarray(scan_msg.ranges, float)
+            aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
+            blocked = bool(np.sum((np.abs(aa_) <= np.radians(10.0)) & np.isfinite(rr_) & (rr_ > 0.05) & (rr_ < 0.45)) >= 5)
         if self.h2h is not None and lvp is not None:
           # raw returns in the cone closer than scm that are NOT on a mapped wall (EDT > 0.15 m at the hit point): an object
           # (a stopped car) -- no clustering / tracking delay (the tracker needs ~0.2 s; the car crept into it before that)
@@ -1733,6 +1753,16 @@ class AgentNode(Node):
             self.h2h_stopped = False
         else:
           self.h2h_go_since = None
+        # (12/16 race situations) the localization itself is lost: no valid scan can ever release the STOP -> the car stood for the
+        # rest of the race (2 of 30 closed-loop runs). Release after h2h_stop_lost_max s; the start gate still checks the raw LiDAR
+        smax_ = float(self.get_parameter('h2h_stop_lost_max').value or 0.0)
+        if preview is not None and preview[-1] > 0.5:
+          self.h2h_stop_lost_t0 = None
+        elif smax_ > 0:
+          self.h2h_stop_lost_t0 = getattr(self, 'h2h_stop_lost_t0', None) or now_
+          if now_ - self.h2h_stop_lost_t0 > smax_ and getattr(self, 'h2h_stopped', False):
+            self.h2h_stopped, self.h2h_stop_lost_t0 = False, None
+            self.get_logger().warning(f'[h2h] STOP released: localization lost for {smax_} s')
         if getattr(self, 'h2h_stopped', False):
           self.h2h_vc = 0.0
           if float(action[1]) > 0.0:
