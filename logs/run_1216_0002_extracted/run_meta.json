@@ -1,0 +1,15 @@
+{
+ "run": "1216_0002",
+ "model": "preview_race161g_finL_vg_sh",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg_sh.yaml",
+ "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7b68187",
+ "notes": "161 H2H shadow + self_mask (h2h_final_L): 0 false TRAIL/OT (GB only) -> self_mask works; but agent 26.6 Hz (vs 30), 6 /drive gaps > 0.15 s, watchdog braked (60 msgs), loc 89 %, laps 12.14/11.95; + h2h_1216_000315.csv",
+ "labels": [
+  "final_map",
+  "long_route",
+  "h2h_shadow",
+  "cpu_load"
+ ]
+}

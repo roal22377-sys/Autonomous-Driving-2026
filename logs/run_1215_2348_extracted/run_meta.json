@@ -1,0 +1,13 @@
+{
+ "run": "1215_2348",
+ "model": "preview_race161g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7b68187",
+ "notes": "161 same-battery baseline: flying 11.81, 0 faults",
+ "labels": [
+  "final_map",
+  "long_route"
+ ]
+}

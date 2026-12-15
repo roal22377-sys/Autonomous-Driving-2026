@@ -1,0 +1,15 @@
+{
+ "run": "1216_0012",
+ "model": "preview_race404g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race404g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/404/adapt/eval24M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7b68187",
+ "notes": "404 (5090 H2H model) solo: crash 5 s after start at the lower-left corner (-1, -0.7): loc went invalid then jumped ~1 m ahead -> early full lock + brake -> wall. PF residual on the left-island section 0.021 vs 0.012 in all earlier runs -> wall boards probably moved by the 0007 crash",
+ "labels": [
+  "final_map",
+  "long_route",
+  "crash",
+  "pf_map_mismatch"
+ ]
+}

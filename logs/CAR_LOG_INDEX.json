@@ -963,6 +963,249 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1215_2253_extracted"
+  },
+  {
+   "run": "1215_2345",
+   "model": "preview_race407g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "407@19M (5090): FASTEST tonight, laps 11.52/11.62/11.44/11.48/11.51 (flying 11.51); 1 VESC fault code in sensors_core (cumulative counter read 0), loc 98.6 %",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.52,
+    11.62,
+    11.44,
+    11.48,
+    11.51
+   ],
+   "sum5": 57.57,
+   "fault_t": [
+    135.4
+   ],
+   "auto_s": 70.7,
+   "battery_v": [
+    16.4,
+    16.4
+   ],
+   "loc_valid_pct": 98.6,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2345_extracted"
+  },
+  {
+   "run": "1215_2348",
+   "model": "preview_race161g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "161 same-battery baseline: flying 11.81, 0 faults",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.89,
+    11.8,
+    11.82,
+    11.96,
+    11.68
+   ],
+   "sum5": 59.15,
+   "fault_t": [],
+   "auto_s": 71.9,
+   "battery_v": [
+    16.3,
+    16.25
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2348_extracted"
+  },
+  {
+   "run": "1215_2351",
+   "model": "preview_race161g_finL_ng",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_ng.yaml",
+   "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "161 NO VESC guard (slew_low_down 0, brake_onset_rate 0): flying 11.77, 0 faults (vs _vg 11.81 same battery)",
+   "labels": [
+    "final_map",
+    "long_route",
+    "no_guard"
+   ],
+   "laps": [
+    11.75,
+    11.75,
+    11.71,
+    11.82,
+    11.74,
+    11.85
+   ],
+   "sum5": 58.77,
+   "fault_t": [],
+   "auto_s": 82.9,
+   "battery_v": [
+    16.2,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2351_extracted"
+  },
+  {
+   "run": "1215_2355",
+   "model": "preview_race161g_finL_vg_sh",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg_sh.yaml",
+   "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "161 H2H shadow + self_mask: VESC USB DROPPED mid-run (~23:59, ttyACM0 -> ttyACM1), odom/sensors stopped, loc lost; + h2h_1215_235558.csv",
+   "labels": [
+    "final_map",
+    "long_route",
+    "h2h_shadow",
+    "vesc_usb_drop"
+   ],
+   "laps": [],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 1.3,
+   "battery_v": [
+    16.1,
+    16.1
+   ],
+   "loc_valid_pct": 90.6,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1215_2355_extracted"
+  },
+  {
+   "run": "1216_0002",
+   "model": "preview_race161g_finL_vg_sh",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg_sh.yaml",
+   "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "161 H2H shadow + self_mask (h2h_final_L): 0 false TRAIL/OT (GB only) -> self_mask works; but agent 26.6 Hz (vs 30), 6 /drive gaps > 0.15 s, watchdog braked (60 msgs), loc 89 %, laps 12.14/11.95; + h2h_1216_000315.csv",
+   "labels": [
+    "final_map",
+    "long_route",
+    "h2h_shadow",
+    "cpu_load"
+   ],
+   "laps": [
+    12.14,
+    11.95
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 73.9,
+   "battery_v": [
+    16.0,
+    16.05
+   ],
+   "loc_valid_pct": 89.1,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_0002_extracted"
+  },
+  {
+   "run": "1216_0007",
+   "model": "preview_race161g_finL95_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL95_vg.yaml",
+   "checkpoint": "results/rma_main1205/161/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_k95.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "161 on wider-radius line k95: VESC USB DROPPED at 63.16 s while accelerating at 30 A (5.4 m/s) -> no motor control -> coasted into wall right of the island (~5.5, 3.8)",
+   "labels": [
+    "final_map",
+    "long_route",
+    "vesc_usb_drop",
+    "crash"
+   ],
+   "laps": [],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 18.7,
+   "battery_v": [
+    16.0,
+    16.0
+   ],
+   "loc_valid_pct": 99.2,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_0007_extracted"
+  },
+  {
+   "run": "1216_0012",
+   "model": "preview_race404g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race404g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/404/adapt/eval24M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "404 (5090 H2H model) solo: crash 5 s after start at the lower-left corner (-1, -0.7): loc went invalid then jumped ~1 m ahead -> early full lock + brake -> wall. PF residual on the left-island section 0.021 vs 0.012 in all earlier runs -> wall boards probably moved by the 0007 crash",
+   "labels": [
+    "final_map",
+    "long_route",
+    "crash",
+    "pf_map_mismatch"
+   ],
+   "laps": [
+    18.85
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 76.4,
+   "battery_v": [
+    15.9,
+    15.9
+   ],
+   "loc_valid_pct": 37.7,
+   "auto_stops": 6,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_0012_extracted"
+  },
+  {
+   "run": "1216_0029",
+   "model": "preview_race156g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race156g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/156/adapt/eval13M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "7b68187",
+   "notes": "156 last run (battery 15.8 -> 15.7, below 16.0): 7 laps 11.77-12.02 (flying 11.93), 0 faults, loc 100 %",
+   "labels": [
+    "final_map",
+    "long_route"
+   ],
+   "laps": [
+    11.77,
+    11.87,
+    12.02,
+    11.99,
+    11.95,
+    11.77,
+    11.99
+   ],
+   "sum5": 59.6,
+   "fault_t": [],
+   "auto_s": 97.9,
+   "battery_v": [
+    15.75,
+    15.7
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_0029_extracted"
   }
  ]
 }
