@@ -1133,9 +1133,23 @@ class AgentNode(Node):
         msg = ': driving on LiDAR only (preview valid = 0)'
       self.get_logger().warn('[preview] localization lost' + msg, throttle_duration_sec=1.0)
     if time.monotonic() - self.loc_last_report > 5.0:
-      self.loc_last_report = time.monotonic()
+      now_r = time.monotonic(); dt_r = now_r - self.loc_last_report
+      self.loc_last_report = now_r
       self.get_logger().info(f'[preview] valid {self.carpv.n_valid / max(self.carpv.n, 1) * 100:.1f}% of {self.carpv.n} scans, '
                              f'e_y {feat[0]:+.2f} m, step {dt * 1e3:.1f} ms')
+      try:                                   # (12/16 GPT r145) localization throughput + rejection diagnostics every 5 s
+        lc = getattr(self.carpv, 'loc', None); st_ = dict(getattr(lc, 'stats', {}) or {}); pf_ = dict(getattr(lc, 'pf_stats', {}) or {})
+        prev = getattr(self, 'diag_prev', None) or {}
+        d_ = {k: st_.get(k, 0) - prev.get(k, 0) for k in ('steps', 'accepted', 'recovered')}
+        gr = pf_.get('gate_reject', 0) - prev.get('gate_reject', 0)
+        ms_ = pf_.get('ms') or []
+        dn = getattr(self.h2h, 'n_detect', None) if self.h2h is not None else None
+        self.get_logger().info(f"[diag] PF {d_['steps'] / max(dt_r, 1e-3):.1f} steps/s, accepted {d_['accepted']}, gate rejects {gr}, "
+                               f"recovered {d_['recovered']}, PF ms p95 {np.percentile(ms_[-200:], 95) if len(ms_) else float('nan'):.1f}, "
+                               f"det {getattr(self, 'det_n', 0) - getattr(self, 'det_n_prev', 0)} in {dt_r:.1f} s")
+        self.diag_prev = dict(st_, gate_reject=pf_.get('gate_reject', 0)); self.det_n_prev = getattr(self, 'det_n', 0)
+      except Exception as e:                 # noqa: BLE001
+        self.get_logger().error(f'[diag] failed: {e!r}', throttle_duration_sec=10.0)
     if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
       try:                                               # (12/16) passage controller pose
         s_now = int(self.carpv.hint) * self.carpv.tp.ds
@@ -1273,6 +1287,7 @@ class AgentNode(Node):
 
   def h2hDetect(self, ranges, angles, pose, stamp):
     try:
+      self.det_n = getattr(self, 'det_n', 0) + 1
       self.h2h.detect(ranges, angles, pose, stamp)
     except Exception as e:               # noqa: BLE001 (never kill the localization thread / the node)
       self.get_logger().error(f'[h2h] detection failed: {e!r}', throttle_duration_sec=2.0)
