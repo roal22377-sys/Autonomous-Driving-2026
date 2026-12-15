@@ -168,7 +168,7 @@ def check(xy, dist, org, res, clearance, need, lim):
         curv_ok = kmax <= CURV_LIMIT * 1.05
     else:                                              # + = left turn (counter-clockwise)
         curv_ok = kc.max() <= CURV_LIMIT_SIDE[0] * 1.05 and -kc.min() <= CURV_LIMIT_SIDE[1] * 1.05
-    ok = clr >= need - tol and body_clr >= need - 0.15 - tol and curv_ok
+    ok = clr >= need - tol and body_clr >= need - float(os.environ.get("MLTS_BODY_SLACK", "0.15")) - tol and curv_ok
     a = (p, lim['v_min'], lim['v_max'], lim['a_lat'], lim['a_acc'], lim['a_brake'])
     return dict(feasible=bool(ok), clearance_m=clr, clearance_needed=need, body_clearance_m=body_clr, max_curv=kmax,
                 max_curv_left=float(max(kc.max(), 0.0)), max_curv_right=float(max(-kc.min(), 0.0)),
