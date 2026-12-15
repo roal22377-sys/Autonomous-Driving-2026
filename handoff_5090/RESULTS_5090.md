@@ -5,6 +5,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **21:30 — keeper_final RUNNING (user OK for the GPU until 12/16 09:00). 401 (SOLO 260@13M) and 402 (H2H 157@24M) both training.**
+  - 402 started right away: h2h_code worktree = origin/claude/1215-h2h 8f4fadc1, which already has the sector gate (ot_sectors).
+    GPU 81-88 %, 25 / 32 GB; RAM 15 / 60 GB; disk 845 GB free. Old queue_5090.sh stopped (it watched rma_main1205/queue_5090.txt).
+  - Fixed and pushed 3 keeper problems: (1) DRY=1 wrote launched.txt / runs.log, so a dry run marked 401 as launched (the real run
+    would have skipped it); (2) 401 died at start: the override path was relative to the h2h_code worktree, and
+    sim_override_1215_cb0.yaml exists only on this branch -> now an absolute path; (3) fault_risk.py raised IndexError on Final1215S
+    (3 corners, the code asked for C3) -> the fault column would stay empty; it now checks every corner on courses without 4 corners
+    (Qualify1214 output unchanged), and evals.log keeps the whole fault_risk line.
+  - Early training: 401 it 6/23 = crash 99 %, success 1 %; 402 it 2/23 the same. Start checkpoint 260@13M on Final1215S CB0 = 0/8
+    (cannot take the passage, as your untrained 0/32). I will flag it if success is still ~1 % at 12.5M.
+  - Eval note: the keeper's CB0 eval sets SLEW_LOW_DOWN=3.0 but not slew_low_v (training 3.0; my lap5_traj_lock copy has no SLEW_LOW_V
+    env). If the car runs slew_low_v 3.0 in the final, please add SLEW_LOW_V to the tools/lap5_traj_lock.py copy on this branch.
 - **15:00 — FINAL (qualifier phase). No model is clearly better than 91 on the car today. 91 for all qualifying attempts.**
   - Car today: 91 ran clean twice (1257: 15.55-16.30; 1410: 78.53 s / 5 laps, best of the day, then a lap-6 C0 crash with the PF behind).
     249 (fault + crash), 247 (4 faults) and 145 (1439: 16.15-17.43 s, clean but slower) did not beat it.
