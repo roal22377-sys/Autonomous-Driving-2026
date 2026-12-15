@@ -12,7 +12,7 @@
 
 | 시간 | 배터리 | 시험 (설정 `src/f1tenth_ros/f1tenth_stack/config/`) | 결정 |
 |---|---|---|---|
-| 13:00–13:30 | 1 | `agent_preview_race407g_finL_vg.yaml` → `agent_preview_race180g_finL_vg.yaml` → 407 → 180 (5랩씩) | 깨끗한 5랩 합계·일관성으로 모델 결정. 180이 실망스러우면 `agent_preview_race171g_finL_vg.yaml` |
+| 13:00–13:30 | 1 | `agent_preview_race407g_finL_vg.yaml` → `agent_preview_race181g_finL_vg.yaml` → 407 → 181 (5랩씩) | 깨끗한 5랩 합계·일관성으로 모델 결정. 180이 실망스러우면 `agent_preview_race171g_finL_vg.yaml` |
 | 13:30–14:00 | 2 | 승자 모델로 라인 A/B: `..._finr100_a55_vg` (R 1.00) / `..._finr105_a7_vg` (R 1.05) vs 기존 l1207 (*) | **0.05 s/랩 이내면 벽 여유 큰 라인.** 그다음 박스 마스크(`..._vgm`) 10랩 연속 무사고 |
 | 14:00–14:35 | 3 | H2H 추종만: `agent_preview_race180g_finL_vgm_h2h.yaml`를 5 m/s 제한으로(**) → 정지 박스 → 줄로 끄는 박스 → 8 m/s 움직이는 앞차 | 정지·재출발, S자 추종, 재배치 |
 | 14:35–15:00 | 4 | **결선 설정 그대로 10랩**, 두 출발 위치(반대편 출발 포함) + 충돌 후 재배치 리허설 | 결선 설정 동결 후보 |

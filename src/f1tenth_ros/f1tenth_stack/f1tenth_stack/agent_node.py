@@ -299,6 +299,10 @@ class AgentNode(Node):
     # ~55 % (the policy drifted 0.3 m inside at ~1 m/s). 0 = off
     self.declare_parameter('h2h_trail_pp_below', 0.0)
     self.declare_parameter('h2h_trail_pp_gains', '2.0,0.6,0.15')   # k_e, k_psi, delay [s]
+    self.declare_parameter('h2h_trail_yaw_v', 99.0)     # (12/16) above this speed the trail steering uses the measured yaw rate
+    self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
+    self.declare_parameter('restart_pp_below', 0.0)    # (12/16) Stanley steering below this speed after a standstill (0 = off)
+    self.declare_parameter('restart_pp_dist', 3.0)     # ... for this many metres after the car stood still
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
@@ -768,18 +772,39 @@ class AgentNode(Node):
         except Exception as e:                           # noqa: BLE001
           self.get_logger().error(f'[passage] control failed: {e!r}', throttle_duration_sec=2.0)
     tpb = float(self.get_parameter('h2h_trail_pp_below').value or 0.0)
-    if tpb > 0 and not fb_now and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
-       and (self.h2h.res or {}).get('path') is None and lost_for <= 0.0 and getattr(self, 'h2h_pose', None) is not None \
-       and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None and self.odom_speed < tpb + 0.5:
-      try:                                   # (12/16) race-line Stanley steering while trailing slowly
+    # (12/16 race situations) RESTART steering: for restart_pp_dist metres after the car stood still (a relocation / a stop behind a
+    # car), below restart_pp_below m/s the same race-line Stanley tracker steers (the policy cannot steer at low speed; relocated
+    # with a 45 deg heading error it drove into the wall at 0.9-1.1 m/s). 0 = off
+    rpb = float(self.get_parameter('restart_pp_below').value or 0.0)
+    restart_ok = False
+    if rpb > 0 and self.odom_speed is not None:
+      if float(self.odom_speed) < 0.2:
+        self.rs_dist = 0.0
+      else:
+        self.rs_dist = float(getattr(self, 'rs_dist', 1e9)) + float(self.odom_speed) * 0.025
+      restart_ok = float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
+        and float(self.odom_speed) < rpb + 0.5
+    pp_pose_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
+    trail_ok = tpb > 0 and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
+       and (self.h2h.res or {}).get('path') is None and self.odom_speed is not None and self.odom_speed < tpb + 0.5
+    if (trail_ok or restart_ok) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+       and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
+      if not trail_ok:
+        tpb = rpb
+      try:                                   # (12/16) race-line Stanley steering while trailing slowly / restarting
         ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('h2h_trail_pp_gains').value).split(','))
         v = float(self.odom_speed)
-        x, y, yaw = self.h2h_pose
+        x, y, yaw = pp_pose_
         Lwb = 0.33
         dprev = float(getattr(self, 'prev_steer_rad', 0.0))
-        # kinematic yaw prediction from the previous steering command (validated: wall 0-2/10). The measured-yaw-rate variant (from
-        # successive localized poses) was WORSE below 2.5 m/s (6-8/10 in the closed loop, seed 12: pose-noise yaw rate) -> not used here
-        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
+        # kinematic yaw prediction from the previous steering command below h2h_trail_yaw_v (validated: wall 0-2/10; the measured-yaw-rate
+        # variant was WORSE below 2.5 m/s: pose-noise yaw rate) and the MEASURED yaw rate above it (the kinematic prediction oscillates at
+        # speed, as found for the passage controller)
+        if v >= float(self.get_parameter('h2h_trail_yaw_v').value):
+          r_m = float(np.clip(getattr(self, 'h2h_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
+        else:
+          r_m = v * np.tan(dprev) / Lwb
+        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_m * tdel
         xy = np.asarray(self.carpv.tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
         idx = (h0 + np.arange(-20, 40)) % n
         i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
@@ -791,7 +816,16 @@ class AgentNode(Node):
         kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
         delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
         w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
-        a_pp = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+        lk_t = str(self.get_parameter('h2h_trail_link').value or '')
+        if lk_t:                                   # (12/16) invert the steering linkage (as the passage controller)
+          lock_l, lock_r, k_l, k_r = (float(q) for q in lk_t.split(','))
+          lock_, k_ = (lock_l, k_l) if delta > 0 else (lock_r, k_r)
+          rr_ = min(abs(delta) / lock_, 1.0); xq = rr_
+          for _ in range(6):
+            xq = float(np.clip(xq - (xq * (k_ + (1 - k_) * xq * xq) - rr_) / max(k_ + 3 * (1 - k_) * xq * xq, 1e-3), 0.0, 1.0))
+          a_pp = float(np.sign(delta) * xq)
+        else:
+          a_pp = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
         action[0] = w * a_pp + (1.0 - w) * float(action[0])
         self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1
       except Exception as e:                  # noqa: BLE001 (never stop driving)
@@ -1150,6 +1184,8 @@ class AgentNode(Node):
         self.diag_prev = dict(st_, gate_reject=pf_.get('gate_reject', 0)); self.det_n_prev = getattr(self, 'det_n', 0)
       except Exception as e:                 # noqa: BLE001
         self.get_logger().error(f'[diag] failed: {e!r}', throttle_duration_sec=10.0)
+    if valid and pose is not None:
+      self.pp_pose = self.carpv.ref_pose(pose)           # (12/16) restart steering without H2H
     if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
       try:                                               # (12/16) passage controller pose
         s_now = int(self.carpv.hint) * self.carpv.tp.ds
