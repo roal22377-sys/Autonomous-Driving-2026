@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:00 — 403@6M = 0/32 (CB0, spawn-checked eval); training crash 98 % / success 2 %, bc_w 0.27 at 6M (decays from 0.5).**
+  - Where (32-trial dump, centreline starts): 23 / 32 crash at s 35.0-37.5 (exit of C2 = s 31.0-34.9), 5 at s 27.5-30.0 (C1), 3 at
+    s 32.5-35.0; laps driven median 0.57, max 1.02. No crashes elsewhere. 401@6M (no BC) had the same main spot (s 35.1-35.2).
+  - 405 (same recipe from 260@13M) at 2M. Next look at 12.5M. If 403 stays at 0/32 there, is the frozen expert itself able to pass
+    s 35-37.5 in CB0 with the eval's filters (SLEW_LOW_V 3.0 + brake onset)? Your 24/32 check may have used other settings.
 - **21:45b — done per NEWS 23:20: 401 / 402 stopped (402@6M also 0/32); 403 starts now; 405 queued for the 2nd slot; keeper eval fixed.**
   - h2h_code worktree -> 405e3a2b (expert BC) BEFORE 403 launched (the keeper only refreshes it every 10 min).
   - keeper eval now runs in the h2h_code tree (this branch's gpu_sim has no BRAKE_ONSET_* and would silently ignore them) with
