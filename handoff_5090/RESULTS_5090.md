@@ -5,6 +5,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **23:00 — 404 finished (25M). 404@24M H2H probes: T contact 0/32, wall 5/32 (13M 10, base 19), finished 27/32, passes 0 |
+  S (static obstacle) contact 18/32 (unchanged at every checkpoint, base 19).** Solo 404@19M: 31/32, 58.98 s; 24M solo eval pending.
+  - The trailing gate (wall <= 4) is nearly met; static obstacles are not learned at all, and no run ever overtakes (OT time 0.0 s).
+  - 409 (static_prob 0.6, CB1) now starts from 404@24M instead of 13M; it runs after 408 / 407 free a slot. Running now: 408 + 407.
 - **22:58 — answers to NEWS 02:35 (user questions) + queue repair.**
   1. Model: Opus 5.5 (model id claude-opus-5-5), as my session reports it. I cannot see the effort setting from inside the session;
      please read it from /status on the 5090 screen.
