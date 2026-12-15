@@ -275,6 +275,7 @@ def run(a):
         pa.recv()
         steer_cmd, speed_cmd = 0.0, 0.0
         tr = []
+        pcdbg = []
         k = 0
         t_start = t
         max_t = a.laps * 16.0 + 10.0
@@ -311,11 +312,21 @@ def run(a):
                        row.get('opp_d') if row.get('opp_d') is not None else np.nan, st['opp']['d'] if st['opp']['on'] else np.nan,
                        float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan))
             last = st
+            if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
+                pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
+                pcdbg.append([t - t_start, st['x'], st['y'], st['yaw'], st['v'], st['steer'], st['s'], steer_cmd, speed_cmd,
+                              pp[0] if pp else np.nan, pp[1] if pp else np.nan, pp[2] if pp else np.nan,
+                              pr.get('raw', (np.nan,) * 3)[0], pr.get('raw', (np.nan,) * 3)[1], pr.get('raw', (np.nan,) * 3)[2],
+                              float(pr.get('okA', np.nan)), float(getattr(node, 'pc_hits', 0)), float(pr.get('ey', np.nan)),
+                              float(pr.get('epsi', np.nan)), float(pr.get('delta', np.nan)), float(pr.get('v_t', np.nan)),
+                              float(pr.get('engaged', 0))])
             if st['done']:
                 done = True
                 break
             d = feed(st, t)
         T = np.array(tr, dtype=float)
+        if os.environ.get('PC_DEBUG'):
+            np.save(os.path.join(out_dir, f'{a.tag}_pcdbg_run{r}.npy'), np.array(pcdbg, dtype=float))
         res = summarize(T, last, dt, L, a.scenario, done)
         from collections import Counter              # why no overtake: state-machine reasons while trailing
         cu = Counter(str(rw.get('reason') or 'none') for rw in rows if rw.get('mode') == 'TRAIL' and rw.get('ego_s') is not None

@@ -194,7 +194,9 @@ class AgentNode(Node):
     self.declare_parameter('passage_ctrl', '')
     self.declare_parameter('passage_gains', '2.0,0.6,0.15')
     self.declare_parameter('passage_align', True)
-    self.declare_parameter('passage_pre', 6.0)          # [m] before s0: the passage speed envelope already applies (braking zone)
+    self.declare_parameter('passage_alat', 0.0)        # > 0: passage speed = min(plan, sqrt(alat / |k|)) (curvature-limited) instead of vscale x plan
+    self.declare_parameter('passage_pre', 6.0)
+    self.declare_parameter('passage_lowv', 0.0)        # [m/s] below this the passage steering starts already in the braking zone (0 = off; 3.0 fixed 1 of 4 near-passage standing starts)          # [m] before s0: the passage speed envelope already applies (braking zone)
     self.declare_parameter('passage_link', '0.46,0.46,1.05,0.90')   # lock_l, lock_r, k_l, k_r of the calibrated steering linkage
                                                         # (wheel = lock x (k + (1 - k) x^2)) inverted for the command; '' = linear
     self.declare_parameter('section_floor', '')
@@ -699,11 +701,14 @@ class AgentNode(Node):
       win = [w_ for w_ in self.pc_win if w_[0] - pre_ <= s_now <= w_[1]]
       if win and not busy_:
         try:                                             # (12/16) passage controller: speed from s0 - pre, steering from s0
-          ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('passage_gains').value).split(','))
+          gq = [float(q) for q in str(self.get_parameter('passage_gains').value).split(',')]
+          ke, kpsi, tdel = gq[:3]
+          kd = gq[3] if len(gq) > 3 else 0.0             # yaw-rate damping [s] (optional 4th gain)
           v = float(self.odom_speed); x, y, yaw = self.pc_pose; Lwb = 0.33
           h0 = int(self.carpv.hint)
-          if s_now >= win[0][0]:
-            # delay compensation from the MEASURED yaw rate (kinematic tan(delta) prediction exploded at speed)
+          if s_now >= win[0][0] or v < float(self.get_parameter('passage_lowv').value):
+            # (steering also in the braking zone while slow: a standing start just before the passage left the policy, which cannot
+            # steer below ~2.5 m/s, off the line at the window start) delay compensation from the MEASURED yaw rate (kinematic tan(delta) prediction exploded at speed)
             r_ = float(np.clip(getattr(self, 'pc_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
             x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_ * tdel
             xy = np.asarray(tp.xy, float); n = len(xy)
@@ -715,7 +720,7 @@ class AgentNode(Node):
             j0, j1 = (i + 2) % n, (i + 5) % n
             h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
             kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
-            delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
+            delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5)) - kd * (r_ - v * kl)
             lk = str(self.get_parameter('passage_link').value or '')
             if lk:                                         # invert wheel = lock x (k + (1 - k) x^2) -> command x
               lock_l, lock_r, k_l, k_r = (float(q) for q in lk.split(','))
@@ -728,11 +733,17 @@ class AgentNode(Node):
               action[0] = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
             if isinstance(getattr(self, 'pc_dbg', None), dict):
               self.pc_dbg.update(ey=float(ey), epsi=float(epsi), delta=float(delta), engaged=1)
-          env = self.sec_env.get(('pc', id(tp)))
+          alat = float(self.get_parameter('passage_alat').value or 0.0)
+          env = self.sec_env.get(('pc', id(tp), alat))
           if env is None:
-            w = max(int(round(12.0 / tp.ds)), 1); vv = np.asarray(tp.v, float); d = np.arange(w) * tp.ds
+            w = max(int(round(12.0 / tp.ds)), 1); vv = np.asarray(tp.v, float).copy(); d = np.arange(w) * tp.ds
+            if alat > 0:                                   # curvature-limited speed profile along the line
+              xy_ = np.asarray(tp.xy, float); hd = np.unwrap(np.arctan2(np.gradient(xy_[:, 1]), np.gradient(xy_[:, 0])))
+              kv = np.abs(np.convolve(np.gradient(hd) / tp.ds, np.ones(5) / 5, 'same'))
+              vv = np.minimum(vv, np.sqrt(alat / np.maximum(kv, 1e-3)))
             env = np.sqrt(vv[(np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n] ** 2 + 2.0 * 3.5 * d[None, :]).min(1)
-            self.sec_env[('pc', id(tp))] = env
+            self.sec_env[('pc', id(tp), alat)] = env
+            self.pc_vv = vv
           # speed: vscale x the plan's own braking envelope; before s0 the envelope of the WINDOW speeds (braking into it)
           vsc = win[0][2]
           if s_now >= win[0][0]:
@@ -741,7 +752,8 @@ class AgentNode(Node):
             d0 = win[0][0] - s_now
             kk = np.arange(max(int(round(3.0 / tp.ds)), 1))
             jj = (h0 + int(round(d0 / tp.ds)) + kk) % len(env)
-            v_t = float(np.min(np.sqrt((vsc * np.asarray(tp.v, float)[jj]) ** 2 + 2.0 * 3.5 * (d0 + kk * tp.ds))))
+            vbase = getattr(self, 'pc_vv', np.asarray(tp.v, float))
+            v_t = float(np.min(np.sqrt((vsc * vbase[jj]) ** 2 + 2.0 * 3.5 * (d0 + kk * tp.ds))))
           if cap > 0:
             v_t = min(v_t, cap)
           if s_now >= win[0][0] or normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed) < float(action[1]):

@@ -1,4 +1,4 @@
-# 12/16 02:00 SHORTCUT (Final1215S_lspr) with the passage controller: 407 outside, Stanley + scan-aligned pose inside the passage. SIM ONLY until the closed-loop test passes.
+# 12/16 05:00 SHORTCUT (Final1215S_lspr) with the passage controller (real-stack closed loop: 25/25 runs from normal starts pass, flying 10.95 s vs long 11.15; standing starts 0-7 m before the passage fail 7/7): 407 outside, Stanley + scan-aligned pose inside the passage. SIM ONLY until the closed-loop test passes.
 # 12/16 01:50 FINAL map LONG route: 407@19M (5090; 161 fine-tuned in CB1 + throttle floor, CB0 5 laps 58.58 s vs 161 59.08; CB1 57.71 s 32/32 vs 161 57.95) + VESC guard. MODEL=preview_race407g_finL_vg
 # 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
 # 12/15 12:35 model 260@13M (5090 TO_TEAM 12:35); otherwise identical to agent_preview_race249g_b9_q14.yaml
@@ -57,8 +57,11 @@ agent_node:
     brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
     brake_onset_t: 0.15
     brake_onset_vmax: 4.0   # only below 4 m/s (cut-outs 2.2-3.4 m/s); high-speed braking untouched
-    passage_ctrl: '26.59:34.77:0.7'   # (12/16) SHORTCUT passage window on Final1215S_lspr: Stanley + aligned pose, 0.7 x plan
+    passage_ctrl: '26.59:34.77:1.0'   # (12/16 closed loop) window on Final1215S_lspr; speed from passage_alat
     passage_gains: '2.0,0.6,0.15'
+    passage_alat: 4.2      # curvature-limited speed min(plan, sqrt(4.2/|k|)) (0.7 x plan: 11.32 s laps; 0.78-0.85 x plan: crashes)
+    passage_pre: 6.0       # braking zone before the window
+    passage_link: '0.46,0.46,1.05,0.90'
     passage_align: true
     self_mask: '-132:-48:0.34'
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
