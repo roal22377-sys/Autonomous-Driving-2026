@@ -1086,7 +1086,23 @@ class GpuF1Env:
     EXPERT_V_TIGHT, EXPERT_K_TIGHT = 0.9, 0.7    # speed cap within the window of a tight turn (|k| > K_TIGHT 1/m, e.g. the passage)
     EXPERT_WIN = 30                           # [line points] speed look-ahead window (~3 m)
 
-    def expert_action(self):
+    # (12/16 r118/r119) HYBRID: inside the lap-fraction window HYBRID_WIN = (lo, hi) of the race line the expert drives (the car's
+    # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
+    HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
+    CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
+    EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
+    HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
+
+    def hybrid_mask(self):
+        if self.HYBRID_WIN is None:
+            return None
+        pv = self.line
+        i = nearest_point(pv['xy'], pv['n'], self.tid, self.state[:, 0], self.state[:, 1])
+        fr = i.to(torch.float64) / pv['n'][self.tid].to(torch.float64)
+        lo, hi = float(self.HYBRID_WIN[0]), float(self.HYBRID_WIN[1])
+        return (fr >= lo) & (fr <= hi)
+
+    def expert_action(self, v_scale=None, v_tight=None, a_brake=None):
         '''[N, 2] expert actions in policy units for the current state of every env (no side effects)'''
         pv = self.line
         st = self.state
@@ -1104,11 +1120,26 @@ class GpuF1Env:
         ly = -torch.sin(yaw) * dx + torch.cos(yaw) * dy
         L = self.P['lf'] + self.P['lr']
         delta = torch.atan(2.0 * L * ly / torch.clamp(lx * lx + ly * ly, min=1e-4))
-        steer = torch.clamp(delta / self.max_steer, -1.0, 1.0)
-        jj = torch.remainder(i[:, None] + torch.arange(self.EXPERT_WIN, device=dev)[None, :], n[:, None])
-        vp = pv['v'][tid[:, None], jj] * self.EXPERT_V_SCALE
+        if self.EXPERT_INVERT:      # (12/16) invert the linkage map steer = sign * lock * x * (k + (1 - k) x^2) of step()
+            left = delta > 0
+            lock = torch.where(left, self.steer_left_max, self.steer_right_max).to(delta.dtype)
+            k = torch.where(left, self.scale_l, self.scale_r).to(delta.dtype)
+            r = torch.clamp(delta.abs() / lock, max=1.0)
+            xq = r.clone()
+            for _ in range(6):
+                f_ = xq * (k + (1.0 - k) * xq * xq) - r
+                xq = torch.clamp(xq - f_ / (k + 3.0 * (1.0 - k) * xq * xq).clamp(min=1e-3), 0.0, 1.0)
+            steer = torch.sign(delta) * xq
+        else:
+            steer = torch.clamp(delta / self.max_steer, -1.0, 1.0)
+        win = self.EXPERT_WIN if a_brake is None else max(self.EXPERT_WIN, self.HYBRID_BWIN)
+        ar = torch.arange(win, device=dev)
+        jj = torch.remainder(i[:, None] + ar[None, :], n[:, None])
+        vp = pv['v'][tid[:, None], jj] * (self.EXPERT_V_SCALE if v_scale is None else v_scale)
         tight = pv['k'][tid[:, None], jj].abs() > self.EXPERT_K_TIGHT
-        vp = torch.where(tight, torch.clamp(vp, max=self.EXPERT_V_TIGHT), vp)
+        vp = torch.where(tight, torch.clamp(vp, max=(self.EXPERT_V_TIGHT if v_tight is None else v_tight)), vp)
+        if a_brake is not None:
+            vp = torch.sqrt(vp * vp + 2.0 * a_brake * (ar[None, :].to(vp.dtype) * ds[:, None].to(vp.dtype)))
         vt = vp.min(1).values
         half = (self.max_speed - self.min_speed) / 2.0
         mid = (self.max_speed + self.min_speed) / 2.0
@@ -1293,8 +1324,11 @@ class GpuF1Env:
             F_xr = m * a * torch.where(a < 0, prm['fc_b'], prm['fc_d'])
             fr_max = torch.sqrt(torch.clamp(fr_max * fr_max - F_xr * F_xr, min=0.0) + (0.1 * fr_max) ** 2)
         F_yr = tire(mu * C_Sr * F_zr * alpha_r, fr_max)
+        # (12/16, 5090 r116) cornering drag: the single-track model had dV/dt = a; the front lateral force at (delta - beta) and the rear
+        # lateral force at beta have components along the velocity: dV/dt = a - (F_yf sin(delta - beta) - F_yr sin(beta)) / m (x CORNER_DRAG)
+        a_v = a - self.CORNER_DRAG * (F_yf * torch.sin(DELTA - BETA) - F_yr * torch.sin(BETA)) / m if self.CORNER_DRAG > 0 else a
         fd = torch.stack([
-            V * torch.cos(PSI + BETA), V * torch.sin(PSI + BETA), sv, a, PSI_DOT,
+            V * torch.cos(PSI + BETA), V * torch.sin(PSI + BETA), sv, a_v, PSI_DOT,
             (lf * F_yf - lr * F_yr) / I, (F_yf + F_yr) / (m * Vs) - PSI_DOT], 1)
         return torch.where((V < 0.5)[:, None], fk, fd)
 
@@ -1835,6 +1869,11 @@ class GpuF1Env:
         N = self.N
         idx = torch.arange(N, device=dev)
         cmd = torch.clamp(action.to(dev).to(F32), -1.0, 1.0).to(F64)
+        if self.HYBRID_WIN is not None:                # (12/16) the passage controller overrides the policy inside the window
+            hm = self.hybrid_mask()
+            if bool(hm.any()):
+                ex = self.expert_action(self.HYBRID_V_SCALE, self.HYBRID_V_TIGHT, self.HYBRID_A_BRAKE).to(F64)
+                cmd = torch.where(hm[:, None], ex, cmd)
         self.prev_cmd = self.last_action.clone()
         self.last_action = cmd.clone()
         # speed command: cap, slew, start kick
