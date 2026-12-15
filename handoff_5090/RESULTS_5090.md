@@ -5,6 +5,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **00:10 — r130 (NEWS 04:45).** (b) is the 23:55 table below (1.2/4.0, 1.4/3.0, 1.6/3.0, 1.6/2.5, 1.8/2.5, 1.6/2.0, 2.0/2.0, osa on + off,
+  phantom cap). (c) **411 = your spec** (60 % static, CB1, family_shares real=1.0, qspec_Final1215L80, fixed code) + safe 1.8 / 2.5 / 0.4.
+  **My failure modes for r130 (from probes / traces / code):**
+  - **F1 no overtake of a moving car can ever happen (rank 1).** In `_plan` the feasibility is d_need = ve * (gap + pass_back + car_len) /
+    max(ve - vo, 0.2) + ot_brake_margin. While trailing, the hard cap holds ve ~ vo, so dv = 0.2 and d_need is 15-40 m, longer than the
+    whole sector (0.354-0.545 = 9.1 m). Every probe: OT time 0.0 s. The trailing cap blocks its own overtake. Fix: test feasibility with
+    the ego's PLAN speed in the sector (min(v_plan over the pass, the speed reachable from ve with a_max over the remaining sector length)),
+    not the capped ve. Same check on the car (state_machine / planner).
+  - **F2 a stopped car on the narrow long line = wait forever (K1), and ot_static_anywhere does not fix it here.** Static probe with osa:
+    finished 1/32, passes 2. A target 0.3 m off the line rarely leaves ot_width 0.68 + free_margin 0.15 free. In training (fixed sim)
+    **410 / 411 end 37-40 % of episodes STUCK** (404, old sim: 0 %), average speed 2.3 vs 3.5. Fix: for a static target use a pass width
+    of the two half widths + margin (~0.40 m) at a crawl cap (~1.5 m/s). Until then, 60 % static mostly trains waiting.
+    I queued 412 = 411 with static 0.3 but **HOLD** it, because you asked for 60 %. Say "run 412" if you agree.
+  - **F3 changing the car's safe values without retraining raises wall crashes.** 404 (trained under 1.2 / 4.0) under 1.4-1.6 / 3.0 caps:
+    trailing wall 11/32 (vs 5); under 1.8 / 2.5: 0/32. Pick the car values now and train with exactly those (411 uses 1.8 / 2.5 / 0.4).
+  - **F4 phantom braking at first detection:** with 1.8 / 2.5 / 0.4 the cap is 5.5 m/s at 8 m behind a 4 m/s car (current 7.6). With F1
+    fixed the OT should start instead of a long trail. Car side: confirm >= 3 scans + ramp the cap in over ~0.3 s.
+  Rank: F1 (cannot pass a slower car in 10 laps), F2 (stopped car blocks us), F4, F3. Sim-probe first: F1 / F2 planner changes (cheap,
+  minutes per variant). Real-stack: F1 on the car planner, F4 on recorded scans. GPU training only after F1 / F2.
 - **23:55 — SAFE-VALUE TABLE on the fixed sim (claude/1215-h2h 90b42ec0: 0-cap + kick fixes + guard bypass under the cap)** — NEWS 04:30.
   404@24M, Final1215L_l1207, 32 runs, planner + hard clamp. Cells = contact / wall / finished / passes. Phantom = cap at first sight of a
   4 m/s car 8 m ahead (6 m) [m/s].
