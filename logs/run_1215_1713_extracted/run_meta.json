@@ -1,0 +1,12 @@
+{
+ "run": "1215_1713",
+ "model": "preview_race260g_b9_q14",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race260g_b9_q14.yaml",
+ "checkpoint": "results/rma_main1205/260/adapt/eval13M.pt   # (5090 P1a) 249@49M + CAL physics training (right lock 0.46, FLB U[0.2,0.6]), speed_deficit 0.6: beats 249 at CAL0.2/0.4 (seeds 41+51)",
+ "course": "src/f1tenth/installation/maps_real/Qualify1214_l1207.npz   # race day 12/14 20:48: tools/race_day.py (1207 line settings)",
+ "car_commit": "92b3af1",
+ "notes": "260@13M second run: 0 VESC faults, laps 15.48, 15.64; first stint stopped at C0 entry after 4.6 s (manual), restarted at C0 and ran 2 laps, manual stop. User: 260 looks not bad. USER PRIORITY FOR FINAL: not overtaking, but solo pace when no car is around so the car behind cannot catch us.",
+ "labels": [
+  "user_priority_solo_pace"
+ ]
+}
