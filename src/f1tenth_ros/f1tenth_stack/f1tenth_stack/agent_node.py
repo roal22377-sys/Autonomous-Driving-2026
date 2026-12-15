@@ -178,6 +178,18 @@ class AgentNode(Node):
     # see the scan (1658 / 1713: the box at 0.22-0.31 m on the right, -130..-50 deg, in 13-52 % of moving scans). '' = off
     self.declare_parameter('self_mask', '')
     self.declare_parameter('lock_vfloor', 0.0)
+    # (12/16, user: use the maximum acceleration; debate r122) THROTTLE FLOOR: car run 2140 drew >= 27 A only 40 % of the accelerating
+    # time (cmd only +0.55 m/s above odom; 10-18 A mean after the apexes). While the policy is NOT braking (cmd >= odom - push_eps) and
+    # |policy steer| <= push_steer, the command is raised to min(odom + push_dv, braking envelope of the preview plan x push_scale over
+    # push_win_m at push_abrake, cap) -> full motor current out of corners. Braking stays the policy's. Not while localization is lost, the
+    # fallback drives, teleop, or H2H trails / overtakes. Same rule in the simulator (gpu_sim PUSH_DV). 0 = off (default)
+    self.declare_parameter('push_dv', 0.0)
+    self.declare_parameter('push_eps', -0.05)          # -0.05: engage only on a positive speed demand (cmd >= odom + 0.05, r123)
+    self.declare_parameter('push_sectors', '')        # 's0:s1;...' [m along the course line] where the floor may act; '' = everywhere
+    self.declare_parameter('push_steer', 0.6)
+    self.declare_parameter('push_scale', 0.9)
+    self.declare_parameter('push_abrake', 3.5)
+    self.declare_parameter('push_win_m', 9.0)
     self.declare_parameter('lock_cmd', 0.88)
     # (12/15, debate r98/r99) VESC cut-out guard (ABS_OVER_CURRENT at drive->brake 2.2-3.4 m/s on 12/15), VESC limits untouched:
     # slew_low_cmd: the low-speed fall limit (slew_low_down below slew_low_v) is applied when min(odom, previous command) < slew_low_v
@@ -357,6 +369,9 @@ class AgentNode(Node):
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
     self.slew_low_v = float(self.get_parameter('slew_low_v').value)
     self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
+    self.push = {k: float(self.get_parameter('push_' + k).value) for k in ('dv', 'eps', 'steer', 'scale', 'abrake', 'win_m')}   # (12/16)
+    self.push_hits, self.push_env = 0, {}
+    self.push_sectors = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('push_sectors').value or '').split(';') if p.strip()]
     self.self_mask = []
     for part in str(self.get_parameter('self_mask').value or '').split(';'):
       if part.strip():
@@ -375,6 +390,9 @@ class AgentNode(Node):
     if self.slew_low_cmd or self.brake_onset_rate > 0:
       self.get_logger().warn(f'[speed] VESC GUARD: low-speed limit on min(odom, prev cmd) {self.slew_low_cmd}, braking onset '
                              f'<= {self.brake_onset_rate:.1f} m/s^2 for {self.brake_onset_t:.2f} s')
+    if self.push['dv'] > 0:
+      self.get_logger().warn(f"[speed] THROTTLE FLOOR: not braking and |steer| <= {self.push['steer']:.2f} -> cmd >= min(odom + "
+                             f"{self.push['dv']:.1f}, plan x {self.push['scale']:.2f} braking envelope at {self.push['abrake']:.1f} m/s^2)")
     if self.lock_vfloor > 0:
       self.get_logger().warn(f'[speed] FULL-LOCK FLOOR: |policy steer| >= {self.lock_cmd:.2f} -> speed >= {self.lock_vfloor:.2f} m/s')
     if self.slew_low_down > 0:
@@ -710,6 +728,29 @@ class AgentNode(Node):
       if not h2h_busy and float(action[1]) < self.lock_vfloor:
         action[1] = self.lock_vfloor
         self.lock_hits += 1
+    if self.push['dv'] > 0 and not fb_now and lost_for <= 0.0 and not teleop_active and self.odom_speed is not None \
+       and self.carpv is not None and self.carpv.hint is not None:                                          # (12/16) throttle floor
+      hh = getattr(self, 'h2h', None)
+      h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      vo = float(self.car_to_policy_speed(self.odom_speed))
+      if not h2h_busy and float(action[1]) >= vo - self.push['eps'] and abs(raw_steer) <= self.push['steer']:
+        tp = self.carpv.tp
+        env = self.push_env.get(id(tp))
+        if env is None:                    # per course: min over the window ahead of sqrt((scale v_j)^2 + 2 a d_j), precomputed
+          w = max(int(round(self.push['win_m'] / tp.ds)), 1)
+          vv = np.asarray(tp.v, float) * self.push['scale']
+          d = np.arange(w) * tp.ds
+          idx = (np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n
+          env = np.sqrt(vv[idx] ** 2 + 2.0 * self.push['abrake'] * d[None, :]).min(1)
+          self.push_env[id(tp)] = env
+        s_now = (int(self.carpv.hint) % len(env)) * tp.ds
+        in_sec = not self.push_sectors or any(a_ <= s_now <= b_ for a_, b_ in self.push_sectors)
+        tgt = min(vo + self.push['dv'], float(env[int(self.carpv.hint) % len(env)])) if in_sec else -1.0
+        if cap > 0:
+          tgt = min(tgt, cap)
+        if float(action[1]) < tgt:
+          action[1] = tgt
+          self.push_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
