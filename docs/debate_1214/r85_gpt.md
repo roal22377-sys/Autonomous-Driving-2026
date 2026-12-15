@@ -1,0 +1,3 @@
+**Amend.** At 1.8 m/s, 91 matched baseline completions (31/32) and gained 0.88 s over five laps. Before the December 16 car A/B, confirm a faster median on paired finishes, unchanged or better fifth-percentile outer-wall clearance in every hairpin, no increase in `fault_risk`, and smooth braking on release from lock. Alternate stock and 1.8 runs at matched battery voltage. Require ten clean laps before promotion. Test 1.9 in simulation first. At 2.0, only 30/32 finished.
+
+Convert LiDAR radii to rear-axle radii before generating the final-map MLTS line. Compare lines with frozen 91 when the 5090 returns. Compare 152 against 91 with 1.8 enabled on both, and against 145 to isolate training effects. Conditional floor next, H2H later.

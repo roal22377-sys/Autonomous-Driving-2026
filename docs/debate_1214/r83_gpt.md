@@ -1,0 +1,5 @@
+**OBJECT to an unconditional full-lock floor.** Test 1.8–2.0 m/s in simulation. Treat 2.2 m/s as a stress test. At C1, the slow-phase command already averaged 1.99 m/s while the car averaged 1.69. A floor only acts when the command falls below it, so check whether it engages during the apex dip.
+
+For a 12/16 car A/B, require at least 31/32 five-lap completions on matched seeds, a lower median five-lap time on paired finishes, no loss of fifth-percentile outer-wall clearance in any hairpin, and no increase in `fault_risk`. Check release from full lock for a braking-command step. Apply the floor before the final slew limiter and retain VESC protections.
+
+Prefer a conditional floor. Small PF lateral error alone can coincide with outward motion. Require reliable localization, sufficient predicted outer-wall clearance, and stable or improving signed lateral error. Start the car A/B at the lowest floor that passes.

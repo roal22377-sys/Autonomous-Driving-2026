@@ -167,6 +167,14 @@ class AgentNode(Node):
     # The simulator has the same rule (gpu_sim SLEW_LOW_DOWN). H2H trailing / overtaking excepted. 0 = off
     self.declare_parameter('slew_low_down', 0.0)
     self.declare_parameter('slew_low_v', 2.5)
+    # (12/15, user idea, debate_1214 r82-r85) speed FLOOR near full steering lock: when the policy's raw steering |a0| >= lock_cmd
+    # (fraction of max_steer, 0.88 ~ 0.44 rad) the speed command is raised to at least lock_vfloor [m/s, policy units]. The car
+    # crawled the hairpins at 1.2-1.4 m/s (cmd < 1.8 in 30-55 % of full-lock time, 12/15 1643). Sim (91, Qualify1214, N02):
+    # 1.8 -> 80.22 s 31/32 (none 81.10 31/32), 2.0 -> 80.75 30/32, >= 2.2 -> 0/32 (outer wall). Not while localization is lost,
+    # the fallback drives, the command is a stop, or H2H trails / overtakes. The simulator has the same rule (gpu_sim LOCK_VFLOOR).
+    # 0 = off (default)
+    self.declare_parameter('lock_vfloor', 0.0)
+    self.declare_parameter('lock_cmd', 0.88)
     self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
@@ -334,6 +342,11 @@ class AgentNode(Node):
     self.nobrake_hits = 0
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
     self.slew_low_v = float(self.get_parameter('slew_low_v').value)
+    self.lock_vfloor = float(self.get_parameter('lock_vfloor').value)       # (12/15)
+    self.lock_cmd = float(self.get_parameter('lock_cmd').value)
+    self.lock_hits = 0
+    if self.lock_vfloor > 0:
+      self.get_logger().warn(f'[speed] FULL-LOCK FLOOR: |policy steer| >= {self.lock_cmd:.2f} -> speed >= {self.lock_vfloor:.2f} m/s')
     if self.slew_low_down > 0:
       self.get_logger().warn(f'[speed] gentle braking below {self.slew_low_v:.1f} m/s: command falls at most {self.slew_low_down:.1f} m/s^2')
     if self.nobrake_below > 0:
@@ -578,6 +591,7 @@ class AgentNode(Node):
           self.enc_actor.override_last(action)
     
     # transform action
+    raw_steer = float(np.clip(action[0], -1.0, 1.0))     # (12/15) policy steering in [-1, 1] for the full-lock floor
     # policy angle [rad] -> servo command: calibration says command = angle * steer_cmd_gain
     cmd_gain = pol.cmd_gain[0] if action[0] > 0 else pol.cmd_gain[1]
     action[0] *= pol.args.max_steer * cmd_gain
@@ -633,6 +647,13 @@ class AgentNode(Node):
       h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
       if not h2h_busy and float(self.car_to_policy_speed(self.odom_speed)) < self.slew_low_v:
         action[1] = max(float(action[1]), self.prev_speed_cmd - self.slew_low_down * dt)
+    if self.lock_vfloor > 0 and abs(raw_steer) >= self.lock_cmd and float(action[1]) > 0.0 and not fb_now \
+       and lost_for <= 0.0 and not teleop_active:                                                        # (12/15) full-lock floor
+      hh = getattr(self, 'h2h', None)
+      h2h_busy = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      if not h2h_busy and float(action[1]) < self.lock_vfloor:
+        action[1] = self.lock_vfloor
+        self.lock_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t

@@ -1,0 +1,7 @@
+**Rank A > B > D > C.** My estimated gains over 91, assuming similar hairpins on the final course, are **A 0.2–0.5, B 0–0.3, D 0–0.1, C ≈0 s/lap**. These estimates overlap and should not be added.
+
+**A has the best evidence.** In run 1643, scan matching gives right full-lock radii of 0.91, 1.03 and 1.09 m across successive speed bands from 1.6–2.8 m/s. At 2.0–2.4 m/s the left radius was 0.95 m. These are LiDAR-path measurements. For B, 249 gained 0.38 s entering C0 and exited 0.04 s slower. Its retry matched 91’s pace. [Car logs](/home/daehyeok/projects/ad_carnext/logs/CAR_LOG_INDEX.md)
+
+**Tonight:** Convert radii to rear-axle coordinates. Generate a final-map MLTS line with speed- and direction-dependent curvature limits and room to follow an opponent. On the 5090, compare both lines with frozen 91 under identical localization offsets and opponent starts. On the 5060, fine-tune 249 with a stronger low-speed command-step penalty. Smoothing can delay braking.
+
+**December 16:** Clean tyres, measure loaded lock both ways, then alternate stock/new lines on 91 at matched battery voltage. Test B on the winning line. Require a faster median, ten fault- and contact-free laps, and clean following before promotion. Keep VESC protections fixed. Defer weight shifts and trail braking; run 1311 already pushed wide under braking at full lock.
