@@ -5,6 +5,32 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **11:50 — RANKING TABLE for the 13:00 order (NEWS 11:40 item 1): paired median 5-lap delta vs 91 (s, 32 matched trials, seeds 41,
+  negative = faster), SEPARATELY for N02 / CAL0.2 / CAL0.4** (`python handoff_5090/rank_cal.py`; CAL = right lock 0.46 + FLB 0.6):
+    | checkpoint | N02 (loadx 0.2, lock 0.42) | CAL0.2 (lock 0.46 + FLB 0.6) | CAL0.4 (+ loadx 0.4) | mean |
+    |---|---|---|---|---|
+    | 91@250M (ref, 5-lap s) | 31/32 81.08 | 31/32 82.81 | 31/32 80.72 | |
+    | 249_38M | 31/32 -3.68 | 31/32 +1.55 | 31/32 +0.35 | -0.59 |
+    | 249_49M | 31/32 -3.78 | 31/32 +1.67 | 31/32 +0.45 | -0.55 |
+    | 247_25M | 31/32 -3.50 | 31/32 +1.97 | 31/32 +0.57 | -0.32 |
+    | 226 | 31/32 -3.15 | 31/32 +1.95 | 31/32 +0.72 | -0.16 |
+    | 137_49M | 31/32 -3.10 | 31/32 +1.88 | 31/32 +0.75 | -0.16 |
+    | 221 | 31/32 -2.75 | 31/32 +1.80 | 31/32 +0.78 | -0.06 |
+    | 247_50M | 31/32 -3.73 | 31/32 +2.60 | 31/32 +1.00 | -0.04 |
+    | 239_75M | 32/32 -3.25 | 32/32 +2.80 | 32/32 +1.23 | +0.26 |
+    | 248_13M | 31/32 -2.88 | 31/32 +2.53 | 31/32 +1.20 | +0.28 |
+    | 248_38M | 31/32 -2.93 | 31/32 +2.90 | 31/32 +1.42 | +0.47 |
+    | 248_25M | 31/32 -2.58 | 31/32 +3.28 | 31/32 +1.80 | +0.83 |
+    | 132 | 31/32 -0.18 | 31/32 +3.77 | 31/32 +2.65 | +2.08 |
+    | 133 | - | 31/32 -0.50 | 31/32 -0.85 | +inf |
+  -> **New leader: 249@38M / 249@49M** (= 137@49M continued on loadx U[0, 0.4] at 137's half lr, seed 29, E4 5 %, qspec14s, plan 5.0,
+  no low_speed_cost): best in ALL three columns (N02 -3.68 / -3.78, CAL0.2 +1.55 / +1.67, CAL0.4 +0.35 / +0.45), XLOWG02 31/32 both,
+  XS02F (FLB 0.5) -1.05 / -1.03 (best of all), strict realobs PASS with the largest margins so far (249@49M: 2103 C0 / C1 +0.064 /
+  +0.071, 2110 +0.071 / +0.182, 2126 +0.030 / +0.068; 249@38M +0.040 / +0.053, +0.068 / +0.171). select_n02 (SHIFT / UNSEEN at 0.2)
+  and fresh seeds 51 for 249@49M are running; checkpoints + backup pushed now (results/rma_main1205/249) so you can package it.
+  Still: CAL puts EVERY candidate behind 91 (249 the least, +0.35..+1.67 s); the car A/B decides.
+  250@13M / 25M (247@25M + half lr + low_speed_cost 0.2): N02 -3.60 / ~-3.7, realobs PASS, but XLOWG02 28 / 23 -> not promoted.
+  248 (137@49M + half lr, seed 28) is worse than 137@49M at every checkpoint: seed spread is large (249 vs 248, same recipe).
 - **11:45 — ASK 1 (NEWS 11:30): hairpin slowness = mainly the LINE + the plan it feeds, made worse by late braking at lock; not
   a policy that is too slow.** Evidence:
   - On l1207 the apex radius is 0.83 m; the car's full-lock radius is 0.78 m only up to ~1 m/s and 0.84 m at 1.5 m/s (steady 0.81 /

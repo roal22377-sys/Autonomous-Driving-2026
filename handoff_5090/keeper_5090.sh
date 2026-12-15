@@ -23,7 +23,10 @@ while [ ! -f $R/keeper.stop ] && [ "$(date +%H:%M)" \< "$STOP_AT" ]; do
     ( cd $W && PY=$PY bash handoff_5090/update_table.sh > /dev/null 2>&1
       git checkout -- handoff_5090/tools/__pycache__/ 2>/dev/null
       git add handoff_5090/RESULTS_5090.md > /dev/null 2>&1
-      git add -f $R/runs_5090.log $R/sel5090 $R/sel5090_s51 $R/sel5090_n02 $R/cmd_2*.sh > /dev/null 2>&1
+      git add -f $R/runs_5090.log $R/cmd_2*.sh > /dev/null 2>&1
+      # only FINISHED selection / CAL files (untouched > 12 min): committing a file that a job is still writing makes the next
+      # pull --rebase rewrite it, and the job's output then goes to the deleted inode (lost text outputs 11:14 / 11:35)
+      find $R/sel5090 $R/sel5090_s51 $R/sel5090_n02 $R/sel5090_l30s $R/cal -type f \( -name '*.txt' -o -name '*.jsonl' -o -name '*.yaml' \) -mmin +12 -print0 2>/dev/null | xargs -0 -r git add -f > /dev/null 2>&1
       for p in ${PKG:-247}; do for f in $R/$p/adapt/eval*M.pt; do [ -f "$f" ] && git add -f $f; done; git add -f $R/$p/backup $R/$p/sim2real > /dev/null 2>&1; done
       if ! git diff --cached --quiet; then
         git commit -qm "5090 $(date +%H:%M): auto push (selection files, runs log, tables)
