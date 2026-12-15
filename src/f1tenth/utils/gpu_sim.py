@@ -1093,6 +1093,8 @@ class GpuF1Env:
     PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
     EXPERT_STANLEY = None                    # (12/16) (k_e, k_psi, k_ff) Stanley tracker instead of pure pursuit; None = pure pursuit
+    EXPERT_WALL = 0.0                        # (12/16) [m] corridor width below which the Stanley lateral error comes from the LiDAR walls
+    EXPERT_NOISY = False                     # (12/16) expert steers from the noisy localized pose (car-like)
     EXPERT_DELAY = 0.0                       # (12/16) [s] steer from the pose predicted this far ahead (0 = old expert)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
@@ -1113,6 +1115,10 @@ class GpuF1Env:
         dev = self.device
         tid = self.tid
         x, y, yaw, v = st[:, 0], st[:, 1], st[:, 4], torch.clamp(st[:, 3], min=0.0)
+        if self.EXPERT_NOISY and self.obs_noise:   # (12/16) the car's controller sees the LOCALIZED pose (true + PF error), not the truth
+            x = x + self.loc_off[:, 0]
+            y = y + self.loc_off[:, 1]
+            yaw = yaw + self.loc_off[:, 2]
         if self.EXPERT_DELAY > 0:   # (12/16) delay compensation: steer from the pose predicted EXPERT_DELAY s ahead (steering lag 0.145 s)
             T_ = self.EXPERT_DELAY
             hb = yaw + st[:, 6]
@@ -1139,6 +1145,20 @@ class GpuF1Env:
             epsi = torch.remainder(yaw - hl + math.pi, 2 * math.pi) - math.pi
             jf = torch.remainder(i + torch.round(0.3 / ds).to(torch.int64), n)
             kl = pv['k'][tid, jf]
+            if self.EXPERT_WALL > 0 and getattr(self, 'last_scan', None) is not None:
+                # (12/16) LiDAR wall centering: inside a corridor narrower than EXPERT_WALL the lateral error is measured from the
+                # walls (immune to localization error): lateral distance to the nearest left / right wall point within +-35 deg of
+                # +-90 deg; ey = (d_right - d_left) / 2 (+ = left of the centre)
+                nb = self.last_scan.shape[1]
+                ang = (-self.FOV / 2.0 + torch.arange(nb, device=dev, dtype=torch.float32) * (self.FOV / (nb - 1)))
+                sc = self.last_scan
+                lat = sc * torch.sin(ang)[None, :]
+                lm = ((ang > math.radians(55)) & (ang < math.radians(125)))[None, :]
+                rm = ((ang < -math.radians(55)) & (ang > -math.radians(125)))[None, :]
+                dl = torch.where(lm, lat, torch.full_like(lat, 9.0)).min(1).values.to(F64)
+                dr = torch.where(rm, -lat, torch.full_like(lat, 9.0)).min(1).values.to(F64)
+                narrow = (dl + dr) < self.EXPERT_WALL
+                ey = torch.where(narrow, 0.5 * (dr - dl), ey)
             delta = kff * torch.atan(L * kl) - kpsi * epsi - torch.atan(ke * ey / (v + 0.5))
         if self.EXPERT_INVERT:      # (12/16) invert the linkage map steer = sign * lock * x * (k + (1 - k) x^2) of step()
             left = delta > 0
@@ -1518,6 +1538,10 @@ class GpuF1Env:
         if self.obs_noise:
             scan = self._scan_noise(idx, scan)
             speed = speed * self.speed_scale[idx] + self._normal(n) * self.obs_cfg['speed']['noise_std']
+        if self.EXPERT_WALL > 0:                       # (12/16) keep the (noisy) scan for the wall-centering passage controller
+            if getattr(self, 'last_scan', None) is None or self.last_scan.shape != (self.N, scan.shape[1]):
+                self.last_scan = torch.full((self.N, scan.shape[1]), 10.0, dtype=torch.float32, device=dev)
+            self.last_scan[idx] = scan.to(torch.float32)
         lc = self.obs_cfg['lidar']
         mr = float(lc['max_range'])
         sc = torch.where(torch.isfinite(scan), scan, torch.full_like(scan, mr))
