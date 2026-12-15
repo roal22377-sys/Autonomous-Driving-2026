@@ -53,6 +53,7 @@ agent_node:
     slew_low_cmd: true      # low-speed limit on min(odom, previous command)
     brake_onset_rate: 2.0   # braking onset <= 2 m/s^2 for 0.2 s
     brake_onset_t: 0.2
+    brake_onset_vmax: 4.0   # only below 4 m/s (cut-outs 2.2-3.4 m/s); high-speed braking untouched
     lock_vfloor: 1.6      # 12/15 FULL-LOCK SPEED FLOOR (user idea, debate r82-r85): |policy steer| >= lock_cmd -> speed >= 1.6 m/s
     lock_cmd: 0.88
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again

@@ -52,6 +52,7 @@ agent_node:
     slew_low_cmd: true      # low-speed limit on min(odom, previous command)
     brake_onset_rate: 2.0   # braking onset <= 2 m/s^2 for 0.2 s
     brake_onset_t: 0.2
+    brake_onset_vmax: 4.0   # only below 4 m/s (cut-outs 2.2-3.4 m/s); high-speed braking untouched
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
     # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid

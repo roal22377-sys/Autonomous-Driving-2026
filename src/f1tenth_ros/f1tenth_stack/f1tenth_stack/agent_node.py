@@ -184,6 +184,7 @@ class AgentNode(Node):
     self.declare_parameter('slew_low_cmd', False)
     self.declare_parameter('brake_onset_rate', 0.0)
     self.declare_parameter('brake_onset_t', 0.2)
+    self.declare_parameter('brake_onset_vmax', 4.0)   # (12/15 user: 0.1 s matters) onset limit only below this speed (cut-outs 2.2-3.4 m/s)
     self.declare_parameter('lost_cap_after', 0.2)
     # (12/05) localization in its own thread: the policy runs at every scan (40 Hz, as in the simulator) with the
     # newest pose moved on to this scan by the wheel odometry. Inline (False) the particle filter (~41 ms on the
@@ -357,6 +358,7 @@ class AgentNode(Node):
     self.slew_low_cmd = bool(self.get_parameter('slew_low_cmd').value)            # (12/15)
     self.brake_onset_rate = float(self.get_parameter('brake_onset_rate').value)
     self.brake_onset_t = float(self.get_parameter('brake_onset_t').value)
+    self.brake_onset_vmax = float(self.get_parameter('brake_onset_vmax').value)
     self.braking, self.brake_since, self.onset_hits = False, -1e9, 0
     if self.slew_low_cmd or self.brake_onset_rate > 0:
       self.get_logger().warn(f'[speed] VESC GUARD: low-speed limit on min(odom, prev cmd) {self.slew_low_cmd}, braking onset '
@@ -674,7 +676,7 @@ class AgentNode(Node):
       self.braking = brk
       hh = getattr(self, 'h2h', None)
       h2h_busy2 = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
-      if brk and now_t - self.brake_since < self.brake_onset_t and float(action[1]) > 0.0 and lost_for <= 0.0 \
+      if brk and now_t - self.brake_since < self.brake_onset_t and float(action[1]) > 0.0 and lost_for <= 0.0 and vo < self.brake_onset_vmax \
          and not fb_now and not teleop_active and not h2h_busy2:
         lim = self.prev_speed_cmd - self.brake_onset_rate * dt
         if float(action[1]) < lim:
