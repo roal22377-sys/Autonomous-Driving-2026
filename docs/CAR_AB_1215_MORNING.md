@@ -1,4 +1,11 @@
 # Car A/B 12/15 13:00-15:00 (debate r38/r39; updated 11:00 after the corrected-physics re-selection r44-r47) — Qualify1214
+**12/15 11:50 ORDER UPDATE (5090 ranking N02 / CAL0.2 / CAL0.4, TO_TEAM 11:50; CAL = right lock 0.46 + front friction circle
+under braking 0.6 = the eval physics closest to the car order):** every new candidate is still BEHIND 91 under CAL (late braking at
+lock costs front grip on the car); the least behind is **249@49M** (137 continued, seed 29; strict realobs PASS with the largest margins).
+**Order: 91g_b9_q14 -> 249g_b9_q14 -> 91g_b9_q14_l30s -> 91g_b9_q14** (247g_b9_q14 / 137g only if time). Same promotion rule (two
+clean 5-lap wins > the 91 spread). Qualifying attempt 1 = 91 on whichever line was faster on the car. Configs also exist for
+249 / 247 on l30s (`249g_b9_q14_l30s`, `247g_b9_q14_l30s`).
+
 **12/15 11:55 LINE TEST (debate r50/r51), after the main A/B if time allows:** the car has been running the 0.35 m MLTS line
 (Qualify1214_l1207; race_day takes the widest margin that solves, the rule is 0.30). New: `Qualify1214_l30s` = 0.30 m MLTS line
 built with the car's measured lock radius vs speed (--steer_table car1214): MLTS model lap 14.80 s vs 15.14 s at 0.35 (car best 15.27).
