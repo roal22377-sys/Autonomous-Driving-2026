@@ -25,6 +25,13 @@ F32 = torch.float32
 
 DEFAULT_H2H = dict(
     prob=1.0,                    # share of episodes with an opponent
+    # (12/15 user: meet as many cars / obstacles as possible) static obstacles + respawns
+    static_prob=0.0,             # share of opponents that are STATIC (stopped car / object), placed off the line by up to static_offset
+    static_offset=0.30,          # [m]
+    respawn=False,               # a passed (> respawn_behind behind) or far-away (> respawn_far ahead) opponent is re-spawned
+    respawn_behind=3.0,          # respawn_gap ahead of the ego as a new random static / dynamic opponent (episode continues)
+    respawn_far=15.0,
+    respawn_gap=(2.0, 8.0),
     gap_half_prob=0.4,           # opponent half a lap ahead (the race start), else gap_near [m] ahead
     gap_near=(1.5, 12.0),
     speed_scale=(0.6, 0.95),     # x the line's speed plan
@@ -75,6 +82,8 @@ class GpuH2HEnv(GpuF1Env):
         self.e_i = torch.zeros(N, dtype=torch.int64, device=dev)    # ego's index on the line (true pose)
         self.gap = z()                                              # [m] along the line, opponent ahead > 0
         self.passed = torch.zeros(N, dtype=torch.bool, device=dev)
+        self.o_static = torch.zeros(N, dtype=torch.bool, device=dev)   # (12/15) static obstacle
+        self.respawns = 0
         self.behind = torch.zeros(N, dtype=torch.bool, device=dev)   # (12/15) latched: was behind the opponent (pass detection)
         self.pace_cap = z()                                         # (12/15) safe-following cap for the pace reward, 0 = none
         self.contact = torch.zeros(N, dtype=torch.bool, device=dev)
@@ -124,25 +133,32 @@ class GpuH2HEnv(GpuF1Env):
         d2 = (P[..., 0] - st[:, 0, None]) ** 2 + (P[..., 1] - st[:, 1, None]) ** 2
         return j.gather(1, d2.argmin(1, keepdim=True)).squeeze(1)
 
-    def _spawn(self, idx):
+    def _spawn(self, idx, respawn=False, gmin=None):
         c = self.h2h
         n = idx.numel()
         dev = self.device
         tid = self.tid[idx]
         ln = self.line
         self.e_i[idx] = self._ego_index(idx, full=True)
-        on = self._u(n) < float(c['prob'])
+        on = torch.ones(n, dtype=torch.bool, device=dev) if respawn else self._u(n) < float(c['prob'])
         self.o_on[idx] = on
         L = ln['ds'][tid] * ln['n'][tid].to(F64)
-        half = self._u(n) < float(c['gap_half_prob'])
-        gap = torch.where(half, L / 2.0, self._u(n, *c['gap_near']))
+        half = self._u(n) < (0.0 if respawn else float(c['gap_half_prob']))
+        gap = torch.where(half, L / 2.0, self._u(n, *(c['respawn_gap'] if respawn else c['gap_near'])))
+        if gmin is not None:
+            gap = torch.maximum(gap, gmin)
         self.o_p[idx] = self.e_i[idx].to(F64) + gap / ln['ds'][tid]
         fast = self._u(n) < float(c['fast_prob'])
         self.o_scale[idx] = torch.where(fast, self._u(n, *c['fast_scale']), self._u(n, *c['speed_scale']))
         _, _, _, i0 = self._line_pose(tid, self.o_p[idx])
         self.o_v[idx] = self.o_scale[idx] * ln['v'][tid, i0]
-        self.o_d[idx] = 0.0
-        self.o_dt[idx] = 0.0
+        st_ = on & (self._u(n) < float(c.get('static_prob', 0.0)))     # (12/15) static obstacle: stopped, off the line
+        self.o_static[idx] = st_
+        self.o_scale[idx] = torch.where(st_, torch.zeros_like(self.o_scale[idx]), self.o_scale[idx])
+        self.o_v[idx] = torch.where(st_, torch.zeros_like(self.o_v[idx]), self.o_v[idx])
+        sd = self._u(n, -float(c.get('static_offset', 0.3)), float(c.get('static_offset', 0.3)))
+        self.o_d[idx] = torch.where(st_, sd, torch.zeros_like(sd))
+        self.o_dt[idx] = self.o_d[idx]
         self.o_hold[idx] = self._u(n, *c['offset_hold'])
         self.o_bl[idx] = self._u(n, *c['box_len'])
         self.o_bw[idx] = self._u(n, *c['box_wid'])
@@ -183,6 +199,7 @@ class GpuH2HEnv(GpuF1Env):
         new = hold <= 0
         off = torch.where(self._u(n) < float(c['offset_prob']), self._u(n, -c['offset_max'], c['offset_max']),
                           torch.zeros(n, dtype=F64, device=self.device))
+        off = torch.where(self.o_static[idx], self.o_d[idx], off)          # (12/15) static: stays where it is
         self.o_dt[idx] = torch.where(new, off, self.o_dt[idx])
         self.o_hold[idx] = torch.where(new, self._u(n, *c['offset_hold']), hold)
         step = c['offset_rate'] * dt
@@ -408,6 +425,19 @@ class GpuH2HEnv(GpuF1Env):
 
     def step(self, action):
         self._opp_advance()
+        if self.h2h.get('respawn', False):                              # (12/15) meet as many as possible
+            on = self.o_on
+            r = on & ((self.gap < -float(self.h2h['respawn_behind'])) | (self.gap > float(self.h2h['respawn_far'])))
+            # (r105) only where the car can still stop behind a new STATIC obstacle placed at the far end of respawn_gap:
+            # stopping distance v^2 / (2 safe_a_ego) + v safe_t_react + safe_gap; else defer (try again next step)
+            v = self.state[:, 3].clamp(min=0.0)
+            c = self.h2h
+            dstop = v * v / (2.0 * float(c['safe_a_ego'])) + v * float(c['safe_t_react']) + float(c['safe_gap'])
+            r = r & (dstop <= float(c['respawn_gap'][1]))
+            ridx = torch.nonzero(r).squeeze(1)
+            if ridx.numel() > 0:
+                self._spawn(ridx, respawn=True, gmin=dstop[ridx])
+                self.respawns += int(ridx.numel())
         return super().step(action)
 
     def _reward(self, idx, cmd, lap_done):
