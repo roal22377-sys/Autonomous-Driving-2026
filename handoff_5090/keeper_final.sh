@@ -2,7 +2,8 @@
 # 12/15 21:25 FINAL keeper for the RTX 5090 (written by the 5060 Claude; user: "the 5090 must keep training and stay connected").
 # Runs on its own (no Claude session needed). Start ONCE from the repo root with the training venv active:
 #     PY=python setsid nohup bash handoff_5090/keeper_final.sh > /dev/null 2>&1 < /dev/null &
-# Stop: touch src/f1tenth/results/rma_final/keeper.stop   (also stops by itself at STOP_AT, default 12/16 09:00)
+# Stop: touch src/f1tenth/results/rma_final/keeper.stop   (also stops by itself at STOP_AT, default 12/17 15:00 = race day;
+#   the file src/f1tenth/results/rma_final/stop_at.txt (e.g. '12-17 13:00'), if present, overrides it every loop)
 # Dry run (prints, launches nothing): DRY=1 bash handoff_5090/keeper_final.sh
 #
 # Loop (every 60 s):
@@ -15,7 +16,7 @@
 #  - every 15 min: commits + pushes runs.log, evals.log, launched.txt and new checkpoints (eval*.pt) to claude/1214-rtx5090.
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}; DRY=${DRY:-0}
-BR=claude/1214-rtx5090; CODE_BR=claude/1215-h2h; CODE=${CODE:-$W/../h2h_code}; MAXRUN=${MAXRUN:-2}; STOP_AT=${STOP_AT:-"12-16 09:00"}
+BR=claude/1214-rtx5090; CODE_BR=claude/1215-h2h; CODE=${CODE:-$W/../h2h_code}; MAXRUN=${MAXRUN:-2}; STOP_AT=${STOP_AT:-"12-17 15:00"}
 NAME=rma_final; R=$F/results/$NAME; Q=$H5/queue_final.txt; ST=$R/launched.txt; LOG=$R/runs.log; EV=$R/evals.log
 COURSE=${COURSE:-Final1215S_l1207}; TSET=$H5/data/carset
 mkdir -p $R; touch $ST $LOG $EV $Q
@@ -91,7 +92,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "start (MAXRUN $MAXRUN, code $CODE_BR -> $CODE, course $COURSE)"
 code_setup
 last_pull=0; last_push=$(date +%s)
-while [ ! -f $R/keeper.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$STOP_AT" ]; do
+while [ ! -f $R/keeper.stop ]; do
+  [ -s $R/stop_at.txt ] && STOP_AT=$(head -1 $R/stop_at.txt)
+  [ "$(date '+%m-%d %H:%M')" \< "$STOP_AT" ] || break
   now=$(date +%s)
   if [ $((now - last_pull)) -ge 600 ]; then
     run "cd $W && git checkout -q -- handoff_5090/tools/__pycache__ 2>/dev/null; git pull -q --rebase --autostash origin $BR > /dev/null 2>&1"; code_setup; last_pull=$now
