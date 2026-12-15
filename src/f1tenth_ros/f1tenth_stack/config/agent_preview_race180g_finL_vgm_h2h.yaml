@@ -65,6 +65,15 @@ agent_node:
     h2h_log: ''
     h2h_trail_pp_below: 2.5
     h2h_trail_pp_gains: '2.0,0.6,0.15'
+    # (12/16 docs/RACE_SITUATIONS_1216.md, fixed physics) TRAILING in the twisty parts (line Final1215L_l1207 s [m]): while / after TRAIL
+    # inside these windows the race-line tracker steers and the speed stays under the curvature ceiling. Real-node loop with 191:
+    # walls behind a slower car 10/20 -> 0/30, cut-in / stop-and-go 13/16 -> 1/24. Only together; LINE-SPECIFIC windows.
+    h2h_trail_curv_alat: 4.2
+    h2h_trail_curv_sec: '2.5:19,29:45'
+    h2h_trail_pp_sec: '2.5:19,29:45'
+    h2h_trail_yaw_v: 2.5
+    h2h_trail_link: '0.46,0.46,1.05,0.90'
+    h2h_trail_kus: 0.02
     h2h_keep_guard: true
     h2h_stop_below: 1.0
     h2h_go_above: 2.0
