@@ -301,7 +301,12 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_pp_below', 0.0)
     self.declare_parameter('h2h_trail_pp_gains', '2.0,0.6,0.15')   # k_e, k_psi, delay [s]
     self.declare_parameter('h2h_trail_yaw_v', 99.0)     # (12/16) above this speed the trail steering uses the measured yaw rate
+    self.declare_parameter('h2h_trail_out', 0.0)        # (12/16) trail/restart Stanley: target this far OUTSIDE the line at |k| >= 1/m (0 = line)
+    self.declare_parameter('h2h_reset_hist_exit', False) # (12/16) reset the policy histories when TRAIL ends (the trailing history is off-distribution)
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
+    self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
+    self.declare_parameter('start_clear_max', 15.0)    # ... at most this long in one block [s]
+    self.declare_parameter('start_clear_deg', 20.0)    # ... in this +- cone around straight ahead (H2H detections; raw LiDAR without H2H)
     self.declare_parameter('relocate_search', 0.0)     # (12/16) lost for this long while standing -> search near the last valid pose (0 = off)
     self.declare_parameter('relocate_yaws', '0.0,0.6,-0.6')   # heading offsets [rad] from the course direction, cycled per try
     self.declare_parameter('restart_pp_below', 0.0)    # (12/16) Stanley steering below this speed after a standstill (0 = off)
@@ -843,6 +848,11 @@ class AgentNode(Node):
         j0, j1 = (i + 2) % n, (i + 5) % n
         h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
         kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
+        out_ = float(self.get_parameter('h2h_trail_out').value or 0.0)
+        if out_ > 0:
+          # (12/16 race situations) track a line moved OUTWARD in tight corners (|k| -> 1/m): slow behind a car the race line's
+          # apex (0.30 m wall margin) put the inner body corner on the hairpin wall at 1-2 m/s (closed loop, s 7.4-8.2 and 33)
+          ey = ey + float(np.sign(kl)) * out_ * float(np.clip(abs(kl), 0.0, 1.0))
         delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
         w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
         lk_t = str(self.get_parameter('h2h_trail_link').value or '')
@@ -990,6 +1000,61 @@ class AgentNode(Node):
           self.sec_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
+    scm = float(self.get_parameter('start_clear_m').value or 0.0)
+    if scm > 0 and self.odom_speed is not None and float(self.odom_speed) < 0.3:
+      # (not gated on teleop_active: the node's commands reach the car as soon as the keyboard lets go, while teleop_active stays
+      # True for TELEOP_HOLD -- the first closed-loop version skipped exactly that window and crept into the car ahead)
+      # (12/16 race situations) STANDSTILL FORWARD-CLEARANCE GATE (raw LiDAR, no tracking needed): standing with something within
+      # start_clear_m in the +-start_clear_deg cone ahead -> do not start. Behind a stopped car (0.8-2.0 m centre gap) the car crept
+      # 0.1-0.3 m into it before the tracker confirmed the obstacle (3/8 rear-ends in the closed loop)
+      try:
+        cdeg = np.radians(float(self.get_parameter('start_clear_deg').value))
+        blocked = False
+        det_ = getattr(self.h2h, 'last_det', None) if self.h2h is not None else None
+        lvp = getattr(self, 'last_valid_pose', None)
+        if self.h2h is not None and lvp is not None:
+          # raw returns in the cone closer than scm that are NOT on a mapped wall (EDT > 0.15 m at the hit point): an object
+          # (a stopped car) -- no clustering / tracking delay (the tracker needs ~0.2 s; the car crept into it before that)
+          rr_ = np.asarray(scan_msg.ranges, float)
+          aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
+          ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05) & (rr_ < scm)
+          if ok_.any():
+            lxw = float(self.get_parameter('laser_x').value)
+            bx, by, byaw = lvp
+            lx2, ly2 = bx + lxw * np.cos(byaw), by + lxw * np.sin(byaw)
+            px_ = lx2 + rr_[ok_] * np.cos(byaw + aa_[ok_])
+            py_ = ly2 + rr_[ok_] * np.sin(byaw + aa_[ok_])
+            if int(np.sum(self.h2h.cmap.dist(px_, py_) > 0.15)) >= 3:
+              blocked = True
+        if det_ is not None and len(det_.get('obs', [])):
+          # H2H detections (map walls already rejected): an obstacle within scm in the cone ahead of the laser
+          lx_, ly_, lyaw_ = det_['laser']
+          for o in np.asarray(det_['obs'], float):
+            brg = float(np.arctan2(np.sin(np.arctan2(o[1] - ly_, o[0] - lx_) - lyaw_), np.cos(np.arctan2(o[1] - ly_, o[0] - lx_) - lyaw_)))
+            if float(np.hypot(o[0] - lx_, o[1] - ly_)) < scm and abs(brg) <= cdeg:
+              blocked = True
+        elif self.h2h is None:                        # no H2H: raw returns in the cone (walls count too)
+          rr_ = np.asarray(scan_msg.ranges, float)
+          aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
+          ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05)
+          blocked = bool(ok_.any() and float(np.min(rr_[ok_])) < scm)
+        now_g = time.monotonic()
+        if not blocked:
+          self.start_block_t0 = None
+        elif getattr(self, 'start_block_t0', None) is None:
+          self.start_block_t0 = now_g
+        if blocked and now_g - self.start_block_t0 < float(self.get_parameter('start_clear_max').value):
+          # (bounded: a moved wall board > 0.15 m off the map must not keep the car standing forever; the H2H cap still
+          # holds the car behind a confirmed car after this)
+          action[1] = 0.0
+          self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
+        elif blocked and not getattr(self, 'start_block_warned', False):
+          self.start_block_warned = True
+          self.get_logger().warning(f'[speed] start gate blocked > {self.get_parameter("start_clear_max").value} s: released')
+      except Exception as e:      # noqa: BLE001
+        self.get_logger().error(f'[speed] start clearance check failed: {e!r}', throttle_duration_sec=2.0)
+    elif scm > 0:
+      self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -1403,6 +1468,15 @@ class AgentNode(Node):
 
   def h2hClamp(self, action, fb_now, preview):
     '''active: speed command <= the trailing cap (car m/s -> policy speed); every scan: one log row'''
+    h_ = self.h2h
+    if h_ is not None and h_.active and bool(self.get_parameter('h2h_reset_hist_exit').value):
+      md_ = (h_.res or {}).get('mode')
+      if getattr(self, 'h2h_mode_prev', None) == 'TRAIL' and md_ != 'TRAIL':
+        # (12/16 race situations) the policy history recorded while trailing (slow, Stanley steering) is off-distribution: after
+        # TRAIL the policy crashed on resuming (S exit at 4.1 m/s); restart it as from a standing start (grid starts 20/20 clean)
+        self.resetHistories()
+        self.h2h_hist_resets = getattr(self, 'h2h_hist_resets', 0) + 1
+      self.h2h_mode_prev = md_
     h = self.h2h
     before, applied = float(action[1]), False
     self.h2h_vc = None                   # (12/16, r131 P0) the cap is enforced again after the slew and the start kick

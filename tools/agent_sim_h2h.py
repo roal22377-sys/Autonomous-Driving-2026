@@ -639,8 +639,9 @@ def run_sit(a):
             acc = np.diff(v) / dt
             acc = acc[np.abs(acc) < 20.0]                    # the relocation step is a teleport, not a deceleration
             res['max_decel'] = round(float(-acc.min()), 2) if len(acc) else 0.0
-            ev_ = T[:, 13]
-            vm = T[:, 10] > 0.5
+            Tm = T[:-1] if (crash and len(T) > 1) else T     # the row after a crash is the sim's auto-reset state, not a pose error
+            ev_ = Tm[:, 13]
+            vm = Tm[:, 10] > 0.5
             res['pose_err_valid_p95'] = round(float(np.nanpercentile(ev_[vm], 95)), 3) if vm.any() else None
             res['pose_err_valid_max'] = round(float(np.nanmax(ev_[vm])), 3) if vm.any() else None
             res['loc_valid'] = round(float(T[:, 10].mean()), 3)
@@ -683,7 +684,7 @@ def run_sit(a):
         except Exception:      # noqa: BLE001
             pass
         if len(T):
-            big = np.where(T[:, 13] > 1.0)[0]
+            big = np.where((T[:-1] if (crash and len(T) > 1) else T)[:, 13] > 1.0)[0]
             res['first_big_pose_err'] = None if not len(big) else dict(t=round(float(T[big[0], 0]), 2), s=round(float(T[big[0], 4]), 1),
                                                                         err=round(float(T[big[0], 13]), 2), valid=int(T[big[0], 10]))
         np.save(os.path.join(out_dir, f'{a.tag}_{sc_}_run{r}.npy'), T)       # t x y v s gap cmd_v cmd_st mode cap valid contact o_d err_xy err_yaw
