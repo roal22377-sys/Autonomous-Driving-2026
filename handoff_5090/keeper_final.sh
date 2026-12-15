@@ -36,6 +36,7 @@ launch() {   # IDX OV SEED SET ENV
   local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
   local PACE40="lap_bonus=0 pace_reward=40 pace_slack=1.12 pace_floor=0.25 corner_time_cost=0.6 corner_v=4.0 lat_grip_share=1.0 speed_deficit_cost=0.6"
   case $START in /*) ;; *) START=$F/$START;; esac
+  case $ov in /*) ;; *) [ -f $CF/$ov ] || ov=$F/$ov;; esac   # override only on this branch (e.g. sim_override_1215_cb0) -> absolute path
   local c="cd $CF && mkdir -p results/$NAME/r3cache results/$NAME/$idx/sim2real && cp results/imitation/17init/sim2real/agent_obs_scale.pkl results/$NAME/$idx/sim2real/ 2>/dev/null; \
 cmd=\$($PY rma_continue_1205.py --name $NAME --algo_idx $idx --maps $H5/data/maps_none:$B/train_root --override $ov --crash_start 900 --no_pull \
 --set phase=adapt student_ckpt=$START teacher_ckpt=$START log_std_steer=-4.0 log_std_speed=-3.2 log_std_decay=0.1 \
