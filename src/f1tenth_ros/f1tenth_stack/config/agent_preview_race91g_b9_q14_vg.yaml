@@ -49,9 +49,9 @@ agent_node:
     lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
     slew_low_down: 3.0  # (12/13) gentle braking onset below slew_low_v: VESC fault 4 came at low-speed sharp brake commands
     slew_low_v: 3.0      # 12/15 VESC GUARD (debate r98/r99): was 2.5; faults at 2.2-3.4 m/s
-    slew_low_cmd: true      # low-speed limit on min(odom, previous command)
-    brake_onset_rate: 2.0   # braking onset <= 2 m/s^2 for 0.2 s
-    brake_onset_t: 0.2
+    slew_low_cmd: false     # 12/15 19:30: OFF (sim cost +1.4-1.9 s / 5 laps on 148 / 260)
+    brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
+    brake_onset_t: 0.15
     brake_onset_vmax: 4.0   # only below 4 m/s (cut-outs 2.2-3.4 m/s); high-speed braking untouched
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
