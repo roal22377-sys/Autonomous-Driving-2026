@@ -38,6 +38,7 @@ DEFAULT_H2H = dict(
     # leaves the sector while still behind falls back to TRAIL. None = everywhere (old behaviour).
     ot_sectors=None,             # (lo, hi) lap fraction, e.g. (0.42, 0.59) = s 16.8-23.5 m of Final1215S_l1207
     pass_back=1.0,               # [m] the pass counts as done this far ahead of the opponent (car sm.pass_back)
+    ot_static_anywhere=False,    # (12/16) static obstacles may be evaded outside ot_sectors (car sm.ot_static_anywhere)
     ot_brake_margin=2.0,         # [m] left before the sector end to merge and brake
     gap_half_prob=0.4,           # opponent half a lap ahead (the race start), else gap_near [m] ahead
     gap_near=(1.5, 12.0),
@@ -293,6 +294,8 @@ class GpuH2HEnv(GpuF1Env):
             frac = self.e_i[idx].to(F64) / n_l
             L_l = n_l * self.line['ds'][self.tid[idx]]
             in_sec = (frac >= lo_s) & (frac <= hi_s)
+            if c.get('ot_static_anywhere'):            # (12/16, car sm.ot_static_anywhere) a static target may be evaded anywhere
+                in_sec = in_sec | self.o_static[idx]
             ve = torch.clamp(self.state[idx, 3], min=0.5)
             dv = torch.clamp(ve - self.o_v[idx], min=0.2)
             car_len = self._rect[0] + self._rect[1]
@@ -348,7 +351,8 @@ class GpuH2HEnv(GpuF1Env):
             room = torch.clamp(g - c['safe_gap'] - vo * c['safe_t_react'], min=0.0)
             vsafe = torch.sqrt(2.0 * ae * room + (ae / ao) * vo * vo)
             vv = torch.where(ahead[:, None], torch.minimum(vv, vsafe[:, None]), vv)
-            self.pace_cap[idx] = torch.where(ahead, vsafe, torch.zeros_like(vsafe))
+            # (12/16, 5090 23:30 fix 1) 0 means "no cap" downstream: a stopped obstacle inside safe_gap gave vsafe 0 -> no cap at all
+            self.pace_cap[idx] = torch.where(ahead, torch.clamp(vsafe, min=1e-3), torch.zeros_like(vsafe))
         return e_y, e_psi, kk, vv
 
     # ------------------------------------------------------------------ LiDAR and contact

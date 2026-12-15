@@ -1092,6 +1092,7 @@ class GpuF1Env:
     SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
     PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
+    EXPERT_DELAY = 0.0                       # (12/16) [s] steer from the pose predicted this far ahead (0 = old expert)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
 
@@ -1111,6 +1112,12 @@ class GpuF1Env:
         dev = self.device
         tid = self.tid
         x, y, yaw, v = st[:, 0], st[:, 1], st[:, 4], torch.clamp(st[:, 3], min=0.0)
+        if self.EXPERT_DELAY > 0:   # (12/16) delay compensation: steer from the pose predicted EXPERT_DELAY s ahead (steering lag 0.145 s)
+            T_ = self.EXPERT_DELAY
+            hb = yaw + st[:, 6]
+            x = x + v * torch.cos(hb) * T_
+            y = y + v * torch.sin(hb) * T_
+            yaw = yaw + st[:, 5] * T_
         i = nearest_point(pv['xy'], pv['n'], tid, x, y)
         n = pv['n'][tid]
         ds = pv['ds'][tid]
@@ -1899,9 +1906,13 @@ class GpuF1Env:
                 braking = self.has_prev_speed & (rate < 0) & self.jerk_on
                 rate = torch.where(braking, torch.maximum(rate, lim_rate), rate)
                 speed = torch.where(self.has_prev_speed, p + rate * self.dt, speed)
+        # (12/16) the car's agent_node skips the low-speed slew and the braking-onset limit while H2H trails / caps (h2h_busy)
+        h2h_busy = (self.pace_cap > 0) if (self.H2H_HARD_CAP and getattr(self, 'pace_cap', None) is not None) else None
         if self.SLEW_LOW_DOWN > 0:                     # (12/13) gentle braking onset at low speed
             vref = torch.minimum(self.state[:, 3], self.prev_speed_cmd) if self.SLEW_LOW_CMD else self.state[:, 3]
             lowv = self.has_prev_speed & (vref < self.SLEW_LOW_V)
+            if h2h_busy is not None:
+                lowv = lowv & ~h2h_busy
             floor_ = self.prev_speed_cmd - self.SLEW_LOW_DOWN * self.dt
             speed = torch.where(lowv & (speed < floor_), floor_, speed)
         if self.LOCK_VFLOOR > 0:                       # (12/15) speed floor near full lock
@@ -1945,6 +1956,8 @@ class GpuF1Env:
             self.brake_t_ = torch.where(brk & ~self.braking_, torch.zeros_like(self.brake_t_), self.brake_t_ + self.dt)
             self.braking_ = brk
             act = self.has_prev_speed & brk & (self.brake_t_ < self.BRAKE_ONSET_T) & (speed > 0.0) & (self.state[:, 3] < self.BRAKE_ONSET_VMAX)
+            if h2h_busy is not None:
+                act = act & ~h2h_busy
             lim = self.prev_speed_cmd - self.BRAKE_ONSET_RATE * self.dt
             speed = torch.where(act & (speed < lim), lim, speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
@@ -1957,8 +1970,10 @@ class GpuF1Env:
         self.has_prev_speed[:] = True
         if self.kick is not None:
             v = self.state[:, 3]
-            speed = torch.where((v < self.kick['below']) & (speed > 0.0) & (speed < self.kick['speed']),
-                                torch.full_like(speed, self.kick['speed']), speed)
+            kick_ok = (v < self.kick['below']) & (speed > 0.0) & (speed < self.kick['speed'])
+            if self.H2H_HARD_CAP and getattr(self, 'pace_cap', None) is not None:   # (12/16, 5090 fix 2) no kick past a hard cap
+                kick_ok = kick_ok & ~((self.pace_cap > 0) & (self.pace_cap < self.kick['speed']))
+            speed = torch.where(kick_ok, torch.full_like(speed, self.kick['speed']), speed)
         # action history (float32, newest first)
         if self.H_hist > 0:
             ns = (speed - (self.max_speed + self.min_speed) / 2.0) / ((self.max_speed - self.min_speed) / 2.0)
