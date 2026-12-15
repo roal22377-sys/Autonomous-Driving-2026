@@ -19,7 +19,7 @@ BR=claude/1214-rtx5090; CODE_BR=claude/1215-h2h; CODE=${CODE:-$W/../h2h_code}; M
 NAME=rma_final; R=$F/results/$NAME; Q=$H5/queue_final.txt; ST=$R/launched.txt; LOG=$R/runs.log; EV=$R/evals.log
 COURSE=${COURSE:-Final1215S_l1207}; TSET=$H5/data/carset
 mkdir -p $R; touch $ST $LOG $EV $Q
-say() { echo "keeper $(date '+%m-%d %T'): $*" >> $LOG; [ "$DRY" = 1 ] && echo "keeper: $*"; }
+say() { if [ "$DRY" = 1 ]; then echo "keeper: $*"; else echo "keeper $(date '+%m-%d %T'): $*" >> $LOG; fi; }   # DRY never writes state
 run() { if [ "$DRY" = 1 ]; then echo "DRY: $*"; else eval "$@"; fi; }
 
 code_setup() {   # training code = branch claude/1215-h2h in its own worktree; its results/rma_final -> this checkout's results/rma_final
@@ -44,7 +44,7 @@ family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $
 echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
 F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
   say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
-  run "$c"; echo "$idx" >> $ST; return 0
+  run "$c"; [ "$DRY" = 1 ] || echo "$idx" >> $ST; return 0
 }
 evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk
   local y=$R/cb0.yaml
@@ -71,7 +71,7 @@ fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue 
   IFS='|' read _i ov _s set envs <<< "$line"
   local idx=$(( $(sort -n $ST | tail -1) + 1 )); [ $idx -lt 450 ] && idx=450
   envs=$(echo "$envs" | sed -E "s#START=[^ ]+#START=$ck#"); echo "$envs" | grep -q START= || envs="START=$ck $envs"
-  echo "$idx|$ov|$((idx + 7))|$set|$envs" >> $R/fallback_lines.txt
+  [ "$DRY" = 1 ] || echo "$idx|$ov|$((idx + 7))|$set|$envs" >> $R/fallback_lines.txt
   say "FALLBACK $idx from $best"
   launch $idx "$ov" $((idx + 7)) "$set" "$envs"
 }
