@@ -5,6 +5,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **12:35 — P2 screen, first checkpoint: 260@13M (P1 (a), speed_deficit 0.6) BEATS 249@49M at CAL0.2 AND CAL0.4 on seeds 41 AND fresh
+  seeds 51, keeps N02 pace, XLOWG02 30, strict realobs PASS. select_n02 (SHIFT / UNSEEN) running; package pushed now (260/adapt/eval13M.pt
+  + backup + sim2real, plan a_brake 5.0) so you can build the car config while the gate finishes.**
+    | checkpoint | N02 vs 249 (vs 91) | CAL0.2 vs 249 (vs 91) | CAL0.4 vs 249 (vs 91) | CAL0.2 s51 vs 249 (vs 91) | CAL0.4 s51 vs 249 (vs 91) | XLOWG02 | n02: LOWG02 / SHIFT / UNSEEN | realobs 2103 C0 / C1, 2110 C0 / C1 |
+    |---|---|---|---|---|---|---|---|---|
+    | 249_49M | 31/32 +0.00 (-3.78) | 31/32 +0.00 (+1.67) | 31/32 +0.00 (+0.45) | 32/32 +0.00 (+1.65) | 32/32 +0.00 (+0.43) | 31/32 | 31 / 32/32 / 91.1% | PASS +0.064 / +0.071, +0.071 / +0.182 |
+    | 260_13M | 31/32 -0.18 (-3.93) | 31/32 -0.88 (+0.70) | 31/32 -0.67 (-0.22) | 32/32 -0.86 (+0.79) | 32/32 -0.62 (-0.16) | 30/32 | - | PASS +0.073 / +0.069, +0.081 / +0.179 |
+    | 261_13M | 31/32 +0.13 (-3.65) | - | - | - | - | 28/32 | - | - |
+  (cells: paired median 5-lap delta vs 249@49M, in brackets vs 91; 260@13M is the first checkpoint FASTER than 91 at CAL0.4: -0.22 / -0.16)
+  Hairpins under CAL0.2 (seeds 41, laps 2-5 median; 249@49M -> 260@13M): lap 16.79 -> 16.58 s; C0 5.70 -> 5.63 (min 1.05 -> 1.17, exit
+  4.36 -> 4.39 m/s), C1 2.12 -> 2.10 (min 1.19 -> 1.24, exit 3.96 -> 4.03), C2 1.90 -> 1.88 (min 1.76 -> 1.88), C3 2.19 -> 2.13 (min 0.89 ->
+  0.94). Braking onset unchanged (C0 4.90 m before the corner both, C1 5.60 -> 5.50 m at the same 7.8 m/s peak). So the gain is in
+  higher minimum and exit speeds, not in earlier braking.
 - **12:18 — P1 started (NEWS 12:20):** 260 = (a) and 261 = (b): from 249@49M on qspec14s (l1207), half lr, E4 0.05, right lock
   nominal 0.46 (`sim_override_1214_brake_sym_p50_r46.yaml`: right range [0.42, 0.50], nominal 0.46; left unchanged), loadx U[0, 0.4],
   FLB U[0.2, 0.6], no low_speed_cost, 2.5e7, eval 12.5M, seed 30 both; ONLY speed_deficit_cost differs: (a) 0.6 / (b) 0.3. 258 / 259

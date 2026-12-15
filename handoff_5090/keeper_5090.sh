@@ -1,22 +1,23 @@
 #!/bin/bash
 # (5090, 12/15 11:15) KEEPER: (1) GPU watchdog every 60 s — if fewer than 2 trainings run and the queue is empty, append a
-# fallback run (247@25M recipe, corrected physics, new seed) so the GPU never idles; logs "keeper ..." in runs_5090.log.
+# fallback run (P1 (a) recipe from 249@49M, new seed) so the GPU never idles; logs "keeper ..." in runs_5090.log.
 # (2) every PUSH_EVERY s (default 1800): regenerate tables, commit RESULTS / runs log / selection files / packaged run folders
 # (PKG="247 ..."), pull --rebase, push to claude/1214-rtx5090 only. Stops at STOP_AT (default 15:30) or on keeper.stop.
 # start: PY=python setsid nohup bash handoff_5090/keeper_5090.sh > /dev/null 2>&1 < /dev/null &
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); R=$W/src/f1tenth/results/rma_main1205; L=$R/runs_5090.log; Q=$R/queue_5090.txt
 PUSH_EVERY=${PUSH_EVERY:-1800}; STOP_AT=${STOP_AT:-15:30}; PY=${PY:-python}
-CS=$W/handoff_5090/data/carstarts_q14_2103.npz; OV=configs/task/sim_override_1214_brake_sym_p50.yaml
-next_idx() { local m=253; for d in $R/2[0-9][0-9]; do b=$(basename $d); [ "$b" -gt "$m" ] && m=$b; done
+CS=$W/handoff_5090/data/carstarts_q14_2103.npz; OV=configs/task/sim_override_1214_brake_sym_p50_r46.yaml
+next_idx() { local m=310; for d in $R/[0-9][0-9][0-9]*; do b=$(basename $d); [[ "$b" =~ ^[0-9]+$ ]] && [ "$b" -gt "$m" ] && m=$b; done
+  for b in $(grep -oE "fallback run [0-9]+" $L | awk '{print $3}'); do [ "$b" -gt "$m" ] && m=$b; done
   for i in $(cut -d'|' -f1 $Q 2>/dev/null | grep -E '^[0-9]+$'); do [ "$i" -gt "$m" ] && m=$i; done; echo $((m + 1)); }
 last=$(date +%s); fseed=60
 while [ ! -f $R/keeper.stop ] && [ "$(date +%H:%M)" \< "$STOP_AT" ]; do
   n=$(pgrep -fc "[p]ython -u train_rma_gpu.py")
   if [ "$n" -lt 2 ] && [ ! -s $Q ] && [ "$(date +%H:%M)" \< "14:45" ]; then
     i=$(next_idx); fseed=$((fseed + 1))
-    echo "$i|$OV|$fseed|loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 eval_every_steps=1.25e7 car_starts=$CS car_start_p=0.05 car_start_tag=Q14F low_speed_cost=0.2|START=results/rma_main1205/226/adapt/eval100M.pt STEPS=5e7 TRAIN=qspec14s" >> $Q
-    echo "keeper $(date '+%m-%d %T'): only $n trainings and empty queue -> fallback run $i (226@100M + low_speed_cost 0.2, seed $fseed)" >> $L
+    echo "$i|$OV|$fseed|loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 eval_every_steps=1.25e7 car_starts=$CS car_start_p=0.05 car_start_tag=Q14F lr=1e-5 lr_max=5e-4 front_fc_brake=0.6 front_fc_brake_min=0.2|START=results/rma_main1205/249/adapt/eval49M.pt STEPS=2.5e7 TRAIN=qspec14s" >> $Q
+    echo "keeper $(date '+%m-%d %T'): only $n trainings and empty queue -> fallback run $i (P1 (a): 249@49M + right 0.46 + FLB U[0.2,0.6], seed $fseed)" >> $L
   fi
   if [ $(( $(date +%s) - last )) -ge $PUSH_EVERY ]; then
     last=$(date +%s)
