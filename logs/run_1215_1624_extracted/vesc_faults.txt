@@ -1,0 +1,2 @@
+The following faults were registered since start:
+Fault            : FAULT_CODE_ABS_OVER_CURRENTCurrent          : -161.9Current filtered : -79.6Voltage          : 14.88Duty             : -0.950RPM              : 8272.5Tacho            : 116213Cycles running   : 1811080TIM duty         : -7979TIM val samp     : 2TIM current samp : 4200TIM top          : 8400Comm step        : 0Temperature      : 28.71 
