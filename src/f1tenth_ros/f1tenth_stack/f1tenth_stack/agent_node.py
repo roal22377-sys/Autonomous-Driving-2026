@@ -194,6 +194,9 @@ class AgentNode(Node):
     self.declare_parameter('passage_ctrl', '')
     self.declare_parameter('passage_gains', '2.0,0.6,0.15')
     self.declare_parameter('passage_align', True)
+    self.declare_parameter('passage_pre', 6.0)          # [m] before s0: the passage speed envelope already applies (braking zone)
+    self.declare_parameter('passage_link', '0.46,0.46,1.05,0.90')   # lock_l, lock_r, k_l, k_r of the calibrated steering linkage
+                                                        # (wheel = lock x (k + (1 - k) x^2)) inverted for the command; '' = linear
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_win_m', 12.0)
@@ -279,6 +282,11 @@ class AgentNode(Node):
     # (12/16 closed-loop sim) the trailing cap may FALL at most h2h_cap_fall m/s^2 (per 40 Hz scan) unless it is below 1 m/s (close
     # obstacle: the full cap at once): no abrupt command steps when a car is first confirmed. 0 = off
     self.declare_parameter('h2h_cap_fall', 0.0)
+    self.declare_parameter('h2h_stop_below', 0.0)    # (12/16 r139) stop/go hysteresis (m/s): 0 = off; race: 1.0
+    self.declare_parameter('h2h_go_above', 2.0)
+    self.declare_parameter('h2h_go_time', 0.25)
+    # (12/16 r139) apply the low-speed slew / braking-onset VESC guard also while H2H trails (default False = old behaviour: skipped)
+    self.declare_parameter('h2h_keep_guard', False)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
     # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
@@ -687,34 +695,60 @@ class AgentNode(Node):
       busy_ = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
       tp = self.carpv.tp
       s_now = int(self.carpv.hint) * tp.ds
-      win = [w_ for w_ in self.pc_win if w_[0] <= s_now <= w_[1]]
+      pre_ = float(self.get_parameter('passage_pre').value)
+      win = [w_ for w_ in self.pc_win if w_[0] - pre_ <= s_now <= w_[1]]
       if win and not busy_:
-        try:                                             # (12/16) passage controller: steering + speed
+        try:                                             # (12/16) passage controller: speed from s0 - pre, steering from s0
           ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('passage_gains').value).split(','))
           v = float(self.odom_speed); x, y, yaw = self.pc_pose; Lwb = 0.33
-          dprev = float(getattr(self, 'prev_steer_rad', 0.0))
-          x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
-          xy = np.asarray(tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
-          idx = (h0 + np.arange(-20, 40)) % n
-          i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
-          t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
-          ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
-          epsi = (yaw - hl + np.pi) % (2 * np.pi) - np.pi
-          j0, j1 = (i + 2) % n, (i + 5) % n
-          h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
-          kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
-          delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
-          action[0] = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+          h0 = int(self.carpv.hint)
+          if s_now >= win[0][0]:
+            # delay compensation from the MEASURED yaw rate (kinematic tan(delta) prediction exploded at speed)
+            r_ = float(np.clip(getattr(self, 'pc_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
+            x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_ * tdel
+            xy = np.asarray(tp.xy, float); n = len(xy)
+            idx = (h0 + np.arange(-20, 40)) % n
+            i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
+            t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
+            ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
+            epsi = (yaw - hl + np.pi) % (2 * np.pi) - np.pi
+            j0, j1 = (i + 2) % n, (i + 5) % n
+            h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
+            kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
+            delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
+            lk = str(self.get_parameter('passage_link').value or '')
+            if lk:                                         # invert wheel = lock x (k + (1 - k) x^2) -> command x
+              lock_l, lock_r, k_l, k_r = (float(q) for q in lk.split(','))
+              lock_, k_ = (lock_l, k_l) if delta > 0 else (lock_r, k_r)
+              rr_ = min(abs(delta) / lock_, 1.0); xq = rr_
+              for _ in range(6):
+                xq = float(np.clip(xq - (xq * (k_ + (1 - k_) * xq * xq) - rr_) / max(k_ + 3 * (1 - k_) * xq * xq, 1e-3), 0.0, 1.0))
+              action[0] = float(np.sign(delta) * xq)
+            else:
+              action[0] = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+            if isinstance(getattr(self, 'pc_dbg', None), dict):
+              self.pc_dbg.update(ey=float(ey), epsi=float(epsi), delta=float(delta), engaged=1)
           env = self.sec_env.get(('pc', id(tp)))
           if env is None:
             w = max(int(round(12.0 / tp.ds)), 1); vv = np.asarray(tp.v, float); d = np.arange(w) * tp.ds
             env = np.sqrt(vv[(np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n] ** 2 + 2.0 * 3.5 * d[None, :]).min(1)
             self.sec_env[('pc', id(tp))] = env
-          v_t = win[0][2] * float(env[h0 % len(env)])
+          # speed: vscale x the plan's own braking envelope; before s0 the envelope of the WINDOW speeds (braking into it)
+          vsc = win[0][2]
+          if s_now >= win[0][0]:
+            v_t = float(vsc * env[h0 % len(env)])
+          else:                                         # braking zone: only the WINDOW points (scaled), at their distance
+            d0 = win[0][0] - s_now
+            kk = np.arange(max(int(round(3.0 / tp.ds)), 1))
+            jj = (h0 + int(round(d0 / tp.ds)) + kk) % len(env)
+            v_t = float(np.min(np.sqrt((vsc * np.asarray(tp.v, float)[jj]) ** 2 + 2.0 * 3.5 * (d0 + kk * tp.ds))))
           if cap > 0:
             v_t = min(v_t, cap)
-          action[1] = normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed)
+          if s_now >= win[0][0] or normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed) < float(action[1]):
+            action[1] = normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed)
           self.pc_hits += 1
+          if isinstance(getattr(self, 'pc_dbg', None), dict):
+            self.pc_dbg['v_t'] = float(v_t)
         except Exception as e:                           # noqa: BLE001
           self.get_logger().error(f'[passage] control failed: {e!r}', throttle_duration_sec=2.0)
     tpb = float(self.get_parameter('h2h_trail_pp_below').value or 0.0)
@@ -803,7 +837,8 @@ class AgentNode(Node):
       vref = float(self.car_to_policy_speed(self.odom_speed))
       if self.slew_low_cmd:                       # (12/15) a stale / high odom cannot bypass the limit
         vref = min(vref, float(self.prev_speed_cmd))
-      if not h2h_busy and vref < self.slew_low_v:
+      keep_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0
+      if (not h2h_busy or keep_) and vref < self.slew_low_v:
         action[1] = max(float(action[1]), self.prev_speed_cmd - self.slew_low_down * dt)
     if self.brake_onset_rate > 0 and self.prev_cmd_time is not None and self.odom_speed is not None:   # (12/15) braking onset
       vo = float(self.car_to_policy_speed(self.odom_speed))
@@ -813,8 +848,9 @@ class AgentNode(Node):
       self.braking = brk
       hh = getattr(self, 'h2h', None)
       h2h_busy2 = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      keep2_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0
       if brk and now_t - self.brake_since < self.brake_onset_t and float(action[1]) > 0.0 and lost_for <= 0.0 and vo < self.brake_onset_vmax \
-         and not fb_now and not teleop_active and not h2h_busy2:
+         and not fb_now and not teleop_active and (not h2h_busy2 or keep2_):
         lim = self.prev_speed_cmd - self.brake_onset_rate * dt
         if float(action[1]) < lim:
           action[1] = lim
@@ -874,14 +910,17 @@ class AgentNode(Node):
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     vc_ = getattr(self, 'h2h_vc', None)
-    if vc_ is not None and float(action[1]) > vc_:
+    if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
       action[1] = vc_
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     # starting from rest: the VESC can't start the motor with a small command (same as utils/env.py)
+    pre_kick = float(action[1])
     action[1] = apply_start_kick(action[1], self.odom_speed, self.kick_cfg)
-    if vc_ is not None and float(action[1]) > vc_:
-      action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_   # no kick past the cap toward the obstacle
+    if vc_ is not None and float(action[1]) > pre_kick + 1e-3 and float(action[1]) > vc_ + 1e-3:
+      # (12/16, r139) only the KICK past the cap is suppressed (standstill), with a tolerance: the float32 command rounding above the
+      # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
+      action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
@@ -1082,8 +1121,10 @@ class AgentNode(Node):
     if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
       try:                                               # (12/16) passage controller pose
         s_now = int(self.carpv.hint) * self.carpv.tp.ds
-        if any(a_ - 3.0 <= s_now <= b_ for a_, b_, _ in self.pc_win):
+        pre_ = float(self.get_parameter('passage_pre').value) + 1.0
+        if any(a_ - pre_ <= s_now <= b_ for a_, b_, _ in self.pc_win):
           px_, py_, yw_ = (float(v) for v in pose[:3])
+          self.pc_dbg = dict(raw=(px_, py_, yw_), okA=0.0, engaged=getattr(self, 'pc_dbg', {}).get('engaged', 0))
           if self.pc_det is not None:
             r_ = np.asarray(ranges, float); a_r = np.asarray(angles, float); n_ = min(len(r_), len(a_r))
             r_, a_r = r_[:n_], a_r[:n_]
@@ -1091,12 +1132,19 @@ class AgentNode(Node):
             xs, ys = (r_ * np.cos(a_r))[ok_][::2], (r_ * np.sin(a_r))[ok_][::2]
             lx_, ly_ = px_ + self.pc_det.laser_x * np.cos(yw_), py_ + self.pc_det.laser_x * np.sin(yw_)
             T_, okA = self.pc_det._align(xs, ys, lx_, ly_, yw_)
+            self.pc_dbg['okA'] = float(okA)
             if okA:
               yw_ = yw_ + float(T_[2])
               lx_, ly_ = lx_ + float(T_[0]), ly_ + float(T_[1])
               px_, py_ = lx_ - self.pc_det.laser_x * np.cos(yw_), ly_ - self.pc_det.laser_x * np.sin(yw_)
               self.pc_align_ok += 1
-          self.pc_pose, self.pc_t = (px_, py_, yw_), time.monotonic()
+          t_now_ = time.monotonic()
+          if self.pc_pose is not None and 0.0 < t_now_ - self.pc_t < 0.2:      # yaw rate from successive aligned poses (EMA)
+            r_new = ((yw_ - self.pc_pose[2] + np.pi) % (2 * np.pi) - np.pi) / (t_now_ - self.pc_t)
+            self.pc_r = 0.5 * getattr(self, 'pc_r', 0.0) + 0.5 * r_new
+          else:
+            self.pc_r = 0.0
+          self.pc_pose, self.pc_t = (px_, py_, yw_), t_now_
       except Exception as e:                             # noqa: BLE001
         self.get_logger().error(f'[passage] pose failed: {e!r}', throttle_duration_sec=2.0)
     if self.h2h is not None:
@@ -1222,10 +1270,28 @@ class AgentNode(Node):
     self.h2h_vc = None                   # (12/16, r131 P0) the cap is enforced again after the slew and the start kick
     fall = float(self.get_parameter('h2h_cap_fall').value or 0.0)
     if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
-      vc = self.car_to_policy_speed(h.v_cap)
+      vc = float(self.car_to_policy_speed(h.v_cap))
+      now_ = time.monotonic()
       prev = getattr(self, 'h2h_vc_prev', None)
+      dtc = min(max(now_ - getattr(self, 'h2h_vc_t', now_), 0.0), 0.1)
+      self.h2h_vc_t = now_
       if fall > 0 and prev is not None and vc >= 1.0:
-        vc = max(vc, prev - fall / 40.0)          # (12/16) cap fall limit (scans at 40 Hz)
+        vc = max(vc, prev - fall * dtc)           # (12/16 r139) cap fall limit with the elapsed time (no limit below 1 m/s: emergency)
+      # (12/16 r139) stop/go hysteresis: a cap below h2h_stop_below means STOP (0); restart only after the cap stayed >= h2h_go_above
+      # for h2h_go_time s (the cap toggled 0 <-> 1.8-2.0 m/s every 0.1 s in run 0134 -> VESC faults)
+      sb, ga, gt = (float(self.get_parameter(k).value or 0.0) for k in ('h2h_stop_below', 'h2h_go_above', 'h2h_go_time'))
+      if sb > 0:
+        if vc < sb:
+          self.h2h_stopped, self.h2h_go_since = True, None
+        elif getattr(self, 'h2h_stopped', False):
+          if vc >= ga:
+            self.h2h_go_since = getattr(self, 'h2h_go_since', None) or now_
+            if now_ - self.h2h_go_since >= gt:
+              self.h2h_stopped = False
+          else:
+            self.h2h_go_since = None
+        if getattr(self, 'h2h_stopped', False):
+          vc = 0.0
       self.h2h_vc_prev = float(vc)
       self.h2h_vc = float(vc)
       if action[1] > vc:
