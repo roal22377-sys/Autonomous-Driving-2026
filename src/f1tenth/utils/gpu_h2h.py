@@ -414,7 +414,7 @@ class GpuH2HEnv(GpuF1Env):
         '''GpuF1Env._sim_step with the opponent in the scan, in the TTC check and in a footprint contact check'''
         prm = self._dyn_prm(idx)       # (12/16, GPT r151) same physics as GpuF1Env (rear friction circle, loadx_b, fcf_b, lowv_scale)
         P = self.P
-        st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
+        st, accl, sv = self._integrate_car(idx, steer, speed, prm)
         yaw = st[:, 4]
         dt = self.dt
         lx = st[:, 0] + P['lidar_pos_offset'] * torch.cos(yaw)

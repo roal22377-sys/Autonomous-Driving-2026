@@ -596,7 +596,7 @@ class GpuF1Env:
     WORST_END = {'steer_delay': 1, 'speed_delay': 1, 'a_max': 0, 'a_brake': 0, 'mu_scale': 0, 'noise_scale': 1,
                  'speed_gain': 0, 'csf_scale': 0, 'speed_cmd_scale': 1,
                  'steer_scale_left': 0, 'steer_scale_right': 0, 'steer_left_max': 0, 'steer_right_max': 0,
-                 'loc_yaw_jitter': 1, 'csf_scale_left': 0, 'rear_fc_brake': 1, 'rear_fc_drive': 1}
+                 'loc_yaw_jitter': 1, 'csf_scale_left': 0, 'rear_fc_brake': 1, 'rear_fc_drive': 1, 'yaw_inertia': 1, 'csr_scale': 0}
     START_MAX_HEADING, START_MAX_OFFSET = 0.15, 0.5
     TRAIN_START_MIX = (('center', 0.25), ('raceline', 0.25), ('random', 0.5))
     # (12/14 debate r26/r27) CAR-DERIVED HAIRPIN STARTS: in training, on tracks whose file name starts with CAR_START_TAG, a
@@ -775,6 +775,15 @@ class GpuF1Env:
         # drives through the REAR tires only, so the rear lateral capacity is sqrt((1.15 mu F_zr)^2 - (fc m a)^2)
         self.fc_on = ('rear_fc_brake' in self.s2r) or ('rear_fc_drive' in self.s2r)
         self.fc_b, self.fc_d = z64(), z64()
+        # (12/16) yaw inertia scale per episode (opt-in, s2r yaw_inertia): the car logs give 3-4x the gym value (0.047 -> 0.15-0.20 kg m^2,
+        # docs/SHORTCUT_TRACKER_1216.md in ad_carnext): the sim car rotated into corners faster than the real one
+        self.iz_on = 'yaw_inertia' in self.s2r
+        self.iz = torch.ones(N, dtype=F64, device=dev)
+        self.csr_on = 'csr_scale' in self.s2r                    # rear cornering stiffness scale (car fit 6.33 / 5.456 = 1.16)
+        self.csr = torch.ones(N, dtype=F64, device=dev)
+        self.pn_w = torch.zeros(N, dtype=F64, device=dev)        # PROC_NOISE: slow steering offset state
+        if self.s2r.get('steer_rate_max') is not None:           # steering rate limit of the car fit (3.62 rad/s, gym 2.65)
+            self.P['sv_min'], self.P['sv_max'] = -float(self.s2r['steer_rate_max']), float(self.s2r['steer_rate_max'])
         # episode progress
         self.current_time, self.max_steps = z64(), zi()
         self.s, self.ey, self.yaw_frenet, self.delta_s = z64(), z64(), z64(), z64()
@@ -936,6 +945,8 @@ class GpuF1Env:
             mu = mu * self._rand('mu_scale', 1.0, n, hard)
         elif self.mode == 'mixed' and 'mu_scale' in self.s2r:
             mu = torch.where(self._wm, mu * self._rand('mu_scale', 1.0, n, hard), mu)
+        elif 'mu_scale_nominal' in self.s2r:                     # (12/16) evaluation at the nominal grip of the car fit (key new: old configs unchanged)
+            mu = mu * float(self.s2r['mu_scale_nominal'])
         self.mu[idx] = mu
         self.speed_gain[idx] = self._rand('speed_gain', 10.0, n, hard) if 'speed_gain' in self.s2r else 10.0
         if self.LOADX_BRAKE_MIN is not None and self.mode == 'train':   # (12/14) braking load scale per episode
@@ -964,6 +975,11 @@ class GpuF1Env:
             self.fc_b[idx] = self._rand('rear_fc_brake', 0.0, n, hard)
         if 'rear_fc_drive' in self.s2r:
             self.fc_d[idx] = self._rand('rear_fc_drive', 0.0, n, hard)
+        if self.iz_on:                                           # (12/16) no draw when the key is absent
+            self.iz[idx] = self._rand('yaw_inertia', 1.0, n, hard)
+        if self.csr_on:
+            self.csr[idx] = self._rand('csr_scale', 1.0, n, hard)
+        self.pn_w[idx] = 0.0
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
@@ -1091,6 +1107,7 @@ class GpuF1Env:
     # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
     HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
     SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5
+    PROC_NOISE = ()                          # (12/16) process noise of the car, see _integrate_car; () = off
     WALL_SEC = ()                            # (12/16) ((lo, hi, margin [m], cost), ...) lap fractions: replaces WALL_MARGIN / WALL_COST there
     SECTION_FLOOR = ()                       # (12/16) section speed floors ((lo, hi, scale), ...) x plan braking envelope; () = off   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
     STEER_LEAD, STEER_LEAD_WIN = 0.0, None   # (12/16 r135) [s] steering-reversal lead inside a lap-fraction window (car steer_lead)
@@ -1410,7 +1427,7 @@ class GpuF1Env:
         if 'C_Sf_L' in prm:
             C_Sf = torch.where(x[:, 2] > 0, prm['C_Sf_L'], C_Sf)
         P = self.P
-        C_Sr, lf, lr, h, m, I = P['C_Sr'], P['lf'], P['lr'], P['h'], P['m'], P['I']
+        C_Sr, lf, lr, h, m, I = prm.get('C_Sr', P['C_Sr']), P['lf'], P['lr'], P['h'], P['m'], prm.get('I', P['I'])
         s_min, s_max, sv_min, sv_max = P['s_min'], P['s_max'], P['sv_min'], P['sv_max']
         v_switch, v_min, v_max = P['v_switch'], P['v_min'], P['v_max']
         DELTA, V, PSI, PSI_DOT, BETA = x[:, 2], x[:, 3], x[:, 4], x[:, 5], x[:, 6]
@@ -1502,13 +1519,33 @@ class GpuF1Env:
         prm = dict(mu=self.mu[idx], C_Sf=self.C_Sf[idx], C_Sf_L=self.C_Sf_L[idx], a_max=self.a_lim[idx], lowv_scale=self.lowv_scale[idx], loadx_b=self.loadx_b[idx], fcf_b=self.fcf_b[idx])
         if self.fc_on:
             prm.update(fc_b=self.fc_b[idx], fc_d=self.fc_d[idx])
+        if self.iz_on:
+            prm['I'] = self.P['I'] * self.iz[idx]
+        if self.csr_on:
+            prm['C_Sr'] = self.P['C_Sr'] * self.csr[idx]
         return prm
+
+    def _integrate_car(self, idx, steer, speed, prm):
+        '''integrate() + PROC_NOISE = (yaw rate sd [rad/s], sideslip sd [rad] per step, steering offset sd [rad], its time constant [s], noise
+        share at zero wheel angle): the car's lap-to-lap spread (12/16, tools/passage_1216/evalhyb.py in ad_carnext)'''
+        st = self.state[idx]
+        if not self.PROC_NOISE:
+            return self.integrate(st, steer, speed, prm, self.speed_gain[idx])
+        a_, b_, w_, tc, k0 = self.PROC_NOISE
+        n = int(steer.shape[0]); sc = k0 + (1.0 - k0) * st[:, 2].abs() / 0.4
+        z_ = self._normal(n, 3).to(F64); q = float(np.exp(-self.dt / tc))
+        self.pn_w[idx] = q * self.pn_w[idx] + np.sqrt(1.0 - q * q) * w_ * z_[:, 0]
+        s2, ac, sv = self.integrate(st, steer + self.pn_w[idx] * torch.clamp(st[:, 3] / 2.0, 0.0, 1.0) * sc, speed, prm, self.speed_gain[idx])
+        on = (s2[:, 3] > 1.0).to(F64) * sc
+        s2[:, 5] = s2[:, 5] + z_[:, 1] * a_ * on
+        s2[:, 6] = s2[:, 6] + z_[:, 2] * b_ * on
+        return s2, ac, sv
 
     def _sim_step(self, idx, steer, speed):
         '''RaceCar.update_pose + update_scan for envs idx: returns (raw scan float64 [n, 1080], TTC collision [n])'''
         prm = self._dyn_prm(idx)
         P = self.P
-        st, accl, sv = self.integrate(self.state[idx], steer, speed, prm, self.speed_gain[idx])
+        st, accl, sv = self._integrate_car(idx, steer, speed, prm)
         yaw = st[:, 4]
         dt = self.dt
         lx = st[:, 0] + P['lidar_pos_offset'] * torch.cos(yaw)
@@ -2171,6 +2208,9 @@ class GpuF1Env:
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
         hold = (self.has_prev_speed & (torch.rand(N, dtype=F64, device=dev, generator=self.gen) < self.hold_prob)) \
             if self.hold_prob > 0 else torch.zeros(N, dtype=torch.bool, device=dev)
+        if self.hold_prob > 0 and self.s2r.get('action_hold_single'):   # (12/16 GPT r159) the car almost never loses two scans in a row
+            hold = hold & ~getattr(self, '_held', torch.zeros_like(hold))
+            self._held = hold.clone()
         new_rate = torch.where(self.has_prev_speed, (speed - self.prev_speed_cmd) / self.dt, torch.zeros_like(speed))
         speed = torch.where(hold, self.prev_speed_cmd, speed)
         self.prev_speed_rate = torch.where(hold, self.prev_speed_rate, new_rate)
