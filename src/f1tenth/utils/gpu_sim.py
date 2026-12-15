@@ -550,6 +550,10 @@ class GpuF1Env:
     # speed command may fall at most SLEW_LOW_DOWN m/s per s. 12/13 + 12/11 car: drive->brake switches at 0.5-2.5 m/s faulted
     # 0.5 % with command drops <= 7 m/s^2 vs 4.6 % above. 0 = off
     SLEW_LOW_DOWN, SLEW_LOW_V = 0.0, 2.5
+    # (12/15, debate r98/r99) VESC cut-out guard, same as the car agent_node: SLEW_LOW_CMD -> the low-speed fall limit uses
+    # min(speed, previous command); BRAKE_ONSET_RATE [m/s^2] for BRAKE_ONSET_T [s] after a braking onset (command < speed - 0.3 after not
+    # braking), at any speed (not for a 0 command). 0 / False = off
+    SLEW_LOW_CMD, BRAKE_ONSET_RATE, BRAKE_ONSET_T = False, 0.0, 0.2
     # (12/15 user idea, debate r82/r83) car-side speed FLOOR while the steering command is near full lock (|cmd steer| >= LOCK_CMD):
     # the speed command is raised to LOCK_VFLOOR (sim 91: 1.8 -> 80.22 s 31/32, 2.0 -> 80.75 30/32, >= 2.2 -> 0/32). 0 = off.
     LOCK_VFLOOR, LOCK_CMD = 0.0, 0.88
@@ -756,6 +760,7 @@ class GpuF1Env:
         self.hist = torch.zeros(N, max(self.H_hist, 1), 2, dtype=F32, device=dev)
         self.last_action, self.prev_cmd = z64(2), z64(2)
         self.prev_speed_cmd, self.has_prev_speed = z64(), zb()
+        self.braking_, self.brake_t_ = zb(), z64()                 # (12/15) braking-onset state
         self.cut_until, self.prev_drive = z64(), zb()          # (12/13) VESC fault model
         self.prev_speed_rate, self.prev_steer_out, self.prev_speed_out = z64(), z64(), z64()
         self.jerk_on = torch.ones(N, dtype=torch.bool, device=dev)       # (12/10) per episode, see jerk_off_prob
@@ -971,6 +976,8 @@ class GpuF1Env:
         self.last_action[idx] = 0.0
         self.prev_cmd[idx] = 0.0
         self.has_prev_speed[idx] = False
+        self.braking_[idx] = False
+        self.brake_t_[idx] = 0.0
         self.cut_until[idx] = -1.0
         self.prev_drive[idx] = False
         self.prev_speed_rate[idx] = 0.0
@@ -1792,12 +1799,20 @@ class GpuF1Env:
                 rate = torch.where(braking, torch.maximum(rate, lim_rate), rate)
                 speed = torch.where(self.has_prev_speed, p + rate * self.dt, speed)
         if self.SLEW_LOW_DOWN > 0:                     # (12/13) gentle braking onset at low speed
-            lowv = self.has_prev_speed & (self.state[:, 3] < self.SLEW_LOW_V)
+            vref = torch.minimum(self.state[:, 3], self.prev_speed_cmd) if self.SLEW_LOW_CMD else self.state[:, 3]
+            lowv = self.has_prev_speed & (vref < self.SLEW_LOW_V)
             floor_ = self.prev_speed_cmd - self.SLEW_LOW_DOWN * self.dt
             speed = torch.where(lowv & (speed < floor_), floor_, speed)
         if self.LOCK_VFLOOR > 0:                       # (12/15) speed floor near full lock
             lock = cmd[:, 0].abs() >= self.LOCK_CMD
             speed = torch.where(lock & (speed < self.LOCK_VFLOOR), torch.full_like(speed, self.LOCK_VFLOOR), speed)
+        if self.BRAKE_ONSET_RATE > 0:                  # (12/15) braking onset limit (car agent_node brake_onset_rate)
+            brk = speed < self.state[:, 3] - 0.3
+            self.brake_t_ = torch.where(brk & ~self.braking_, torch.zeros_like(self.brake_t_), self.brake_t_ + self.dt)
+            self.braking_ = brk
+            act = self.has_prev_speed & brk & (self.brake_t_ < self.BRAKE_ONSET_T) & (speed > 0.0)
+            lim = self.prev_speed_cmd - self.BRAKE_ONSET_RATE * self.dt
+            speed = torch.where(act & (speed < lim), lim, speed)
         # skipped control step (car: the localization still busy): the previous command stays, no history entry
         hold = (self.has_prev_speed & (torch.rand(N, dtype=F64, device=dev, generator=self.gen) < self.hold_prob)) \
             if self.hold_prob > 0 else torch.zeros(N, dtype=torch.bool, device=dev)
