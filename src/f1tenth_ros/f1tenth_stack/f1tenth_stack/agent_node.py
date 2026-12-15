@@ -753,9 +753,15 @@ class AgentNode(Node):
           self.push_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
+    vc_ = getattr(self, 'h2h_vc', None)
+    if vc_ is not None and float(action[1]) > vc_:
+      # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
+      action[1] = vc_
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     # starting from rest: the VESC can't start the motor with a small command (same as utils/env.py)
     action[1] = apply_start_kick(action[1], self.odom_speed, self.kick_cfg)
+    if vc_ is not None and float(action[1]) > vc_:
+      action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_   # no kick past the cap toward the obstacle
     
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
@@ -1072,8 +1078,10 @@ class AgentNode(Node):
     '''active: speed command <= the trailing cap (car m/s -> policy speed); every scan: one log row'''
     h = self.h2h
     before, applied = float(action[1]), False
+    self.h2h_vc = None                   # (12/16, r131 P0) the cap is enforced again after the slew and the start kick
     if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
       vc = self.car_to_policy_speed(h.v_cap)
+      self.h2h_vc = float(vc)
       if action[1] > vc:
         action[1] = vc
         applied = True

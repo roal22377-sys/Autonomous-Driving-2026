@@ -88,7 +88,9 @@ def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
     # 0.47 m centre-to-centre (4 cm to the box) instead of safe_gap 1.0 m
     room = max(float(gap) - cfg['safe_gap'], 0.0)
     v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
-    if not visible and gap > cfg['blind_gap']:
+    if not visible and gap > cfg['blind_gap'] and vo > 0.3:
+        # (12/16, r131 P0) the blind floor only for a MOVING target (occluded opponent); a stopped one that drops out of sight at
+        # 1.5 m raised the cap from 0 to v_blind 1.5 m/s toward it
         v = max(v, cfg['v_blind'])
     if v < (cfg.get('stop_below', 0.0) or 0.0):
         v = 0.0                          # (12/13) wait instead of an undrivable crawl
