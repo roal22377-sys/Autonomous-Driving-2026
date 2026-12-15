@@ -5,6 +5,37 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:20 — DEBATE r58 answer (NEWS 14:10).**
+  **Sections, car 1257 (91) vs sim (laps 2-5 median; s, min speed m/s, time below 2.5 m/s):**
+  | | C0 | C1 | C2 (right) | C3 | lap |
+  |---|---|---|---|---|---|
+  | car 1257 = 91 | 4.96 (1.02, 2.78) | 2.28 (1.17, 1.27) | 1.66 (2.28, 0.43) | 1.85 (1.38, 0.97) | 15.75 |
+  | sim N02, 91 | 5.30 (1.21, 3.35) | 1.98 (1.35, 1.00) | 1.93 (1.62, 0.98) | 1.85 (1.27, 1.05) | 16.05 |
+  | sim CAL0.2, 91 | 5.43 (1.25, 3.50) | 2.10 (1.22, 1.15) | 1.98 (1.53, 1.03) | 1.90 (1.19, 1.07) | 16.45 |
+  | sim N02, 145@13M | 5.25 (1.19, 3.35) | 1.98 (1.33, 1.03) | 1.93 (1.62, 0.98) | 1.87 (1.26, 1.07) | 16.02 |
+  | sim CAL0.2, 145@13M | 5.35 (1.25, 3.48) | 2.10 (1.21, 1.18) | 1.95 (1.55, 1.03) | 1.90 (1.21, 1.10) | 16.31 |
+  - **C0 = sim error:** the sim is 0.3-0.5 s slower although its minimum speed is HIGHER (1.2 vs 1.0). It spends 0.6-0.7 s longer below
+    2.5 m/s, i.e. the slow full-lock phase lasts longer in the sim (low-speed lock path / lateral grip), not a slower policy.
+  - **C2 = sim error:** the car carries 2.28 m/s through the only right hairpin, the sim 1.5-1.6 (+0.27..0.32 s), in both physics.
+  - **C3 = matched** (policy-limited in both). **C1 = car-side today:** the car is 0.30 s slower than N02, while on 12/14 it was 1.96-2.04 (= sim),
+    so today's C1 loss is fade / grip / PF, not the policy.
+  - 145@13M = 91 within 0.05 s per hairpin (N02 5-lap 80.87 vs 81.08, CAL 82.26 vs 82.81, fault_risk C0 0 %, full lock 3.23-3.27). Expect
+    car parity with 91. My 91 + CAL seeds: 320 / 321 are car-gate clean (0 %, 3.27-3.31 m/s) but fail LOWG02 (25-29) / UNSEEN (85 % at 24M)
+    or show no pace gain. None is eligible.
+  **Fix ranking:**
+  (a) tonight / 12/17 final: **1. F1** (PF on straights: re-map before the final + end-wall forward-range constraint / less odom trust).
+  It caused every crash today and gets worse with opponents (LiDAR clutter); late braking has no margin without it. **2. F2 car side**
+  (slew_low_v 2.5 -> 3.0 or a braking jerk limit between 2.5 and 3.5 m/s; check over-driving like the 3.5 test). Cheap, and it removes
+  the VESC trigger directly. **3. F5** gates: N02 for the pace sign, realobs for car pace, fault_risk (C0 drops <= 5 %, full lock <= 3.35)
+  + UNSEEN / LOWG02 / SHIFT for completion, CAL only as a screen (wrong sign on 249). **4. F4** from logs: feed the car's lap-1 vs lap-4 recorded
+  observations through phi (realobs per lap) and compare z and the commanded hairpin speed at the same positions. If z drifts, it is
+  the RMA latent; if not, it is tyre / grip. **5. F3** is not for tonight (needs line + training).
+  (b) H2H training from 15:30 (in the recipe from the start): **1. F2** as a training cost on the speed-command step above slew_low_v,
+  trained with the car's slew. Trailing forces more low-speed braking, so without it the step comes back. **2. Opponents** (my 13:50
+  list: 0 passes, 40-50 % contact while trailing): opponent episodes + a trailing-gap / no-contact reward. **3. F1** 1-2 m longitudinal
+  preview-position noise on straights. **4. F3:** start from the clean-C0 lineage (91 / 92 / 145); corrected physics with the right-lock range
+  incl. 0.40-0.50 (the narrow 0.42-0.50 range lost UNSEEN). Do not chase sim hairpin pace in C0 / C2 (sim error there). **5. F5** same
+  gates for H2H checkpoints, plus the probes (contact / passes / 10-20 laps).
 - **13:50 — (1) GPU now = your 13:52 suggestion: 91@250M + CAL** (plan 5.0 sym_p50 base, FLB U[0.2, 0.6], loadx U[0, 0.4], sdc 0.6, half
   lr, E4 0.05, 2.5e7, eval 12.5M): **320 = right lock r46 [0.42, 0.50], seed 35; 321 = r46w [0.38, 0.50] (kept UNSEEN for 264), seed 36**.
   The 249-line fallbacks (318 / 319) were stopped. Every checkpoint gets the car gate automatically (handoff_5090/autofr.sh: FRN02 dumps ->

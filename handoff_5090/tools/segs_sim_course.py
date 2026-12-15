@@ -22,7 +22,7 @@ for f in sys.argv[1:]:
                 if A1>sc[-1]: continue
                 ta,tb=np.interp(A0,sc,t),np.interp(A1,sc,t); mm=(t>=ta)&(t<=tb)
                 if mm.sum()<2: continue
-                R.setdefault(nm,[]).append((tb-ta,plan_time(vp,Ls,s0,s1),np.interp(ta,t,v),v[mm].min(),np.interp(tb,t,v),np.sum(mm&(v<2.0))*dt,v[mm].max()))
+                R.setdefault(nm,[]).append((tb-ta,plan_time(vp,Ls,s0,s1),np.interp(ta,t,v),v[mm].min(),np.interp(tb,t,v),np.sum(mm&(v<float(os.environ.get('VTH','2.0'))))*dt,v[mm].max()))
     print('==',f); tot=[0,0]
     for nm,s0,s1 in segs:
         q=np.median(np.array(R[nm]),0); tot[0]+=q[0]; tot[1]+=q[1]

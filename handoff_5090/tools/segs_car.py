@@ -28,7 +28,7 @@ for run in sys.argv[1:]:
             ta, tb = np.interp(A0, sc, t), np.interp(A1, sc, t); mm = (t >= ta) & (t <= tb)
             if mm.sum() < 2: continue
             dtm = np.median(np.diff(t))
-            R.setdefault(nm, []).append((tb - ta, plan_time(vp, Ls, s0, s1), np.interp(ta, t, v), v[mm].min(), np.interp(tb, t, v), np.sum(mm & (v < 2.0)) * dtm, v[mm].max()))
+            R.setdefault(nm, []).append((tb - ta, plan_time(vp, Ls, s0, s1), np.interp(ta, t, v), v[mm].min(), np.interp(tb, t, v), np.sum(mm & (v < float(os.environ.get('VTH', '2.0')))) * dtm, v[mm].max()))
     print(f'== car run {run} ({len(R.get("C0", []))} laps)'); tot = [0, 0]
     for nm, s0, s1 in segs:
         if nm not in R: continue
