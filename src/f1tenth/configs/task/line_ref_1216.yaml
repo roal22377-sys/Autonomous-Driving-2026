@@ -1,0 +1,7 @@
+# 12/16 GPT r157: lateral offsets [m, + = left of the race line Final1215L_l1207] of the 9.975 s flying lap from multiple shooting on the corrected
+# CB1 dynamics (sideslip <= 0.20 rad, >= 20 cm body clearance at the S exit). Used by --line_ref on tracks whose file name starts with `names`
+# (the exact copies of the final map; the wall-shift variants keep the normal reward).
+names: ['FL80F', 'Final1215L_l1207']
+windows:            # s0 [m], offsets at every full metre from s0
+  - {s0: 10, e: [0.01, -0.15, -0.16, -0.04, 0.13, 0.13, 0.06, 0.03, 0.03]}
+  - {s0: 32, e: [0.05, -0.02, -0.01, 0.11, 0.14, 0.05, -0.09, -0.10, 0.03, 0.08, 0.01, -0.02, -0.04, -0.07, -0.08, -0.05]}

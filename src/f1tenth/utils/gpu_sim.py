@@ -523,6 +523,7 @@ class GpuF1Env:
     PACE_REWARD, PACE_SLACK, PACE_FLOOR = 0.0, 1.12, 0.25        # (12/09, from the teammate's 12/07 ppo-loc) dense lap-time reward
     STRAIGHT_STEER_COST, STRAIGHT_EMA_TIME, STRAIGHT_BACK, STRAIGHT_ENTRY_RESET, STRAIGHT_CURV = 0.0, 0.5, 0.0, False, 0.05
     BAY_COST, BAY_MARGIN, LINE_COST, LINE_MARGIN, LINE_CAP = 0.0, 0.10, 0.0, 0.20, 0.5
+    LINE_REF, REF_COST, REF_TOL, REF_CAP = '', 6.0, 0.05, 0.4     # (12/16) yaml with optimized lateral offsets (configs/task/line_ref_1216.yaml); '' = off
     LINE_CORNER_V = 0.0      # (12/07) > 0: race-line cost only where the plan speed is below this (corners)
     SPEED_DEFICIT_COST, SPEED_DEFICIT_SHARE, STRAIGHT_V_REF = 0.0, 0.85, 0.0
     # (12/06) extra time cost per step while the race-line plan speed at the car is below CORNER_V [m/s]: the time
@@ -1843,6 +1844,27 @@ class GpuF1Env:
         w = torch.where(ey > 0, b.w_left[tid, i], b.w_right[tid, i])
         return torch.clamp(ey.abs() - w - self.BAY_MARGIN, min=0.0)
 
+    def _line_ref_table(self):
+        '''(e_ref [T, n] m, active [T, n]) of LINE_REF on every line point; inactive for tracks whose file name is not listed'''
+        if getattr(self, '_lref', None) is None or self._lref[2] is not self.line:
+            import yaml
+            c = yaml.safe_load(open(self.LINE_REF)); ln = self.line
+            e, on = torch.zeros(ln['xy'].shape[:2], dtype=F64), torch.zeros(ln['xy'].shape[:2], dtype=torch.bool)
+            xy, nn = ln['xy'].cpu().numpy(), ln['n'].cpu().numpy()
+            for t, name in enumerate(self.bank.names):
+                if not any(name.startswith(p) for p in c['names']):
+                    continue
+                q = xy[t, :nn[t]]
+                s_ = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+                for w in c['windows']:
+                    g = w['s0'] + np.arange(len(w['e']), dtype=float)
+                    m = (s_ >= g[0]) & (s_ <= g[-1])
+                    e[t, :nn[t]][torch.as_tensor(m)] = torch.as_tensor(np.interp(s_[m], g, w['e']), dtype=F64)
+                    on[t, :nn[t]][torch.as_tensor(m)] = True
+            print(f'[line_ref] {self.LINE_REF}: active on {int(on.any(1).sum())}/{len(self.bank.names)} tracks', flush=True)
+            self._lref = (e.to(self.device), on.to(self.device), self.line)
+        return self._lref
+
     def _reward(self, idx, cmd, lap_done):
         n = idx.numel()
         dev = self.device
@@ -1929,6 +1951,14 @@ class GpuF1Env:
                                                                    max=self.LINE_CAP), z)
             if self.LINE_CORNER_V > 0:
                 line_cost = torch.where(ln['v'][tid, i] < self.LINE_CORNER_V, line_cost, z)
+        if self.LINE_REF and self.REF_COST > 0:        # (12/16 GPT r157) pull towards the optimized line (signed offsets) on the exact final map
+            rt_ = self._line_ref_table()
+            ln, tid = self.line, self.tid[idx]
+            i = nearest_point(ln['xy'], ln['n'], tid, st[:, 0], st[:, 1])
+            h = ln['heading'][tid, i]
+            e_ = -torch.sin(h) * (st[:, 0] - ln['xy'][tid, i, 0]) + torch.cos(h) * (st[:, 1] - ln['xy'][tid, i, 1])
+            c_ = torch.clamp(self.REF_COST * torch.clamp((e_ - rt_[0][tid, i]).abs() - self.REF_TOL, min=0.0) ** 2, max=self.REF_CAP)
+            line_cost = line_cost + torch.where(rt_[1][tid, i], c_, z)
         r['line_cost'] = line_cost
         deficit = z
         if self.SPEED_DEFICIT_COST > 0:
