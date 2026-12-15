@@ -187,6 +187,13 @@ class AgentNode(Node):
     # command is at least scale x the braking envelope of the preview plan (min over section_win_m ahead of sqrt(v_j^2 + 2 a d_j), a =
     # section_abrake) -> a true minimum speed (also while the policy brakes) that never exceeds what the plan can still brake for.
     # Not while localization is lost, the fallback drives, teleop, or H2H trails / overtakes. Same rule in the sim (SECTION_FLOOR). '' = off
+    # (12/16 shortcut) PASSAGE CONTROLLER: 's0:s1:vscale' [m along the course line]: inside the window a race-line Stanley tracker
+    # (delay-compensated, passage_gains 'k_e,k_psi,delay') steers and the speed is vscale x the plan's braking envelope, both from a
+    # pose corrected by scan-to-map alignment on every scan (passage_align; the PF pose is 4-9 cm off, the passage leaves 0.11 m).
+    # Not while localization is lost / the fallback drives / teleop / H2H is busy. '' = off
+    self.declare_parameter('passage_ctrl', '')
+    self.declare_parameter('passage_gains', '2.0,0.6,0.15')
+    self.declare_parameter('passage_align', True)
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_win_m', 12.0)
@@ -389,6 +396,9 @@ class AgentNode(Node):
     self.push_hits, self.push_env = 0, {}
     self.sec_floor = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('section_floor').value or '').split(';') if p.strip()]
     self.sec_env, self.sec_hits = {}, 0
+    self.pc_win = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('passage_ctrl').value or '').split(';') if p.strip()]
+    self.pc_pose, self.pc_t, self.pc_hits, self.pc_align_ok = None, -1e9, 0, 0
+    self.pc_det = None
     self.push_sectors = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('push_sectors').value or '').split(';') if p.strip()]
     self.self_mask = []
     for part in str(self.get_parameter('self_mask').value or '').split(';'):
@@ -460,6 +470,10 @@ class AgentNode(Node):
         with open(dyn) as f:
           lidar_off = float(YAML().load(f).get('lidar_pos_offset', 0.17))
       t0 = time.monotonic()
+      if getattr(self, 'pc_win', None) and bool(self.get_parameter('passage_align').value):
+        from utils.h2h.detect import CourseMap, Detector
+        self.pc_det = Detector(CourseMap(course), float(self.get_parameter('laser_x').value), {'align_iters': 4})
+        self.get_logger().warn(f'[passage] CONTROLLER {self.pc_win} with scan-to-map aligned pose')
       self.carpv = CarPreview(course, map_dir, self.obs_cfg['preview'], laser_x=float(self.get_parameter('laser_x').value),
                               lidar_pos_offset=lidar_off, log=self.get_logger().info,
                               stride=int(self.get_parameter('loc_stride').value),
@@ -667,6 +681,42 @@ class AgentNode(Node):
         else:
           self.enc_actor.override_last(action)
     
+    if getattr(self, 'pc_win', None) and not fb_now and lost_for <= 0.0 and self.pc_pose is not None \
+       and time.monotonic() - self.pc_t < 0.1 and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
+      hh = getattr(self, 'h2h', None)
+      busy_ = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      tp = self.carpv.tp
+      s_now = int(self.carpv.hint) * tp.ds
+      win = [w_ for w_ in self.pc_win if w_[0] <= s_now <= w_[1]]
+      if win and not busy_:
+        try:                                             # (12/16) passage controller: steering + speed
+          ke, kpsi, tdel = (float(q) for q in str(self.get_parameter('passage_gains').value).split(','))
+          v = float(self.odom_speed); x, y, yaw = self.pc_pose; Lwb = 0.33
+          dprev = float(getattr(self, 'prev_steer_rad', 0.0))
+          x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
+          xy = np.asarray(tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
+          idx = (h0 + np.arange(-20, 40)) % n
+          i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
+          t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
+          ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
+          epsi = (yaw - hl + np.pi) % (2 * np.pi) - np.pi
+          j0, j1 = (i + 2) % n, (i + 5) % n
+          h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
+          kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
+          delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
+          action[0] = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+          env = self.sec_env.get(('pc', id(tp)))
+          if env is None:
+            w = max(int(round(12.0 / tp.ds)), 1); vv = np.asarray(tp.v, float); d = np.arange(w) * tp.ds
+            env = np.sqrt(vv[(np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n] ** 2 + 2.0 * 3.5 * d[None, :]).min(1)
+            self.sec_env[('pc', id(tp))] = env
+          v_t = win[0][2] * float(env[h0 % len(env)])
+          if cap > 0:
+            v_t = min(v_t, cap)
+          action[1] = normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed)
+          self.pc_hits += 1
+        except Exception as e:                           # noqa: BLE001
+          self.get_logger().error(f'[passage] control failed: {e!r}', throttle_duration_sec=2.0)
     tpb = float(self.get_parameter('h2h_trail_pp_below').value or 0.0)
     if tpb > 0 and not fb_now and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
        and (self.h2h.res or {}).get('path') is None and lost_for <= 0.0 and getattr(self, 'h2h_pose', None) is not None \
@@ -1029,6 +1079,26 @@ class AgentNode(Node):
       self.loc_last_report = time.monotonic()
       self.get_logger().info(f'[preview] valid {self.carpv.n_valid / max(self.carpv.n, 1) * 100:.1f}% of {self.carpv.n} scans, '
                              f'e_y {feat[0]:+.2f} m, step {dt * 1e3:.1f} ms')
+    if getattr(self, 'pc_win', None) and valid and pose is not None and self.carpv.hint is not None:
+      try:                                               # (12/16) passage controller pose
+        s_now = int(self.carpv.hint) * self.carpv.tp.ds
+        if any(a_ - 3.0 <= s_now <= b_ for a_, b_, _ in self.pc_win):
+          px_, py_, yw_ = (float(v) for v in pose[:3])
+          if self.pc_det is not None:
+            r_ = np.asarray(ranges, float); a_r = np.asarray(angles, float); n_ = min(len(r_), len(a_r))
+            r_, a_r = r_[:n_], a_r[:n_]
+            ok_ = np.isfinite(r_) & (r_ > 0.05) & (r_ < 6.0)
+            xs, ys = (r_ * np.cos(a_r))[ok_][::2], (r_ * np.sin(a_r))[ok_][::2]
+            lx_, ly_ = px_ + self.pc_det.laser_x * np.cos(yw_), py_ + self.pc_det.laser_x * np.sin(yw_)
+            T_, okA = self.pc_det._align(xs, ys, lx_, ly_, yw_)
+            if okA:
+              yw_ = yw_ + float(T_[2])
+              lx_, ly_ = lx_ + float(T_[0]), ly_ + float(T_[1])
+              px_, py_ = lx_ - self.pc_det.laser_x * np.cos(yw_), ly_ - self.pc_det.laser_x * np.sin(yw_)
+              self.pc_align_ok += 1
+          self.pc_pose, self.pc_t = (px_, py_, yw_), time.monotonic()
+      except Exception as e:                             # noqa: BLE001
+        self.get_logger().error(f'[passage] pose failed: {e!r}', throttle_duration_sec=2.0)
     if self.h2h is not None:
       if not getattr(self, 'loc_async', False) and valid and pose is not None:
         self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose

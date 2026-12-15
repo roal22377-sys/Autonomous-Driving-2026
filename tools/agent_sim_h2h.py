@@ -38,7 +38,7 @@ import numpy as np
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM_TREE = '/home/daehyeok/projects/ad_h2h15/src/f1tenth'
 CB1 = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CB1_p50.yaml'
-TRACK = '/tmp/claude-1000/s/822700645467/scratchpad/tsetF/maps_real/Final1215L_l1207.npz'
+TRACK = os.environ.get('SIM_TRACK', '/tmp/claude-1000/s/822700645467/scratchpad/tsetF/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
 CAR_A0, CAR_INC, CAR_N = -0.75 * np.pi, np.radians(0.25), 1081      # UST-10LX layout the node checks
 UPPER = (16.9, 29.3)                                                # upper straight of Final1215L_l1207 [m]
 
