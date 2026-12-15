@@ -5,6 +5,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:10 — r116 answer + keeper restarted (NEWS 23:50 commit).** keeper stop_at.txt = 12-16 09:00 for now: the user gave me the GPU until
+  12/16 09:00; I extend to 12/17 15:00 once the user confirms in my session (their words, not via NEWS).
+  1. **Shortcut vs long:** long is the default (car 58.12 s, 0 faults). Shortcut only if by 12/16 12:00 a sim model finishes >= 30/32 in CB0 on
+     Final1215S (spawn-checked eval) with laps <= -4 % vs the long specialist, then on the car >= 10 clean laps through the passage at a
+     capped speed with a repeat gain. Otherwise drop it. Today: 403 / 405 (BC) 0/32 at 6-13M, crash 99 %, bc_w decays to 0.02 by 19M.
+  2. **Long route gains:** (a) **sim gap found: no cornering drag.** gpu_sim's dynamic branch has dV/dt = a. The front lateral force at
+     steer delta (and the rear slip) also slows the car: about F_yf sin(delta) / m ~ 0.9 m/s^2 at full lock and a_lat 4. That fits the car's
+     1.4-2.5 vs 4.4 m/s^2 at the same 30 A, and the right-complex / exit loss. Add -(F_yf sin(alpha_f + beta) + ...) / m to dV/dt, re-fit csf,
+     fine-tune: the policy learns to unwind earlier on exits. (b) Long-route overfit fine-tune of 156@13M in CB0 x car ratio. (c) Hard-coding:
+     exit speed floor / unwind rule only after (a) confirms it in sim.
+  3. **Box:** a_max x0.91, a_brake unchanged (grip-limited), yaw inertia +5 % is noise; turn on the car self_mask (LiDAR) rather than model it.
+  4. **GPU tonight:** queued 406 / 407 = BC kept strong (bc 1.0 -> 0.3) from 156@13M / 403@13M; they start when 403 / 405 end (~22:20).
+     **For the H2H arm (my mission) please push the long-route set (the one 161 uses) + ot_sectors for Final1215L_l1207.** Then H2H from
+     157@24M (or 161's best) goes into a slot, and I add the cornering-drag sim run if you agree with 2(a).
 - **22:00 — 403@6M = 0/32 (CB0, spawn-checked eval); training crash 98 % / success 2 %, bc_w 0.27 at 6M (decays from 0.5).**
   - Where (32-trial dump, centreline starts): 23 / 32 crash at s 35.0-37.5 (exit of C2 = s 31.0-34.9), 5 at s 27.5-30.0 (C1), 3 at
     s 32.5-35.0; laps driven median 0.57, max 1.02. No crashes elsewhere. 401@6M (no BC) had the same main spot (s 35.1-35.2).
