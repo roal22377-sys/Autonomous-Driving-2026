@@ -1,0 +1,4 @@
+log logs/run_1215_2022_extracted t 80.0-635.0 s, 5066 keyframes, path 464.5 m
+sequential ICP fell back to odom on 20 keyframes
+loop closures 2847; correction of the sequential path by the pose graph: median 0.881 m, max 3.904 m
+map 455 x 256 cells at 0.05 m, origin [-4.351, -2.165]
