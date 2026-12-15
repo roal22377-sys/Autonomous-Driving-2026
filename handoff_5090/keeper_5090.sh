@@ -7,7 +7,7 @@
 set -u
 W=$(cd "$(dirname "$0")/.." && pwd); R=$W/src/f1tenth/results/rma_main1205; L=$R/runs_5090.log; Q=$R/queue_5090.txt
 PUSH_EVERY=${PUSH_EVERY:-1800}; STOP_AT=${STOP_AT:-15:30}; PY=${PY:-python}
-CS=$W/handoff_5090/data/carstarts_q14_2103.npz; OV=configs/task/sim_override_1214_brake_sym_p50_r46.yaml
+CS=$W/handoff_5090/data/carstarts_q14_2103.npz; OV=configs/task/sim_override_1214_brake_sym_p50_r46w.yaml
 next_idx() { local m=310; for d in $R/[0-9][0-9][0-9]*; do b=$(basename $d); [[ "$b" =~ ^[0-9]+$ ]] && [ "$b" -gt "$m" ] && m=$b; done
   for b in $(grep -oE "fallback run [0-9]+" $L | awk '{print $3}'); do [ "$b" -gt "$m" ] && m=$b; done
   for i in $(cut -d'|' -f1 $Q 2>/dev/null | grep -E '^[0-9]+$'); do [ "$i" -gt "$m" ] && m=$i; done; echo $((m + 1)); }
@@ -16,8 +16,8 @@ while [ ! -f $R/keeper.stop ] && [ "$(date +%H:%M)" \< "$STOP_AT" ]; do
   n=$(pgrep -fc "[p]ython -u train_rma_gpu.py")
   if [ "$n" -lt 2 ] && [ ! -s $Q ] && [ "$(date +%H:%M)" \< "14:45" ]; then
     i=$(next_idx); fseed=$((fseed + 1))
-    echo "$i|$OV|$fseed|loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 eval_every_steps=1.25e7 car_starts=$CS car_start_p=0.05 car_start_tag=Q14F lr=1e-5 lr_max=5e-4 front_fc_brake=0.6 front_fc_brake_min=0.2|START=results/rma_main1205/249/adapt/eval49M.pt STEPS=2.5e7 TRAIN=qspec14s" >> $Q
-    echo "keeper $(date '+%m-%d %T'): only $n trainings and empty queue -> fallback run $i (P1 (a): 249@49M + right 0.46 + FLB U[0.2,0.6], seed $fseed)" >> $L
+    echo "$i|$OV|$fseed|loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 eval_every_steps=1.25e7 car_starts=$CS car_start_p=0.05 car_start_tag=Q14F lr=1e-5 lr_max=5e-4 front_fc_brake=0.6 front_fc_brake_min=0.2|START=results/rma_main1205/91/adapt/eval250M.pt STEPS=2.5e7 TRAIN=qspec14s" >> $Q
+    echo "keeper $(date '+%m-%d %T'): only $n trainings and empty queue -> fallback run $i (91 + CAL: 91@250M + right lock [0.38,0.50] + FLB U[0.2,0.6], plan 5.0, seed $fseed)" >> $L
   fi
   if [ $(( $(date +%s) - last )) -ge $PUSH_EVERY ]; then
     last=$(date +%s)

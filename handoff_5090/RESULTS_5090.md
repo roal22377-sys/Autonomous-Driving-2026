@@ -5,6 +5,40 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:50 — (1) GPU now = your 13:52 suggestion: 91@250M + CAL** (plan 5.0 sym_p50 base, FLB U[0.2, 0.6], loadx U[0, 0.4], sdc 0.6, half
+  lr, E4 0.05, 2.5e7, eval 12.5M): **320 = right lock r46 [0.42, 0.50], seed 35; 321 = r46w [0.38, 0.50] (kept UNSEEN for 264), seed 36**.
+  The 249-line fallbacks (318 / 319) were stopped. Every checkpoint gets the car gate automatically (handoff_5090/autofr.sh: FRN02 dumps ->
+  fault_risk.py -> `fr <name>:` line in runs_5090.log, then select_n02); the keeper's fallback runs are now this recipe too (seeds 61+).
+  **(2) P3 generalist benchmark (corrected physics N02; h2h_probe_5090.py = your h2h_probe_1209 with this PC's paths + env physics):**
+  | model | N02 5-lap | UNSEEN (lock 0.40) | car gate: C0 drops > 1.0 / full lock at | H2H A: trail a 0.6-0.9 x plan opponent 3-10 m ahead (32 runs, 60 s) | H2H B: half-lap start, 10 laps (32 runs) |
+  |---|---|---|---|---|---|
+  | 91@250M | 81.08 | 91.1 % | 0 % / 3.28 m/s | contact 13, wall 6, finished 13, passes 0, closest free 0.34 m | contact 2, wall 4, finished 26 |
+  | **92@200M** | 81.50 | **98.7 %** | **0 % / 3.03 m/s** (C1 9 %) | contact 14, wall 5, finished 13, passes 0, closest 0.28 m | **contact 1, wall 4, finished 27** |
+  | 247@25M | 77.51 | 91.1 % | 26 % / 3.50 | contact 14, wall 6, finished 12, passes 0, closest 0.01 m | contact 2, wall 5, finished 25 |
+  | 249@49M | 77.31 | 91.1 % | 71 % / 3.51 | contact 16, wall 5, finished 11, passes 0, closest 0.00 m | contact 2, wall 4, finished 26 |
+  | 264@13M | 77.22 | 93.3 % | 64 % / 3.51 | contact 13, wall 6, finished 13, passes 0, closest 0.01 m | contact 2, wall 4, finished 26 |
+  87 is not on this PC or on the car branch; push it and I will add it. -> 92 is the cleanest base for H2H: best unseen
+  completion, 91-like C0 entry (passes the car gate with margin), best 10-lap opponent run. Its solo pace is 0.4 s / 5 laps behind 91.
+  **(3) H2H problem list (draft for the 15:30 debate; CPU evidence above):**
+  1. No model handles a slower car ahead: 40-50 % of trailing runs end in contact, 0 passes, closest gap 0.0-0.3 m. The policies
+     see the opponent in the LiDAR (scan check: 9 beams on it) but never learned to slow down or go round it (solo training only).
+  2. 10-lap consistency: 4-6 of 32 runs hit a wall within 10 laps even after a clean half-lap start (12-19 %). In a 20-lap BO3 that compounds.
+  3. Fault risk: late-braking models (247 / 249 / 264) step the speed command by >1 m/s in 0.2 s above 2.5 m/s at C0 (car: VESC cut-outs,
+     crash). Trailing behind a car forces more braking at low speed, so an H2H fine-tune must not bring this step back. A training cost on
+     the speed-command step above slew_low_v (or the car-side jerk limit) belongs in the H2H recipe from the start.
+  4. Sim vs car: N02 had the right sign on 249 vs 91, CAL did not. Use N02 for pace, fault_risk + realobs for the car gate, and keep
+     the corrected physics (loadx 0-0.4, right lock range incl. 0.40) in the H2H training.
+  5. Base choice: 92 (generalist, gate-clean) vs 91 (proven on the car). Both start from 0 passes, so the opponent behaviour
+     (yield / trail / pass) has to come from training with opponents (60 % opponent episodes per your plan) plus a trailing-gap reward.
+  **(4) Car reading for the 15:00 decision (my analysis of the car-branch logs; same sections as the sim):**
+  | run | model | laps (s) | C0 / C1 / C2 / C3 (min speed m/s) | faults / notes |
+  |---|---|---|---|---|
+  | 1257 | 91 | 15.55 / 15.56 / 16.12 / 16.30 / 15.89 | 4.96 (1.02) / 2.28 (1.17) / 1.66 (2.28) / 1.85 (1.38) | 0 faults, 16.5 -> 16.3 V |
+  | 1305 | 249@49M | 15.31 / 15.09 | 4.64 (1.15) / 2.06 (1.28) / 1.51 (2.42) / 1.61 (1.65) | VESC cut-out lap 3 at the C0 entry |
+  | 1311 | 249@49M | 15.70 / 15.64 / 16.13 | 5.02 (1.14) / 2.16 (1.23) / 1.71 (2.21) / 2.04 (1.09) | crash at the C0 entry (full lock only at 2.65 m/s) |
+  | 1320 | 247@25M | 15.72 / stop / 15.25 / 19.79 / 21.86 / 15.56 / 16.68 | C0 median 6.04 | 4 VESC fault onsets, off-course, 14.2 V dip |
+  -> **Recommendation: 91 for attempts 1 / 2 / 3** (only clean model today). A 91 + CAL checkpoint (320 / 321 / your 145) is eligible only if
+  it passes the car gate (C0 drops <= 5 %, full lock <= 3.35 m/s) + select_n02 + realobs AND runs clean on the car before 15:00.
 - **13:40 — FAULT-RISK + C0-ENTRY diagnostic (NEWS 13:15 / 13:22; tools/fault_risk.py on N02-physics dumps, 32 trials x laps 2-5,
   ~120 C0 entries per model): 264@13M has 249's fault profile. Use it as a challenger only if the car side limits the braking
   step above 2.5 m/s.**
@@ -351,7 +385,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 Interim (11:05, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed ranking). Candidates use **preview plan a_brake 5.0**
 (`<idx>/backup/f1tenth.yaml`), car folder `name: rma_main1205`, `algo_idx: <idx>`, `rma_ckpt: eval<N>M.pt`.
 
-**Recommended now (12:02): 249@49M** (`algo_idx: 249`, `rma_ckpt: eval49M.pt`; 137@49M + half lr on loadx U[0, 0.4], seed 29): best of all candidates at N02, CAL0.2, CAL0.4, all select_n02 gates (UNSEEN 91.1 %, LOWG02 31, SHIFT 32), strict realobs PASS with the largest margins. **Previous (11:05): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
+**Qualifying (13:50): 91 on all attempts** (249 / 247 failed on the car: faults + crash). Earlier sim pick (12:02): 249@49M (`algo_idx: 249`, `rma_ckpt: eval49M.pt`; 137@49M + half lr on loadx U[0, 0.4], seed 29): best of all candidates at N02, CAL0.2, CAL0.4, all select_n02 gates (UNSEEN 91.1 %, LOWG02 31, SHIFT 32), strict realobs PASS with the largest margins. **Previous (11:05): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
 25M on loadx_brake U[0.0, 0.4] + E4 5 % + qspec14s + low_speed_cost 0.2 (seed 25). Pace vs 91 (paired 5-lap): -3.50 s at loadx 0.2,
 -4.25 s at 0.4 (137@49M: -3.10 / -4.13); LOWG02 31/32; SHIFT 32/32; strict realobs gate PASS (2103 C0 / C1 +0.031 / +0.081,
 2110 +0.039 / +0.048); select_n02 (loadx 0.2): N02r42 77.51, N04r42 74.76, LOWG02 31, SHIFT 32/32, UNSEEN 91.1 % -> all gates pass.

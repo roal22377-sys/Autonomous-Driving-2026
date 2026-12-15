@@ -12,7 +12,7 @@ C = corners(vp, Ls); segs = []
 for k, (s0, s1, vm) in enumerate(C):
     segs.append((f'C{k}', s0, s1)); segs.append((f'S{k}', s1, C[(k + 1) % len(C)][0] + (L if k + 1 == len(C) else 0)))
 for run in sys.argv[1:]:
-    d = pd.read_csv(f'{CN}/logs/run_1214_{run}_extracted/driving.csv')
+    d = pd.read_csv(f'{CN}/logs/run_{run if "_" in run else "1214_" + run}_extracted/driving.csv')
     d = d[d['mode'].astype(str).str.contains('auto', na=False) & (d.loc_valid > 0)].dropna(subset=['loc_x']).reset_index(drop=True)
     t, x, y, v = d.t.values - d.t.values[0], d.loc_x.values, d.loc_y.values, d.odom_speed.values
     idx = [int(np.argmin((P[:, 0] - x[0]) ** 2 + (P[:, 1] - y[0]) ** 2))]
