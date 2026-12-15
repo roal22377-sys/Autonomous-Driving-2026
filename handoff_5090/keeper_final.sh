@@ -1,0 +1,114 @@
+#!/bin/bash
+# 12/15 21:25 FINAL keeper for the RTX 5090 (written by the 5060 Claude; user: "the 5090 must keep training and stay connected").
+# Runs on its own (no Claude session needed). Start ONCE from the repo root with the training venv active:
+#     PY=python setsid nohup bash handoff_5090/keeper_final.sh > /dev/null 2>&1 < /dev/null &
+# Stop: touch src/f1tenth/results/rma_final/keeper.stop   (also stops by itself at STOP_AT, default 12/16 09:00)
+# Dry run (prints, launches nothing): DRY=1 bash handoff_5090/keeper_final.sh
+#
+# Loop (every 60 s):
+#  - every 10 min: git pull --rebase this branch (claude/1214-rtx5090) -> new lines in handoff_5090/queue_final.txt = new runs from the
+#    5060 Claude / the user; refresh the training-code worktree $CODE (= origin/claude/1215-h2h; used by NEW runs only).
+#  - keeps MAXRUN trainings going. queue_final.txt lines: IDX|OV|SEED|SET|ENV  (ENV: START=<ckpt> STEPS=<n> TRAIN=<data set> NEED=<tag>)
+#    every line runs once (local state results/rma_final/launched.txt). NEED=sector_gate waits until the code has ot_sectors.
+#    Nothing queued + a free slot -> FALLBACK: continue the best evaluated run with a new seed (keeps the GPU busy all night).
+#  - evaluates every new checkpoint: CB0 sim on the final shortcut line (32 trials x 5 laps) + fault_risk -> results/rma_final/evals.log
+#  - every 15 min: commits + pushes runs.log, evals.log, launched.txt and new checkpoints (eval*.pt) to claude/1214-rtx5090.
+set -u
+W=$(cd "$(dirname "$0")/.." && pwd); F=$W/src/f1tenth; H5=$W/handoff_5090; PY=${PY:-python}; DRY=${DRY:-0}
+BR=claude/1214-rtx5090; CODE_BR=claude/1215-h2h; CODE=${CODE:-$W/../h2h_code}; MAXRUN=${MAXRUN:-2}; STOP_AT=${STOP_AT:-"12-16 09:00"}
+NAME=rma_final; R=$F/results/$NAME; Q=$H5/queue_final.txt; ST=$R/launched.txt; LOG=$R/runs.log; EV=$R/evals.log
+COURSE=${COURSE:-Final1215S_l1207}; TSET=$H5/data/carset
+mkdir -p $R; touch $ST $LOG $EV $Q
+say() { echo "keeper $(date '+%m-%d %T'): $*" >> $LOG; [ "$DRY" = 1 ] && echo "keeper: $*"; }
+run() { if [ "$DRY" = 1 ]; then echo "DRY: $*"; else eval "$@"; fi; }
+
+code_setup() {   # training code = branch claude/1215-h2h in its own worktree; its results/rma_final -> this checkout's results/rma_final
+  run "cd $W && git fetch -q origin $CODE_BR"
+  if [ ! -d $CODE/.git ] && [ ! -f $CODE/.git ]; then run "cd $W && git worktree add -f --detach $CODE origin/$CODE_BR > /dev/null 2>&1"
+  else run "cd $CODE && git checkout -q --detach origin/$CODE_BR 2>/dev/null"; fi
+  [ -e $CODE/src/f1tenth/results/$NAME ] || run "ln -s $R $CODE/src/f1tenth/results/$NAME"
+}
+nrun() { pgrep -fc "[t]rain_rma_gpu.py .*--name $NAME" || true; }
+launch() {   # IDX OV SEED SET ENV
+  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED=
+  eval "$envs"
+  if [ "$NEED" = sector_gate ] && ! grep -q "ot_sectors" $CODE/src/f1tenth/utils/gpu_h2h.py 2>/dev/null; then say "hold $idx: needs the sector gate in $CODE_BR"; return 1; fi
+  local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
+  local PACE40="lap_bonus=0 pace_reward=40 pace_slack=1.12 pace_floor=0.25 corner_time_cost=0.6 corner_v=4.0 lat_grip_share=1.0 speed_deficit_cost=0.6"
+  case $START in /*) ;; *) START=$F/$START;; esac
+  local c="cd $CF && mkdir -p results/$NAME/r3cache results/$NAME/$idx/sim2real && cp results/imitation/17init/sim2real/agent_obs_scale.pkl results/$NAME/$idx/sim2real/ 2>/dev/null; \
+cmd=\$($PY rma_continue_1205.py --name $NAME --algo_idx $idx --maps $H5/data/maps_none:$B/train_root --override $ov --crash_start 900 --no_pull \
+--set phase=adapt student_ckpt=$START teacher_ckpt=$START log_std_steer=-4.0 log_std_speed=-3.2 log_std_decay=0.1 \
+family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $PACE40 slew_low_down=3.0 slew_low_v=2.5 seed=$seed $set \
+--steps $STEPS --eval_every 50e6 --rotate 0 --map_max 0 --real $T7/maps_real/Practice1126b.npz $T7/maps_real/Practice1126b_rev.npz) && \
+echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
+F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
+  say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
+  run "$c"; echo "$idx" >> $ST; return 0
+}
+evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk
+  local y=$R/cb0.yaml
+  [ -f $y ] || sed -e "s/^  steer_right_max_nominal: .*/  steer_right_max_nominal: 0.46/" -e "s/^  steer_left_max_nominal: .*/  steer_left_max_nominal: 0.46/" \
+      -e "s/^  csf_scale_nominal: .*/  csf_scale_nominal: 0.67/" -e "s/^  a_brake_nominal: .*/  a_brake_nominal: 5.3/" $F/configs/task/sim_eval_car1211b_brk50.yaml > $y
+  for ck in $(ls $R/*/adapt/eval*M.pt 2>/dev/null); do
+    local tag=$(basename $(dirname $(dirname $ck)))_$(basename $ck .pt); grep -q "^$tag " $EV && continue
+    [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
+    if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
+    local out=$R/eval_$tag.txt
+    (cd $F && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
+       timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $COURSE --n 32 --seed 41 > $out 2>&1 < /dev/null)
+    local fr=$(cd $H5/tools && COURSE=$COURSE timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -oE 'C0 drop[^|]*' | head -1)
+    echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
+    rm -f $R/traj_${tag}_*.npz
+  done
+}
+fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue with a new seed, its run's settings
+  local best=$(awk '$4=="finished" {split($5,a,"/"); t=$8; if (a[1]>=30 && t!="nan" && t!="") print t, $1}' $EV | sort -n | head -1 | awk '{print $2}')
+  [ -z "$best" ] && return 1
+  local src=${best%%_eval*} st=${best#*_eval}; local ck=$R/$src/adapt/eval$st.pt
+  local line=$(grep -E "^$src\|" $Q | tail -1); [ -z "$line" ] && line=$(grep -E "\|$src\|" $R/fallback_lines.txt 2>/dev/null | tail -1)
+  [ -z "$line" ] && return 1
+  IFS='|' read _i ov _s set envs <<< "$line"
+  local idx=$(( $(sort -n $ST | tail -1) + 1 )); [ $idx -lt 450 ] && idx=450
+  envs=$(echo "$envs" | sed -E "s#START=[^ ]+#START=$ck#"); echo "$envs" | grep -q START= || envs="START=$ck $envs"
+  echo "$idx|$ov|$((idx + 7))|$set|$envs" >> $R/fallback_lines.txt
+  say "FALLBACK $idx from $best"
+  launch $idx "$ov" $((idx + 7)) "$set" "$envs"
+}
+push() {
+  [ "$DRY" = 1 ] && { echo "DRY: push"; return; }
+  (cd $W && git checkout -q -- handoff_5090/tools/__pycache__ 2>/dev/null
+   git add -f $LOG $EV $ST $R/cmd_*.sh $R/fallback_lines.txt $R/*/adapt/eval*M.pt $R/*/sim2real 2>/dev/null
+   if ! git diff --cached --quiet; then
+     git commit -qm "5090 keeper_final $(date +%H:%M): runs / evals / checkpoints
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+     for k in 1 2 3; do git pull -q --rebase --autostash origin $BR && git push -q origin HEAD:$BR && break; sleep 20; done
+   fi) > /dev/null 2>&1
+  say "pushed $(cd $W && git log --oneline -1 | cut -c1-8)"
+}
+say "start (MAXRUN $MAXRUN, code $CODE_BR -> $CODE, course $COURSE)"
+code_setup
+last_pull=0; last_push=$(date +%s)
+while [ ! -f $R/keeper.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$STOP_AT" ]; do
+  now=$(date +%s)
+  if [ $((now - last_pull)) -ge 600 ]; then
+    run "cd $W && git checkout -q -- handoff_5090/tools/__pycache__ 2>/dev/null; git pull -q --rebase --autostash origin $BR > /dev/null 2>&1"; code_setup; last_pull=$now
+  fi
+  if [ "$(nrun)" -lt "$MAXRUN" ]; then
+    started=0
+    while IFS='|' read idx ov seed set envs; do
+      [ -z "$idx" ] && continue; case $idx in \#*) continue;; esac
+      grep -qx "$idx" $ST && continue
+      launch "$idx" "$ov" "$seed" "$set" "$envs" && { started=1; break; }
+    done < $Q
+    [ $started = 0 ] && [ "$(nrun)" -lt "$MAXRUN" ] && fallback && started=1
+    [ $started = 1 ] && { [ "$DRY" = 1 ] && break; sleep 120; continue; }
+  fi
+  evaluate
+  [ $((now - last_push)) -ge 900 ] && { push; last_push=$now; }
+  [ "$DRY" = 1 ] && break
+  sleep 60
+done
+say "stop"
+push
