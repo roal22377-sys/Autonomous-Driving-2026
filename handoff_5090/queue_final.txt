@@ -16,3 +16,6 @@
 # (12/16 01:20, Claude, r120/r121) 404 / 406 / 407 moved to CB1 (sim_override_1216_cb1.yaml + corner_drag=1.0): box a_max x0.91, cornering drag, csf 0.75 (lap-matched to car run 2140).
 #   406 = shortcut on the NEW line set qspec_Final1215SP (expert survives 31/32 there; on the old SC line it died 14/32 -> 403/405 could not learn), strong BC 1.0 -> 0.3.
 #   407 = long-route solo fine-tune of 161@24M (CB0 59.08 s) on CB1 (insurance + H2H base). 404 = H2H long on CB1.
+# 408 (Claude 12/16 01:50) = what 406 should have been: 406 was launched at 22:18 (log clock) with the OLD line set qspec_Final1215SC
+#   one minute before the queue edit -> please STOP 406; 408 = shortcut on qspec_Final1215SP (expert 31/32), CB1, strong BC 1.0 -> 0.3.
+408|configs/task/sim_override_1216_cb1.yaml|61|front_fc_brake=0.0 front_fc_brake_min=0.0 speed_step_cost=1.0 slew_low_v=3.0 brake_onset_rate=4.0 brake_onset_t=0.15 brake_onset_vmax=4.0 loadx_brake=0.4 loadx_brake_min=0.0 loadx_acc=1.0 loadx_left_only=0 lr=1e-05 lr_max=0.0005 eval_every_steps=6.25e6 family_shares=hall=0.02,style=0.02,real=0.90,short=0.02,regular=0.02,open=0.02 bc_ref=expert bc_start=1.0 bc_end=0.3 bc_speed=1.0 start_free_check=1 corner_drag=1.0|START=results/rma_main1205/156/adapt/eval13M.pt STEPS=2.5e7 TRAIN=qspec_Final1215SP EVAL=Final1215S_lsp
