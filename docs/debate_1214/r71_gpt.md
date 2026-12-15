@@ -1,0 +1,3 @@
+**AGREE. Bank a five-lap time with 91, then use 249@49M for the risky attempt.** Model 264’s 0.09 s advantage on N02 is too small to outweigh 249’s demonstrated pace on the car. Model 249 ran 15.33 and 15.07 s laps, but none of its three logged runs reached five laps. Both crashes coincided with abnormal C0 wall readings. Run 1346 had abnormal readings throughout and ended manually, so localization alone cannot explain the crashes.
+
+If 91 banks attempt 1, run 249 on attempt 2. Repeat 249 only if it completes five clean laps faster than the banked time. Otherwise return to 91. If attempt 1 fails, stay with 91 until it banks.
