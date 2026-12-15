@@ -3,7 +3,7 @@
 # Probes (32 runs, planner + hard clamp, CB0 eval yaml, training command chain via h2h_probe_final.py, code = h2h_code tree):
 #   T = trailing: one moving opponent 0.6-0.9 x plan, 3-10 m ahead   (gate: contact <= 1, wall <= 4)
 #   S = static obstacle 0.3 m off the line                            (gate: contact 0-1)
-# -> results/rma_final/h2h_probes.log (one line per checkpoint). Stops with keeper.stop / stop_at.txt like keeper_final.sh.
+# -> results/rma_final/h2h_probes.log (one line per checkpoint). Stop: touch results/rma_final/h2h.stop (keeper.stop does NOT stop it), or stop_at.txt.
 # start: setsid nohup bash handoff_5090/tools/autoh2h.sh > /dev/null 2>&1 < /dev/null &
 W=$(cd "$(dirname "$0")/../.." && pwd); R=$W/src/f1tenth/results/rma_final; CODE=$W/../h2h_code/src/f1tenth; PY=/home/kh/venv/f1-5090/bin/python
 OUT=$R/h2h_probes.log; touch $OUT $R/h2h_runs.txt
@@ -14,7 +14,7 @@ probe() {   # CKPT COURSE EXTRA
    | grep -m1 "contact with the opponent" | sed -E 's/contact with the opponent/contact/; s/ \(runs with[^)]*\)//; s/closest free distance median/closest/; s/planner 1: //; s/^ +//'
 }
 stop_at() { [ -s $R/stop_at.txt ] && head -1 $R/stop_at.txt || echo "12-17 15:00"; }
-while [ ! -f $R/keeper.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
+while [ ! -f $R/h2h.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
   while read run course sect; do
     [ -z "$run" ] && continue; case $run in \#*) continue;; esac
     for ck in $(ls $R/$run/adapt/eval*M.pt 2>/dev/null); do
