@@ -1,0 +1,3 @@
+**Agree, with a stricter fallback.** Keep the current map, PF parameters, and racing line. The morning error followed a physical track change, and the l30s hairpin variant has no demonstrated benefit at C0.
+
+Use 91 for attempt one. Consider 249 only if every C0 reading is within 9.6–10.2, the straight end stays unchanged, and LiDAR runs without dropouts after the cable is secured. Any missing or out-of-range reading rules out 249, including 9.5. A dropout calls for stopping to investigate. Passing the checks alone does not establish enough margin for 249’s later braking.
