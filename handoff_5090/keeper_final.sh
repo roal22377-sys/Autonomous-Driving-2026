@@ -58,7 +58,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk
     local out=$R/eval_$tag.txt
     (cd $F && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
        timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $COURSE --n 32 --seed 41 > $out 2>&1 < /dev/null)
-    local fr=$(cd $H5/tools && COURSE=$COURSE timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -oE 'C0 drop[^|]*' | head -1)
+    local fr=$(cd $H5/tools && COURSE=$COURSE timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
     rm -f $R/traj_${tag}_*.npz
   done
