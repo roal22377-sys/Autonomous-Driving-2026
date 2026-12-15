@@ -17,8 +17,8 @@
 | 14:00–14:35 | 3 | H2H 추종만: `agent_preview_race180g_finL_vgm_h2h.yaml`를 5 m/s 제한으로(**) → 정지 박스 → 줄로 끄는 박스 → 8 m/s 움직이는 앞차 | 정지·재출발, S자 추종, 재배치 |
 | 14:35–15:00 | 4 | **결선 설정 그대로 10랩**, 두 출발 위치(반대편 출발 포함) + 충돌 후 재배치 리허설 | 결선 설정 동결 후보 |
 
-(*) 171용 라인 설정만 있음: 승자가 180이면 차 PC에서 `agent_preview_race171g_finr100_a55_vg.yaml`의 rma_ckpt를 `results/rma_main1205/180/adapt/eval24M.pt`로 바꾸거나, 연구실 PC에 요청(바로 만들어 올림).
-(**) 5 m/s 버전: `agent_preview_race171g_finL_vgm_h2h_cap5.yaml` (171) — 180용이 필요하면 같은 방식으로 rma_ckpt 교체.
+(*) 180용: `agent_preview_race180g_finr100_a55_vg.yaml`, `agent_preview_race180g_finr105_a7_vg.yaml` (171용도 있음).
+(**) 5 m/s 버전: `agent_preview_race180g_finL_vgm_h2h_cap5.yaml` (171용도 있음).
 
 ## 결선 당일 (목) — 요약 (자세한 건 GPT r143)
 - 보드 확인, 6 m/s로 위치 추정 확인(필요하면 맵 재작성), **13:00 설정 동결**, 매 경기 새 배터리·모터 식히기·타이어 깨끗이.
