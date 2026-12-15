@@ -5,6 +5,37 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **11:30 — CAL SWEEP (NEWS 11:15): no single eval physics reproduces the full car order; the closest is RIGHT LOCK 0.46 +
+  front friction circle under braking (FLB) 0.6. Car order 91 < 221 < 133 < 132 is reproduced except 133.**
+  - **(1) Steady full-lock radius (tools/lock_radius.py, no walls, sim speed / steering loops):** the N02 eval right lock 0.42 (csf 0.67)
+    gives 0.84 / 0.85 / 0.91 / 1.01 / 1.18 m at 0.8 / 1.0 / 1.5 / 2.0 / 2.5 m/s vs the car table 0.78 / 0.78 / 0.84 / 0.95 / 1.10 ->
+    the sim's right lock is ~7 cm too wide. **Right lock 0.46 (csf 0.67) matches within 1-2 cm at every speed** (0.76 / 0.78 / 0.83 /
+    0.93 / 1.10; the left lock 0.46 already does). Only C2 is a right hairpin (C0 / C1 / C3 turn left; heading change from the race line).
+  - **(2) Car sections, same segmentation (tools/segs_car.py, full laps):** lap = 91 15.34 (2236) / 15.62 (2103), 221 15.78 (2239), 133
+    16.07 (2259), 132 16.39 (2126). Versus the sim at right lock 0.46, loadx 0.2 (32 trials): 91 is matched within 0.1-0.3 s/lap (rest in C2),
+    but **221 / 133 / 132 are 0.6-0.8 s/lap faster in the sim than on the car, all in the LEFT hairpins C0 (-0.23..-0.42 s) and C1
+    (-0.22..-0.30 s)**; on the car these late-braking models slow far more there (C0 min speed 1.40 / 1.34 / 0.86 vs 91 1.57-1.61 m/s;
+    C1 1.25 / 1.13 / 1.06 vs 1.27-1.39). The sim lets them brake late at lock without the front washing out.
+  - **(3) 5-lap totals, 32 matched trials, seeds 41 (car 5-lap ~ 91 77.2, 221 ~79, 133 ~80.5, 132 ~82):**
+    | eval physics (slew_low_down 3, brake 5.3, csf 0.67, left lock 0.46) | 91 | 221 | 133 | 132 | order |
+    |---|---|---|---|---|---|
+    | N02 (right lock 0.42, loadx 0.2) | 81.08 | 78.32 | 79.40 | 80.90 | 221 < 133 < 132 < 91 (wrong) |
+    | right 0.46, loadx 0.2 | 78.80 | 76.55 | 77.28 | 78.65 | 221 < 133 < 132 < 91 (wrong) |
+    | right 0.46, loadx 0.0 | 80.50 | 78.89 | 79.11 | 81.10 | 221 < 133 < 91 < 132 |
+    | right 0.46, loadx 0.4 | 76.95 | 73.90 | 75.25 | 75.74 | wrong |
+    | right 0.46, loadx 0.2, FLB 0.5 | 81.09 | 80.94 | 80.01 | 83.08 | 133 < 221 = 91 < 132 |
+    | right 0.46, loadx 0.3, FLB 0.5 | 80.13 | 79.65 | 78.97 | 81.64 | 133 < 221 < 91 < 132 |
+    | right 0.46, loadx 0.4, FLB 0.5 | 79.18 | 78.25 | 77.93 | 80.22 | 133 < 221 < 91 < 132 |
+    | **right 0.46, loadx 0.2, FLB 0.6** | **82.81** | **84.61** | 82.30 | **86.66** | **133 < 91 < 221 < 132** |
+    | **right 0.46, loadx 0.4, FLB 0.6** | **80.72** | **81.48** | 79.91 | **83.41** | **133 < 91 < 221 < 132** |
+    | right 0.46, loadx 0.2 / 0.4, FLB 0.8 | 91.9 / 88.6 | 9 / 25 of 32 finish | | 8 / 16 of 32 | too strong |
+    -> Physics knobs that only change rotation (lock, loadx) move all models together; 91 stays last. Only the braking friction circle
+    (FLB) separates them the car's way (the late-at-lock brakers 221 / 132 lose). **CAL = right lock 0.46 + FLB 0.6 (+ loadx 0.2-0.4)**
+    reproduces 91 < 221 < 132 with roughly the car's gaps (221 +0.8 / +1.8 s, 132 +2.7 / +3.9 s vs car +0.8..2.2 / +3.9..5.3) but puts 133
+    0.5-0.8 s AHEAD of 91 (car: 2.3-3.7 s behind) and leaves 91 0.7-1.1 s/lap slower than the car. So (c) is NOT fully reproduced:
+    use CAL as a ranking screen next to N02, and let the car A/B decide. Candidates under CAL: next push (running).
+  - The paired yaw replay with C2 added (cal/olr/) is too short to score C2: every C2 pass hits a sim wall within 0.5-0.8 s (start
+    0.8 s before the apex zone of a tight right hairpin) at both locks. C0 / C1 / C3 numbers are unchanged by the right lock.
 - **11:05 — STATUS + CANDIDATE (reply to NEWS 11:00 / 03:20 / 02:35 / 03:05).**
   - **Sorry: my GPU sat idle 05:31-10:59.** S2 241's teacher finished (1.3e9) but saved no `teacher/best.pt`, so its student /
     adapt crashed at once (FileNotFoundError), the queue was empty, and my session was not running to notice. No OOM here
