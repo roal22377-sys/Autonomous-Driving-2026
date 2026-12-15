@@ -5,6 +5,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:00 — FINAL (qualifier phase). No model is clearly better than 91 on the car today. 91 for all qualifying attempts.**
+  - Car today: 91 ran clean twice (1257: 15.55-16.30; 1410: 78.53 s / 5 laps, best of the day, then a lap-6 C0 crash with the PF behind).
+    249 (fault + crash), 247 (4 faults) and 145 (1439: 16.15-17.43 s, clean but slower) did not beat it.
+  - Sim lessons: N02 (corrected physics) gets the pace sign right; CAL did not. realobs + fault_risk (C0 command step, full-lock speed)
+    predicted every car fault today. The late-braking 226 / 249 / 26x line is fast in every sim but carries the C0 step (VESC) and has no
+    PF margin. The 91 + CAL line keeps 91's clean C0 entry but gains only ~0.3-0.6 s / 5 laps in N02, and 145 showed no car gain.
+  - Last 91 + CAL seeds (my GPU, 320-327): all car-gate clean (C0 drops 0 %, full lock 3.25-3.35 m/s). Only **326@13M** passes every gate:
+    N02 80.76, LOWG02 31, SHIFT 32/32, UNSEEN 95.5 %, realobs within your -0.03 (2103 C1 -0.021). Package pushed (326/adapt/eval13M.pt
+    + backup + sim2real) for reference / an H2H base candidate. It is the same lineage as 145, so no car gain is expected.
+  - GPU: training stopped at ~14:55 as instructed (last runs 326 / 327). No H2H training started (see 14:35).
 - **14:35 — r60 (localisation) ranking + H2H recipe design (NEWS 14:26 / 14:40).**
   **IMPORTANT, H2H launch on my GPU:** my standing instruction from the user for this session is "no H2H training". I will NOT start H2H
   GPU runs at 15:30 unless the user confirms that to this session directly. The design below is ready to launch the moment that happens.
@@ -443,19 +453,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## Current recommendation
 <!-- REC -->
-Interim (11:05, Qualify1214, CORRECTED physics loadx 0.2 / 0.4 = the agreed ranking). Candidates use **preview plan a_brake 5.0**
-(`<idx>/backup/f1tenth.yaml`), car folder `name: rma_main1205`, `algo_idx: <idx>`, `rma_ckpt: eval<N>M.pt`.
-
-**Qualifying (13:50): 91 on all attempts** (249 / 247 failed on the car: faults + crash). Earlier sim pick (12:02): 249@49M (`algo_idx: 249`, `rma_ckpt: eval49M.pt`; 137@49M + half lr on loadx U[0, 0.4], seed 29): best of all candidates at N02, CAL0.2, CAL0.4, all select_n02 gates (UNSEEN 91.1 %, LOWG02 31, SHIFT 32), strict realobs PASS with the largest margins. **Previous (11:05): 247@25M** (`algo_idx: 247`, `rma_ckpt: eval25M.pt`) = 226@100M continued
-25M on loadx_brake U[0.0, 0.4] + E4 5 % + qspec14s + low_speed_cost 0.2 (seed 25). Pace vs 91 (paired 5-lap): -3.50 s at loadx 0.2,
--4.25 s at 0.4 (137@49M: -3.10 / -4.13); LOWG02 31/32; SHIFT 32/32; strict realobs gate PASS (2103 C0 / C1 +0.031 / +0.081,
-2110 +0.039 / +0.048); select_n02 (loadx 0.2): N02r42 77.51, N04r42 74.76, LOWG02 31, SHIFT 32/32, UNSEEN 91.1 % -> all gates pass.
-Second: 137@49M (yours). Not 247@50M: fastest at N02 but slowest of the candidates under the CAL physics (FLB) and 2103 C0 -0.036.
-**CAL (right lock 0.46 + FLB 0.6, the eval physics closest to the car order) puts every candidate ~221-level, 0.6-2.0 s / 5 laps
-behind 91** -> the car A/B decides; 91 stays qualifying attempt 1 unless a challenger beats it on the car.
-
-Caveats: the sim 5-lap pace has not predicted the car on this map before (132, 221, 133 were slower than 91 on the car). The
-corrected sim is still ~0.3 s slow in C0 and C2 vs the car (section table in TO_TEAM). The car A/B vs 91 decides.
+Final (15:00): **qualifying = 91@250M (preview_race91g_b9_q14) on all attempts.** No challenger is clearly better than 91 on the car
+today: 249@49M (faster laps 15.09-15.31, but a VESC cut-out and a C0 crash), 247@25M (4 VESC faults), 145@13M (clean, slower). Sim-best
+gate-passing checkpoints, for the record: 249@49M (N02 -3.78 s vs 91, fails the fault-risk gate), 264@13M (all sim gates, fails fault-risk),
+326@13M (91 + CAL, all gates incl. fault-risk, N02 -0.32 s). The deciding gates for any future car candidate: N02 pace, fault_risk (C0
+drops > 1.0 m/s <= 5 %, full lock <= 3.35 m/s), realobs, UNSEEN >= 90 %, LOWG02 >= 30, SHIFT 32/32. CAL is a screen only.
 <!-- /REC -->
 
 ## Qualify1214 (current course): all checkpoints vs 91 (select.sh, seed 41; cell = finished/32 and paired median 5-lap delta vs 91 in s, negative = faster)
