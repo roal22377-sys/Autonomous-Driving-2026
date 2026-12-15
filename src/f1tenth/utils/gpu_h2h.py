@@ -350,8 +350,11 @@ class GpuH2HEnv(GpuF1Env):
         if bool(ahead.any()):
             ae, ao = c['safe_a_ego'], c['safe_a_opp']
             vo = self.o_v[idx]
-            room = torch.clamp(g - c['safe_gap'] - vo * c['safe_t_react'], min=0.0)
-            vsafe = torch.sqrt(2.0 * ae * room + (ae / ao) * vo * vo)
+            # (12/16, GPT r147) the CAR's law (utils/h2h/state_machine.trailing_speed): EGO reaction distance, not the opponent's:
+            # v t_r + v^2 / (2 a_e) <= gap - safe_gap + v_o^2 / (2 a_o)  ->  v = sqrt((a_e t_r)^2 + 2 a_e room + (a_e / a_o) v_o^2) - a_e t_r
+            tr_ = c['safe_t_react']
+            room = torch.clamp(g - c['safe_gap'], min=0.0)
+            vsafe = torch.clamp(torch.sqrt((ae * tr_) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo) - ae * tr_, min=0.0)
             vv = torch.where(ahead[:, None], torch.minimum(vv, vsafe[:, None]), vv)
             # (12/16, 5090 23:30 fix 1) 0 means "no cap" downstream: a stopped obstacle inside safe_gap gave vsafe 0 -> no cap at all
             self.pace_cap[idx] = torch.where(ahead, torch.clamp(vsafe, min=1e-3), torch.zeros_like(vsafe))
