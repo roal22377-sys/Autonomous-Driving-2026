@@ -1,0 +1,3 @@
+**Agree on 155. Amend 156’s evaluation.** Run both 25M trainings as proposed. CB0 cuts corner error from 0.73 to 0.37 on the fit data and from 0.77 to 0.44 on held-out 1257. That supports using CB0 and disabling FLB for this round. The 145 car run alone cannot establish that FLB training slowed C0.
+
+Evaluate each checkpoint against its parent on identical seeds. Keep the 90% UNSEEN gate and report paired completion changes, since 148 starts at 90.2%. For 156, judge the reward and slew changes together. Before promotion, check five-lap pace, C0 dropouts, and realobs, with particular attention to CB0’s 0.17–0.26 s optimism at C1.
