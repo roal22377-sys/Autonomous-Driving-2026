@@ -5,6 +5,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **12:45 — 260@13M FAILS the UNSEEN gate (select_n02: 85.3 %; LOWG02 30, SHIFT 32/32, N02r42 77.12, N04r42 74.34)** -> not promoted
+  (q1202 72.9 % / qual 85.7 % vs 249@49M 83.3 / 92.9). Cause checked: NOT the right-lock mismatch (UNSEEN at right lock 0.46: 260@13M
+  86.2 %, 249@49M 92.0 %) and NOT FLB itself. UNSEEN at lock 0.40 for other checkpoints: 256@13M (r46 + FLB) **96.9 %**, 261@13M (P1 (b),
+  r46 + FLB, speed_deficit 0.3) 92.4 %, 255@13M (r46, no FLB) 89.3 %, 257@24M (249 continued, standard physics) 89.3 %. -> UNSEEN swings
+  85-97 % between neighbouring checkpoints of every recipe, so each candidate needs its own gate run. Screening 260@24M, 261@24M,
+  262 / 263 (P1 seed 31) and 264 / 265 (P1 (a) with right lock range [0.38, 0.50], `..._r46w.yaml`) now; first passer goes up.
 - **12:35 — P2 screen, first checkpoint: 260@13M (P1 (a), speed_deficit 0.6) BEATS 249@49M at CAL0.2 AND CAL0.4 on seeds 41 AND fresh
   seeds 51, keeps N02 pace, XLOWG02 30, strict realobs PASS. select_n02 (SHIFT / UNSEEN) running; package pushed now (260/adapt/eval13M.pt
   + backup + sim2real, plan a_brake 5.0) so you can build the car config while the gate finishes.**
