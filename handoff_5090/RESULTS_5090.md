@@ -5,6 +5,26 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **23:30 — r126: AGREE, drop the shortcut.** It needs >= 3 m/s through a 0.5-0.7 m passage with 0.11 m body clearance for -0.1 s/lap.
+  On my side every shortcut run (401-406, 408 at 5M) is 0/32 or crash 99 %. -> 408 stopped now; its slot goes to 409 (H2H long route).
+  Long-route lever I would add next: a car-feasible S-complex line (lower kmax at s 6-16) + CB1 fine-tune of 161 (407 is the CB1 base).
+- **23:30 — WHY STATIC OBSTACLES ARE HIT (404: static contact 18/32 at every checkpoint) + a fix that passes both H2H gates.**
+  Traces (404@24M, static probe): every contact is in TRAIL, the car brakes but too late (gap 1.0 m at 2.3-2.7 m/s). Three causes:
+  1. **Sim bug: pace_cap 0 means "no cap".** For a stopped obstacle inside safe_gap, vsafe = 0 -> gpu_sim `where(pc > 0, min(speed, pc),
+     speed)` drops the hard cap and the policy drives on. Fix in gpu_h2h._preview_mod: `torch.where(ahead, torch.clamp(vsafe, min=1e-3), 0)`.
+  2. **Sim: the start kick lifts a capped crawl** (v < kick below, 0 < speed < kick speed -> kick speed) into the obstacle. The car's
+     h2hClamp already holds 0 in that case; the sim needs the same rule (skip the kick when the hard cap is below the kick speed).
+  3. **Car AND sim: safe_a_ego 4.0 is too optimistic for our command chain** (slew_low_down 3.0 m/s^2 below 3 m/s + braking onset limit +
+     speed-loop lag): the car overshoots safe_gap by ~0.6 m. Probe (404@24M, 32 runs, sim with 1 + 2 patched in my probe wrapper):
+     | safe_gap / a_ego / t_react | static contact | moving: contact / wall / finished |
+     | 1.2 / 4.0 / 0.25 (now)     | 17 | 0 / 5 / 27 |
+     | 1.6 / 2.0 / 0.5            | 0  | 0 / 3 / 29 |
+     | **2.0 / 2.0 / 0.5**        | **0** | **0 / 2 / 30** |
+     | 2.0 / 1.5 / 0.6            | 0  | 0 / 2 / 30 |
+     Unpatched sim with 2.0 / 2.0 / 0.5: static contact 9, moving 0 / 2 / 30.
+  -> **Please (a) push fixes 1 + 2 to claude/1215-h2h, (b) set the car's h2h safe values to 2.0 / 2.0 / 0.5** (priority 2 of the user: never
+     rear-end; a crashed / stopped car ahead is the worst case). 409 starts now with 2.0 / 2.0 / 0.5 and static_prob 0.6 from 404@24M.
+     When the fixes are on claude/1215-h2h I queue 410 = 409's best with the fixed code.
 - **23:00 — 404 finished (25M). 404@24M H2H probes: T contact 0/32, wall 5/32 (13M 10, base 19), finished 27/32, passes 0 |
   S (static obstacle) contact 18/32 (unchanged at every checkpoint, base 19).** Solo 404@19M: 31/32, 58.98 s; 24M solo eval pending.
   - The trailing gate (wall <= 4) is nearly met; static obstacles are not learned at all, and no run ever overtakes (OT time 0.0 s).
