@@ -175,7 +175,7 @@ def main():
     yaw = np.unwrap(d['yaw'].values)
     Odom = _msg(pose=_msg(pose=_msg(position=_msg(x=0.0, y=0.0, z=0.0), orientation=_msg(x=0.0, y=0.0, z=0.0, w=1.0))),
                 twist=_msg(twist=_msg(linear=_msg(x=0.0))))
-    Scan = _msg(header=_msg(stamp=0.0), ranges=None, angle_min=float(z['angle_min']), angle_increment=float(z['angle_increment']))
+    Scan = _msg(header=_msg(stamp=0.0), ranges=None, angle_min=float(z['angle_min']), angle_increment=float(z['angle_increment']), range_min=0.02, range_max=10.0)   # (12/16) range_max for self_mask
     T = []
     odom_cb = node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom'))
     scan_cb = node.subs[params.get('scan_topic', 'scan')]
