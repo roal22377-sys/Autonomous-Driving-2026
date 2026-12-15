@@ -1713,7 +1713,16 @@ class GpuF1Env:
             vp = ln['v'][tid, i] * scale
             cap = self.speed_cap[idx]
             vp = torch.clamp(torch.where(cap > 0, torch.minimum(vp, cap), vp), min=0.5)
-            gain_t = self.PACE_SLACK * torch.clamp(self.delta_s[idx], min=0.0) / vp - self.dt
+            ds_ = torch.clamp(self.delta_s[idx], min=0.0)
+            pc = getattr(self, 'pace_cap', None)
+            if pc is not None:
+                # (12/15 H2H, debate r78/r79) while the local planner's safe-following cap binds, pace is measured against
+                # min(plan, cap) (trailing a slow car is not a lap-time loss) and progress above the cap earns nothing extra.
+                # pace_cap = 0 (no opponent / no cap) leaves the solo reward unchanged.
+                capped = pc[idx] > 0
+                vp = torch.where(capped, torch.clamp(torch.minimum(vp, pc[idx]), min=0.5), vp)
+                ds_ = torch.where(capped, torch.minimum(ds_, vp * self.dt), ds_)
+            gain_t = self.PACE_SLACK * ds_ / vp - self.dt
             pace = torch.where(self.hard[idx], z, torch.clamp(self.PACE_REWARD * gain_t, min=-self.PACE_FLOOR))
         r['pace_reward'] = pace
         # (12/10) opt-in drift suppression: the pace policies rotate the car in hairpins (body slip p99 23-36 deg in the
@@ -1727,6 +1736,9 @@ class GpuF1Env:
             half = (self.max_speed - self.min_speed) / 2.0
             fall = half * (self.prev_cmd[idx, 1] - cmd[:, 1]) - self.SPEED_STEP_RATE * self.dt
             win = (st[:, 3] > self.SPEED_STEP_VLO) & (st[:, 3] < self.SPEED_STEP_VHI) & (self.current_time[idx] > 0.3)
+            pc = getattr(self, 'pace_cap', None)
+            if pc is not None:                 # (12/15 H2H) no step cost while braking down to the safe-following cap
+                win = win & ~((pc[idx] > 0) & (st[:, 3] > pc[idx]))
             r['step_cost'] = torch.where(win, self.SPEED_STEP_COST * torch.clamp(fall, min=0.0), z)
         else:
             r['step_cost'] = z

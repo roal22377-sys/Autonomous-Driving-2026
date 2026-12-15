@@ -75,6 +75,8 @@ class GpuH2HEnv(GpuF1Env):
         self.e_i = torch.zeros(N, dtype=torch.int64, device=dev)    # ego's index on the line (true pose)
         self.gap = z()                                              # [m] along the line, opponent ahead > 0
         self.passed = torch.zeros(N, dtype=torch.bool, device=dev)
+        self.behind = torch.zeros(N, dtype=torch.bool, device=dev)   # (12/15) latched: was behind the opponent (pass detection)
+        self.pace_cap = z()                                         # (12/15) safe-following cap for the pace reward, 0 = none
         self.contact = torch.zeros(N, dtype=torch.bool, device=dev)
         self.overtake = torch.zeros(N, dtype=torch.bool, device=dev)
         self.free_d = torch.full((N,), float('inf'), dtype=F64, device=dev)
@@ -146,6 +148,8 @@ class GpuH2HEnv(GpuF1Env):
         self.o_bw[idx] = self._u(n, *c['box_wid'])
         self.gap[idx] = torch.where(on, gap, torch.zeros_like(gap))
         self.passed[idx] = False
+        self.behind[idx] = False
+        self.pace_cap[idx] = 0.0
         self.contact[idx] = False
         self.overtake[idx] = False
         self.free_d[idx] = float('inf')
@@ -267,6 +271,7 @@ class GpuH2HEnv(GpuF1Env):
         self.mode[idx] = mode
 
     def _preview_mod(self, idx, tid, i, e_y, e_psi, kk, vv):
+        self.pace_cap[idx] = 0.0
         if not self.h2h['planner'] or not bool(self.o_on[idx].any()):
             return e_y, e_psi, kk, vv
         self._plan(idx)
@@ -303,6 +308,7 @@ class GpuH2HEnv(GpuF1Env):
             room = torch.clamp(g - c['safe_gap'] - vo * c['safe_t_react'], min=0.0)
             vsafe = torch.sqrt(2.0 * ae * room + (ae / ao) * vo * vo)
             vv = torch.where(ahead[:, None], torch.minimum(vv, vsafe[:, None]), vv)
+            self.pace_cap[idx] = torch.where(ahead, vsafe, torch.zeros_like(vsafe))
         return e_y, e_psi, kk, vv
 
     # ------------------------------------------------------------------ LiDAR and contact
@@ -416,7 +422,11 @@ class GpuH2HEnv(GpuF1Env):
         gap = g * ln['ds'][tid]
         car = self._rect[0] + self._rect[1]
         prev = self.gap[idx]
-        ot = on & ~self.passed[idx] & (prev > 0.0) & (gap < -car) & (gap > -5.0)
+        # (12/15, debate r79) a pass = was behind (latched, any earlier step) and is now a car length ahead; the old test needed
+        # gap > 0 in the previous step and < -car in this one (a car length in one step) -> passes were never counted
+        beh = on & (self.behind[idx] | ((prev > 0.0) & (prev < 5.0)))
+        ot = beh & ~self.passed[idx] & (gap < -car) & (gap > -5.0)
+        self.behind[idx] = beh & ~ot & (gap > -car)
         self.passed[idx] = torch.where(on & (gap > car), torch.zeros_like(ot), self.passed[idx] | ot)
         self.overtake[idx] = ot
         self.gap[idx] = torch.where(on, gap, prev)
