@@ -554,6 +554,9 @@ class GpuF1Env:
     # min(speed, previous command); BRAKE_ONSET_RATE [m/s^2] for BRAKE_ONSET_T [s] after a braking onset (command < speed - 0.3 after not
     # braking), at any speed (not for a 0 command). 0 / False = off
     SLEW_LOW_CMD, BRAKE_ONSET_RATE, BRAKE_ONSET_T, BRAKE_ONSET_VMAX = False, 0.0, 0.2, 4.0   # onset limit only below VMAX
+    # (12/15) H2H: the car agent_node h2hClamp caps the SPEED COMMAND at the planner's safe-following speed (active mode); True = same
+    # hard cap in the sim (GpuH2HEnv pace_cap from the last preview), False = preview only (soft, what the policy may ignore)
+    H2H_HARD_CAP = False
     # (12/15 user idea, debate r82/r83) car-side speed FLOOR while the steering command is near full lock (|cmd steer| >= LOCK_CMD):
     # the speed command is raised to LOCK_VFLOOR (sim 91: 1.8 -> 80.22 s 31/32, 2.0 -> 80.75 30/32, >= 2.2 -> 0/32). 0 = off.
     LOCK_VFLOOR, LOCK_CMD = 0.0, 0.88
@@ -1783,6 +1786,9 @@ class GpuF1Env:
         # speed command: cap, slew, start kick
         speed = (self.max_speed - self.min_speed) / 2.0 * cmd[:, 1].to(F32).to(F64) + (self.max_speed + self.min_speed) / 2.0
         speed = torch.minimum(speed, self.speed_cap)
+        if self.H2H_HARD_CAP and getattr(self, 'pace_cap', None) is not None:
+            pc = self.pace_cap
+            speed = torch.where(pc > 0, torch.minimum(speed, pc), speed)
         if self.slew is not None:                      # utils/observation.apply_speed_slew
             up, down = self.slew
             p = self.prev_speed_cmd

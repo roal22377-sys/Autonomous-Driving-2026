@@ -36,6 +36,7 @@ def main():
     ap.add_argument('--prob', type=float, default=1.0, help='share of runs with an opponent (0 = control)')
     ap.add_argument('--trace', default='', help='save per-step traces (npz) to this path')
     ap.add_argument('--planner', type=int, default=0, help='hybrid local planner (overtake offset / trailing cap) in the preview')
+    ap.add_argument('--hard_cap', type=int, default=0, help='(12/15) car-like hard speed cap at the trailing speed (agent_node h2hClamp)')
     a = ap.parse_args()
     from train_ppo_s2r import merge_sim_override
     tmp = f'/tmp/h2h_probe_cfg_{os.getpid()}'
@@ -65,7 +66,7 @@ def main():
     h2h = dict(prob=a.prob, gap_half_prob=a.half, gap_near=tuple(a.gap), speed_scale=tuple(a.scale), fast_prob=0.0,
                offset_prob=a.offset_prob, planner=bool(a.planner))
     sys.path.insert(0, os.path.join(os.getcwd(), '../../handoff_5090/tools')); from lap5_check import physics_from_env
-    env = GpuH2HEnv(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward=physics_from_env(), mode='eval', obs_noise=True,
+    env = GpuH2HEnv(args, {'all': bank.paths}, np.zeros(N, int), N, dev, reward={**physics_from_env(), **({'H2H_HARD_CAP': True} if a.hard_cap else {})}, mode='eval', obs_noise=True,
                     seed=a.seed, bank=bank, h2h=h2h)
     env.fixed_cap[:] = 8.0
     tr_of = torch.arange(N, device=dev) % ntr
