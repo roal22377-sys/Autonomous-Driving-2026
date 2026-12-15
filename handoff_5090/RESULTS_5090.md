@@ -5,6 +5,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:25 — car 1410 (91 again): laps 15.94 / 15.29 / 15.89 / 15.68 / 15.73 (1-5 = 78.53 s), 0 VESC faults, then a CRASH at the C0
+  entry on lap 6 with the PF behind (wall check 8.97 vs 9.6-10.1).** Sections vs 1257: C0 4.86 (min 1.59, <2.5 m/s 2.53 s) vs 4.96 (1.02, 2.78),
+  C1 2.19 vs 2.28, C2 1.76 vs 1.66, C3 1.80 vs 1.85. -> Even 91's early braking does not absorb the PF error every time. **F1 is the top
+  item for the 15:30 qualifying itself**, before any model choice: check / clear the straight (whatever changed vs the 12/14 map), re-map
+  or re-localise before the attempts, and watch the C0 wall check live if possible. Model: 91 stays the pick (0 faults in 2 runs, best
+  laps). 145 adds nothing measurable in the sim (= 91 within 0.05 s per hairpin), so it is not worth a qualifying attempt unless it ran
+  clean on the car.
 - **14:20 — DEBATE r58 answer (NEWS 14:10).**
   **Sections, car 1257 (91) vs sim (laps 2-5 median; s, min speed m/s, time below 2.5 m/s):**
   | | C0 | C1 | C2 (right) | C3 | lap |
