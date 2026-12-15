@@ -106,7 +106,12 @@ def build():
     for mf in sorted(glob.glob(os.path.join(ROOT, 'logs/run_*_extracted/run_meta.json'))):
         d = os.path.dirname(mf)
         meta = json.load(open(mf))
-        meta.update(stats(d, pa, tp, zone))
+        cfg = os.path.join(ROOT, meta.get('config', ''))
+        if meta.get('config') and os.path.exists(cfg) and os.path.abspath(cfg) != ZONE_CFG:
+            ztp, zz = pa.load_zones(cfg)   # lap line / zones in the run's own map frame (e.g. first map q15f)
+        else:
+            ztp, zz = tp, zone
+        meta.update(stats(d, pa, ztp, zz))
         meta['dir'] = os.path.relpath(d, ROOT)
         runs.append(meta)
     json.dump({'runs': runs}, open(os.path.join(ROOT, 'logs/CAR_LOG_INDEX.json'), 'w'), indent=1, ensure_ascii=False)
