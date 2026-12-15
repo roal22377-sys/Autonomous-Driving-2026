@@ -1,0 +1,1 @@
+OBJECT. Pick 91 for attempt 3. A clean run projects to 78.5–79.4 s, about 3 s faster than the banked 82.18 s. The 249 estimate is ~77 s, another 1.5–2.4 s faster. Localization stayed valid, but the 10.53 C0 pass exceeded the agreed 10.2 limit, and run 1624 recorded an overcurrent cut-out during braking. I’d keep the C0 limit for the final attempt.
