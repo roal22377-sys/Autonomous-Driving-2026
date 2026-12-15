@@ -1,0 +1,7 @@
+**Round 107.** Use one policy with sector-gated Spliner passes. Qualify1214 produced 15–18 wall crashes and at most one completed pass per 32 runs. That favors training the policy under the actual speed clamp. Defer late braking, a separate encounter policy, and a new predictor until after 12/17.
+
+**Tonight.** Set `sm.ot_sectors` on the selected route’s raceline, separately for each direction. Start with the upper straight. Add the lower straight only if measured width and braking distance permit. Trail through the shortcut and hairpins.
+
+The existing sector check gates OT entry only. Before `TRAIL → OT`, require a fresh confirmed track and a clear spline. Using achievable speed under acceleration, curvature and clamp limits, predict whether ego can gain the current gap plus `pass_back` (1 m), merge, and brake before sector exit. A percentage speed advantage alone cannot establish that. Hold the passing side while alongside. Mirror the gate in simulation and fine-tune run 157 with the hard clamp, static obstacles, moving opponents and encounter respawns.
+
+**12/16.** Run solo shadow laps for false triggers, then active stationary-box and moving-cart trials capped at 3 m/s. Include late arrivals that must trail. Enable each sector on 12/17 only after repeated clean passes and correct refusals at the intended speed, with zero wall or opponent contacts. Otherwise use TRAIL there.

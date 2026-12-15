@@ -1,0 +1,39 @@
+# 12/15 21:10 FINAL (run_1215_2022 shortcut line): h2h_safe.yaml + overtaking sector on the upper straight only (r107)
+# 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
+# follow at a distance). The simulator trains with the same values (--h2h spline.evasion=0.55,spline.margin=0.15,
+# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25,spline.edge_tresh=0.45,sm.edge_tresh=0.45,sm.pred_lat_t=1.5,sm.pred_lat_max=0.4,sm.safe_a_opp=5.4). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
+spline:
+  evasion: 0.55      # [m] obstacle edge -> pass path centre at the apex = 0.40 m body-to-body gap (default 0.50, ForzaETH yaml 0.35)
+  margin: 0.15       # [m] wall clearance of the pass path beyond the half width (default 0.10)
+  edge_tresh: 0.45   # (12/12) [m] obstacle edge within this of the race line = 'on our line' (default 0.30 = only 0.15 m
+                     # body gap when we stay on the line next to it) -> 0.30 m body gap before we just drive past
+sm:
+  ot_sectors: [[16.8, 23.5]]   # (12/15 21:10, debate r106/r107) FINAL shortcut line Final1215S_l1207 (39.7 m): OVERTAKE only on the upper
+                               # straight s 16.8-26.4 m, ending 2.9 m before its end (braking into the passage turn); TRAIL everywhere else
+                               # (shortcut passage, hairpins); add the lower straight (s 0-5.3) only after car tests show room
+  edge_tresh: 0.45   # (12/12) same as spline.edge_tresh (TRAIL trigger / o_free use it)
+  ofree_lat: 0.40    # [m] the pass path must be this clear of the obstacle edge over the horizon (default 0.30)
+  safe_gap: 1.20     # [m] trailing: centre-to-centre gap kept at standstill (default 1.0)
+  safe_a_ego: 4.0    # (12/12) [m/s^2] our braking assumed by the trailing law (default 3.0). Car 12/11: braking from the
+                     # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
+                     # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
+  safe_t_react: 0.25 # (12/12) [s] detection + speed command / wheel lag (default 0.2)
+  safe_a_opp: 5.4    # (12/12) [m/s^2] opponent assumed hardest braking (default 4.5): same hardware (user), any model -> the physical limit
+                     # = locked-wheel stops 5.0-5.4 (5.4 at >= 5.8 m/s on our car); 7.0 if a car brakes on 4 wheels
+  pred_lat_t: 1.5    # (12/12) swept lateral prediction: an opponent counts as on our line / blocking the pass path if it
+  pred_lat_max: 0.4  # does so now OR when we reach it (gap / closing speed, <= 1.5 s) given its lateral speed (<= 0.4 m)
+  static_line_tol: 0.15  # (12/12) an object that was NEVER seen moving counts only if its edge is within 0.15 m of the race
+                     # line: a barrier pushed by an earlier match / a moved wall is ignored (the policy drives around walls
+                     # itself), a car (moving, or stopped after moving) or something on the line still counts
+  pass_back: 1.0    # (12/13) TRAIL / OT -> GB only once an on-line opponent is 1.0 m behind (no swerving back to the
+                    # line while it is still beside us; OT keeps its last spline meanwhile)
+  ego_lat_cap: true # (12/13) trailing cap also for an opponent ahead of where the car actually is (not only the path)
+  stop_below: 1.0   # (12/13) [m/s] a trailing cap below 1 m/s -> 0: wait behind instead of a crawl (sim walls)
+  trail_cap_all: true  # (12/13) while trailing, every opponent on the line ahead caps the speed (no unvalidated pass
+                       # on the old spline: the sim contacts at 2-3 m/s closing)
+# 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
+#   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
+#   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
+#   0.55 / 0.15 (this) 0.40 m                >= 0.15 m            39 % / 22 %
+#   0.60 / 0.15        0.45 m                >= 0.15 m            25 % / 14 %
+# 0.40 m to the other car ~ 3 x (detection sd 0.06 m + path tracking ~0.1 m); 0.15 m to the walls = the normal race wall margin.
