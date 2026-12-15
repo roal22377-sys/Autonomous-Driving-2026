@@ -32,6 +32,13 @@ DEFAULT_H2H = dict(
     respawn_behind=3.0,          # respawn_gap ahead of the ego as a new random static / dynamic opponent (episode continues)
     respawn_far=15.0,
     respawn_gap=(2.0, 8.0),
+    # (12/15 r106/r107) OVERTAKING SECTORS + pass-feasibility gate (car state_machine sm.ot_sectors): OVERTAKE may start only while the
+    # ego is inside a sector (lap fraction lo..hi of the race line) AND the pass is predicted to finish inside it: distance to the sector
+    # end >= ego speed x (gap + pass_back + car length) / max(ego - opponent speed, 0.2) + ot_brake_margin; else TRAIL. An overtake that
+    # leaves the sector while still behind falls back to TRAIL. None = everywhere (old behaviour).
+    ot_sectors=None,             # (lo, hi) lap fraction, e.g. (0.42, 0.59) = s 16.8-23.5 m of Final1215S_l1207
+    pass_back=1.0,               # [m] the pass counts as done this far ahead of the opponent (car sm.pass_back)
+    ot_brake_margin=2.0,         # [m] left before the sector end to merge and brake
     gap_half_prob=0.4,           # opponent half a lap ahead (the race start), else gap_near [m] ahead
     gap_near=(1.5, 12.0),
     speed_scale=(0.6, 0.95),     # x the line's speed plan
@@ -278,9 +285,25 @@ class GpuH2HEnv(GpuF1Env):
         ot_side_free = torch.where(self.ot_d[idx] > 0, free_l, free_r)
         mode = torch.where((mode == OT) & (g < -r), torch.full_like(mode, GB), mode)
         mode = torch.where((mode == OT) & (g > 0) & ~ot_side_free, torch.full_like(mode, TRAIL), mode)
-        # new encounter (or trailing and a side opened): pass on the freer side, else trail
+        # (12/15) overtaking sectors + feasibility gate
+        sec = c.get('ot_sectors')
+        if sec is not None:
+            lo_s, hi_s = float(sec[0]), float(sec[1])
+            n_l = self.line['n'][self.tid[idx]].to(F64)
+            frac = self.e_i[idx].to(F64) / n_l
+            L_l = n_l * self.line['ds'][self.tid[idx]]
+            in_sec = (frac >= lo_s) & (frac <= hi_s)
+            ve = torch.clamp(self.state[idx, 3], min=0.5)
+            dv = torch.clamp(ve - self.o_v[idx], min=0.2)
+            car_len = self._rect[0] + self._rect[1]
+            d_need = ve * (torch.clamp(g, min=0.0) + float(c.get('pass_back', 1.0)) + car_len) / dv + float(c.get('ot_brake_margin', 2.0))
+            feasible = in_sec & ((hi_s - frac) * L_l >= d_need)
+            mode = torch.where((mode == OT) & (g > 0) & ~in_sec, torch.full_like(mode, TRAIL), mode)   # left the sector still behind
+        else:
+            feasible = torch.ones_like(near)
+        # new encounter (or trailing and a side opened): pass on the freer side if allowed here, else trail
         start = near & (mode != OT)
-        any_free = free_l | free_r
+        any_free = (free_l | free_r) & feasible
         left = free_l & (~free_r | (cl_l >= cl_r))
         self.ot_d[idx] = torch.where(start & any_free, torch.where(left, od + w, od - w), self.ot_d[idx])
         mode = torch.where(start, torch.where(any_free, torch.full_like(mode, OT), torch.full_like(mode, TRAIL)), mode)
