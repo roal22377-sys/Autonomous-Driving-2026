@@ -1092,6 +1092,7 @@ class GpuF1Env:
     SECTION_CAPS, SECTION_WIN, SECTION_ABRAKE = (), 120, 3.5   # (12/16) section speed caps ((lo, hi, vmax), ...) lap fractions; () = off
     PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
+    EXPERT_STANLEY = None                    # (12/16) (k_e, k_psi, k_ff) Stanley tracker instead of pure pursuit; None = pure pursuit
     EXPERT_DELAY = 0.0                       # (12/16) [s] steer from the pose predicted this far ahead (0 = old expert)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
@@ -1129,6 +1130,16 @@ class GpuF1Env:
         ly = -torch.sin(yaw) * dx + torch.cos(yaw) * dy
         L = self.P['lf'] + self.P['lr']
         delta = torch.atan(2.0 * L * ly / torch.clamp(lx * lx + ly * ly, min=1e-4))
+        if self.EXPERT_STANLEY is not None:      # (12/16) precise tracker: curvature feedforward + heading + lateral feedback (Stanley)
+            ke, kpsi, kff = self.EXPERT_STANLEY
+            i1 = torch.remainder(i + 1, n)
+            tx, ty = pv['xy'][tid, i1, 0] - pv['xy'][tid, i, 0], pv['xy'][tid, i1, 1] - pv['xy'][tid, i, 1]
+            hl = torch.atan2(ty, tx)
+            ey = -torch.sin(hl) * (x - pv['xy'][tid, i, 0]) + torch.cos(hl) * (y - pv['xy'][tid, i, 1])      # + = left of the line
+            epsi = torch.remainder(yaw - hl + math.pi, 2 * math.pi) - math.pi
+            jf = torch.remainder(i + torch.round(0.3 / ds).to(torch.int64), n)
+            kl = pv['k'][tid, jf]
+            delta = kff * torch.atan(L * kl) - kpsi * epsi - torch.atan(ke * ey / (v + 0.5))
         if self.EXPERT_INVERT:      # (12/16) invert the linkage map steer = sign * lock * x * (k + (1 - k) x^2) of step()
             left = delta > 0
             lock = torch.where(left, self.steer_left_max, self.steer_right_max).to(delta.dtype)
