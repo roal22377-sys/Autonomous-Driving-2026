@@ -1089,6 +1089,7 @@ class GpuF1Env:
     # (12/16 r118/r119) HYBRID: inside the lap-fraction window HYBRID_WIN = (lo, hi) of the race line the expert drives (the car's
     # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
     HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
+    PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, 0.1, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
@@ -1905,6 +1906,22 @@ class GpuF1Env:
         if self.LOCK_VFLOOR > 0:                       # (12/15) speed floor near full lock
             lock = cmd[:, 0].abs() >= self.LOCK_CMD
             speed = torch.where(lock & (speed < self.LOCK_VFLOOR), torch.full_like(speed, self.LOCK_VFLOOR), speed)
+        if self.PUSH_DV > 0:                           # (12/16, user: use the full acceleration) THROTTLE FLOOR (car agent_node push_dv):
+            # while the policy is not braking (speed cmd >= v - PUSH_EPS) and the steering is below PUSH_STEER, the command is raised to
+            # min(v + PUSH_DV, braking envelope of the plan x PUSH_SCALE over PUSH_WIN points, cap) -> full motor current on exits / straights
+            pv = self.line
+            v_ = self.state[:, 3]
+            i_ = nearest_point(pv['xy'], pv['n'], self.tid, self.state[:, 0], self.state[:, 1])
+            ar_ = torch.arange(self.PUSH_WIN, device=dev)
+            jj_ = torch.remainder(i_[:, None] + ar_[None, :], pv['n'][self.tid][:, None])
+            vp_ = pv['v'][self.tid[:, None], jj_].to(F64) * self.PUSH_SCALE
+            env_ = torch.sqrt(vp_ * vp_ + 2.0 * self.PUSH_ABRAKE * ar_[None, :].to(F64) * pv['ds'][self.tid][:, None].to(F64)).min(1).values
+            tgt_ = torch.minimum(torch.minimum(v_ + self.PUSH_DV, env_), self.speed_cap)
+            if self.H2H_HARD_CAP and getattr(self, 'pace_cap', None) is not None:
+                tgt_ = torch.where(self.pace_cap > 0, torch.minimum(tgt_, self.pace_cap), tgt_)
+            on_ = (speed >= v_ - self.PUSH_EPS) & (cmd[:, 0].abs() <= self.PUSH_STEER) & (speed < tgt_)
+            self.push_on = on_
+            speed = torch.where(on_, tgt_, speed)
         if self.BRAKE_ONSET_RATE > 0:                  # (12/15) braking onset limit (car agent_node brake_onset_rate)
             brk = speed < self.state[:, 3] - 0.3
             self.brake_t_ = torch.where(brk & ~self.braking_, torch.zeros_like(self.brake_t_), self.brake_t_ + self.dt)
