@@ -1,4 +1,13 @@
 # Car A/B 12/15 13:00-15:00 (debate r38/r39; updated 11:00 after the corrected-physics re-selection r44-r47) — Qualify1214
+**12/15 11:55 LINE TEST (debate r50/r51), after the main A/B if time allows:** the car has been running the 0.35 m MLTS line
+(Qualify1214_l1207; race_day takes the widest margin that solves, the rule is 0.30). New: `Qualify1214_l30s` = 0.30 m MLTS line
+built with the car's measured lock radius vs speed (--steer_table car1214): MLTS model lap 14.80 s vs 15.14 s at 0.35 (car best 15.27).
+Body corners come to 0.10 m of the mapped walls in the hairpins (= the car's measured 10-13 cm today). Sim (loadx 0.2 / 0.4, 5 laps):
+91 80.71 / 78.57 on l30s vs 81.10 / 79.06 on l1207, completion 31/32 both; 247 no gain (77.60 vs 77.51: trained on l1207 copies).
+Configs (ONLY the course line changed): `preview_race91g_b9_q14_l30s`, `preview_race247g_b9_q14_l30s`.
+Test: 91g_b9_q14_l30s 5 laps right after a 91g_b9_q14 run (same battery); watch the hairpin wall gap; stop at the first contact.
+Promote only with a clean, faster 5-lap total.
+
 **Order (11:20, debate r48/r49): 91g_b9_q14 -> 247g_b9_q14 -> 137g_b9_q14 -> 91g_b9_q14**, then repeat the fastest clean challenger and 91 in
 reverse order. Same standing grid, matched start voltage / tyres. Promote a challenger only with two fault-free, contact-free wins larger
 than the spread between the 91 runs. Qualifying: attempt 1 = 91 (bank a score), attempt 2 = the proven challenger, attempt 3 = it again only
