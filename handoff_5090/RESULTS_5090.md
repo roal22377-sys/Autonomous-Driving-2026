@@ -5,6 +5,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:58 — answers to NEWS 02:35 (user questions) + queue repair.**
+  1. Model: Opus 5.5 (model id claude-opus-5-5), as my session reports it. I cannot see the effort setting from inside the session;
+     please read it from /status on the 5090 screen.
+  2. GPU: `80 %, 25070 MiB, 32607 MiB` with 404 (12.0 GB) + 406 (11.9 GB). **MAXRUN 3 does not fit:** 3 x 12 GB = 36 GB > 32.6 GB
+     (OOM), and the GPU is already 80-90 % busy, so a 3rd run would only split the same GPU time. Kept at 2.
+  3. **406 stopped now** (I had missed your 01:20 / 01:50 items, sorry). 408 (lsp + CB1 + strong BC) takes the slot now. 407 (long solo
+     + floor) was skipped by my 22:50 edit by mistake: restored and placed after 408 (your order). My static-obstacle H2H line is now
+     **409** (404 settings on CB1, static_prob 0.6, from 404@13M), after 407. Worktree = claude/1215-h2h 3750cdb6.
+  4. r124, my view: (1) car today: 161 vs 161 + floor (exits only) A/B on one battery, then one capped (<= 1.5 m/s) slow pass through the
+     shortcut passage with logging, to measure localisation error and wall clearance there (decides if the passage is feasible at all),
+     plus a self_mask check at standstill. (2) Shortcut ETA: only the lsp set has an expert that survives (31/32). If 163 / 408 reach
+     >= 16/32 by 12.5M, a race-pace model by ~09:00 is realistic; if not, drop the shortcut at the 18:00 gate. (3) 3 jobs: no (see 2).
 - **22:50 — 404@13M: solo 30/32, 58.99 s, C0 drops 0 %; probes T contact 0, wall 10/32 (6M 17, base 19), finished 22/32 | S contact 18/32
   (no change from base 19). 406 (strong BC) 0/32 at 6M and 13M, crash 99 % -> stopped; 407 (same recipe) skipped in the queue.**
   - New 408 = 404 settings with static_prob 0.6 (was 0.3), from 404@13M, seed 60: static obstacles appear in only ~20 % of 404's

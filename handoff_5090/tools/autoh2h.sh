@@ -9,7 +9,7 @@ W=$(cd "$(dirname "$0")/../.." && pwd); R=$W/src/f1tenth/results/rma_final; CODE
 OUT=$R/h2h_probes.log; touch $OUT $R/h2h_runs.txt
 SAFE="safe_gap=1.2,safe_a_ego=4.0,safe_a_opp=5.4,safe_t_react=0.25,free_margin=0.15,ot_width=0.68"
 probe() {   # CKPT COURSE EXTRA
-  (cd $CODE && SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $W/handoff_5090/tools/h2h_probe_final.py \
+  (cd $CODE && PYTHONDONTWRITEBYTECODE=1 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $W/handoff_5090/tools/h2h_probe_final.py \
      $1 --track $W/handoff_5090/data/carset/maps_real/$2.npz --override $R/cb0.yaml --n 32 --planner 1 --hard_cap 1 --extra "$3" 2>&1 < /dev/null) \
    | grep -m1 "contact with the opponent" | sed -E 's/contact with the opponent/contact/; s/ \(runs with[^)]*\)//; s/closest free distance median/closest/; s/planner 1: //; s/^ +//'
 }
