@@ -1,0 +1,103 @@
+# 12/16 188@24M: CB1 5 laps 54.12 s 32/32, real-node loop 0/6 lap 10.70 s, S-exit nearest wall p1 34 cm (185 30, 407 36)
+# 12/16 05:20 RACE H2H candidate: 190 drives solo (fastest), 171 drives while trailing (best trailing evidence)
+# 12/16 03:00 190@24M (overfit CB1N, CB1 55.51 s 32/32) (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.25 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm_h2h
+# 12/16 03:20 171 + VESC guard + self_mask (box-mask A/B with the guard ON; the no-guard runs faulted)
+# 12/16 02:45 171@24M (5060 fixed-map PPO chain 161 -> 177 -> 171, CB1 5 laps 56.76 s 31/32, flying 11.22 vs 407 57.71). MODEL=preview_race171g_finL_vgm
+# 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
+# 12/15 12:35 model 260@13M (5090 TO_TEAM 12:35); otherwise identical to agent_preview_race249g_b9_q14.yaml
+# 12/15 11:10 Qualify1214 + model 247@25M (5090: corrected braking physics + low-speed cost; N02 -3.5 s / N04 -4.25 s vs 91, LOWG02 31/32, strict realobs PASS). MODEL=preview_race247g_b9_q14
+# Race day 12/14 20:48: written by tools/race_day.py from agent_preview_race91g_b9.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91g_b9 tools/drive_session.sh
+# 12/14 16:40 TEST: preview_race91g with speed_slew_down 6 -> 9 m/s^2 (harder braking above 2.5 m/s; gentle filter below 2.5 m/s kept). Car measured only -6..-13 A braking of the -30 A limit. Model trained with 6.
+# 12/13: preview_race91 + GENTLE LOW-SPEED BRAKING (slew_low_down 3.0 m/s^2 below 2.5 m/s). Sim: no lap / robustness cost.
+# Race day 12/13 19:12: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# Race day 12/11 13:24: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# 12/11: QUALIFIER CANDIDATE model 91 (results/rma_main1205/91/adapt/eval250M.pt, round 7): teacher 89 (3e8 on the 12/10
+# car-matched sim: front cornering stiffness x0.75, rear-wheel-drive friction circle, car accel / brake, steering delay
+# 0.145, jerk 0) -> student 90 (action matching) -> adapt 91 (qualifier specialist: Qualify1210 x10 + 72 wall-shift variants).
+# Sim (Qualify1210, cap 8, 24 runs): car-matched jerk 0 13.86 / 14.36 s (24/24, 24/24), nominal 13.51 / 13.53 (23/24, 24/24),
+# worst car 8/8 / 6/8; new courses 92.9 / 92.9 %. NEW MAP (maps/run_1210_1528) + 1207 line, cap 8, speed_jerk 0.
+# FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
+agent_node:
+  ros__parameters:
+    name: rma_main1205
+    algo_idx: 188
+    rma_ckpt: results/rma_main1205/188/adapt/eval24M.pt
+    scan_topic: scan
+    drive_topic: drive
+    odom_topic: odom
+    speed_limit: 8.0
+    speed_min: 0.0
+    steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
+    steer_gain_right: 1.0
+    course: src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m
+    map_dir: maps/run_1215_2022   # 12/15 final map (keyboard mapping 20:22)
+    laser_x: 0.13
+    loc_stride: 3
+    # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with
+    # sudden speed-command steps (current jumps to ~30 A). Slew limit [m/s per s], 0 = off (same in the simulator).
+    # 12/04 (run_1204_1723): RMA steps the command twice as hard as p39 -> 7x fault 4 at drive->brake switches. RMA was
+    # trained with 6 / 10. 6 / 6 (1731: 2 faults), 6 / 4 braked too late (1741), 6 / 6 + jerk 40: 0 faults (1838) ->
+    # 6 / 10 + jerk 40 (decel was capped by the slew, not the VESC).
+    speed_slew_up: 6.0
+    speed_slew_down: 9.0     # 12/04: faults per minute by decel limit: 6 (+jerk 40) 0-0.9, 9-10 1.6-3.5 (runs 1731-1934); 8: 2.0 / min (1940); 7: 1 in 39 s (1947); 6: 2 faults in 135 s (2001); 4 for a long run (2023: 1 fault in 207 s); back to 6 (user, 22:59)
+    # 12/04: braking-side jerk limit [m/s^3] (utils/observation.py apply_speed_jerk): braking builds up from 0 to -6 m/s per s
+    # in ~0.15 s instead of jumping from +6 to -6 (fault 4 at drive -> brake). Acceleration untouched. 0 = off
+    speed_jerk: 0.0          # 12/11: model 91 is trained WITHOUT the jerk limit (jerk-0 track); 12/10 car: jerk 0 laps 0.1-0.25 s faster, 0 VESC faults at >= 16.2 V
+    # 12/03: particle-filter localization (utils/localizer_pf.py, after ForzaETH SynPF). Replay of the 12/02 logs with this
+    # node: run 2156 99 % valid (car live 70 %, old icp offline 88 %), run 2054 93 % (icp 76 %, longest loss 16 s -> 2.7 s).
+    # Back to the old one: loc_method icp
+    loc_method: pf
+    pf_particles: 1000
+    loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
+    loc_max_age: 0.25
+    lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
+    slew_low_down: 3.0  # (12/13) gentle braking onset below slew_low_v: VESC fault 4 came at low-speed sharp brake commands
+    slew_low_v: 3.0      # 12/15 VESC GUARD (debate r98/r99): was 2.5; faults at 2.2-3.4 m/s
+    slew_low_cmd: false     # 12/15 19:30: OFF (sim cost +1.4-1.9 s / 5 laps on 148 / 260)
+    brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
+    brake_onset_t: 0.15
+    brake_onset_vmax: 4.0   # only below 4 m/s (cut-outs 2.2-3.4 m/s); high-speed braking untouched
+    # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
+    # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
+    h2h_mode: 'active'
+    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail.yaml'
+    h2h_log: ''
+    h2h_trail_pp_below: 2.5
+    h2h_encounter: 'results/rma_main1205/171/adapt/eval24M.pt'   # (12/16) 171 drives while TRAILING (closed loop: 171 1-4/10 walls vs 181 8-9/10)
+    h2h_hold: 1.0
+    h2h_trail_pp_gains: '2.0,0.6,0.15'
+    h2h_keep_guard: true
+    h2h_stop_below: 1.0
+    h2h_go_above: 2.0
+    h2h_go_time: 0.25
+    h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
+    h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
+    h2h_detect_hz: 20.0
+    start_clear_m: 1.6   # (12/16 race situations) standing + something (not a mapped wall) within 1.6 m ahead -> do not start (restart behind a stopped car: rear-ends 3/8 -> 0/8)
+    self_mask: '-132:-48:0.34'   # (12/16) our detection box out of the scan (VESC guard ON)
+    lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
+    # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
+    # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid
+    # 12/03: no separate fallback. LiDAR-only models finished 0/42 on Qualify1202 in the sim (CAR_RESULTS_1202 7-2),
+    # while p39 itself drives the same with its preview switched off (sim, car-matched, mu 0.80, Qualify1202 / Practice
+    # caps 3-5: identical completion, lap +-1 %): it was trained with localization dropouts. Lost -> p39 drives with a
+    # zero preview while the localization keeps searching. (was: fallback_name ppo_s2r / fallback_algo_idx 12190)
+    fallback_name: ''
+    fallback_algo_idx: 0
+    fallback_speed_limit: 4.0
+    lost_switch: 0.3
+    # 11/26 limit test: cap 4.0 -> +0.5 every 15 s of driving -> 8.0 (speed_limit above is then ignored; 0 = off)
+    speed_ramp_start: 0.0    # 12/08 task 3: fixed cap 8 (task 2 ramp 6 -> 8 done in run_1208_1540)
+    speed_ramp_step: 1.0
+    speed_ramp_every: 15.0
+    speed_ramp_max: 8.0      # 12/03: p39 commands ~cap - 0.4 on the longest straight (replay: cap 6 -> 5.6, cap 7 -> 6.5)
+    speed_ramp_laps: 1       # step every lap (localized race-line index wraps)
+    # 12/02 straight / curve caps: straights 6.0, curves 4.5 (then 5.0, 5.5 if clean)
+    zone_cap_straight: 6.5
+    zone_cap_curve: 0.0    # off for the per-lap ramp (was 5.0)
+    zone_curv: 0.35
+    zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
+    zone_margin: 1.5
