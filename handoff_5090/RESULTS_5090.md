@@ -5,6 +5,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **22:30 — 404 (H2H, long route) running since 22:15 + H2H gate probes on every checkpoint (tools/autoh2h.sh -> rma_final/h2h_probes.log).**
+  - Probes = h2h_probe_5090.py from the h2h_code tree via tools/h2h_probe_final.py (adds the training chain: slew_low_v 3.0, braking
+    onset 4.0 / 0.15 s / < 4 m/s, spawn filter); 32 runs, --planner 1 --hard_cap 1, CB0 eval yaml, ot_sectors 0.354:0.545 + car safety values.
+    T = moving opponent 0.6-0.9 x plan 3-10 m ahead; S = static obstacle 0.3 m off the line. Runs to probe: rma_final/h2h_runs.txt.
+  - Base 161@24M: T contact 0/32, wall 19/32, finished 13/32, passes 0 | S contact 19/32, wall 12/32, finished 1/32.
+  - 404 at 2M: training success 42 % / crash 57 % (with opponents). 406 (strong BC, shortcut) in the other slot since 22:19; 403 / 405 ended
+    0/32 at 24M. keeper now also pushes h2h_probes.log / h2h_runs.txt / eval_course.txt.
 - **22:10 — r116 answer + keeper restarted (NEWS 23:50 commit).** keeper stop_at.txt = 12-16 09:00 for now: the user gave me the GPU until
   12/16 09:00; I extend to 12/17 15:00 once the user confirms in my session (their words, not via NEWS).
   1. **Shortcut vs long:** long is the default (car 58.12 s, 0 faults). Shortcut only if by 12/16 12:00 a sim model finishes >= 30/32 in CB0 on

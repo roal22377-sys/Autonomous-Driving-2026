@@ -1,0 +1,29 @@
+#!/bin/bash
+# (5090 12/15 22:35) H2H gate probes on every new checkpoint of the H2H runs listed in results/rma_final/h2h_runs.txt (lines: RUN COURSE OT_SECTORS).
+# Probes (32 runs, planner + hard clamp, CB0 eval yaml, training command chain via h2h_probe_final.py, code = h2h_code tree):
+#   T = trailing: one moving opponent 0.6-0.9 x plan, 3-10 m ahead   (gate: contact <= 1, wall <= 4)
+#   S = static obstacle 0.3 m off the line                            (gate: contact 0-1)
+# -> results/rma_final/h2h_probes.log (one line per checkpoint). Stops with keeper.stop / stop_at.txt like keeper_final.sh.
+# start: setsid nohup bash handoff_5090/tools/autoh2h.sh > /dev/null 2>&1 < /dev/null &
+W=$(cd "$(dirname "$0")/../.." && pwd); R=$W/src/f1tenth/results/rma_final; CODE=$W/../h2h_code/src/f1tenth; PY=/home/kh/venv/f1-5090/bin/python
+OUT=$R/h2h_probes.log; touch $OUT $R/h2h_runs.txt
+SAFE="safe_gap=1.2,safe_a_ego=4.0,safe_a_opp=5.4,safe_t_react=0.25,free_margin=0.15,ot_width=0.68"
+probe() {   # CKPT COURSE EXTRA
+  (cd $CODE && SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $W/handoff_5090/tools/h2h_probe_final.py \
+     $1 --track $W/handoff_5090/data/carset/maps_real/$2.npz --override $R/cb0.yaml --n 32 --planner 1 --hard_cap 1 --extra "$3" 2>&1 < /dev/null) \
+   | grep -m1 "contact with the opponent" | sed -E 's/contact with the opponent/contact/; s/ \(runs with[^)]*\)//; s/closest free distance median/closest/; s/planner 1: //; s/^ +//'
+}
+stop_at() { [ -s $R/stop_at.txt ] && head -1 $R/stop_at.txt || echo "12-17 15:00"; }
+while [ ! -f $R/keeper.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
+  while read run course sect; do
+    [ -z "$run" ] && continue; case $run in \#*) continue;; esac
+    for ck in $(ls $R/$run/adapt/eval*M.pt 2>/dev/null); do
+      tag=${run}_$(basename $ck .pt); grep -q "^$tag " $OUT && continue
+      [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
+      t=$(probe $ck $course "ot_sectors=$sect,static_prob=0.0,respawn=false,$SAFE")
+      s=$(probe $ck $course "ot_sectors=$sect,static_prob=1.0,static_offset=0.3,respawn=false,$SAFE")
+      echo "$tag $(date '+%m-%d %T') $course | T: $t | S: $s" >> $OUT
+    done
+  done < $R/h2h_runs.txt
+  sleep 60
+done
