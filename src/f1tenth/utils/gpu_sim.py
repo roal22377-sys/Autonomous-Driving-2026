@@ -1099,7 +1099,8 @@ class GpuF1Env:
     EXPERT_NOISY = False                     # (12/16) expert steers from the noisy localized pose (car-like)
     EXPERT_DELAY = 0.0                       # (12/16) [s] steer from the pose predicted this far ahead (0 = old expert)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
-    HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
+    HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90
+    HYBRID_ALAT = 0.0                        # (12/16) curvature-limited hybrid speed (car passage_alat 4.2); 0 = off   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
 
     def hybrid_mask(self):
         if self.HYBRID_WIN is None:
@@ -1180,6 +1181,9 @@ class GpuF1Env:
         vp = pv['v'][tid[:, None], jj] * (self.EXPERT_V_SCALE if v_scale is None else v_scale)
         tight = pv['k'][tid[:, None], jj].abs() > self.EXPERT_K_TIGHT
         vp = torch.where(tight, torch.clamp(vp, max=(self.EXPERT_V_TIGHT if v_tight is None else v_tight)), vp)
+        if a_brake is not None and self.HYBRID_ALAT > 0:   # (12/16, car passage_alat) curvature-limited passage speed sqrt(a / |k|)
+            kk = pv['k'][tid[:, None], jj].abs().to(vp.dtype)
+            vp = torch.minimum(vp, torch.sqrt(self.HYBRID_ALAT / torch.clamp(kk, min=1e-3)))
         if a_brake is not None:
             vp = torch.sqrt(vp * vp + 2.0 * a_brake * (ar[None, :].to(vp.dtype) * ds[:, None].to(vp.dtype)))
         vt = vp.min(1).values
