@@ -11,7 +11,7 @@ for k,(s0,s1,vm) in enumerate(C):
 for f in sys.argv[1:]:
     D=np.load(f); tr=D['tr']; dt=D['dt']; R={}
     for e in range(tr.shape[1]):
-        x,y,v,el,dn=tr[:,e].T; m=dn<0.5; x,y,v,el=x[m],y[m],v[m],el[m]
+        x,y,v,el,dn=tr[:,e,:5].T; m=dn<0.5; x,y,v,el=x[m],y[m],v[m],el[m]
         idx=[int(np.argmin((P[:,0]-x[0])**2+(P[:,1]-y[0])**2))]
         for a,b in zip(x[1:],y[1:]):
             w=(idx[-1]+np.arange(-10,60))%n; idx.append(int(w[np.argmin((P[w,0]-a)**2+(P[w,1]-b)**2)]))
