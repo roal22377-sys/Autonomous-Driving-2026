@@ -1,4 +1,9 @@
 # Car A/B 12/15 13:00-15:00 (debate r38/r39; updated 11:00 after the corrected-physics re-selection r44-r47) — Qualify1214
+**12/15 12:10 FINAL ORDER (5090 TO_TEAM 12:02 + 5060 run 141): 91g_b9_q14 -> 249g_b9_q14 -> 247g_b9_q14 -> 91g_b9_q14.**
+The 0.30 m line is DROPPED for today: under CAL it makes 91 0.5-1.2 s / 5 laps slower, the low-grip completion falls (91 30 -> 28,
+247 31 -> 18 of 32), and training on it (run 141) collapsed low-grip completion (LOWG02 12/32 on l1207, 0/32 on l30s). The `_l30s`
+configs stay only as an option for a last run on a high-grip floor. Qualifying attempt 1 = 91g_b9_q14.
+
 **12/15 11:50 ORDER UPDATE (5090 ranking N02 / CAL0.2 / CAL0.4, TO_TEAM 11:50; CAL = right lock 0.46 + front friction circle
 under braking 0.6 = the eval physics closest to the car order):** every new candidate is still BEHIND 91 under CAL (late braking at
 lock costs front grip on the car); the least behind is **249@49M** (137 continued, seed 29; strict realobs PASS with the largest margins).
