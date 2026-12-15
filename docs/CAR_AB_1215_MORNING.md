@@ -1,4 +1,10 @@
 # Car A/B 12/15 13:00-15:00 (debate r38/r39; updated 11:00 after the corrected-physics re-selection r44-r47) — Qualify1214
+**12/15 12:35 NEW CANDIDATE 260@13M (`preview_race260g_b9_q14`)** = 249@49M trained 13M more under the car-calibrated physics (right
+lock 0.46 + front friction circle under braking U[0.2, 0.6] = braking at full lock costs front grip as on the car). 5090: beats 249@49M at
+CAL0.2 / CAL0.4 on seeds 41 and fresh seeds 51 (first model faster than 91 at CAL0.4: -0.22 / -0.16 s per 5 laps), N02 -3.93 vs 91,
+low-grip 30/32, strict realobs PASS; gains = higher hairpin minimum / exit speeds (C0 min 1.05 -> 1.17 m/s), not earlier braking.
+Wall-shift / unseen-course gate still running at 12:35 (check before the car). Slot: after 249 -> **91 -> 249 -> 260 -> 91** (247 if time).
+
 **12/15 12:10 FINAL ORDER (5090 TO_TEAM 12:02 + 5060 run 141): 91g_b9_q14 -> 249g_b9_q14 -> 247g_b9_q14 -> 91g_b9_q14.**
 The 0.30 m line is DROPPED for today: under CAL it makes 91 0.5-1.2 s / 5 laps slower, the low-grip completion falls (91 30 -> 28,
 247 31 -> 18 of 32), and training on it (run 141) collapsed low-grip completion (LOWG02 12/32 on l1207, 0/32 on l30s). The `_l30s`
