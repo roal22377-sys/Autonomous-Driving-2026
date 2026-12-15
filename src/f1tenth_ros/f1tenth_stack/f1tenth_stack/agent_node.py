@@ -773,8 +773,9 @@ class AgentNode(Node):
         x, y, yaw = self.h2h_pose
         Lwb = 0.33
         dprev = float(getattr(self, 'prev_steer_rad', 0.0))
-        r_m = float(np.clip(getattr(self, 'h2h_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
-        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_m * tdel   # measured yaw rate (12/16)
+        # kinematic yaw prediction from the previous steering command (validated: wall 0-2/10). The measured-yaw-rate variant (from
+        # successive localized poses) was WORSE below 2.5 m/s (6-8/10 in the closed loop, seed 12: pose-noise yaw rate) -> not used here
+        x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + v * np.tan(dprev) / Lwb * tdel
         xy = np.asarray(self.carpv.tp.xy, float); n = len(xy); h0 = int(self.carpv.hint)
         idx = (h0 + np.arange(-20, 40)) % n
         i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
