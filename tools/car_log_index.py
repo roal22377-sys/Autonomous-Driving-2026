@@ -108,7 +108,10 @@ def build():
         meta = json.load(open(mf))
         cfg = os.path.join(ROOT, meta.get('config', ''))
         if meta.get('config') and os.path.exists(cfg) and os.path.abspath(cfg) != ZONE_CFG:
-            ztp, zz = pa.load_zones(cfg)   # lap line / zones in the run's own map frame (e.g. first map q15f)
+            try:
+                ztp, zz = pa.load_zones(cfg)   # lap line / zones in the run's own map frame (e.g. first map q15f)
+            except Exception:                  # configs without a course (mapping / keyboard runs)
+                ztp, zz = tp, zone
         else:
             ztp, zz = tp, zone
         meta.update(stats(d, pa, ztp, zz))

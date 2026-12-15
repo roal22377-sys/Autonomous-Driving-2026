@@ -706,6 +706,21 @@
     9.58
    ],
    "dir": "logs/run_1215_1713_extracted"
+  },
+  {
+   "run": "1215_1845",
+   "model": "keyboard (tools/map_keys.py)",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_mapping.yaml",
+   "checkpoint": null,
+   "course": null,
+   "car_commit": "ea1a950",
+   "notes": "first real-car test of the keyboard mapping drive (map_keys.py + key_drive_car.py, cap 1.5 m/s, several keys at once); user: works as intended. Not a mapping run.",
+   "labels": [
+    "keyboard_test"
+   ],
+   "stats_error": "'DataFrame' object has no attribute 'loc_valid'",
+   "c0_wall_error": "['loc_x']",
+   "dir": "logs/run_1215_1845_extracted"
   }
  ]
 }
