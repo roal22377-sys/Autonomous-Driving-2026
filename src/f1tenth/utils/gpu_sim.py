@@ -1089,7 +1089,7 @@ class GpuF1Env:
     # (12/16 r118/r119) HYBRID: inside the lap-fraction window HYBRID_WIN = (lo, hi) of the race line the expert drives (the car's
     # geometric passage controller), with its own speed scale / tight-turn cap; the policy drives elsewhere. None = off.
     HYBRID_WIN, HYBRID_V_SCALE, HYBRID_V_TIGHT = None, 0.8, 1.5
-    PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, 0.1, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off
+    PUSH_DV, PUSH_EPS, PUSH_STEER, PUSH_SCALE, PUSH_ABRAKE, PUSH_WIN = 0.0, -0.05, 0.6, 0.9, 3.5, 90   # (12/16) throttle floor, 0 = off; eps -0.05 = engage only on a positive speed demand (r123)
     CORNER_DRAG = 0.0                        # (12/16) cornering drag factor in _dyn (0 = old model, 1 = physical)
     EXPERT_INVERT = False                    # (12/16) inverting the linkage map made the expert WORSE (26/32 at 0.6 vs 30/32; all die at 0.75): the soft gain damps the 0.145 s steering delay
     HYBRID_A_BRAKE, HYBRID_BWIN = 3.5, 90   # (12/16) braking-distance-aware target: min_j sqrt(v_j^2 + 2 a d_j) over 9 m ahead
