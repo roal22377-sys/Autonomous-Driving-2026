@@ -1,5 +1,5 @@
-# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2) + restart (claude/1217-restart b1ff0ea5,
-# _sg_rs: prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
+# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2) + restart (claude/1217-restart ec84aa5e,
+# _sg_rs: grid prior, prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
 # + H2H v18 (claude/1217-h2h-verify bdaf6469: speed-only following, h2h_final_L_trail_v18.yaml, move hold / decel / hard gap,
 # go 0.3 s; the v17a H2H node lines) + START CLEAR (deploy, deformed-track test): start_clear_align / det_age 0.5 / reset 2.0
 # (v17a values) and start_clear_max 2.0 = a block that is NOT an object (returns 0.15-0.3 m off the mapped walls: a cone / wall
@@ -190,6 +190,7 @@ agent_node:
     race_restart_clear: 0.5
     race_restart_mmax: 4.0
     race_weak_cap: 1.2
+    race_grid: '0.6,0.1;27.5,-0.15'   # (12/17 grid prior, restart ec84aa5e) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
     race_retry_clear_s: 3.0
     race_lock_dir: true
     race_wall_block_t: 2.0
