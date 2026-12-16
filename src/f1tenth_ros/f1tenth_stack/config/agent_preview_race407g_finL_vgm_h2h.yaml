@@ -1,4 +1,6 @@
-# 12/16 05:30 RACE CANDIDATE WITH H2H (GPT r141): 171 + guard + self_mask + H2H trail-only light, no encounter
+# 12/16 198@24M: trained on the CAR-FIT physics (wider grip range): car-fit simulation 64/64, lap 10.27 s (407 63/64, 11.32 s); real node 0/6 10.19 s
+# 12/16 11:57 trailing (H2H) config of 407: the 198 trailing set (docs/RACE_SITUATIONS_1216.md), only the model differs
+# 12/16 03:00 190@24M (overfit CB1N, CB1 55.51 s 32/32) (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.25 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm_h2h
 # 12/16 03:20 171 + VESC guard + self_mask (box-mask A/B with the guard ON; the no-guard runs faulted)
 # 12/16 02:45 171@24M (5060 fixed-map PPO chain 161 -> 177 -> 171, CB1 5 laps 56.76 s 31/32, flying 11.22 vs 407 57.71). MODEL=preview_race171g_finL_vgm
 # 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
@@ -70,8 +72,8 @@ agent_node:
     # curvature ceiling; the policy gets the car back on the upper straight. Gains re-tuned for the real yaw inertia / delay: the
     # morning set (2.0,0.6,0.15, windows 2.5:19,29:45; tuned on the old physics) hit the s 8 hairpin wall in 6 of 10 runs.
     h2h_trail_curv_alat: 4.2
-    h2h_trail_curv_sec: '0:19,29:48'
-    h2h_trail_pp_sec: '0:19,29:48'
+    h2h_trail_curv_sec: '0:19,24:48'
+    h2h_trail_pp_sec: '0:19,24:48'   # (12/16 11:45) from s 24 (was 29): behind a slower car 198 turned into the loop early and hit its inside wall (1 of 16)
     h2h_trail_yaw_v: 2.5
     h2h_trail_link: '0.46,0.46,1.05,0.90'
     h2h_trail_kus: 0.02
