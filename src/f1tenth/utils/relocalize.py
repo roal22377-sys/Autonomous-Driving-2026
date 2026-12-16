@@ -46,6 +46,8 @@ class GlobalSearch:
         cl = np.asarray(centerline, float)[:, :2]
         t = np.roll(cl, -1, 0) - np.roll(cl, 1, 0)
         self.cl, self.cl_h, self.cl_tree = cl, np.arctan2(t[:, 1], t[:, 0]), cKDTree(cl)
+        seg = np.hypot(*(np.roll(cl, -1, 0) - cl).T)
+        self.cl_s, self.cl_L = np.concatenate([[0.0], np.cumsum(seg)[:-1]]), float(seg.sum())   # (12/16 21:10) progress
         k = max(int(round(c['grid_xy'] / L.gres)), 1)
         m = (L.cell_iy % k == 0) & (L.cell_ix % k == 0)
         xy = np.column_stack([L.gorg[0] + (L.cell_ix[m] + .5) * L.gres, L.gorg[1] + (L.cell_iy[m] + .5) * L.gres])
@@ -186,6 +188,14 @@ class GlobalSearch:
                 return b['score'] - h['score']
         return 1.0
 
+    def course_s(self, xy):
+        '''progress along the centerline [m] of the nearest centerline point'''
+        return float(self.cl_s[int(self.cl_tree.query(np.asarray(xy[:2], float))[1])])
+
+    def course_xy(self, s):
+        '''centerline point at progress s (wrapped)'''
+        return self.cl[int(np.searchsorted(self.cl_s, float(s) % self.cl_L, side='right') - 1)]
+
     def course_error(self, pose):
         '''(distance to the centerline [m], heading off the driving direction [rad])'''
         d, j = self.cl_tree.query(np.asarray(pose[:2], float))
@@ -202,7 +212,13 @@ class Relocator:
                crash=1.0, crash_r=1.5, crash_grow=0.5, crash_rmax=3.0, crash_share=0.88, crash_through=0.05,
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
                crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
-               give_s=15.0, give_lead=0.02)
+               give_s=15.0, give_lead=0.02, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
+               crash_dmax=4.5, crash_lead_in=0.10)
+    # (12/16 21:15, Codex r184 counterexample: crash prior s 34.7, car put 3 m BACK at s 31.7 -> the loop look-alike at s 36.26
+    #   lies 1.41 m from the prior and fits as well: a circular radius took it in 15/20 noisy scans, 3.9 m / 91 deg wrong)
+    #   DIRECTIONAL window: a crash-place hypothesis must lie at -crash_back <= ds <= crash_fwd + min(lost travel, crash_travel)
+    #   of race-line progress from an anchor (and within crash_dmax m of it), heading within crash_head of the course
+    #   direction; the lead test (crash_lead_in) only against distinct places INSIDE that window (not the whole course).
     # (12/16 20:55, lead: the race hold must end by itself) standing >= give_s: the full-course tiers need only give_lead (the
     #   same best place in n_ok agreeing full passes, fit limits unchanged; a scan that closes < open_min still holds). This
     #   takes a look-alike half of the time where the course repeats (loop / straight); the restart is gentle. 0 = off.
@@ -263,6 +279,8 @@ class Relocator:
         self.anchors = [np.asarray(q, float)[:2] for q in anchors if q is not None]
         self.crash_rad = min(float(self.c['crash_r']) + float(self.c['crash_grow']) * max(float(prior_extra), 0.0),
                              float(self.c['crash_rmax']))
+        self.crash_extra = min(max(float(prior_extra), 0.0), float(self.c['crash_travel']))
+        self.anchor_s = [self.gs.course_s(a) for a in self.anchors] if getattr(self.gs, 'cl_s', None) is not None else []
         self.crash_hist = []            # (t, pose, kind) of consecutive passing crash-tier passes
         self.crash_last = None          # the last crash-tier verdict (for the log)
         self.ok_hist = []               # (t, pose) of consecutive passing searches
@@ -276,10 +294,32 @@ class Relocator:
         '''(x, y, radius) covering crash_rad + crash_win around every anchor, None without anchors / tier off'''
         if not self.c['crash'] or not self.anchors:
             return None
+        if self.anchor_s:               # (21:15) directional: centred on the middle of the progress window
+            c = self.c
+            lo, hi = -float(c['crash_back']), float(c['crash_fwd']) + self.crash_extra
+            P = np.array([self.gs.course_xy(sa + 0.5 * (lo + hi)) for sa in self.anchor_s])
+            m = P.mean(0)
+            r = float(np.max(np.hypot(P[:, 0] - m[0], P[:, 1] - m[1]))) + 0.5 * (hi - lo) + float(c['crash_win'])
+            return (float(m[0]), float(m[1]), r)
         A = np.array(self.anchors)
         m = A.mean(0)
         r = float(np.max(np.hypot(A[:, 0] - m[0], A[:, 1] - m[1]))) + self.crash_rad + float(self.c['crash_win'])
         return (float(m[0]), float(m[1]), r)
+
+    def in_crash_window(self, h):
+        '''(21:15) hypothesis inside the directional crash-place window of some anchor'''
+        c = self.c
+        if not self.anchor_s:
+            A = np.array(self.anchors)
+            return float(np.min(np.hypot(A[:, 0] - h['pose'][0], A[:, 1] - h['pose'][1]))) <= self.crash_rad
+        sh = self.gs.course_s(h['pose'])
+        L = self.gs.cl_L
+        for a, sa in zip(self.anchors, self.anchor_s):
+            ds = (sh - sa + 0.5 * L) % L - 0.5 * L
+            if (-float(c['crash_back']) <= ds <= float(c['crash_fwd']) + self.crash_extra
+                    and float(np.hypot(*(np.asarray(h['pose'][:2]) - a))) <= float(c['crash_dmax'])):
+                return True
+        return False
 
     def next_window(self):
         '''the next search: None = the whole course, (x, y, radius) = local pass around the prior'''
@@ -380,9 +420,10 @@ class Relocator:
 
         def dist(h):
             return float(np.min(np.hypot(A[:, 0] - h['pose'][0], A[:, 1] - h['pose'][1])))
-        near = [h for h in hyps if dist(h) <= self.crash_rad]
+        near = [h for h in hyps if self.in_crash_window(h)
+                and abs(self.gs.course_error(h['pose'])[1]) <= float(c['crash_head'])]
         if not near:
-            return None, f'nothing within {self.crash_rad:.1f} m of the crash place', False
+            return None, 'nothing in the crash-place window (-3.5 .. +0.5 m progress, heading 45 deg)', False
         b = max(near, key=lambda h: h['score'])
         d, dh = self.gs.course_error(b['pose'])
         for bad, why in ((b['share'] < c['crash_share'], f"share {b['share']:.2f}"),
@@ -392,8 +433,9 @@ class Relocator:
             if bad:
                 return None, 'crash place: ' + why, False
         ld = self.gs.lead([b] + [h for h in near if h is not b])
-        if ld < c['crash_lead']:
-            return None, f'crash place: lead {ld:.2f} over a look-alike within {self.crash_rad:.1f} m', True
+        b['crash_lead'] = ld
+        if ld < max(c['crash_lead'], c['crash_lead_in']):
+            return None, f'crash place: lead {ld:.2f} over another place in the window', True
         top = hyps[0]
         behind = float(top['score'] - b['score'])
         if full and top is not b and behind > c['crash_behind']:
@@ -441,10 +483,8 @@ class Relocator:
             why = 'ok (hold timeout: best place taken)' if relaxed == 'give' else 'ok (relaxed lead)'
         if p is not None and cfits and c['crash'] and self.anchors:
             # a hypothesis at the crash place fits: the older tiers may not take another place unless it is clearly better
-            A = np.array(self.anchors)
-            if float(np.min(np.hypot(A[:, 0] - p[0], A[:, 1] - p[1]))) > self.crash_rad:
-                near_best = max((x['score'] for x in hyps if float(np.min(np.hypot(A[:, 0] - x['pose'][0], A[:, 1] - x['pose'][1])))
-                                 <= self.crash_rad), default=-9.0)
+            if not self.in_crash_window({'pose': p}):
+                near_best = max((x['score'] for x in hyps if self.in_crash_window(x)), default=-9.0)
                 if hyps[0]['score'] - near_best < c['crash_override']:
                     p, why = None, f'{why} but a crash-place pose fits too ({cwhy})'
         self.last = dict(t=ts, why=why, best=hyps[0] if hyps else None, kind=kind)
