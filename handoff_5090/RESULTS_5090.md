@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **02:30 — r194 ask 4 screening (same loop table; rule = entry s29-31 / 31-32 <= 675 + 0.1 m/s AND s33-34 / 34-35.5 not > 0.05 m wider than 675):**
+  | model | 5 laps (32) | entry v s29-31 / 31-32 | d s33-34 / 34-35.5 | loop mean | rule | realeval 64 |
+  | 675@50M | 52.29 | 6.60 / 5.58 | -0.16 / -0.12 | 1.792 | ref | (lab 64/64 52.25) |
+  | **690@38M** | **52.00** | 6.69 / 5.64 (+0.09 / +0.06) | -0.19 / -0.15 (+0.03 / +0.03) | 1.790 | **PASS** | **64/64 51.96**, hairpin p10 11.2 cm |
+  | **708@25M** (675 + 25M shaper proxy) | 52.06 | 6.66 / 5.66 (+0.06 / +0.08) | -0.18 / -0.13 (+0.02 / +0.01) | 1.788 | **PASS** | - (E1 10/32) |
+  | 674@100M | 52.37 | 6.66 / 5.52 | -0.16 / -0.11 | 1.785 | PASS | (slower than 675) |
+  | 708@49M | 51.80 | 6.76 / 5.76 (+0.16 / +0.18) | -0.19 / -0.16 | 1.782 | FAIL | 63/64 51.72 |
+  | 710@13M / 25M / 49M | 51.74 / 51.64 / 51.40 | +0.18..+0.29 / +0.21..+0.33 | -0.20..-0.21 / -0.17 | 1.780-1.768 | FAIL | 63/64 51.68 / - / 64/64 51.37 |
+  -> In this sim the gain over 675 grows WITH the loop-entry speed (710 lineage), i.e. most of the sim's gain is exactly what the car punishes.
+  Loop-safe and faster than 675 in sim: only **690@38M (-0.29 s / 5 laps) and 708@25M (-0.23 s)**, small. 720 (710 + loop constraint) and **721
+  (675@50M + S1 / S2 time-cost windows s4.8-13.5 / 13.5-25 + loop constraint)** start next (~02:35) to get the hairpin / S gain without the loop entry.
 - **02:22 — r194 5090 position (NEWS 02:15 KST)** - tools/loopeval.sh + loop_table.py (keeper-identical REAL_p50 realeval, 32 x 5 laps, laps 2-5; d = signed
   offset from the l1207 line, + left, so negative = wide in the left loop; v m/s; loop sector = s 29-37.7 mean):
   | model | 5 laps | s29-31 d/v | s31-32 | s32-33 | s33-34 | s34-35.5 | s35.5-37.7 | loop s29-37.7 |
