@@ -180,10 +180,34 @@ def main():
     t, p = grid_hold(tr)
     check('grid spot reversed: no pose with the reversed heading', p is None or abs(wrap(p[2] - tr[2])) > np.radians(60), f'{p}')
 
+    print('8. placement helper (tools/live_status.py place_text, no ROS)')
+    import types
+    for m_ in ['rclpy', 'rclpy.node', 'ackermann_msgs', 'ackermann_msgs.msg', 'nav_msgs', 'nav_msgs.msg', 'sensor_msgs',
+               'sensor_msgs.msg', 'geometry_msgs', 'geometry_msgs.msg']:
+        sys.modules.setdefault(m_, types.ModuleType(m_))
+    sys.modules['rclpy.node'].Node = object
+    for mod, n_ in (('ackermann_msgs.msg', 'AckermannDriveStamped'), ('nav_msgs.msg', 'Odometry'), ('sensor_msgs.msg', 'LaserScan'),
+                    ('geometry_msgs.msg', 'PoseStamped')):
+        setattr(sys.modules[mod], n_, object)
+    import live_status as LS
+    line = LS.load_line('agent_preview_race675g_finL_vgm_h2h_fastrel_sg_rs.yaml')
+    check('race line loaded from the agent yaml', line is not None and len(line) > 100)
+    seg = np.roll(line, -1, 0) - line
+    i = 40
+    h = np.arctan2(seg[i, 1], seg[i, 0])
+    on = (line[i, 0], line[i, 1], h)
+    check('on the line, along it: OK', ' OK ' in LS.place_text(line, on)[:9], LS.place_text(line, on))
+    left = (line[i, 0] - 0.3 * np.sin(h), line[i, 1] + 0.3 * np.cos(h), h + np.radians(10))
+    t_ = LS.place_text(line, left)
+    check('0.3 m left, 10 deg left -> move RIGHT 0.30, turn RIGHT 10', 'move RIGHT 0.30' in t_ and 'turn RIGHT 10' in t_, t_)
+    right = (line[i, 0] + 0.33 * np.sin(h), line[i, 1] - 0.33 * np.cos(h), h - np.radians(8))
+    t_ = LS.place_text(line, right, td=-0.33, tyaw=-8)
+    check('the 12/17 offset start with --target_d -0.33 --target_yaw -8: OK', ' OK ' in t_[:9], t_)
+
     print('6. node defaults and the _rs config')
     src = open(NODE).read()
     for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0'),
-                 ('race_grid', "''")):
+                 ('race_grid', "''"), ('race_grid_fallback', '1.0')):
         m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
         check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
 

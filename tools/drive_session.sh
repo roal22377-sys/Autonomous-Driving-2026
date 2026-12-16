@@ -170,7 +170,9 @@ mktab teleop   "sleep 4"          'ros2 run key_teleop key_teleop'
 # (12/17 r191 F) + the release / ack topics (fast release, watchdog handoff) so a handover can be checked from the bag
 BAG_TOPICS=${BAG_TOPICS:-/scan /odom /drive /teleop /ackermann_cmd /sensors/core /loc_pose /watchdog /teleop_release /teleop_release_mux /teleop_release_ack /watchdog_release}
 mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) && { [ ! -e ~/bags/$N ] || N=${N}_$(date +%S); } && ros2 bag record -o ~/bags/$N '"$BAG_TOPICS"
-mktab status   "sleep 6"          'python3 tools/live_status.py'
+# (12/17 placement helper) PLACE_ARGS: wanted start pose against the race line, e.g. '--target 0.9' (s); default = the 12/17 fast starts' offset
+PLACE_ARGS=${PLACE_ARGS:---target_d -0.33 --target_yaw -8}
+mktab status   "sleep 6"          'python3 tools/live_status.py --config '"$AGENT_YAML $PLACE_ARGS"
 mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
 if [ $STRAIGHT = 1 ]; then
   LAST="6 STRAIGHT test"
