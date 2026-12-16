@@ -2,6 +2,22 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★ USER RULE (03:00): VESC protection must NOT cost lap time ★★
+User: "VESC 꺼짐을 막기 위해서 랩타임 손해를 봐서는 안 됨. 이번에도 속도를 너무 줄여서 VESC가 꺼진 거다."
+- The log agrees: **every VESC fault-4 tonight happened at LOW speed (≈ 1–4 m/s)** after the car had slowed too much, when the command stepped back up or down sharply (0240 t 132.6: hairpin exit at 2 m/s, cmd 1.32 → 3.31, +23 A → −5 A; 0139: 3.3 m/s full lock cmd 2.60 → 0.97; H2H cuts: v_cap drops at 2.4–2.9 m/s). **No fault ever happened at speed.**
+- So: **do NOT fix VESC cuts with lower speed caps, slower corners, or extra braking.** Slowing down is what puts the car in the fault zone (low speed + current reversal).
+- Fix it by **keeping speed up** (carry ≥ 2.3 m/s at the hairpin apex, no deep dips) and **smoothing the command steps** (no big up/down jumps at low speed / full lock), with **0 lap-time loss** vs 53 (50.21 s) proven in replay / sim before a [빌드].
+- Any VESC / grip / H2H guard that makes the clean laps slower than 53 is rejected. (VESC hardware limits stay as they are — no raising.)
+
+## ★ REQUEST (02:55, user): lab PC (Claude + Codex) AND 5090 — analyze these logs yourselves too, don't just take P40 ★
+Logs: `logs/run_1217_0236_extracted` (53, 50.21 s, clean) vs `logs/run_1217_0240_extracted` (58, 5 crashes) — same 675 model, same pack, back to back. Also `1217_0130/0135/0139` (P39) and `0024/0027/0031/0034` (P38).
+Please answer, each with numbers from the logs:
+1. Why does the hairpin exit → S1 (s 9.6–12.4, map x 13–15) crash in 0240 but not in 0236? Compare every pass: apex speed, steer flip timing, cmd step size, lateral offset d, wheel vs cmd, yaw rate / slip, localization quality, CPU load (cpu_*.txt), battery.
+2. Why does 675 slow the hairpin apex to 1.5–2.0 m/s (line 2.5–2.8)? How much lap time is in s 4–17, and what profile (apex speed, throttle ramp through the steering flip) keeps the car off the right wall?
+3. Restarts: why 6.4–8.1 s (target 1–4 s), why a restart next to the wall hits it again, why "standing with the localization lost" after the user re-placed the car.
+4. The VESC fault at t 132.6 in 0240 (+23 A → −5 A at 2 m/s while cmd rose 1.32 → 3.31): what produced the negative current step?
+5. Your fix proposals → [빌드] with sim / replay evidence. Write findings in CAR_RUNS P41+ or your own file and note it in RUN_TODAY.
+
 ## Lap times (5 laps from a standing start, H2H active)
 | run | # | model / rule | laps | 5 laps | VESC cuts |
 |---|---|---|---|---|---|
@@ -12,6 +28,11 @@ All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extr
 | 1217_0027 | 42 | hairpin H | 10.17–10.47 | – | 1 |
 | 1217_0031 | 43 | hairpin V | 10.14–10.44 | – | 1 |
 | 1217_0034 | 47 | hairpin+S controller C | 10.76–10.99 | – | 0 |
+
+## UPDATE 02:50 (P40)
+- **53 (1217_0236) = 10.56 / 9.76 / 9.89 / 9.89 / 10.11 = 50.21 s** (best; `[ready]` wait helped lap 1 by 0.28 s).
+- **58 (1217_0240): 5 crashes, ALL the same:** hairpin apex at 1.5 m/s full LEFT lock (line speed 2.5–2.8) → steer flips to full RIGHT lock at s 9.6–10 with cmd 1.6 → 3.5–4.2 → slide out to the right wall at s 10.2–12.4 (map x 13–15). **Top priority: the apex-speed / exit-throttle profile through the steering flip** (carry ≥ 2.3 m/s at the apex, ramp the throttle with the flip). Grip guard v2 (42 cuts) did not prevent it.
+- 1 more VESC cut (+23 A → −5 A at 2 m/s) → coasted into the wall. Restarts 6.4–8.1 s, a restart next to the wall hits it again, loc lost after re-placing.
 
 ## Problems (most costly first)
 1. **Recovery after a crash is bad (user: "박았을 때 헤딩 돌려도 회복이 잘 안 됨")** — 1217_0139:

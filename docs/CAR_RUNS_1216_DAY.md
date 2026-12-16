@@ -172,6 +172,21 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P40. (02:50) 53 again = **5 laps 50.21 s (new best)**; 58 (grip guard v2) = **5 crashes all at the hairpin exit → S1 (map x 13–15)**, 1 VESC cut, restarts still 6–8 s
+| run | # | pack | laps | 5 laps | faults | crashes / holds |
+|---|---|---|---|---|---|---|
+| 1217_0236 | **53** | 16.6 | **10.56 / 9.76 / 9.89 / 9.89 / 10.11** | **50.21** | 0 | 0 |
+| 1217_0240 | 58 | 16.5 | 11.02 / 11.02 / 10.02 / 10.03 / 10.27 / 10.04 / 10.11 / 10.14 | 52.38 (first 5) | **1** | **5 crashes, 7 holds** |
+- 53: `r` after `[ready] OK` → lap 1 10.56 (was 10.84). 0.21 s to 50.0.
+
+**USER (02:50): "벽에 계속 박고, 박고 헤딩 돌려도 잘 안 가고, 헤어핀은 아직도 거의 멈췄다 가고, x = 15 구간에서 속도·랩타임 손해 심하고 거기서 충돌 많음, VESC 한 번 꺼짐."** Findings (58, 1217_0240):
+1. **All 5 crashes are the same pattern at the hairpin exit → S1 (s 9.6–12.4, map x 13–15):** apex at **1.5 m/s with full LEFT lock** (s 8.6–9.3, cmd 1.4–1.8) → steer flips to **full RIGHT lock at s 9.6–10 while cmd jumps to 3.5–4.2** → the car slides out d −0.1 → −0.3 → −0.48 → right (outer) wall at s 10.2–12.4. In 53 the same transition did not slide (car 3.08 m/s at s 10, no crash) — it is on the edge every lap.
+2. **Hairpin "almost stops":** car speed s 8–9 = **1.7–2.0 m/s vs race line 2.47–2.77** (cmd 1.64 at s 8), both 53 and 58. Then a hard re-acceleration at full opposite lock = the slide in (1). → Ask: carry more apex speed (≥ 2.3) and **ramp the throttle with the steering flip** (no 1.6 → 4.0 step at full lock).
+3. **x ≈ 15 loss:** 58 s 11–12 car 1.7–1.8 (line 2.6–2.9), s 14 2.0 (line 2.47); hairpin exit sector 1.16 vs 53 1.06, S2 1.36 vs 1.20.
+4. **VESC fault-4 (t 132.6):** +23 A → −5 A at 2 m/s while cmd rose 1.32 → 3.31 → motor off 3 s → **the car coasted into the wall with full right lock (crash 1)**.
+5. **Grip guard v2 did not prevent the slides:** 42 CUTs (R 22 at S1 caps 2.8, H 20 after standstill caps 2.5) — the slide already starts at s 9.8–10.4 (d −0.1 → −0.25) before / under the cap. It is not the fix; the apex-exit speed profile is.
+6. **Restart still 6.4–8.1 s** (5 restarts; target 1–4 s) and **a restart next to the wall hits it again** (RESTART 1 at s 10.5, wall 0.29 m, full right lock, cmd 2.5 → wall again after 1.3 s). RESTART 3 "moved 0", standing 6.9 s. After the user re-placed the car: "standing with the localization lost: no start until the pose is back" → HOLD 6 → HOLD 7 → RESTART 5 after 8.0 s. = the user's "헤딩 돌려도 잘 안 감".
+
 ### P39. (01:50) 53 / 55 / 56 on the 01:20 build: **53 = 5 laps 50.40 s from a standing start (best so far, laps 9.77 / 9.87 / 10.00 / 9.92)**; 703 (56) slower + 2 VESC cuts + 2 S1 wall hits with slow restarts
 | run | # | model / rule | pack | lap 1 (standing) | laps 2–5 | **5 laps** | faults | holds |
 |---|---|---|---|---|---|---|---|---|
