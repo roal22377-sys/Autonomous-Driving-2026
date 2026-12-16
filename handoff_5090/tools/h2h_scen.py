@@ -27,6 +27,8 @@
                 0.48 s after s 13.5. No apex-speed or yaw reward. cc_win1 / cc_win2 = the two time-cost windows.
   cc_t3 / cc_win3 (01:30, Codex r188 8.5) a third time-cost window (e.g. s 4-29 next to the zone); cc_y1=(9.95, 0.05): yaw-rate zero crossing after the
                 hairpin (window s 9.3-10.6) at s 9.90-10.00; cc_vex=4.0: S2 exit speed - cost cc_w x min(1, (cc_vex - v) / 1 m/s) when passing cc_vex_s (16.9)
+  cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
+                s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   cc_dip=0.5    (00:20, NEWS 00:05) cost per COMMAND DIP in cc_dipwin (s 4.8-16.9): the speed command falls >= 0.5 m/s below its recent peak and rises
                 >= 0.5 m/s again within 1.5 m of travel (brake-then-accelerate)
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
@@ -51,7 +53,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0,
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
-         cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9)
+         cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12))
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -359,6 +362,17 @@ def _cc_cost(self, idx):
     if S['cc_vex'] > 0:                      # (01:30) S2 exit speed
         xv = (ps < S['cc_vex_s']) & (ls >= S['cc_vex_s'])
         c = c + torch.where(xv, w * ((float(S['cc_vex']) - self.state[idx, 3]).clamp(min=0.0) / 1.0).clamp(max=1.0), torch.zeros_like(c))
+    if S['cc_s1w'] > 0:                      # (01:10) inward (right) drift while accelerating at right lock in S1
+        pv = getattr(self, 'cc_pv', None)
+        if pv is None:
+            self.cc_pv = torch.zeros(self.N, dtype=F64, device=dev); pv = self.cc_pv
+        v_ = self.state[idx, 3]; st_ = self.state[idx, 2]
+        lockr = self.steer_right_max[idx] if torch.is_tensor(self.steer_right_max) and self.steer_right_max.numel() == self.N else torch.full_like(v_, 0.43)
+        ey_ = self.ey_line(idx)
+        a1_, b1_, thr_ = S['cc_s1']
+        cond = (ls >= a1_) & (ls < b1_) & (st_ < -0.8 * lockr) & (v_ > pv[idx]) & (ey_ < -thr_)
+        c = c + float(S['cc_s1w']) * dt * torch.where(cond, ((-ey_ - thr_) / 0.1).clamp(max=1.0), torch.zeros_like(c))
+        self.cc_pv[idx] = v_
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
         zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])
