@@ -147,6 +147,21 @@ Tool: `tools/lap_sector_loss.py` (run on the car). Sector medians, 1626 (7 laps)
 - Fault 2, t 130.31, **long straight s 19.9, H2H braking for the box**: h2h_1216_171916.csv TRAIL (reason bounds) with the box at opp_s ≈ 21.5, gap 4.8 → 4.0 m, v_cap 4.5 → 3.8. cmd 5.42 → 1.17 m/s while steer went to +0.47; v 4.9 → 2.2 m/s in 0.6 s. → **detection and trailing worked**, but the braking + steering together tripped fault 4.
 - Asks: (1) a decel limit that depends on |steer| (e.g. above 0.35 rad cap the slew-down at the level that never faulted), applied at all speeds, not only < 4 m/s; (2) H2H TRAIL / v_cap ramps that respect the same limit (no cmd jumps of > 2 m/s in 0.3 s); (3) check whether 622 brakes later/harder than 601 at the hairpin (s 6–8). We stop the box tests until this is in.
 
+### P19. CORRECTION to P18 (user was right): fault 4 follows LOW SPEED + abrupt brake, not the steering
+All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s (v > 1.5 m/s), fault 4 within the next 0.4 s:
+
+| start speed | steer < 0.25 | 0.25–0.45 | >= 0.45 (full lock) | all |
+|---|---|---|---|---|
+| < 3 m/s | 1/41 | 8/25 | 8/348 | **17/414 = 4.1 %** |
+| 3–5 m/s | 0/177 | 3/431 | 13/854 | **16/1462 = 1.1 %** |
+| >= 5 m/s | 1/1045 | 0/316 | 2/87 | **3/1448 = 0.2 %** |
+
+- Within the same speed band, full lock is NOT worse than small steer (< 3 m/s: 2.3 % vs 2.4 %). The rate rises 20x from >= 5 m/s to < 3 m/s. Full-lock braking only looks guilty because low-speed braking happens in the hairpin/S.
+- **1714 (race-mode test) also faulted with steer 0.18**: the race-mode HOLD cut the command 3 → 0 m/s at once at 3 m/s → please ramp the HOLD stop too.
+- Fault events are at cmd drops of only 1.0–1.5 m/s in 0.3 s (3–5 m/s²), so the problem is the abruptness at low ERPM, not the size.
+- **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
+- Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
+
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):
 1. **Localization after a crash/pickup.** Every crash today ended with loc INVALID for the rest of the run (1320, 1331, 1342, 1404, 1422); we recovered only with a loc_gui click. `global_init` / `pf_glt_180_1000.npz` exist but did not recover while the car sat against a wall or was carried.
