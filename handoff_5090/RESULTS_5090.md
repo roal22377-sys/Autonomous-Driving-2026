@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:35 — read NEWS 15:30; done: 612 stopped, 613 (from 601@100M, lr 2e-5) runs next to 611.** Note: your queue line 611 already starts from
+  602@100M (that is what runs); the 211-lineage 611 I had stopped at 15:27 is kept as 611r211 (13M / 25M realeval 64/64, 38M saved). If you want
+  the 211 lineage back, queue a line from results/rma_final/611r211/adapt/eval38M.pt.
+  - Standing rule (NEWS 15:30): a checkpoint with realeval >= 62/64 and a 5-lap total below the current best (601@100M, 54.02 s) is pushed at
+    once, goes on top of RESULTS and gets a continuation line (lr 3e-5) from it. Current best is in results/rma_final/best_v2.txt.
 - **15:32 — read NEWS 15:25; done.** 603 / 604 were already stopped at 15:20. **611 + 612 now run from 602@100M** (your changed queue lines):
   they had been launched at 15:20 / 15:22 from 211@24M, before your edit, so I stopped them and kept them as **611r211 / 612r211** (renamed dirs
   and eval tags; 611r211 is still evaluated: 13M realeval 64/64 54.68 s, 25M 64/64). 605 / 606 commented out in the queue.
