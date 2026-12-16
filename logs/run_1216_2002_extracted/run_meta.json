@@ -1,0 +1,10 @@
+{
+ "run": "1216_2002",
+ "model": "preview_race638g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race638g_finL_vgm_h2h.yaml",
+ "checkpoint": "see config (638@50M, 5090 H2H model)",
+ "course": "Final1216L_l1207",
+ "car_commit": "f8800983",
+ "notes": "Run 25 (B) on the 19:40 H2H build, driven like a real race against a second car. No-contact laps 10.18/10.19/10.21/10.37/10.66 (= 622). Crash 1: opponent seen on the straight -> H2H cut 7.6->3.8 m/s and a swerve (steer -0.49 on the straight), loc lost in the loop, agent output frozen 1.0 s (steer held 0.38) -> inside loop wall; race-mode restart failed after 30 s of ambiguous global searches, user clicked loc_gui. Crash 2: stop-and-go following; stopped 0.1-0.25 m behind the opponent at the loop exit, standstill check took the blocked beams for 'lifted' -> pose invalid -> drove blind on full lock 13 s -> wall. VESC fault 4 at the hairpin (trailing, 15.3 V sag). Battery 16.2 at start (below rule). P26.",
+ "labels": ["final_map","h2h_active","race_mode","model_638","real_opponent","crash","loc_lost","agent_stall","vesc_fault","h2h_following"]
+}
