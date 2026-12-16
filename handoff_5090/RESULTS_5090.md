@@ -14,6 +14,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:30 — NEWS 02:20: H2H / restart EDGE CASES for 674@100M and 675@50M (sim REAL_p50, l1207, node-like planner + hard cap + TRAIL expert < 2 m/s,
+  32 runs each, tools/h2h_trace_probe.py + crash_where.py; s = l1207 race line):**
+  | scenario | 674@100M | 675@50M | where / how |
+  | E1 trailing a moving car (0.6-0.9 x plan, 3-10 m ahead) | wall 1 | **wall 7** | 675: hairpin exit s 9.9-10.8, S s 18-19.5, s 25-29.4 at 2.2-2.8 m/s, +0.3..+0.5 m LEFT of the line |
+  | E2 a faster car passing beside us (from 1-2.5 m behind, +-0.5 m) | contact 8 | contact 7 | at 1.7-2.3 m/s in the narrow parts s 13-23, 35-38, 45-47 |
+  | E3 hard braking ahead (6 m/s^2 to 0 for 0.5-2 s) | wall 2 | wall 4 + rear contact 1 | rear contact at the loop exit s 38.3 at 4.9 m/s; walls s 9, 30, 37, 44 at ~2 m/s |
+  | E4 stopped car on / near the line in hairpin / S / loop exit (A5), crashed car at a wall (A6) | 2-3 / 32 finish | 2-4 / 32 | 30 / 32 wait behind it 47-53 s: never pass (rule needed) |
+  | E5 standstill behind an obstacle, heading +-0.6 rad, offset +-0.45 m, obstacle removed after 1-3 s | wall 2 | wall 2 | s 4.4 (hairpin approach), 9.6, 42.9 |
+  | E6 off-line re-placement (+-30 deg, +-0.5 m, standing) / 10 s hold before the loop | wall 4 / 3 | same runs | IDENTICAL runs for both models, 0.5-1.3 s after the start:
+  |   |   |   | infeasible poses from my sampler (pointing into a wall within ~0.3 m), not a policy difference -> marshal rule 'along the track' (your R2) matters |
+  (A5 / A6 contacts at t = 1.2 s are spawn artefacts: a static object placed 1.5 m ahead of a moving start.) **Most race-relevant: E1 - 675 hits the wall in 7 / 32
+  trailing runs vs 1 / 32 for 674 (674 has the H2H training) -> for an H2H race 674 is the safer base, or 675 needs H2H training.** E2 / E3 are where both
+  are weak; E4 needs the car's rule. Zone time s 4.8-16.9 (32 runs): 675@50M 4.225, 690@38M 4.175, 693@38M 4.125, 694@38M 4.100 s. 696 (694 cont.)
+  realeval 59 / 64 and 61 / 64 (fails); safer legs 697 / 698 / 699 (time costs halved) running.
 - **00:10 — ZONE fine-tune, 64-run realeval (REAL_p50, l1207) - faster but crashier the longer the time costs act:**
   | ckpt | finished | 5 laps | lap 1 / laps 2-5 | s 4-17.3 (32 runs) | re-brakes/lap |
   | 690@38M (675 init) | **64/64** | 51.96 | - | 4.40 | 4.71 |

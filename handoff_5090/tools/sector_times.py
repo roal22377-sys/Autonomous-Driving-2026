@@ -8,7 +8,7 @@ rl = np.load(sys.argv[1], allow_pickle=True)['raceline'].astype(float)
 srl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[rl, rl[:1]], axis=0), axis=1))][:-1]
 tx = np.gradient(rl[:, 0]); ty = np.gradient(rl[:, 1]); n = np.hypot(tx, ty); nx, ny = -ty / n, tx / n
 D = np.load(sys.argv[2]); tr = D['tr']; ok = D['ok']
-W = [(4.0, 8.6), (8.6, 11.0), (11.0, 17.3), (4.0, 17.3)]
+W = [(4.0, 8.6), (8.6, 11.0), (11.0, 17.3), (4.0, 17.3), (4.8, 16.9)]
 out = {w: [] for w in W}; loop = []
 for e in range(tr.shape[1]):
     q = tr[:, e]; k = np.nonzero(q[:, 4] > .5)[0]; q = q[:k[0] if len(k) else len(q)]
