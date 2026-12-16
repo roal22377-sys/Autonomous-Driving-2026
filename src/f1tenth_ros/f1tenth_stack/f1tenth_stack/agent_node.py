@@ -234,6 +234,9 @@ class AgentNode(Node):
       v = float(self.get_parameter('pf_' + k).value)
       if v >= 0:
         a[k] = v
+    om_ = str(self.get_parameter('pf_offmap_mask').value or '').strip()
+    if om_:                                  # (12/17 P49) leave object-sized off-map points near the car out of the filter
+      a['offmap_mask'] = tuple(float(q) for q in om_.split(','))
     for k in ('stuck_test', 'dir_prior', 'ms_check', 'gate'):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
@@ -288,6 +291,9 @@ class AgentNode(Node):
     # (12/13) pf_gate (default true in the code): while lost for < 15 m, re-finds only near the pose dead-reckoned from the
     # last valid one (run 1900: the course-wide search took the 180 deg look-alike pose on a stale map -> wall)
     self.declare_parameter('pf_gate', 'default')
+    # (12/17 P49, car 0811: the opponent car's points pulled the PF, 101 'localization lost' in bursts while it was close)
+    # pf_offmap_mask 'r_near,d_off,min_run,max_span,frac_max' (utils/localizer_pf.py PF_DEFAULT offmap_mask); '' = off
+    self.declare_parameter('pf_offmap_mask', '')
     # (12/13) localization lost longer than lost_cap_after [s] -> speed at most lost_cap [m/s] (the model keeps driving on
     # LiDAR with a zero preview). 0 = off
     self.declare_parameter('lost_cap', 0.0)
@@ -5617,6 +5623,8 @@ class AgentNode(Node):
             pose, valid, info = held
           else:
             pose, valid, info = self.carpv.loc_step(ranges, angles, odom, stamp)
+            if os.environ.get('REPLAY_PF_MS'):       # (tools/agent_replay.py only) the car's slower PF step (Jetson ~60-100 ms)
+              time.sleep(float(os.environ['REPLAY_PF_MS']) * 1e-3)
             st0_, now_l = getattr(self, 'sh_still0', None), time.monotonic()
             res_l = float(info.get('res', np.nan)) if isinstance(info, dict) else np.nan
             good_l = bool(valid) and pose is not None and np.isfinite(res_l) and 0.0 <= res_l < 0.03
