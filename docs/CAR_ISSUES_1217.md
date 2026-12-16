@@ -2,6 +2,15 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★ REQUEST (02:55, user): lab PC (Claude + Codex) AND 5090 — analyze these logs yourselves too, don't just take P40 ★
+Logs: `logs/run_1217_0236_extracted` (53, 50.21 s, clean) vs `logs/run_1217_0240_extracted` (58, 5 crashes) — same 675 model, same pack, back to back. Also `1217_0130/0135/0139` (P39) and `0024/0027/0031/0034` (P38).
+Please answer, each with numbers from the logs:
+1. Why does the hairpin exit → S1 (s 9.6–12.4, map x 13–15) crash in 0240 but not in 0236? Compare every pass: apex speed, steer flip timing, cmd step size, lateral offset d, wheel vs cmd, yaw rate / slip, localization quality, CPU load (cpu_*.txt), battery.
+2. Why does 675 slow the hairpin apex to 1.5–2.0 m/s (line 2.5–2.8)? How much lap time is in s 4–17, and what profile (apex speed, throttle ramp through the steering flip) keeps the car off the right wall?
+3. Restarts: why 6.4–8.1 s (target 1–4 s), why a restart next to the wall hits it again, why "standing with the localization lost" after the user re-placed the car.
+4. The VESC fault at t 132.6 in 0240 (+23 A → −5 A at 2 m/s while cmd rose 1.32 → 3.31): what produced the negative current step?
+5. Your fix proposals → [빌드] with sim / replay evidence. Write findings in CAR_RUNS P41+ or your own file and note it in RUN_TODAY.
+
 ## Lap times (5 laps from a standing start, H2H active)
 | run | # | model / rule | laps | 5 laps | VESC cuts |
 |---|---|---|---|---|---|
