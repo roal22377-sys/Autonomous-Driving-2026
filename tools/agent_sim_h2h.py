@@ -63,10 +63,14 @@ SCENARIOS = {
                    fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
     'grid': dict(prob=0.0),                        # race start: standing on the grid (s ~0 or ~L/2), keyboard hold 2 s, release, 2 laps
     'racecrash': dict(prob=0.0),                   # (12/16 race mode) crash -> stuck -> carried 3-15 s -> put down -> must restart by itself
+    # (12/16 19:30 H2H B3) trailing a car that BRAKES HARD: spawned 3-6 m ahead at 0.6-0.8 x the plan, every ~6 s while it is 1-5 m ahead it
+    # brakes to a standstill at a_brake 5.4 m/s^2 (the RSS law's safe_a_opp, locked-wheel stop of our hardware), stands 2 s, drives on
+    'hardbrake': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(0.6, 0.8),
+                      fast_prob=0.0, offset_prob=0.0, offset_max=0.0, a_brake=5.4),
     'obst': dict(prob=0.0),                        # (12/16 18:30 H2H_SCENARIOS A1/A5/A6/C2/C3/C5) a STOPPED object placed by --obst_set (where / size /
                                                    # yaw / against a wall), approached from 25 m before at race speed; removed 3 s after we stopped
 }
-SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst')
+SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst', 'hardbrake')
 # (12/16 18:30) --obst_set NAME: per run index (cycled) s [m on the line], d [m] ('wl'/'wr' = touching the left / right wall, 'wl5' = 5 cm
 # off it), yaw offset [deg], LiDAR box length x width [m]
 OBST_SETS = {
@@ -169,6 +173,8 @@ def sim_worker(conn, scenario, seed, laps):
         cmd = msg['cmd']
         if cmd == 'reset':
             freeze[0] = True
+            if msg.get('reseed') is not None:            # (12/16 19:00 --paired) the same spawn / opponent behaviour per run index
+                env.gen.manual_seed(int(msg['reseed']))
             env.reset(tracks=torch.zeros(1, dtype=torch.int64), start_modes=torch.zeros(1, dtype=torch.int64))
             env.fixed_cap[:] = 8.0
             env.laps = laps + 1
@@ -352,7 +358,9 @@ def run(a):
             scan_cb(s)
             return drive_pub.msgs[-1] if len(drive_pub.msgs) > n0 else None
 
-        pa.send(dict(cmd='reset'))
+        if a.paired:
+            rng = np.random.default_rng(a.seed * 1000 + r)
+        pa.send(dict(cmd='reset', reseed=(a.seed * 1000 + r) if a.paired else None))
         st = pa.recv()
         # localize at the start: click the true pose (as the team does at the grid), wait for the background start search
         t = 0.0
@@ -578,12 +586,15 @@ def run_sit(a):
         if sc_ == 'grid':
             s0 = ((0.0 if r % 2 == 0 else L / 2.0) + float(rng.uniform(-1.0, 1.0))) % L
         if sc_ == 'obst':
-            ov_ = OBST_SETS[a.obst_set][r % len(OBST_SETS[a.obst_set])]
+            ov_ = OBST_SETS[a.obst_set][obst_pick(a, r)]
             s0 = (ov_[0] - a.obst_run_in) % L
         pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid', 'obst') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
         st = pa.recv()
         if sc_ == 'rearstart':
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
+            st = pa.recv()
+        if sc_ == 'hardbrake':                     # (12/16) a moving car 3-6 m ahead (frozen until 'go')
+            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(3.0, 6.0)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
             st = pa.recv()
         t = 0.0
         feed(st, t)
@@ -620,7 +631,7 @@ def run_sit(a):
         reloc_info = {}
         events, next_ev = [], 3.0
         dur = {'reloc': ev_t + 2.0 + 14.0 if ev_t else 30.0, 'reloc_fresh': (ev_t or 8.0) + 2.0 + 14.0, 'rearstart': (leave_t or 2) + 20.0,
-               'modesw': 45.0, 'passby': 18.0, 'grid': 25.0}[sc_]
+               'modesw': 45.0, 'passby': 18.0, 'grid': 25.0, 'hardbrake': 40.0}[sc_]
         if sc_ == 'passby':
             pa.send(dict(cmd='set_opp', gap=-3.0, d=0.5 * (1 if r % 2 == 0 else -1), scale=float(rng.uniform(1.2, 1.4)), v=2.0))
             st = pa.recv()
@@ -665,6 +676,22 @@ def run_sit(a):
                 st = pa.recv()
                 events.append(('opp leaves', round(te, 1)))
                 leave_t = None
+            if sc_ == 'hardbrake' and st['opp']['on']:
+                gb_ = float(st['gap'])
+                hb_ = ctx_.setdefault('hb', dict(state='run', t_stand=None))
+                if hb_['state'] == 'run' and te >= next_ev and 1.0 < gb_ < 5.0 and float(st['opp']['v']) > 1.0:
+                    pa.send(dict(cmd='opp_mod', scale=0.0))
+                    st = pa.recv()
+                    hb_['state'], hb_['t_stand'] = 'brake', None
+                    events.append(('brake', round(te, 1), round(float(st['s']), 1), round(gb_, 2), round(float(st['opp']['v']), 2), round(float(st['v']), 2)))
+                elif hb_['state'] == 'brake' and float(st['opp']['v']) < 0.05:
+                    hb_['t_stand'] = hb_['t_stand'] if hb_['t_stand'] is not None else te
+                    if te - hb_['t_stand'] >= 2.0:
+                        pa.send(dict(cmd='opp_mod', scale=float(rng.uniform(0.6, 0.8))))
+                        st = pa.recv()
+                        hb_['state'] = 'run'
+                        events.append(('go', round(te, 1)))
+                        next_ev = te + 4.0
             if sc_ == 'modesw' and te >= next_ev:
                 kind = ['cutin', 'vanish', 'stop_in_S'][len(events) % 3]
                 if kind == 'cutin':
@@ -754,6 +781,15 @@ def run_sit(a):
             if sc_ == 'rearstart':
                 k_ = np.where(v > 0.3)[0]
                 res['t_first_move'] = round(float(T[k_[0], 0]), 2) if len(k_) else None
+            if sc_ == 'hardbrake':                         # per brake event: min centre gap / min ego speed at that moment within 5 s
+                bm = []
+                for e in events:
+                    if e[0] == 'brake':
+                        w_ = (T[:, 0] >= e[1]) & (T[:, 0] <= e[1] + 5.0) & np.isfinite(gap)
+                        if w_.any():
+                            bm.append(round(float(gap[w_].min()), 2))
+                res['brake_min_gaps'] = bm
+                res['n_brakes'] = len(bm)
             if sc_ == 'passby':
                 od = T[:, 12]
                 res['passed'] = bool(np.isfinite(gap).any() and np.nanmin(gap) < -0.0 and np.nanmax(gap) > 0.5)
@@ -802,6 +838,12 @@ def rect_gap(ax, ay, ayaw, au, av, bx, by, byaw, bu, bv):
     return g
 
 
+def obst_pick(a, r):
+    '''(12/16 19:00) placement index of run r: OBST_IDX=i,j,... picks these placements of the set (cycled), else all in order'''
+    idx = [int(q) for q in os.environ.get('OBST_IDX', '').split(',') if q.strip()]
+    return idx[r % len(idx)] if idx else r % len(OBST_SETS[a.obst_set])
+
+
 def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car_ang):
     '''(12/16 18:30) one stopped object (OBST_SETS[a.obst_set][r]) a.obst_run_in m (< L/2) ahead of the standing ego; drive at it. Measures:
     first sighting / first counted track / first cap (true centre gap, speed), stop clearance (ego footprint to the object's LiDAR box),
@@ -811,7 +853,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     share p of the scans.'''
     from utils.h2h.detect import CourseMap
     node = ctx_['node']
-    s_obj, d_spec, yaw_deg, bl, bw = OBST_SETS[a.obst_set][r % len(OBST_SETS[a.obst_set])]
+    s_obj, d_spec, yaw_deg, bl, bw = OBST_SETS[a.obst_set][obst_pick(a, r)]
     cm = getattr(obst_episode, 'cm', None)
     if cm is None:
         cm = obst_episode.cm = CourseMap(TRACK)
@@ -861,6 +903,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     t_reach = None
     vmax_after_rm = 0.0
     caps = []
+    trc = []                                       # OBST_TRACE=1: t, v, cmd, h2h cap, node cap (policy units), true gap, clearance, cap gap, mode, s
     while t - t0 < 45.0:
         lag = (t - t0) - (time.perf_counter() - wall0)
         if lag > 0:
@@ -898,6 +941,11 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                     first_cnt = (round(gap_true, 2), round(float(st['v']), 2), round(tt, 2))
                 if h2.v_cap is not None and h2.v_cap < float(st['v']) - 0.3 and first_cap is None:
                     first_cap = (round(gap_true, 2), round(float(st['v']), 2), round(float(h2.v_cap), 2))
+            if os.environ.get('OBST_TRACE'):
+                trc.append((tt, float(st['v']), cmd[1], np.nan if h2.v_cap is None else float(h2.v_cap),
+                            np.nan if getattr(node, 'h2h_vc', None) is None else float(node.h2h_vc), gap_true, cg,
+                            np.nan if cb is None else float(cb['gap']), {'GB': 0, 'TRAIL': 1, 'OT': 2}.get((h2.res or {}).get('mode'), -1),
+                            float(st['s'])))
             if 0 < gap_true < 4 and float(st['v']) < 0.05:
                 still += dt
                 if still >= 0.5 and t_stop is None:
@@ -925,6 +973,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
                t_restart_after_removal=t_rs, t_reach=t_reach)
+    if os.environ.get('OBST_TRACE') and trc:
+        np.save(os.path.join(a.out, f'{a.tag}_obst_trace_run{r}.npy'), np.array(trc, float))
     return res
 
 
@@ -1329,6 +1379,8 @@ def main():
     ap.add_argument('--phys', default=os.environ.get('SIM_PHYS', 'car'), choices=['car', 'cb1'], help='car = fit on the car logs (12/16 r159: CAR_p50 '
                     '+ process noise + held commands for lost scans), cb1 = the older calibration (yaw inertia ~4x too small)')
     ap.add_argument('--h2h_csv', action='store_true', help='also write the node\'s h2h CSV log')
+    ap.add_argument('--paired', action='store_true', help='(12/16 19:00) solo/dyn/static/behind: reseed the simulator and the scan noise per run '
+                    '(seed x 1000 + run): run r starts the same in every config (without it a longer run shifts every later spawn)')
     ap.add_argument('--obst_set', default='straight', choices=list(OBST_SETS), help='(12/16) obst scenario: which object list')
     ap.add_argument('--obst_run_in', type=float, default=18.0, help='(12/16) obst: ego starts this far [m] before the object')
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')

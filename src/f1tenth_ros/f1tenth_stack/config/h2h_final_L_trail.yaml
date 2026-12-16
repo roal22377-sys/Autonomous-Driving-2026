@@ -32,6 +32,12 @@ sm:
   stop_below: 1.0   # (12/13) [m/s] a trailing cap below 1 m/s -> 0: wait behind instead of a crawl (sim walls)
   trail_cap_all: true  # (12/13) while trailing, every opponent on the line ahead caps the speed (no unvalidated pass
                        # on the old spline: the sim contacts at 2-3 m/s closing)
+  safe_a_low: 3.0    # (12/16 19:40) the trailing law brakes at most 3.0 m/s^2 below safe_v_low (the node's VESC guard slew_low_down 3.0
+  safe_v_low: 3.0    # below slew_low_v 3.0 stays on under a cap > 0), 4.0 above: the law assumed 4.0 everywhere and overshot at low speed.
+                     # Car-physics sim (urgent node): stopped box in 8 corners 1/8 contacts (hairpin s 8.5 seen at 4.6 m at 6.5 m/s),
+                     # stops 0.29-0.56 m before it (was 0.10-0.38); follow 8 x 3 laps 0 contacts, min gap 1.36 -> 1.53 m (RUN_TODAY 19:40)
+  # follow_k: 0      # (12/16) gap-holding follow law (utils/h2h/planner.H2H.follow): tested 1.0, NOT used (gap std 1.11 -> 1.12 m,
+                     # command reversals 2.17 -> 2.27 /s, speed error vs the opponent 1.22 -> 1.36 m/s in 8 paired runs)
 # 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
 #   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
 #   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
@@ -59,3 +65,5 @@ track:
   ttl_static: 1.5    # (12/16) static tracks expire 1.5 s unseen (ghost deadlock in the closed loop); default is off
   confirm: 2         # (12/16 GPT r149 P0) detection runs at 20 Hz in its own thread: 2 associations + 4 measurements = the old
   confirm_n: 4       #   3 / 8 at 40 Hz in time (8 at 20 Hz took 350 ms: a stopped car seen at 7 m was confirmed at 5.25 m at 5 m/s)
+  reid_t: 1.5        # (12/16 19:40) a confirmed moving track deleted < 1.5 s ago (opponent hidden behind the hairpin / S walls > ttl_dyn)
+  reid_gate: 1.5     # takes back a detection within 1.5 m of its prediction: same id, no re-confirmation, speed estimate kept

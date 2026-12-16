@@ -62,7 +62,36 @@ SM_DEFAULT = dict(
     stop_below=0.0,        # [m/s] a trailing cap below this becomes 0 (wait) instead of a crawl the policy cannot drive
     trail_cap_all=False,   # (12/13) in TRAIL every on-line obstacle ahead caps the speed, even when the (stale) path passes
                            # beside it: TRAIL on the last spline was an unvalidated overtake (sim contacts at 2-3 m/s closing)
+    # (12/16 19:20) TWO-STAGE EGO BRAKING in the RSS law: below safe_v_low [m/s] the car brakes at most safe_a_low [m/s^2] (the node's
+    # VESC guard slew_low_down 3.0 below slew_low_v 3.0 m/s stays on under a cap > 0 with h2h_keep_guard), above it safe_a_ego.
+    # None / 0 = one rate (safe_a_ego) as before
+    safe_a_low=None,
+    safe_v_low=3.0,
+    # (12/16 19:20) GAP-HOLDING FOLLOW LAW (planner.H2H, a moving target only): cap = min(RSS, smoothed(v_opp + follow_k (gap - gap_ref))),
+    # gap_ref = max(follow_gap_min, RSS equilibrium gap at v_opp + follow_margin); the smoothed value rises at most follow_up and falls
+    # at most follow_dn [m/s^2], and changes direction only past follow_db [m/s] (no up / down chatter). 0 = off (RSS alone)
+    follow_k=0.0,          # [1/s]
+    follow_margin=0.3,     # [m]
+    follow_gap_min=1.5,    # [m]
+    follow_vmin=0.5,       # [m/s] the target's speed must be above this (a stopped car / object: RSS alone)
+    follow_up=2.0, follow_dn=4.0, follow_db=0.15,
 )
+
+
+def ego_stop_dist(v, cfg):
+    '''(12/16) braking distance [m] from v with the two-stage ego braking (safe_a_low below safe_v_low, safe_a_ego above), no reaction'''
+    ae = cfg['safe_a_ego']
+    al, vl = cfg.get('safe_a_low') or ae, cfg.get('safe_v_low') or 0.0
+    v = max(float(v), 0.0)
+    if al >= ae or vl <= 0.0 or v <= vl:
+        return v * v / (2.0 * (al if (al < ae and vl > 0.0) else ae))
+    return vl * vl / (2.0 * al) + (v * v - vl * vl) / (2.0 * ae)
+
+
+def follow_gap(vo, cfg):
+    '''(12/16) centre gap at which the RSS cap equals the target's speed vo (the closest steady following distance)'''
+    vo = max(float(vo), 0.0)
+    return cfg['safe_gap'] + vo * cfg['safe_t_react'] + ego_stop_dist(vo, cfg) - vo * vo / (2.0 * cfg['safe_a_opp'])
 
 
 def predicted_d(o, v_e, cfg):
@@ -88,6 +117,14 @@ def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
     # 0.47 m centre-to-centre (4 cm to the box) instead of safe_gap 1.0 m
     room = max(float(gap) - cfg['safe_gap'], 0.0)
     v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
+    al, vl = cfg.get('safe_a_low') or ae, cfg.get('safe_v_low') or 0.0
+    if al < ae and vl > 0.0:
+        # (12/16 19:20) two-stage braking: v tr + d_stop(v) <= room + vo^2 / (2 ao), d_stop with al below vl and ae above
+        R = room + vo * vo / (2.0 * ao)
+        v = max(float(np.sqrt((al * tr) ** 2 + 2.0 * al * R)) - al * tr, 0.0)
+        if v > vl:
+            R2 = R - vl * vl * (1.0 / (2.0 * al) - 1.0 / (2.0 * ae))
+            v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * R2)) - ae * tr, 0.0)
     if not visible and gap > cfg['blind_gap'] and vo > 0.3:
         # (12/16, r131 P0) the blind floor only for a MOVING target (occluded opponent); a stopped one that drops out of sight at
         # 1.5 m raised the cap from 0 to v_blind 1.5 m/s toward it

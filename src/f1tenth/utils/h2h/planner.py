@@ -24,7 +24,7 @@ from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
 from utils.h2h.detect_proc import cand_str, csv_row, drops_str
 from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT
 from utils.h2h.spliner import Spliner, SPLINE_DEFAULT
-from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB
+from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB, follow_gap
 
 H2H_DEFAULT = dict(detect=DETECT_DEFAULT, track=TRACK_DEFAULT, spline=SPLINE_DEFAULT, sm=SM_DEFAULT)
 
@@ -68,6 +68,7 @@ class H2H:
         self.lf = None
         self.last_det, self.det_used = None, None
         self.v_cap = None
+        self.f_state = None                  # (12/16) follow law: (smoothed cap, time, last direction)
         self.res = None
         self.row = None
         self.stats = dict(steps=0, det=0, det_ms=deque(maxlen=20000), step_ms=deque(maxlen=20000), modes={GB: 0},
@@ -137,6 +138,34 @@ class H2H:
         self.idle = False
         self.sm.reset()
         self.v_cap = None
+        self.f_state = None
+
+    def follow(self, res, t, v_e):
+        '''(12/16 19:20) gap-holding follow law (sm.follow_k > 0) on top of the RSS cap res['v_trail']: for a MOVING target (cap_by,
+        vs >= follow_vmin) cap = min(RSS, smoothed(vs + k (gap - gap_ref))), gap_ref = max(follow_gap_min, follow_gap(vs) + margin);
+        the smoothed value moves at most follow_up / follow_dn [m/s^2] and reverses only past follow_db (no chatter). Never above the
+        RSS cap; RSS alone for a stopped target / without a target'''
+        c = self.sm.cfg
+        v_rss, o = res.get('v_trail'), res.get('cap_by')
+        k = float(c.get('follow_k') or 0.0)
+        if k <= 0.0 or v_rss is None or o is None or float(o['vs']) < float(c.get('follow_vmin', 0.5)) or o.get('kind') == 'static':
+            self.f_state = None
+            return v_rss
+        vo = max(float(o['vs']), 0.0)
+        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vo, c) + float(c.get('follow_margin', 0.3)))
+        tgt = min(max(vo + k * (float(o['gap']) - gref), 0.0), float(v_rss))
+        if self.f_state is None:
+            self.f_state = (min(max(float(v_e), 0.0), float(v_rss)), t, 0)
+        cur, t0, dn = self.f_state
+        dt = min(max(t - t0, 0.0), 0.1)
+        db = float(c.get('follow_db', 0.15))
+        if tgt < cur - (db if dn > 0 else 0.0):
+            cur, dn = max(tgt, cur - float(c.get('follow_dn', 4.0)) * dt), -1
+        elif tgt > cur + (db if dn < 0 else 0.0):
+            cur, dn = min(tgt, cur + float(c.get('follow_up', 2.0)) * dt), 1
+        cur = min(cur, float(v_rss))
+        self.f_state = (cur, t, dn)
+        return cur
 
     def _in_fov(self, lf, pose):
         c = self.trk.cfg
@@ -228,8 +257,9 @@ class H2H:
         prev = self.sm.mode
         res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
         self.res = res
-        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, res['v_trail'], self.to_policy)
-        self.v_cap = res['v_trail']
+        v_cap = self.follow(res, t, v)
+        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, v_cap, self.to_policy)
+        self.v_cap = v_cap
         self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None
         st = self.stats
         st['steps'] += 1

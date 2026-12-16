@@ -308,6 +308,14 @@ class AgentNode(Node):
     # the VESC for full braking at low speed -> fault 4); a cap > 0 keeps the slew_low / brake onset ramp
     self.declare_parameter('h2h_stop_decel', 4.5)
     self.declare_parameter('h2h_ramp_above', 1.0)
+    # (12/16 19:30, H2H A/B after r174 E1) URGENT H2H braking: the 4.5 m/s^2 ramp of a cut (E1) started from the last command (8 m/s
+    # at 7.3 m/s wheel) and braked ~0.3 s late: the car-physics sim hit a stopped box at 7.3 / 7.5 m/s (old node stopped 0.21-0.28 m
+    # before it). Level 1: the wheel speed is above the RSS speed with h2h_stop_decel braking (the ramp cannot stop in time) -> no
+    # ramp (speed slew only, as before E1). Level 2: even that stop would end closer than h2h_urgent_contact [m] (centre gap) with
+    # the guards' gentle braking below slew_low_v -> the VESC guards (slew_low / brake onset) are skipped too (contact is certain
+    # otherwise; VESC fault 4 risk accepted). False = E1 behaviour (ramp always)
+    self.declare_parameter('h2h_urgent', True)
+    self.declare_parameter('h2h_urgent_contact', 0.7)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
     # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
@@ -1190,7 +1198,8 @@ class AgentNode(Node):
       vref = float(self.car_to_policy_speed(self.odom_speed))
       if self.slew_low_cmd:                       # (12/15) a stale / high odom cannot bypass the limit
         vref = min(vref, float(self.prev_speed_cmd))
-      keep_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0
+      keep_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0 \
+        and getattr(self, 'h2h_urgent', 0) < 2
       if (not h2h_busy or keep_) and vref < self.slew_low_v:
         action[1] = max(float(action[1]), self.prev_speed_cmd - self.slew_low_down * dt)
     if self.brake_onset_rate > 0 and self.prev_cmd_time is not None and self.odom_speed is not None:   # (12/15) braking onset
@@ -1201,7 +1210,8 @@ class AgentNode(Node):
       self.braking = brk
       hh = getattr(self, 'h2h', None)
       h2h_busy2 = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
-      keep2_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0
+      keep2_ = bool(self.get_parameter('h2h_keep_guard').value) and float(getattr(self, 'h2h_vc', None) or 1.0) > 0.0 \
+        and getattr(self, 'h2h_urgent', 0) < 2
       if brk and now_t - self.brake_since < self.brake_onset_t and float(action[1]) > 0.0 and lost_for <= 0.0 and vo < self.brake_onset_vmax \
          and not fb_now and not teleop_active and (not h2h_busy2 or keep2_):
         lim = self.prev_speed_cmd - self.brake_onset_rate * dt
@@ -1375,8 +1385,8 @@ class AgentNode(Node):
       if bool(self.get_parameter('h2h_keep_guard').value) and self.prev_speed_cmd is not None and self.odom_speed is not None:
         vw_ = float(self.car_to_policy_speed(self.odom_speed)) + 0.3
         g_ = v_guard if vc_ > 0.0 else -np.inf
-        if vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value):
-          g_ = max(g_, float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt)
+        if vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value) and not (vc_ > 0.0 and self.h2hFast()):
+          g_ = max(g_, float(self.prev_speed_cmd) - self.h2hDecel() * dt)     # (urgent cap > 0: the step as before r174 E1)
         if np.isfinite(g_):
           fl_ = max(vc_, min(g_, float(action[1]), vw_))
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
@@ -2243,6 +2253,14 @@ class AgentNode(Node):
     h = self.h2h
     before, applied = float(action[1]), False
     self.h2h_vc = None                   # (12/16, r131 P0) the cap is enforced again after the slew and the start kick
+    try:
+      self.h2h_urgent = self.h2hUrgency() if (h.active and h.v_cap is not None and not fb_now) else 0
+    except Exception as e:               # noqa: BLE001
+      self.h2h_urgent = 0
+      self.get_logger().error(f'[h2h] urgency check failed: {e!r}', throttle_duration_sec=2.0)
+    if self.h2h_urgent:
+      self.h2h_urgent_n = getattr(self, 'h2h_urgent_n', [0, 0, 0])
+      self.h2h_urgent_n[self.h2h_urgent] += 1
     fall = float(self.get_parameter('h2h_cap_fall').value or 0.0)
     if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
       vc = float(self.car_to_policy_speed(h.v_cap))
@@ -2322,12 +2340,57 @@ class AgentNode(Node):
        or getattr(self, 'scan_now_t', None) is None or self.prev_cmd_time is None:
       return cut
     vw_ = float(self.car_to_policy_speed(self.odom_speed))
-    if vw_ <= float(self.get_parameter('h2h_ramp_above').value):
-      return cut
+    if vw_ <= float(self.get_parameter('h2h_ramp_above').value) or self.h2hFast():
+      return cut                  # (12/16 19:30) urgent: the cut at once (before r174 E1 a cap > 0 was a step: 0.21-0.28 m left at 7.3-7.6 m/s)
     dt_ = min(max(self.scan_now_t - self.prev_cmd_time, 0.005), 0.1)
-    out = max(cut, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt_, cmd, vw_ + 0.3))
+    out = max(cut, min(float(self.prev_speed_cmd) - self.h2hDecel() * dt_, cmd, vw_ + 0.3))
     self.h2h_cut_ramps = getattr(self, 'h2h_cut_ramps', 0) + int(out > cut + 1e-3)
     return out
+
+  def h2hFast(self):
+    '''(12/16 19:30) urgent braking without the h2h_stop_decel ramp: level 2 (contact otherwise), or level 1 with the wheels at or
+    above slew_low_v (below it the gentle braking stays unless contact is certain: VESC fault 4 came at 2-3.4 m/s)'''
+    lv = getattr(self, 'h2h_urgent', 0)
+    if lv >= 2:
+      return True
+    return lv >= 1 and self.odom_speed is not None and float(self.car_to_policy_speed(self.odom_speed)) >= float(self.slew_low_v)
+
+  def h2hDecel(self):
+    '''(12/16 19:30) fall rate of an H2H STOP [m/s^2] in the final cap enforcement: h2h_stop_decel, the speed slew (speed_slew_down,
+    as before r174 E1) while urgent (h2hFast)'''
+    if self.h2hFast():
+      sd_ = float(self.slew_cfg[1]) if self.slew_cfg is not None and float(self.slew_cfg[1]) > 0 else 0.0
+      return max(sd_, float(self.get_parameter('h2h_stop_decel').value)) if sd_ > 0 else 1e3
+    return float(self.get_parameter('h2h_stop_decel').value)
+
+  def h2hUrgency(self):
+    '''(12/16 19:30) 0 / 1 / 2 (see h2h_urgent): from the obstacle that sets the cap (gap, speed) and the wheel speed'''
+    h = self.h2h
+    if not bool(self.get_parameter('h2h_urgent').value) or h is None or h.res is None or self.odom_speed is None:
+      return 0
+    o = h.res.get('cap_by')
+    vw = float(self.odom_speed)
+    if o is None or vw < 0.3:
+      return 0
+    from utils.h2h.state_machine import trailing_speed, ego_stop_dist
+    c = h.sm.cfg
+    a_r = float(self.get_parameter('h2h_stop_decel').value)
+    cu = getattr(self, 'h2h_urg_cfg', None)
+    if cu is None or cu[0] is not c:
+      cr = dict(c, safe_a_ego=a_r, safe_a_low=None, stop_below=0.0, v_blind=0.0)
+      cg = dict(c, safe_a_ego=a_r, safe_a_low=float(self.slew_low_down) if self.slew_low_down > 0 else None,
+                safe_v_low=float(self.slew_low_v))
+      cu = self.h2h_urg_cfg = (c, cr, cg)
+    _, cr, cg = cu
+    gap, vo = float(o['gap']), max(float(o['vs']), 0.0)
+    if vw <= trailing_speed(gap, vo, True, cr) + 0.05:
+      return 0
+    # level 2: stopping with the guards' braking (slew_low_down below slew_low_v, h2h_stop_decel above) after the reaction time ends
+    # closer than h2h_urgent_contact (the opponent's own stop counted as in the RSS law)
+    room = gap - float(self.get_parameter('h2h_urgent_contact').value) + vo * vo / (2.0 * float(c['safe_a_opp']))
+    if vw * float(c['safe_t_react']) + ego_stop_dist(vw, cg) > room:
+      return 2
+    return 1
 
   def h2hMarkers(self):
     '''RViz (topic h2h_markers, frame map): confirmed tracks (orange spheres) and the path driven now (green line)'''

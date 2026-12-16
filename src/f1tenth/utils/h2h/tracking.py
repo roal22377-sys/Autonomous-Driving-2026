@@ -51,6 +51,10 @@ TRACK_DEFAULT = dict(
                                       # the S: a confirmed static track was deleted there and the cap released toward it
     ttl_static=0.0,                   # (12/16 closed-loop sim; GPT r149: default OFF, enabled in the race config) [s] static: also dropped after this long unseen, field of view or not
                                       # (a nose-level static ghost outside the 'should have been seen' test held the car 10-11 s)
+    reid_t=0.0,                       # (12/16 19:40) [s] RE-IDENTIFICATION: a confirmed moving track deleted less than this ago (unseen behind
+    reid_gate=1.5,                    # the hairpin / S walls > ttl) takes back a new detection within reid_gate [m] of its predicted (s, d): same id,
+                                      # still confirmed, its speed estimate kept (closed-loop dyn: 4-10 ids per run, every one re-confirmed and
+                                      # reporting a few-sample speed while the cap was missing). 0 = off
     fov_range=7.5, fov_ang=2.2,       # [m], [rad] "should have been seen": range from the laser, |bearing|
     R=(0.002, 0.2, 0.002, 0.2),
     q_vs=2.0, q_vd=8.0,
@@ -244,9 +248,12 @@ class Tracker:
     def __init__(self, cfg=None):
         self.cfg = dict(TRACK_DEFAULT, **(cfg or {}))
         self.tracks, self.next_id = [], 0
+        self.gone = []                     # (12/16) recently deleted confirmed moving tracks: (t deleted, track) for reid_t
+        self.n_reid = 0
 
     def reset(self):
         self.tracks = []
+        self.gone = []
 
     def update(self, t, dets, L, v_line, in_fov, soft=None):
         '''one detection frame at time t. dets (m, 3): s, d, size (already gated by the caller's view window).
@@ -303,7 +310,29 @@ class Tracker:
                 elif t - tr.t_seen > (c['ttl_new'] if tr.static is None else c['ttl_dyn']):
                     continue
             keep.append(tr)
+        rt = float(c.get('reid_t') or 0.0)
+        if rt > 0:
+            kept = set(id(q) for q in keep)
+            for tr in self.tracks:
+                if id(tr) not in kept and tr.confirmed and (tr.static is False or tr.ever_dynamic):
+                    self.gone.append((t, tr))
+            self.gone = [(td, q) for td, q in self.gone if t - td <= rt]
         for b in np.flatnonzero(~used):
-            keep.append(Track(self.next_id, t, dets[b, 0], dets[b, 1], dets[b, 2], c))
-            self.next_id += 1
+            rv = None
+            if rt > 0 and self.gone:
+                best = None
+                for k_, (td, q) in enumerate(self.gone):
+                    q.predict(t, L, float(v_line(q.x[0])))
+                    e_ = float(np.hypot(wrap_s(dets[b, 0] - q.x[0], L), dets[b, 1] - q.x[2]))
+                    if e_ <= float(c.get('reid_gate', 1.5)) and (best is None or e_ < best[0]):
+                        best = (e_, k_)
+                if best is not None:
+                    rv = self.gone.pop(best[1])[1]
+                    rv.update(t, dets[b, 0], dets[b, 1], dets[b, 2], L)
+                    self.n_reid += 1
+            if rv is not None:
+                keep.append(rv)
+            else:
+                keep.append(Track(self.next_id, t, dets[b, 0], dets[b, 1], dets[b, 2], c))
+                self.next_id += 1
         self.tracks = keep
