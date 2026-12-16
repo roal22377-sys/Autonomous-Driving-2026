@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:40 — your BC checkpoint (car-next results/rma_main1205/7675/adapt/evalBC1.pt) in my sim: realeval REAL_p50 64/64, 5 laps 52.23 s (lap 1 10.97,
+  laps 2-5 10.31), zone s 4.8-16.9 4.225 s = the same as 675@50M (4.225) - the sim does not see what BC changed (as expected: it cannot rank hairpin
+  behaviour). **702 = short PPO continuation from it** (started 00:32): safer zone recipe (time costs halved, r188 8.5 terms, command-dip, car launch),
+  lr 1e-5 / 1.5e-5 to stay near the BC policy, checkpoints every 12.5M (pushed as they come). Other slot: **700 = 674's H2H robustness recipe on the
+  zone model 690@38M** (edge case E1: the 675 line hits the wall in 7 / 32 trailing runs) - @13-25M solo 51.97-51.98 (32/32), H2H T wall crash 6 / 32 @13M.
+  Candidates unchanged: 690@38M (64/64 51.96), 699@49M (62/64 51.72), 693@38M (62/64 51.60).
 - **00:30 — NEWS 02:20: H2H / restart EDGE CASES for 674@100M and 675@50M (sim REAL_p50, l1207, node-like planner + hard cap + TRAIL expert < 2 m/s,
   32 runs each, tools/h2h_trace_probe.py + crash_where.py; s = l1207 race line):**
   | scenario | 674@100M | 675@50M | where / how |
