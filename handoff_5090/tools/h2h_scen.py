@@ -30,6 +30,9 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  sagr=p        (08:05, NEWS 07:47 r200 lap fade) WITHIN-episode pack sag: with probability p per episode a_max (a_acc) and speed_gain fall linearly by
+                k ~ U(sagr_k) (0-10 %, car 16.6 -> 15.1 V) over T ~ U(sagr_t) (20-80) s of the episode, on top of the per-episode ranges; the RMA
+                privileged extrinsics see the drifting a_acc
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
   hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
                 in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
@@ -73,6 +76,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
+         sagr=0.0, sagr_k=(0.0, 0.10), sagr_t=(20.0, 80.0),
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
@@ -565,7 +569,28 @@ def _shape(self, action):
     return a
 
 
+def _sag(self):
+    # (08:05) within-episode pack sag: a fresh episode (elapsed 0, just reset) captures its sampled a_acc / speed_gain as the base
+    if getattr(self, 'sag_k', None) is None:
+        self.sag_k = torch.zeros(self.N, dtype=F64, device=self.device)
+        self.sag_T = torch.full((self.N,), 50.0, dtype=F64, device=self.device)
+        self.sag_a0 = self.a_acc.clone(); self.sag_g0 = self.speed_gain.clone(); self.sag_cnt = 0
+    fresh = self.elapsed <= 0.5 * self.dt
+    if bool(fresh.any()):
+        j = torch.nonzero(fresh).flatten(); m = j.numel()
+        self.sag_a0[j] = self.a_acc[j]; self.sag_g0[j] = self.speed_gain[j]
+        on = self._u(m) < float(S['sagr'])
+        self.sag_k[j] = torch.where(on, self._u(m, float(S['sagr_k'][0]), float(S['sagr_k'][1])).to(F64), torch.zeros(m, dtype=F64, device=self.device))
+        self.sag_T[j] = self._u(m, float(S['sagr_t'][0]), float(S['sagr_t'][1])).to(F64)
+        self.sag_cnt += int(on.sum())
+    f = 1.0 - self.sag_k * (self.elapsed.to(F64) / self.sag_T).clamp(0.0, 1.0)
+    self.a_acc.copy_((self.sag_a0.to(F64) * f).to(self.a_acc.dtype))
+    self.speed_gain.copy_((self.sag_g0.to(F64) * f).to(self.speed_gain.dtype))
+
+
 def _fstep_p(self, action):
+    if S['sagr'] > 0:
+        _sag(self)
     if 0 < S['shape'] < 2:
         action = _shape(self, action)
     return _fstep(self, action)
