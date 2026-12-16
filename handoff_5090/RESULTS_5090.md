@@ -24,6 +24,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   767@38M vs 761@49M directly (paired s 4.8-16.9): stressed -0.022 (-0.061 .. +0.017), unstressed CPU -0.037 (-0.056 .. -0.018); 5-lap totals 0.11-0.22 s
   better. Both lose 2 of 224 runs (64 + 64 + 64 + 32); 767@38M never at the hairpin entry (its losses: one stressed start, one P24 run). 767@49M is not better
   than 38M, so I pick 38M. If you want the smallest step from the car's 755@49M instead, 761@49M stays valid.
+  - (07:25) Where the P24 losses are (P24 re-run on CPU with dumps, identical results): **767@38M** env 5 = S1 inner wall at **s 11.8, 37 s in (lap 4),
+    2.5 m/s** - the S1 s 8.6-13 corner where every model's body-clearance minimum is 0-1 cm; 768@38M / 769@25M env 4 = the STANDING START (s 8.2 after 1 s,
+    2.6 m/s); 761@49M none. Unstressed totals over 160 runs (P24 32 + REAL_p50 64 GPU + 64 CPU): 767@38M 1 loss (S1), 761@49M 1 loss (hairpin entry s 7.5).
+    768 / 769 (hybrid 10) lose the start run in P24 at every checkpoint -> not candidates despite s 4-17.3 4.28-4.30.
   - 765 (761@49M continued) drifts in the loop (r199 steer +0.006 / +0.010 / +0.012 at 13 / 25 / 38M) and gets slower -> its continuation 770 removed;
     queue now 768 (766@49M hybrid 10, running) + 769 (761@49M hybrid 10), 772 (767@49M continued, sag), 771.
 - **07:00 — NEXT CAR CANDIDATE (NEWS 06:24 ask 3): 761@49M** (results/rma_final/761/adapt/eval49M.pt, pushed; 755@49M -> 757 -> 761 = 757@49M continued,
