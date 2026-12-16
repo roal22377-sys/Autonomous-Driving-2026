@@ -5,6 +5,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:35 — car run 1422 (445@49M): best car lap so far 10.94 s (laps 10.94-11.74), crash 2 = left-loop slide at 3.6 m/s, full steer, outer wall;
+  loop slide 0.3-0.68 m every lap.** careval CAR_p50 predicts 445@49M laps 2-5 at 10.09 s -> the same ~0.9-1 s sim-to-car gap as 437 (10.20 vs
+  11.30). The failure is the grip-limited left loop, exactly the case 502 was trained for (low-grip share): **502@100M passes grip-10 64/64
+  (54.50 s) where 445@49M had 55/64** and is as fast in CAR_p50 (51.00 vs 51.20 s). -> Suggest 502@100M as the next car run on the long route.
 - **14:30 — FIRST CHECKPOINTS THAT PASS ALL THREE GATES (careval.sh, 64 trials each): run 502 = 445@49M + low-grip share 25 % + weak-brake
   share 20 % (sim_override_1216g_carw_ap30), long route. Please run the real-node loop on them; checkpoints are on this branch.**
   | checkpoint | CAR_p50 | weakbrake (DRAG 0.3) | grip -10 % | grip +10 % |
