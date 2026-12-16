@@ -1,7 +1,7 @@
 # 12/17 05:05 FROZEN FOR BUILD 66 (h2h-verify): 53 + v17a node lines + v18 keys. follow_appr OFF (closed-loop sim: no win), no
 # h2h_static_pass (off: 0/6 passes, 4/4 box contacts), no h2h_dr_lost (off). Solo sim 2x4 laps = 53 to 0.03 s, phantom 0.
 # The restart agent's keys are merged on top by the deploy agent.
-# 05:35 + NO SIDE BY SIDE (h2h_final_L_trail_v18.yaml sm.side_hold, P43 crash 2): never alongside a moving car, fall back and follow.
+# 05:35 + NO SIDE BY SIDE (h2h_final_L_trail_v18s.yaml = _v18 + sm.side_hold, P43 crash 2): never alongside a moving car, fall back and follow.
 # 12/17 v18 TEST (r196 minimal speed-only H2H, P41 fix) = run 61 file (53 + v17a node lines) + h2h_cfg h2h_final_L_trail_v18.yaml
 # + h2h_move_hold 1.0 / h2h_move_decel 2.5 / h2h_move_hard_gap 0.8 + h2h_go_time 0.3. Revert: 61 / 53.
 # 12/17 05:30 v17a = RACE CANDIDATE (one file): run 53 (675 + fast release, H2H active, race mode, grip guard 1 = shadow only)
@@ -81,7 +81,7 @@ agent_node:
     # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
     # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
     h2h_mode: 'active'
-    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18.yaml'   # (v17a) trail_only, follow_strict, far view, see_n 3, occlusion memory (old h2h_final_L_trail.yaml)
+    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18s.yaml'   # (05:35 car-next) v18 + side_hold (build 66 keeps _v18.yaml)   # (v17a) trail_only, follow_strict, far view, see_n 3, occlusion memory (old h2h_final_L_trail.yaml)
     h2h_straight_vs: 0.0        # (v17a, 0024 swerve) straight steering clamp also behind a stopped target (old 1.0)
     h2h_straight_urgent: true   # (v17a) ... and while braking is urgent (old false)
     h2h_stop_leave_vs: 0.2      # (v17a) 'moves away' needs the target's speed >= 0.2 m/s (old 0 = gap only)

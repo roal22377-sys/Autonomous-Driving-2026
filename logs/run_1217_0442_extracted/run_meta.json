@@ -1,0 +1,18 @@
+{
+ "run": "1217_0442",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d9e8d4e7",
+ "notes": "Run 53 (race default) with the 04:28 start procedure, H2H active. LOW PACK: 15.9 V at start (min 15.3, end 15.7) - the user was warned (16.4 V rule) and ran without swapping. Laps 10.74 / 9.87 / 10.30 / 10.16 / 10.07 / 10.42 -> first 5 laps 51.14 s (53 on a fresh pack 0236: 50.21). 0 VESC faults, 0 holds, 0 crashes. H2H: GB 1227 rows, TRAIL 1 row (v_cap 5.47) - no opponent interaction recorded. Wheels +81 ms after r. Sector medians: hairpin entry 1.07, hairpin exit 1.11, S1 0.83, S2 1.34 (0236: 1.20), loop 1.11, last 0.91.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "fast_release",
+  "low_battery",
+  "clean"
+ ]
+}

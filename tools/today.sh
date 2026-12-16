@@ -6,6 +6,7 @@
 #   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
 #   tools/today.sh upload     push all of today's logs to GitHub
 #   tools/today.sh freeze     (12/17) 결선 코드 고정 (이후 pull/push 안 함, 차에 이 커밋만) / unfreeze 풀기
+#   tools/today.sh race       (12/17) 결선 설정 agent_preview_race.yaml 로 주행 (= 90번, docs/RACE_DAY_1217.md)
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
@@ -41,15 +42,43 @@ N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) 
 N[58]="53 + 그립 보호 켬 (R 오른쪽 S1 탈출 / L / H 섰다가 출발 2초, 바퀴 1.0부터) - 55에서 정지 중 위치 판정 완화(loc_still)만 뺀 것. 5랩 + 재출발 시험"
 N[59]="5090 새 모델 722@49M (710 = 헤어핀~S 빠름 + 루프를 675처럼 고침) + 53과 같은 설정. 이 PC 실제 노드: 8/8 깨끗, 랩 10.10 (675 10.32), 루프 진입 675와 같음. 혼자 5랩, 53과 비교"
 M[56]=race703g_finL_vgm_h2h_fastrel
+N[57]="53 + 감속 폭 0.3 유지 (step_keep, Codex r192 C4): VESC 셰이퍼가 감속 시작 0.3초 뒤에도 메시지당 0.3 m/s 넘게 안 떨어뜨림 (P38 0024 t123.09 꺼짐: 2.23->1.78->1.51). 나머지 53과 같음. 5랩, 53과 번갈아 비교 (랩, VESC 꺼짐)"; M[57]=race675g_finL_vgm_h2h_fastrel_vstep
+N[90]="결선 (race): 오늘 아침 맵으로 race_day.py가 만든 agent_preview_race.yaml (기준 설정 = RUN_TODAY ★★★ 칸의 번호). tools/today.sh race 와 같음"; M[90]=race
 M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 M[59]=race722g_finL_vgm_h2h_fastrel
 N[60]="53 + 헤어핀 정점 '일찍·부드럽게 가속' (정점 s 8.2~9.6 명령 >= 1.6 m/s, s 8.8~11.2 보내는 명령 오름 <= 5 m/s^2) - 혼자 주행(H2H 제한·재출발·정지 2초 안 아닐 때)만. 로그 [rule] apex floor. 53과 A/B"; M[60]=race675g_finL_vgm_h2h_fastrel_apex
 N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(see 3번), 놓친 앞차 1.5초 기억, 직선 조향 고정, 서 있는 상자 앞 출발 킥 없음, 위치 끊김 때 cap 유지, 재출발 위치 4초/8초 완화. 혼자 랩은 53과 같음(시뮬 짝 비교 +0.001초/랩). 상자 시험 → 5랩 레이스"
 M[61]=race675g_finL_vgm_h2h_fastrel_v17a
+N[62]="53 + VESC 셰이퍼 v2 (vesc_shape_v2: 감속 중 가짜 재시작 없앰, 정지 뒤 출발 계단 없앰, 메시지 간격 0.10초까지 정상 감속률) + 바퀴 튐 감지 그림자 (slip_shape 1, 로그만). 53과의 차이는 이 둘뿐. 차 로그 재생 vs 53: 0130/0236 바뀐 명령 0/7개 (+0.01~0.05 m/s 덜 깊게), 0358 1랩 헤어핀 진입에서 요청보다 +1.27 m/s 붙잡던 것 없앰. 로그에서 grep '\[slip\]'"
+M[62]=race675g_finL_vgm_h2h_fastrel_slip
 N[64]="61 + 앞차 추적 고침 v17f (H2H만): 급정지하는 앞차 속도 빨리 확인, 루프에서 놓친 앞차 3초·10 m 기억, 섰다 다시 가는 앞차를 바로 움직이는 차로. 시뮬 앞차 급정지 16번 접촉 4 (모두 0.4 m/s 아래, 61은 6번 최대 1.5 m/s). 혼자 랩·서 있는 상자는 61과 같음. 상자 시험 → 5랩 레이스"
 M[64]=race675g_finL_vgm_h2h_fastrel_v17f
 N[63]="5090 새 모델 730@49M (722 계열 + 루프 안쪽 제한) + 53과 같은 설정. 이 PC 실제 노드 8/8, 랩 9.96 (675 10.32), 헤어핀~S 3.975 (675 4.300), 루프 675와 같음. 5090 시뮬 63/64, 5랩 50.66 (675 52.29)"
 M[63]=race730g_finL_vgm_h2h_fastrel
+N[65]="53 + 출발 게이트: r 출발 때 위치가 1번이라도 끊기면 1.0초 연속 정상일 때까지 0 (0358 첫 명령 7.18/6.88 m/s 막음), 재출발은 붙잡지 않고 재출발 상한만, 헤어핀 진입 s 4.5~8.0에서 위치 불안정하면 속도 안 올림. 재생: 0130/0236/0352 변화 0. + VESC 셰이퍼 v2 (62와 같음). 출발 게이트 위치 나이 0.35초 (0.2는 0130에서 서 있을 때 정상 나이(중앙 0.13, 최대 0.25초)에 걸려 출발을 최대 1초 늦출 수 있음)"
+M[65]=race675g_finL_vgm_h2h_fastrel_sg
+N[67]="65 + 5090 빠른 모델 738@49M (모델만 다름). 시뮬 랩 9.875 vs 675 10.32, 5090 5랩 50.40. 실차 처음. 부모 730은 실차 최고 9.72였지만 1랩 헤어핀·루프 안쪽 벽 충돌"
+M[67]=race738g_finL_vgm_h2h_fastrel_sg
+N[66]="빌드 66 (경주 후보) = 65 + 재시작(박은 자리 주변만, 반시계만 보고 0.5~3초 안에 위치 잡음, 약한 출발, 벽 보호, 벽 막힘 2초 뒤 탈출) + H2H v18(속도만 맞춰 따라감, 조향 안 건드림, 움직이던 앞차 앞에서 0 정지 안 함) + 출발 앞 확인: 밀린 꼬깔/벽은 최대 2초만 기다림(이전 15초), 사람·차 같은 물체는 그대로 기다림"
+M[66]=race675g_finL_vgm_h2h_fastrel_b66
+N[68]="66 + 5090 빠른 모델 738@49M (모델만 다름, 67과 같은 모델). 실차 미검증"
+M[68]=race675g_finL_vgm_h2h_fastrel_b66_738
+N[69]="66b = 66 + H2H 나란히 금지 (움직이는 차가 옆 1.4 m 안에 있고 따라잡을 때는 옆에 나란히 서지 않고 그 차 속도 - 0.3으로 물러나서 따라감; P43 루프 입구 충돌 2 대책) + Stanley 조향 반납 조건 (TRAIL 뒤 조향을 라인 위·정렬일 때만 정책에 돌려주고, 돌려준 뒤 속도는 2.5 m/s^2로만 올림; 66은 1초 뒤 무조건 반납). 혼자 랩은 66과 같음"
+M[69]=race675g_finL_vgm_h2h_fastrel_b66b
+N[70]="70 = 66b + 준비 10초 이내 (모델 미리 로드, 30초 고정 대기 없앰) + H2H cap 램프 (상자/차를 보고 속도 제한이 걸릴 때 VESC 명령을 계단 없이 낮춤: 3 m/s 이상은 한 번에 0.7~1.0 이하, 그 아래는 3 m/s^2; 바퀴 1.5 m/s 이상에서는 0 대신 1.0 m/s로 브레이크; P44 VESC 꺼짐 5건 대책) + 출발 지연 수정 (서 있는 동안 위치 나이 때문에 lost 처리 안 함) + 상자 정지 곡선 + 유령 cap 줄임 (H2H 먼 시야 11 m 끔, 8 m로). 혼자 랩은 66b와 같아야 함"
+M[70]=race675g_finL_vgm_h2h_fastrel_b70
+N[71]="69 + 5090 랩타임 후보 755@49M (675에 738의 헤어핀~S만 학습시킨 모델, 나머지는 675 그대로; 5090 시뮬 5랩 51.74 vs 675 52.27). 실차 처음"
+M[71]=race755g_finL_vgm_h2h_fastrel_b66b
+N[72]="69 + 5090 랩타임 후보 753@49M (안전판 7xx 계열, 루프 안쪽 제한 학습; 5090 시뮬 50.94, 스트레스 64/64). 실차 처음 (738은 시뮬만 빨랐음)"
+M[72]=race753g_finL_vgm_h2h_fastrel_b66b
+N[73]="70 + 5090 랩타임 후보 755@49M (71의 모델을 70 빌드에 올린 것: H2H cap 램프, 준비 10초, 출발 지연 수정, 유령 cap 줄임 포함)"
+M[73]=race675g_finL_vgm_h2h_fastrel_b70_755
+N[74]="70 + H2H 옆 래치 유령 막기 (확정된 차 크기 물체를 0.5초 이상 봤을 때만 옆 래치, 1 m 넘게 앞에서 시야에서 사라지면 바로 풀기; P45 0615 바닥 유령 cap 3.0 4.4초 대책). 혼자 랩은 70과 같아야 함"
+M[74]=race675g_finL_vgm_h2h_fastrel_b74
+N[75]="74 + 5090 랩타임 후보 755@49M (73과 같은 모델)"
+M[75]=race675g_finL_vgm_h2h_fastrel_b74_755
+N[76]="74 + 5090 새 랩타임 후보 767@38M (755 계열: 헤어핀~S 755보다 0.08초 빠름(시뮬 짝 비교), 랩 갈수록 느려지는 문제 대응 학습, 루프 조향 검사 통과). 실차 처음"
+M[76]=race675g_finL_vgm_h2h_fastrel_b74_767
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
@@ -79,6 +108,7 @@ case "${1:-}" in
     else
       git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림"
     fi ;;
+  race) exec "$0" 90 ;;      # (12/17) 결선: race_day.py가 만든 agent_preview_race.yaml (docs/RACE_DAY_1217.md)
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"

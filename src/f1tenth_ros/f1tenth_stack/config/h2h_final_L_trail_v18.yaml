@@ -70,19 +70,6 @@ sm:
   follow_init_bound: true  # (v18) the follow output starts from the RSS bound (no step to an RSS+stop_below 0) (old false)
   follow_jump: 0.8         # (v18, P41: legs / box tracks 0.6-0.7 m apart) gap jump that restarts the speed estimate (v17a default 0.6)
   follow_appr: false      # (v18a code, OFF: open-loop log replays cannot rate it; closed-loop sim first) approach profile (old false)
-  # (12/17 P43, car 0458 crash 2: a slower car 1 m off our line at the loop entry, H2H in GB without a cap, we passed it at 6.4 m/s
-  # and the policy flinched into the wall) NO SIDE BY SIDE: a moving car within 1.4 m across that we reach -> cap from the 2.5 m/s^2
-  # stopping profile, fall back to its speed - 0.3 and follow 3 m behind; held alongside / out of view 1.5 s (planner._side_rule)
-  side_hold: true         # (old false)
-  side_gap: 10.0          # [m] zone ahead (the profile only binds when we close in)
-  # (12/17 P45, car 0615: a floor return at the loop entry voted 'dynamic' -> side latch held cap 3.0 for 4.4 s on nothing)
-  side_age: 0.5           # the latch only for a confirmed track seen >= 0.5 s with a car-like size 0.15-0.8 m (old 0 = any)
-  side_lost_gap: 1.0      # lost from view while still > 1.0 m ahead: released at once, no hold / slow rise (old none)
-  # (12/17 P44, car 0537: a 0 m/s command coasts at 1.2 m/s^2, a positive one brakes at ~4) stop curve for an on-path object that is not
-  # followed: constant decel from the first sighting (1.5..4 m/s^2) to 1.2 m, positive down to there, held 1 s if it vanishes
-  stop_curve: [1.5, 4.0, 1.2, 0.3, 1.0]   # [a_min, a_max (= safe_a_ego; car 0537: 2.5-3.5 median with a positive command), stop gap, t_react, hold s] (old none)
-  follow_gap_slow: [1.5, 1.7]             # a lead slower than 1.5 m/s: followed at 1.7 m, speed matched (old none: gref 2.2 + RSS)
-  follow_cont_vmin: 0.3                   # a followed target measured > 0.3 m/s is not stopped for by a 'static' label (old 0.5)
   new_inherit_r: 0.0      # (v18) OFF: never give speed credit to a NEW track (r196)
   follow_k: 1.0
   follow_vmin: 0.35
@@ -102,7 +89,7 @@ sm:
 #   0.60 / 0.15        0.45 m                >= 0.15 m            25 % / 14 %
 # 0.40 m to the other car ~ 3 x (detection sd 0.06 m + path tracking ~0.1 m); 0.15 m to the walls = the normal race wall margin.
 detect:
-  far_view: 0        # (12/17 P45: 11.0 -> 0, car 0610 / 0615 solo: ghost caps at the loop entry s 32.4-33.6 seen from the straight's braking zone at 8-10 m; replay ghost rows 20 -> 8 / 69 -> 6, 0537 boxes unchanged but 233.2 8.6 -> 7.3 m) was: 11.0 (12/17 h2h-verify) laser on the upper straight (far_win, race-line s): clusters up to 11 m (elsewhere max_view 8). Car bag
+  far_view: 11.0     # (12/17 h2h-verify) laser on the upper straight (far_win, race-line s): clusters up to 11 m (elsewhere max_view 8). Car bag
                      # 1940 t150: box at the loop entry seen every frame from 10.7 m (14-20 points); 35 solo laps: single-frame ghosts only (old 0 = off)
   far_win: [[16.9, 27]]   # (12/17) race-line stations of the laser; tools/race_day.py re-projects it (H2H_STATION_KEYS)
   process: true      # (12/16 14:30) detection in its OWN PROCESS: run 1342 H2H on = 27.5 commands/s while driving, off = 34.8 (one GIL)
@@ -120,7 +107,7 @@ detect:
   pre_extent: 1.00   # (default 0.85) -> sim: missed + wall crash -> seen at 7.3 m, stopped 0.19 m behind; car replays 1709 / 1631: false
                      # events 6 -> 7 / 2 -> 2 (all the same far ghost at s ~24 seen from s 16.5 at 7.5 m: cap 6.2 m/s, above our speed there)
 track:
-  view_fwd: 8.0      # (12/17 P45: back to the default with far_view 0) was 11.5 (12/17 far_view) detections up to 11.5 m along the line enter the tracker (default 8.0)
+  view_fwd: 11.5     # (12/17 far_view) detections up to 11.5 m along the line enter the tracker (default 8.0)
   near_n: 2          # (12/16 11:40) a track on our line inside the braking distance counts after 2 measurements (visible -> TRAIL 0.12 s instead
                      #   of 0.22 s; blind corners). 0 false caps: 6 x 5 solo laps in the car-physics sim, 10 real solo laps replayed
   ttl_static: 1.5    # (12/16) static tracks expire 1.5 s unseen (ghost deadlock in the closed loop); default is off

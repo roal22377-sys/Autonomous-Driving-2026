@@ -5,6 +5,33 @@ Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.
 H2H log of 1342: `logs/run_1216_1342_extracted/h2h_1216_134314.csv`.
 Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 
+## (07:40) P46 — runs 73 (b70 + 755) / 70 (b70 + 675) — USER: "잘 달리다가 갑자기 느려질 때가 있음 (뭔가 봤나?), 트래킹하다 박을 때도 있었음"
+**Both runs on low packs** (73: 16.0 → 15.4 V, 70: 15.9 → 15.1 V) — lap times are pessimistic, 70 vs 73 is not a fair model comparison.
+| run | laps | 5 laps | VESC | crash | ready / start |
+|---|---|---|---|---|---|
+| **73 (755)** 0716 | 10.45 / **9.77 / 9.89 / 9.94** / 10.24 / 9.87 / 10.54 / 10.84 / 9.89 / 10.34 | standing 1–5 **50.29**; best window 2–6 **49.71** | 0 | 0 | first `[ready] OK` at node log **+25 s** (9 s after the first command; cmd < 30 Hz + 60 ms gaps in the first 5 s) → **not yet ≤ 10 s**; r → wheels 0.10 s ✅ |
+| 70 (675) 0720 | 10.22 / 10.07 / 11.15 / 10.37 / 10.42 / 10.45 / 10.47 / 10.82, then the user's object test | 1–5 **52.23** | 0 | HOLD ×2 in the object test | ready NOT OK for 14 s (cmd 17–26 Hz, up to 9 gaps/s) — the same build, different node start; r → wheels 0.10 s |
+**"suddenly slow" = still ghost caps, fewer:** 73: 3× at the **straight end s 26.2–27.2** (cap 4.95 / 5.77 / 6.67 at 8.4 m/s, `kind new`, `n_obs 1`, size 0.16–0.33 m), cap active 0.8 % (0610: 2.2 %); 70: 1× s 26.5. The loop-exit ghost is gone (box removed + view 8 m) — **the straight-end one remains** (lap 7/8 of 73 = 10.54 / 10.84). Something at s 26–27 near the loop-entry brake is seen as an object ~6–7 m ahead: a cone / wall corner at the loop entrance? Needs the same fix (map/cone check or confirmation ≥ 0.3 s) — it costs 0.3–0.9 s per hit.
+**"tracking then crash" (70 object test, H2H v18p):**
+- t 247.5 **loop exit s 41.9: object first seen at 1.52 m at 5.2 m/s → contact** (min gap −0.46 m, cap 0 95 %). t 260.6 s 40.8: seen at 2.40 m at 5.2 m/s (needed 6.7 m/s²) → 0.37 m. = the loop exit is a blind corner: the object comes into view too late to stop (physics), as in 0537. → in the final, an opponent stopped right after the loop exit cannot be avoided by braking alone; ask: lower speed through the loop exit ONLY when the view behind the corner is blocked AND an opponent was tracked there in the last ~1 s (no general slowdown).
+- Straight / S following was OK: 6 episodes t 275–360, gap median 2.7–5.9 m, no contact, cap 0 share 0–21 %, |ego − target| 0.4–1.0 m/s.
+- HOLD 1 t 291.4 "wheels turn, the scan is frozen" at (8.84, 5.98) → RESTART 3.2 s; HOLD 2 t 342.9 at (9.33, 8.05) (end of log). Car pushed against the object/wall while following → please check why it closed in (target 1.8 m/s, ego 2.1).
+**Start:** the 10 s ready is not reached: 73 = 25 s from node start (9 s after the first command), 70 = > 14 s with cmd 17–26 Hz. `topH_1217_0716.txt` (threads, started before the node) in `logs/run_1217_0716_extracted/`. r → wheels 0.10 s in both = the start gate fix works.
+**Next:** fresh pack (≥ 16.6 V) for 73 vs 70 again (or 75 / 76 per your 07:06 / 07:20 plan).
+
+## (06:35) P45 — runs 71 (755) / 72 (753), solo, H2H on — USER: "갑자기 엄청 느려짐, 72는 바로 출발 안 함, 박으면서 끝남. 맵 바뀐 건가, 안전 알고리즘 때문인가?"
+| run | laps | 5-lap | VESC | crash | start r→wheels |
+|---|---|---|---|---|---|
+| 71 (755) 0610 | 11.60 / **9.82 / 10.22 / 9.92 / 9.84 / 9.99** / 10.17 / 10.10 / 10.91 / 10.04 / 10.82 / 10.62 / 10.57 | best window laps 2–6 **49.79** (first lap 11.60 → standing 5 laps ≈ 51.6) | 0 | 0 | 0.12 s |
+| 72 (753) 0615 | 10.77 / 11.79 / 10.67 / 11.80 / 11.22 | **56.25** ❌ | 1 (cmd 5.26→3.37 at 5.2 m/s) | 1 (HOLD, wall at (−2.35, −0.54)) | 0.81 s (pose lost at r, gate 0.6 s) |
+**Main cause of the sudden slowdowns = H2H ghost objects. There was NO opponent and no box on the track**, yet the trailing cap fired (`reason trail_only`, `opp_kind new`, `n_obs 1–2`, size 0.09–0.68 m):
+- 71: s 23.9 / 28.1 / 27.2 / 23.5 straight end → cap 4.3–6.8 at 8.1–8.5 m/s; **s 40.2 loop exit → cap 0 at 6.1 m/s (gap 0.77 m)**; s 5.1 hairpin → cap 2.98. Cap active 2.2 % of driving rows (0454 (65): 0 %).
+- 72: s 41.6 (3.38), s 26.8 (4.72), **s 40.2 → cap 0 at 6.9 m/s (gap 0.93 m)**, s 24.9 / 26.5. Cap active 8.8 %. The VESC fault t 81.3 is in the same pattern (a cap step at 5+ m/s).
+- Same places every lap (straight end s 23–28 near the loop-entry brake, loop exit s 40) → **static things the detector sees as objects** (cones / walls / people near the track at the loop?) not removed by the map/ghost filter. Our 06:00 ask "trust new objects sooner" must NOT apply to these: needed = a ghost check against the map + cones (static, on the map edge → ignore), and a cap only for an object that moves or is confirmed over ≥ 0.3 s on our line.
+- Lost-hold slowdowns (pose lost → speed cut): 71 s 6.2 / 7.7 (2.90 → 1.60 m/s), 72 s 4.5–4.6 (−0.4…−0.7). **'localization lost' messages 28 / 23 vs 8–10 in 0236/0454** (mostly while standing before r). → Is the map still matching? (cones moved / things around the track after 05:00?) Pose valid 100 % while driving though.
+- 753 is slower than 675 on its own as well (laps 10.67–11.8 incl. ghosts) → drop 753. 755 laps 9.82–9.99 = as good as 65/53's best laps, not clearly better (needs a run without ghosts).
+Asks: (1) **H2H off for solo lap-time runs, or a ghost filter fix (map + cones, confirmation) before the next H2H build**; (2) a lost-hold that does not cut speed when the pose is lost briefly at the hairpin; (3) map check / cone positions; (4) 755 once more with H2H off (lap-time only).
+
 ## Memo table (run sheet format)
 | step | log | laps | contact / slide | VESC faults | battery V |
 |---|---|---|---|---|---|
@@ -171,6 +198,48 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
+
+### P44. (05:45) build 66: **start delay 4.1 s (r pressed inside the CPU stall)**; solo laps 10.02–10.42 (slower than 65); box test: **no steering around (v18 OK)** but **5 VESC cuts incl. 2 at 5+ m/s**
+| run | what | pack | laps | VESC | restarts |
+|---|---|---|---|---|---|
+| 1217_0534 | 66 solo | 16.6 | **16.03 (incl. 4.1 s start delay)** / 10.12 / 10.02 / 10.42 / 10.17 / 10.29 | 0 | – |
+| 1217_0537 | 66 box tests | 16.5 | box laps | **5** | 3.0 / 7.0 s |
+
+**USER (05:45): "출발 키 눌러도 바로 출발 안 함, 문제 있는 것 같음."** — 0534 timeline (node start = 0):
+- +21 s grid prior "no start spot fits" → **course-wide start search** (repeated 6×, car at s 0.0–0.1, pose s flipping 0.0 ↔ 51.4 = right on the lap boundary).
+- **+33…38 s CPU stall:** PF 6–9 Hz, cmd 8–15 Hz, 2–6 invalid poses/s, 8–14 gaps, load 5–7. `[diag]` top: **agent_node ~100 %, live_status.py (the new PLACE helper, tab 4) 29–42 %, drive_watchdog 28–38 %**.
+- **+39.0 s `r`** (in the stall) → start gate: pose lost → held 0.2 s, then "standing with the localization lost" → held 3.4 s → again 1.1 s → **wheels +4121 ms**.
+- 0537: `r` at +34.8 s, gate held 0.4 s → wheels +552 ms (still 0.5 s lost).
+→ Ask: (1) find / kill the stall (live_status.py PLACE helper at 30–40 % CPU during the start → run it only while placing, or make it light; the course-wide search while standing); (2) the start gate must not hold > ~0.2 s when the car has not moved since a good pose (hold the last good pose instead of 'lost'); (3) start-spot prior must accept s 0.0 / the lap wrap.
+
+**Solo laps (0534) 10.02–10.42 vs 65 9.89–10.13** (S1 0.88 vs 0.82, S2 1.35 vs 1.30); PF during driving 8–11 steps/s (p95 147–167 ms) — check whether the CPU load (live_status) costs lap time.
+
+**Box tests (0537), H2H v18:** the evasion path was never used (path 0 in all 4418 rows) → **no steering around the box ✓**. But **5 VESC fault-4**:
+- **2 at high speed (new):** straight s 18–20 at 4.6–5.8 m/s when the box is first detected at gap 3.3–5.0 m → v_cap 2.7–4.2 → cmd 5.78 → 4.18 / 5.25 → 2.72 in one step.
+- 2 braking for a static object at 1.5–3.5 m/s (cmd 2.03 → 0.21; v_cap 0 at gap 1.6 m in the last corner).
+- 1 restarting from 0 when the object moved (v_cap 0 → 2.24, cmd 0 → 1.49).
+→ The speed cap must **ramp** (constant deceleration from the first detection, and ramped release), never step — per USER RULE fix by smoothing, not by slowing the clean laps.
+- Restarts 3.0 s (no motion) / 7.0 s (pushing a wall detected ✓) — better than 6–37 s before.
+
+### P43. (05:10) 65 (53 + start gate + shaper v2) = **50.95 s, clean**; 67 (738) = 51.24 s solo, loop-inside crash, then **H2H: crash side by side at the loop entry, evasion path still steering, 2 VESC cuts**
+| run | # | model | pack | laps | 5 laps | VESC | crashes | restarts |
+|---|---|---|---|---|---|---|---|---|
+| 1217_0454 | **65** | 675 | 16.6 | 10.89 / 9.89 / 9.92 / 10.12 / 10.13 / 10.02 / 10.12 | **50.95** | 0 | 0 | – |
+| 1217_0458 | 67 | **738** | 16.4 | 10.19 / 10.12 / 10.29 / 10.24 / 10.40, then H2H laps 17.75 / 17.35 | 51.24 | **2** | **2** | 7.0 / 11.9 s |
+- **65:** start gate + shaper v2 cost nothing visible: lap 1 10.89, flying 9.89–10.13, 0 faults, no lap-1 hairpin crash. Sector medians = 53 (hairpin exit 1.06, loop 1.10). vs 0236 (50.21) +0.74 s, mostly lap 1 and S2 (1.30 vs 1.20).
+- **738 is not faster on the car:** flying 10.12–10.40 (sim 9.875); **lap 1 10.19 = best lap 1 so far**. Loop clearance: 4/11 passes < 0.15 m; **crash 1 = loop inside s 36–37 at 5.95 m/s, H2H idle (GB)** = the same loop problem as 730.
+
+**USER (05:10): "H2H는 아직도 박고 VESC 많이 꺼짐. 아직도 피하려고 조향하는 거 맞음? 피하려다 벽에 박네."** — answer from the log:
+1. **Yes, the H2H evasion path still steers in this build** (v18 "speed only, no steering" is build 66, not on the car): `path = 1` four times (0.2–1.6 s each), side +1, the car moved to **d +0.45 … +0.64 at up to 4.15 m/s** (t 177, 178, 205, 221).
+2. **Crash 2 (t 182) happened side by side with the opponent at the loop entry, with H2H in GB (no cap, path 0):** opponent "dynamic" at opp_d +0.75…+1.0, gap went 1.5 → 0 → −1.6 (overlapping), our car at **6.4 m/s**, then d −0.27 → **+1.1 into the left wall** at s 31–33. Here the steering is the RL policy itself reacting to the opponent in the LiDAR (and/or contact), not the H2H path. **H2H must keep a speed cap while overlapping (gap < 0)** — it dropped to GB.
+3. **VESC cuts (2):** t 159.7 accelerating out of TRAIL at 1.6 m/s (cmd 2.02 → 2.87, current reversal); t 207.5 restart from a stop next to a static object (cmd 0 → 1.07) right after a 1.6 s evasion at 4 m/s. Both at low speed (USER RULE: don't fix by slowing).
+4. Restarts 7.0 / 11.9 s (restart v17b not in this build).
+→ For the training PCs / build 66: H2H v18 speed-only (no evasion path), keep a smooth speed cap while side by side (gap < 0), no 0-cap for a moving target, smooth low-speed restarts; 738 loop-inside fix before the race.
+
+### P42. (04:50) 53 again with the 04:28 start procedure, **low pack 15.9 V**: laps 10.74 / 9.87 / 10.30 / 10.16 / 10.07 / 10.42 → **5 laps 51.14 s**, 0 faults, 0 crashes, 0 holds
+- Pack 15.9 V at start (min 15.3) — below the 16.4 V rule (user warned, ran without a swap). vs 0236 on 16.6 V (50.21 s): +0.93 s; S2 1.34 vs 1.20, hairpin exit 1.11 vs 1.06, last corner 0.91 vs 0.84.
+- Lap 1 10.74 with no hairpin crash (start procedure: node load 0.01 before start, [ready] OK, wheels +81 ms).
+- H2H: no opponent interaction in the log (GB 1227 rows, TRAIL 1 row, v_cap never < 1).
 
 ### P41. (04:15) 63 (730) / 60 (apex floor) / 61 (H2H v17a boxes): **lap-1 hairpin crashes in both solo runs, curb/cone riding every lap, 7 VESC cuts (6 in H2H TRAIL), slow restarts** — user: "안전성이 하나도 없음, 하나도 개선되지 않았음"
 | run | # | model | pack | laps | VESC | crashes | restarts |

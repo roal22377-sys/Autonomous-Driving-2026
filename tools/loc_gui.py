@@ -42,6 +42,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--model', default=os.environ.get('MODEL', 'preview'), help='agent config: agent_<model>.yaml')
     ap.add_argument('--rate', type=float, default=4.0, help='[Hz] updates from the car')
+    # (12/17) the race line is drawn (pink) to place the car by eye; purple mark = the 12/17 good standing starts
+    # (s 0.5-1.0, 0.33 m right of the line, 8 deg right). No placement text (user: not needed; the car-side PLACE cost CPU)
+    ap.add_argument('--target_s', type=float, default=0.75, help='[m] start point along the race line (counter-clockwise)')
+    ap.add_argument('--target_d', type=float, default=-0.33, help='[m] wanted offset from the race line (+ = left)')
+    ap.add_argument('--target_yaw', type=float, default=-8.0, help='[deg] wanted heading against the line (+ = left)')
     a = ap.parse_args()
     yaml_rel = f'src/f1tenth_ros/f1tenth_stack/config/agent_{a.model}.yaml'
     prm = read_params(os.path.join(REPO, yaml_rel))
@@ -51,10 +56,14 @@ def main():
     walls, near_wall = read_walls(os.path.join(REPO, map_dir))
     course = prm.get('course')
     center = None
+    rline = None
     if course and os.path.exists(os.path.join(REPO, course)):
-        c = np.asarray(np.load(os.path.join(REPO, course))['centerline'], float)
+        z = np.load(os.path.join(REPO, course))
+        c = np.asarray(z['centerline'], float)
         t = np.roll(c, -1, 0) - np.roll(c, 1, 0)
         center = np.column_stack([c, np.arctan2(t[:, 1], t[:, 0])])      # x, y, driving direction of the course
+        if 'raceline' in z.files:
+            rline = np.asarray(z['raceline'], float)[:, :2]               # (12/17) drawn for placing the car by eye
 
     def course_heading(x, y):
         '''driving direction of the course at the centerline point nearest (x, y) (a click without a drag)'''
@@ -102,6 +111,29 @@ def main():
     fig, ax = plt.subplots(figsize=(12, 7))
     fig.canvas.manager.set_window_title(f'loc_gui: {a.model} on {map_dir}')
     ax.plot(walls[:, 0], walls[:, 1], ',', color='0.55')
+    if rline is not None:
+        rl = np.vstack([rline, rline[:1]])
+        ax.plot(rl[:, 0], rl[:, 1], '-', lw=1.2, color='tab:pink', alpha=0.8, zorder=2)
+        seg = np.roll(rline, -1, 0) - rline
+        L = np.hypot(seg[:, 0], seg[:, 1])
+        sl = np.concatenate([[0.0], np.cumsum(L)])
+
+        def line_frame(s_):
+            '''x, y, heading of the race line at progress s_'''
+            s_ = s_ % sl[-1]
+            i = int(np.clip(np.searchsorted(sl, s_, side='right') - 1, 0, len(rline) - 1))
+            w = (s_ - sl[i]) / max(L[i], 1e-9)
+            p = rline[i] + w * seg[i]
+            return p[0], p[1], float(np.arctan2(seg[i, 1], seg[i, 0]))
+
+        # the start target: s target_s, target_d off the line, target_yaw against it; plus the s 0.5-1.0 band on the line
+        tx, ty, th = line_frame(a.target_s)
+        tx, ty = tx - np.sin(th) * a.target_d, ty + np.cos(th) * a.target_d
+        tyaw = th + np.radians(a.target_yaw)
+        ax.arrow(tx, ty, 0.5 * np.cos(tyaw), 0.5 * np.sin(tyaw), width=0.05, color='tab:purple', alpha=0.45, zorder=4)
+        band = np.array([line_frame(s_)[:2] for s_ in np.linspace(0.5, 1.0, 6)])
+        ax.plot(band[:, 0], band[:, 1], '-', lw=4, color='tab:purple', alpha=0.35, zorder=3)
+        ax.annotate('START', (tx, ty), xytext=(8, -14), textcoords='offset points', color='tab:purple', fontsize=9)
     ax.set_aspect('equal')
     ax.grid(alpha=0.25)
     on_pts, = ax.plot([], [], '.', ms=3, color='tab:green')
@@ -109,7 +141,7 @@ def main():
     hint_pts, = ax.plot([], [], '.', ms=3, color='tab:cyan')
     car = {'arrow': None, 'hint': None}
     drag = {'p0': None, 'pose': None}
-    info = fig.text(0.01, 0.01, '', fontsize=9, family='monospace')
+    info = fig.text(0.01, 0.01, '', fontsize=9, family='monospace', va='bottom')
     fig.text(0.01, 0.97, 'Set the pose (car standing still, TELEOP s): CLICK where the car is (heading = course direction) '
              'or press-drag toward its heading -> Enter = send, Esc = cancel', fontsize=10, color='tab:purple')
 
@@ -213,8 +245,9 @@ def main():
             ax.set_title(f'{v}: {state["ema"] * 100:.0f} % of the scan on the map walls (now {ex1 * 100:.0f} %)   '
                          f'x {p[0]:.2f}  y {p[1]:.2f}  yaw {np.degrees(p[2]):.0f} deg   ICP residual {res}',
                          color=color, fontsize=12, fontweight='bold')
-        info.set_text(f'{a.model}  map {map_dir}  car {CAR_HOST}  last update {age:.1f} s ago' if np.isfinite(age)
-                      else f'{a.model}  map {map_dir}  car {CAR_HOST}')
+        base = (f'{a.model}  map {map_dir}  car {CAR_HOST}  last update {age:.1f} s ago' if np.isfinite(age)
+                else f'{a.model}  map {map_dir}  car {CAR_HOST}')
+        info.set_text(base)
         fig.canvas.draw_idle()
 
     timer = fig.canvas.new_timer(interval=int(1000 / a.rate))

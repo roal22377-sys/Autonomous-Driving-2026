@@ -1,0 +1,20 @@
+{
+ "run": "1217_0720",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b70",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b70.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "06c9e9f2",
+ "notes": "Run 70 (b70 + 675), VERY LOW pack 15.9 V (min 15.1). Laps 1-8 solo: 10.22 / 10.07 / 11.15 / 10.37 / 10.42 / 10.45 / 10.47 / 10.82 (5 laps 1-5 = 52.23); then H2H object test by the user (laps 12.42 / 12.97 / 10.82 / 21.66 / 10.47 / 19.06). Ready never OK in the first 14 s (cmd 17-26 Hz, up to 9 gaps > 60 ms); r at +135.5 -> wheels +103 ms. 0 VESC. Object test: t 247.5 loop exit s 41.9 object first seen at 1.52 m at 5.2 m/s -> contact (min gap -0.46, cap 0 95 %); t 260.6 s 40.8 seen at 2.40 m at 5.2 m/s (needed 6.7 m/s2) -> min gap 0.37; following episodes t 275-360 OK (gap median 2.7-5.9 m, no contact, cap 0 share 0-21 %). HOLD 1 t 291.4 'wheels turn, scan frozen' at (8.84, 5.98) -> RESTART after 3.2 s; HOLD 2 t 342.9 at (9.33, 8.05). One solo ghost cap t 140.2 s 26.5 (5.07 at 8.5 m/s). 37 'localization lost' msgs.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "b70",
+  "low_battery",
+  "h2h_object_test",
+  "crash",
+  "h2h_ghost_cap"
+ ]
+}

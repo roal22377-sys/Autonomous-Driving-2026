@@ -1,0 +1,18 @@
+{
+ "run": "1217_0610",
+ "model": "preview_race755g_finL_vgm_h2h_fastrel_b66b",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race755g_finL_vgm_h2h_fastrel_b66b.yaml",
+ "checkpoint": "results/rma_main1205/755/adapt/eval49M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "50d772f9",
+ "notes": "Run 71 (755 = 675 + 738 hairpin-S distilled), solo, H2H on, 16.6 V. 13 laps: 11.60 / 9.82 / 10.22 / 9.92 / 9.84 / 9.99 / 10.17 / 10.10 / 10.91 / 10.04 / 10.82 / 10.62 / 10.57; best 5-lap window laps 2-6 = 49.79 s (9.82+10.22+9.92+9.84+9.99). 0 VESC faults, 0 crashes. Start: r -> wheels +115 ms. Slow laps: H2H ghost objects with NO opponent on track (kind new, n_obs 1, size 0.09-0.68 m) capped the speed 6 times: s 23.9-28.1 straight end (cap 4.3-6.8 at 8.1-8.5 m/s) and s 40.2 loop exit (cap 0 at 6.1 m/s, gap 0.77 m) and s 5.1 hairpin (cap 2.98). 2 lost-hold slowdowns at s 6.2 / 7.7 hairpin (2.90 -> 1.60 m/s). 28 'localization lost' messages (0454: 10).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_755",
+  "b66b",
+  "solo",
+  "h2h_ghost_cap"
+ ]
+}

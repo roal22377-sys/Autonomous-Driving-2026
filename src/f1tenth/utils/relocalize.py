@@ -20,6 +20,8 @@
     Offline (12/16, tools/reloc_eval.py): 400 simulated standing scans at random places of today's walls (+-40 deg,
     next to walls, a car 1-2 m ahead, people's legs), searched on a map of the same walls: best place right 400/400.
 '''
+import time
+
 import numpy as np
 
 from utils.localizer import icp, transform, wrap
@@ -129,7 +131,20 @@ class GlobalSearch:
         r, a = np.asarray(ranges, float), np.asarray(angles, float)
         grid = self.grid
         top, iters = c['top'], 10
-        if window is not None and len(window) > 3 and window[3] == 'rev':
+        if window is not None and len(window) > 4 and window[3] == 'pt':
+            # (12/17 restart) PRIOR pass: places within window[2] of (window[0], window[1]) (the crash place), headings within
+            # +-window[4] of the race direction there (counter-clockwise only: a reversed heading is never in the grid)
+            m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
+            for q in (window[5] if len(window) > 5 and window[5] else []):     # (12/17 grid prior) more circles
+                m_ |= np.hypot(self.grid_xy[:, 0] - q[0], self.grid_xy[:, 1] - q[1]) < q[2]
+            o = np.arange(-float(window[4]), float(window[4]) + 1e-6, c['grid_yaw'])
+            xy_, h_ = self.grid_xy[m_], self.grid_h[m_]
+            grid = np.column_stack([np.repeat(xy_, len(o), 0), wrap(np.repeat(h_, len(o)) + np.tile(o, len(xy_)))])
+            if len(grid) < 20:
+                return []
+            top = int(c.get('win_top') or 0) or top
+            iters = int(c.get('win_iters') or 0) or iters
+        elif window is not None and len(window) > 3 and window[3] == 'rev':
             # (12/17) put down BACKWARDS? the window places, headings 180 +- (180 - crash-tier heading range) from the driving direction
             m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
             half = max(np.pi - max(float(c.get('win_yaw_max') or 0.0), c['yaw_max']), np.radians(30))
@@ -159,6 +174,8 @@ class GlobalSearch:
         if len(src) < 50:
             return []
         n0 = min(1500, len(e) - 1)
+        if n0 < 1:
+            return []
         order = np.argpartition(e, n0)[:n0]
         P = grid[order[np.argsort(e[order])]]
         cand, alive = [], np.ones(len(P), bool)
@@ -245,7 +262,31 @@ class Relocator:
                crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
                crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
                last_rej_yaw=0.5, crash_relax_s=0.0, crash_relax_share=0.75, crash_relax_through=0.10, crash_relax_err=0.15,
-               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False, win_per_full=2, win_rev=0, crash_loose_behind=9.0)
+               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False, win_per_full=2, win_rev=0, crash_loose_behind=9.0,
+               pt=0, pt_r=1.0, pt_rmax=2.0, pt_head=np.radians(45), pt_head_max=np.radians(75), pt_grow_s=2.0, pt_still=0.5,
+               pt_n=2, pt_share=0.75, pt_through=0.10, pt_err=0.15, pt_res=0.04, pt_lead=0.05, pt_fast_share=0.93,
+               pt_fast_through=0.04, pt_fast_err=0.06, pt_corr=1.0, pt_full_s=6.0, pt_per_full=3, pt_weak_s=0.0,
+               pt_weak_share=0.6, pt_weak_through=0.2, pt_edge=0.15, pt_score=0.3)
+    # pt_score: the prior tier also needs this search score (share - 1.5 through - 2 err - front term): on the long straight a
+    #   place slid 1-3 m along it fits share 0.75-0.77 / err 0.09 but scores 0.05-0.2 (the true place 0.3-1.0 on the car logs)
+    # pt_edge (car 0403 HOLD 2, lost hold: the anchors 2.1 m behind the true place, the best place of the pass was pulled to the
+    #   window rim, 0.45 m off): a best place within pt_edge of the window rim is not taken and the window grows at once
+    # (12/17 restart, user: 'or start driving and localize on the move') WEAK PRIOR START (pt_weak_s > 0; 0 = off): standing
+    #   >= pt_weak_s without an accept, the best place of a prior pass (crash place, race direction) is taken on a minimal fit
+    #   (share >= pt_weak_share, through <= pt_weak_through), tier 'prior weak'. The node starts it like a last-resort start
+    #   (slow cap race_weak_cap, the particle filter tracks and corrects it while driving, aborted -> hold when the scan stops
+    #   fitting or the pose is lost; that place is then excluded). Only after the car was carried (the node sets .carried = False
+    #   at a hold, True once the scan changed: replay 0358 HOLD 4, nose-in at the loop wall before anyone came, a weak start
+    #   took a place 2.7 m / 68 deg off)
+    # (12/17 restart, user: 'look right around where it crashed; the race is counter-clockwise only') PRIOR TIER (pt=1; 0 = off):
+    #   our own team member picks the car up where it hit, turns it by hand and puts it down there. While standing < pt_full_s
+    #   EVERY search is a small prior pass: places within pt_r m of the crash place (anchors), headings within pt_head of the
+    #   race direction at that place (never reversed); after pt_grow_s s standing pt_rmax / pt_head_max. The best place of
+    #   the pass is taken on a loose fit (pt_share / pt_through / pt_err / pt_res: map walls moved by crashes, hands and legs
+    #   around the car), on the corridor (pt_corr m), with a lead of pt_lead over another distinct place of the pass, when
+    #   pt_n passes in a row agree (agree_xy / agree_yaw) or one pass fits excellently (pt_fast_*), standing >= pt_still s.
+    #   No full-course pass and no tier timer before pt_full_s (car: a full pass ~1.1 s, the crash-window pass ~0.8 s; a prior
+    #   pass is a small fraction). From pt_full_s on, the old tiers run as before (pt_per_full prior passes per old pass).
     # (12/17 v17b, sim racecrash 'anywhere' a_rc2 run 2: put down 8.4 m from the crash place, the loose tier took a crash-window
     #   look-alike 10.9 m / 179 deg wrong) crash_loose_behind < 9: the loose fit is taken only in a FULL-course pass and only when no
     #   place elsewhere scores more than this above it (window passes keep the relaxed fit)
@@ -321,6 +362,7 @@ class Relocator:
 
     def __init__(self, search, **cfg):
         self.gs = search
+        self.grid = None                # (12/17) grid prior: list of (x, y) start spots (prior passes search around them)
         self.c = dict(self.CFG, **{k: v for k, v in cfg.items() if k in self.CFG})
         self.reset()
 
@@ -338,6 +380,8 @@ class Relocator:
         self.crash_extra = min(max(float(prior_extra), 0.0), float(self.c['crash_travel']))
         self.anchor_s = [self.gs.course_s(a) for a in self.anchors] if getattr(self.gs, 'cl_s', None) is not None else []
         self.crash_hist = []            # (t, pose, kind) of consecutive passing crash-tier passes
+        self.pt_hist, self.pt_last, self.pt_k, self.pending_pt = [], None, 0, False   # (12/17) prior tier
+        self.pt_wide, self.pt_best = False, None
         self.backwards, self.pending_rev, self.n_rev = None, False, 0
         self.crash_last = None          # the last crash-tier verdict (for the log)
         self.ok_hist = []               # (t, pose) of consecutive passing searches
@@ -378,8 +422,38 @@ class Relocator:
                 return True
         return False
 
+    def pt_window(self, standing_s=0.0):
+        '''(12/17) the prior pass: (x, y, radius, 'pt', heading half-width) around the crash place, None without anchors / off'''
+        c = self.c
+        if not c['pt'] or not self.anchors:
+            return None
+        if getattr(self, 'grid', None):
+            # (12/17 grid prior) the start spots: one circle each (pt_r, pt_rmax later), headings as the prior tier
+            late = standing_s >= float(c['pt_grow_s']) or getattr(self, 'pt_wide', False)
+            r = float(c['pt_rmax'] if late else c['pt_r'])
+            G = [(float(q[0]), float(q[1]), r) for q in self.grid]
+            return (G[0][0], G[0][1], r, 'pt', float(c['pt_head_max'] if late else c['pt_head']), G[1:])
+        A = np.array(self.anchors)
+        m = A.mean(0)
+        late = standing_s >= float(c['pt_grow_s']) or getattr(self, 'pt_wide', False)
+        r = float(c['pt_rmax'] if late else c['pt_r'])
+        r += float(np.max(np.hypot(A[:, 0] - m[0], A[:, 1] - m[1]))) + 0.5 * self.crash_extra
+        return (float(m[0]), float(m[1]), r, 'pt', float(c['pt_head_max'] if late else c['pt_head']))
+
+    def standing_for(self):
+        lv_t = time.monotonic() if getattr(self, 'clock', None) is None else self.clock()
+        return 0.0 if self.still_since is None else max(lv_t - self.still_since, 0.0)
+
     def next_window(self):
         '''the next search: None = the whole course, (x, y, radius) = local pass around the prior'''
+        if self.c['pt'] and self.anchors:
+            st = self.standing_for()
+            pw = self.pt_window(st)
+            self.pt_k = getattr(self, 'pt_k', 0) + 1
+            if st < float(self.c['pt_full_s']) or self.pt_k % (int(self.c['pt_per_full']) + 1) != 0:
+                self.pending_pt = True
+                return pw
+            self.pending_pt = False
         cw = self.crash_window()
         if cw is not None and not self.c['local']:
             lv = self.last or {}
@@ -590,6 +664,76 @@ class Relocator:
         b['crash_d'], b['crash_lead'], b['crash_behind'] = dist(b), ld, behind
         return b, 'ok', True
 
+    def pt_verdict(self, hyps, open_share=1.0, standing_s=0.0):
+        '''(12/17) prior tier, one pass -> (hypothesis or None, why)'''
+        c = self.c
+        if open_share < c['open_min']:
+            return None, f'closed scan ({open_share:.2f} beyond {c["open_m"]:.1f} m)'
+        pw = self.pt_window(standing_s)
+        if pw is None:
+            return None, 'off'
+        hm = float(pw[4])
+        circ = [(pw[0], pw[1], pw[2])] + list(pw[5] if len(pw) > 5 and pw[5] else [])
+
+        def rim_d(h):                   # distance inside the nearest circle's rim (negative = outside)
+            return max(q[2] - float(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1])) for q in circ)
+        near = []
+        for h in hyps:
+            d, dh = self.gs.course_error(h['pose'])
+            if abs(dh) <= hm + 1e-6 and d <= c['pt_corr'] and rim_d(h) >= -0.3:
+                near.append(h)
+        rej = getattr(self, 'rejected', [])
+        near = [h for h in near if not any(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1]) < c['last_rej_xy']
+                                           and abs(wrap(h['pose'][2] - q[2])) < c['last_rej_yaw'] for q in rej)]
+        if not near:
+            return None, f'prior: nothing within {pw[2]:.1f} m / {np.degrees(hm):.0f} deg'
+        b = max(near, key=lambda h: h['score'])
+        self.pt_best = b
+        if rim_d(b) < float(c['pt_edge']):
+            self.pt_wide = True         # the true place may lie outside: grow the window now
+            self.pt_best = None
+            return None, f'prior: best place at the window rim ({pw[2]:.1f} m)'
+        for bad, why in ((b['share'] < c['pt_share'], f"share {b['share']:.2f}"), (b['through'] > c['pt_through'], f"through {b['through']:.2f}"),
+                         (b['score'] < c['pt_score'], f"score {b['score']:.2f}"),
+                         (b['err'] > c['pt_err'], f"err {b['err']:.2f}"), (b['res'] > c['pt_res'], f"res {b['res'] * 100:.1f} cm")):
+            if bad:
+                return None, 'prior: ' + why
+        ld = self.gs.lead([b] + [h for h in hyps if h is not b])
+        b['pt_lead'] = ld
+        if ld < c['pt_lead']:
+            return None, f'prior: lead {ld:.2f}'
+        return b, 'ok'
+
+    def pt_add(self, t, ts, hyps, standing, open_share):
+        c = self.c
+        st = (ts - self.still_since) if self.still_since is not None else 0.0
+        self.pt_best = None
+        b, why = self.pt_verdict(hyps, open_share, st)
+        self.pt_last = why
+        self.crash_last = 'prior tier: ' + why
+        if b is None or not standing:
+            self.pt_hist = []
+            self.last = dict(t=ts, why=why, best=b or (hyps[0] if hyps else None), kind='prior')
+            w = self.pt_best
+            if (standing and c['pt_weak_s'] > 0 and st >= c['pt_weak_s'] and w is not None and open_share >= c['open_min']
+                    and getattr(self, 'carried', True)
+                    and w['share'] >= c['pt_weak_share'] and w['through'] <= c['pt_weak_through']):
+                self.last = dict(t=ts, why=f"weak prior start ({why})", best=w, kind='prior', tier='prior weak')
+                return np.asarray(w['pose'], float)
+            return None
+        self.pt_hist = [e for e in self.pt_hist if e[0] >= self.still_since]
+        if self.pt_hist:
+            q = self.pt_hist[-1][1]
+            if np.hypot(b['pose'][0] - q[0], b['pose'][1] - q[1]) > c['agree_xy'] or abs(wrap(b['pose'][2] - q[2])) > c['agree_yaw']:
+                self.pt_hist = []
+        self.pt_hist.append((ts, np.asarray(b['pose'], float)))
+        self.last = dict(t=ts, why='prior ok', best=b, kind='prior')
+        fast = b['share'] >= c['pt_fast_share'] and b['through'] <= c['pt_fast_through'] and b['err'] <= c['pt_fast_err']
+        if t - self.still_since >= c['pt_still'] and (len(self.pt_hist) >= int(c['pt_n']) or fast):
+            self.last['tier'] = 'prior' + (' fast' if fast and len(self.pt_hist) < int(c['pt_n']) else '')
+            return self.pt_hist[-1][1]
+        return None
+
     def add(self, t, hyps, t_scan=None, open_share=1.0, local=False, ms=None):
         '''a finished search (scan time t_scan; local: a window pass) -> accepted pose or None'''
         c = self.c
@@ -607,6 +751,9 @@ class Relocator:
                     and self.in_crash_window(b) and abs(self.gs.course_error(b['pose'])[1]) > np.pi - max(float(self.gs.c.get('win_yaw_max') or 0.0), self.gs.c['yaw_max'])):
                 self.backwards = (ts, np.asarray(b['pose'], float))
             return None
+        if getattr(self, 'pending_pt', False):     # (12/17) a prior pass: feeds only the prior tier
+            self.pending_pt = False
+            return self.pt_add(t, ts, hyps, standing, open_share)
         if (self.backwards is not None and self.still_since is not None and self.backwards[0] >= self.still_since):
             # (12/17) standing backwards: every forward-heading place is wrong -> no tier may accept until the car is moved
             self.last = dict(t=ts, why='put down backwards: turn the car to the race direction', best=None, kind=kind)
