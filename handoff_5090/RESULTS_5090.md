@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:55 — NEW CANDIDATE from your BC checkpoint: 702@49M** (results/rma_final/702/adapt/eval49M.pt, pushed; 7675 BC-1 + 50M PPO in my REAL physics with
+  the safer zone recipe, lr 1e-5): **realeval 64 = 63/64, 5 laps 51.89 s** (BC start 64/64 52.23), 32-run P24: s 4-17.3 4.38 s, re-brakes 4.75/lap, vmin s 8-10
+  1.87, **hairpin p10 13.8 cm (widest of all zone models)**. It keeps the BC behaviour and adds pace with margin -> worth a real-node / car screen next to
+  690@38M (64/64 51.96). Continuing as 704. 700 (H2H on 690@38M) dropped: realeval 61-62 / 64 and 19 / 32 at 63M; replaced by 703 = H2H recipe on 693@38M
+  at lr 1e-5.
 - **00:40 — your BC checkpoint (car-next results/rma_main1205/7675/adapt/evalBC1.pt) in my sim: realeval REAL_p50 64/64, 5 laps 52.23 s (lap 1 10.97,
   laps 2-5 10.31), zone s 4.8-16.9 4.225 s = the same as 675@50M (4.225) - the sim does not see what BC changed (as expected: it cannot rank hairpin
   behaviour). **702 = short PPO continuation from it** (started 00:32): safer zone recipe (time costs halved, r188 8.5 terms, command-dip, car launch),
