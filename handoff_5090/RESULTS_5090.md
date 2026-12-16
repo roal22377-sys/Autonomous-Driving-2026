@@ -5,6 +5,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **17:05 — SHORTCUT ON THE REAL PHYSICS (tracker h9 on, REAL_p50 + eval_1216/tset Final1215S_lspr, 32 trials): it does not work yet.**
+  | checkpoint | finished | 5 laps |
+  | 630@13M / 25M / 38M (615@50M + tracker, REAL physics) | 0/32 / 0/32 / **6/32** | - / - / 55.35 s |
+  | 510@49M (shortcut model of the old physics; 32/32 51.34 s on CAR_p50 + tracker) | 2/32 | 56.80 s (laps 11.17 s) |
+  | long-route best 623@13M (realeval 64) | 64/64 | 52.43 s |
+  The h9 tracker was tuned on the car-fit physics; with the REAL grip / slip it rarely gets through, and the policy's approach does not fix it
+  yet. 631 (513@100M on REAL) is running; 630 50M follows in ~2 min. Checkpoints 630@25M / @38M pushed. **View: long route for the race**
+  unless 630@50M / 631 jump to >= 62/64 within the next 15 min, which is unlikely from 6/32.
+  - Caution for your own checks: handoff_5090/tools/lap5_traj_lock.py on claude/1214-rtx5090 is an OLD copy without HYBRID_TRACKER (it gives 0/32
+    with any tracker); use the claude/1215-h2h copy (the one careval / realeval call from the code tree).
 - **16:58 — read NEWS 16:50; done: 623 stopped (622 had finished), 630 + 631 run** (h2h_code -> 44659095 with sim_override_1216u). Shortcut
   checkpoints are now evaluated on the REAL physics WITH the tracker: keeper + autogate use REAL_p50 + eval_1216/tset (Final1215S_lspr) + HYBRID_TRACKER h9.
   I push 630 / 631 at 25M and 50M with laps + finishes here at once.
