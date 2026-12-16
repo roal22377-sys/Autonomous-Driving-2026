@@ -25,6 +25,10 @@ from nav_msgs.msg import Odometry
 from ackermann_msgs.msg import AckermannDriveStamped
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+try:
+  from std_msgs.msg import Header as StdHeader       # (12/17 fast release) /teleop_release, /teleop_release_mux, /teleop_release_ack
+except ImportError:                                  # (simulator stubs without std_msgs)
+  StdHeader = None
 import numpy as np
 
 
@@ -117,6 +121,7 @@ class RmaPolicy:
 
 ODOM_TIMEOUT = 0.5      # [s] don't drive if the speed reading is older than this
 TELEOP_HOLD = 0.25      # [s] a /teleop message newer than this = the keyboard (mux priority 100, timeout 0.2 s) has the car
+MUX_TELEOP_TIMEOUT = 0.2   # [s] mux.yaml joystick timeout: without an explicit release the mux passes /drive this long after the last /teleop
 VESC_SERVO_RANGE = (0.0, 1.0)   # VESC firmware clamps the servo output to this, whatever vesc.yaml says
 
 def steering_command_limits(vesc_config):
@@ -285,6 +290,47 @@ class AgentNode(Node):
     self.declare_parameter('passage_blend', 0.0)        # [m] (12/16 hairpin) last metres of the window: linear blend back to the policy (0 = switch)
     self.declare_parameter('passage_hist', False)       # (12/16 hairpin) True: the RMA history records the controller's action (see override_last)
     self.declare_parameter('passage_bz_m', 3.0)         # [m] window points the braking zone (s0 - pre .. s0) brakes for (was 3.0)
+    # (12/17 00:30, branch claude/1216-hairpin-s-ctrl, Codex r187 s5 / r188) HAIRPIN + S CONTROLLER (hsc), default OFF. Inside hsc_win
+    # (course race-line s) it owns steering AND speed through the hairpin and BOTH reversals (hairpin exit, S1 -> S2), from a table
+    # of the car's own measured passes (Codex r188 tables A / B / C: offset d, command speed v, published steering u, body speed vb,
+    # yaw rate r, body heading - line tangent e, per course s):
+    #   pose = scan-to-map aligned PF pose, propagated by the scan age; station = continuous projection of base_link - 0.04 m
+    #   steering = u(s + v x hsc_phase) + clip(-atan(k_e ed' / (v + 0.5)) - k_psi eh' - k_r er, +-max), ed / eh / er = actual -
+    #              reference (offset, body heading incl. the table's e, yaw rate), ' = predicted T ahead (ed + v T (eh + T er / 2), eh + T er)
+    #   speed = DIRECT command table v(s) x hsc_vscale (not a min() cap: it can rise) + clip(turn x (2 eh + 0.5 ed + 0.2 er), hsc_dv);
+    #           outward of the turn by > hsc_ey_out, near a wall (predicted 0.25 s footprint < 0.15 m) or on a held alignment: no
+    #           positive correction; outward: never above the wheels, k x (outward - ey_out) below them (>= min(v, 1.2))
+    #   blends with the policy over hsc_blend at the window ends (the policy keeps running; hsc_hist: its RMA history gets the
+    #   TRANSMITTED action). Every downstream guard still acts on the result (slew, low-speed / onset, H2H cap, emergency stop, kick).
+    #   Engages only inside the entry blend (+0.3 m) and only with |ed| / |eh| <= hsc_entry; hands back to the policy for the rest of
+    #   the pass (latched) on: localization lost / fallback / teleop, stale scan (> hsc_age twice), no scan-to-map alignment (held at
+    #   most hsc_align_hold), H2H cap / trail / OT (now or < 1 s ago), race hold / restart / relocation / start gate / restart steering /
+    #   trackers, wheel speed below hsc_vmin, |ed| / |eh| beyond hsc_abort. One [hsc] pass line per traversal (zone time s 4.8-16.9,
+    #   reversal stations, clearance); per-step [hsc] lines every hsc_log steps.
+    #   While it drives, the other zone rules (s2_trim, loop_trim, passage_ctrl, S2 lead / floor, hairpin H/V) stand aside.
+    self.declare_parameter('hsc', False)
+    self.declare_parameter('hsc_tab', '')                # 's,d,v,u,vb,r,e;...' course s [m]: offset d [m, + left of the course line], DIRECT speed
+                                                         # command v [m/s], steering FF u [rad, published], body speed vb, yaw rate r [rad/s],
+                                                         # body heading - line tangent e [rad] (Codex r188 tables, scan-refined car poses)
+    self.declare_parameter('hsc_win', '4.0:17.5')        # [m] course s: controller window (engages only inside the entry blend + 0.3 m)
+    self.declare_parameter('hsc_blend', '0.5,0.6')       # [m] entry, exit blend with the policy
+    self.declare_parameter('hsc_gains', '2.0,0.8,0.145,0.035,0.14')   # k_e, k_psi, T (prediction) [s], k_r [s], max |correction| [rad]
+    self.declare_parameter('hsc_phase', 0.006)           # [s] FF / speed lookup v x phase ahead of the propagated station
+    self.declare_parameter('hsc_vscale', 1.0)            # x the speed table (and the body-speed reference)
+    self.declare_parameter('hsc_slow', '0,1.0')          # 'n,scale': the first n engaged passes of this node at speed x scale (car commissioning)
+    self.declare_parameter('hsc_kv', 0.0)                # [1/s] speed correction from the body-speed error (0: wheel odometry is not body speed)
+    self.declare_parameter('hsc_dv', '-0.80,0.10')       # [m/s] bounds of the speed correction (turn x (2 eh + 0.5 ed + 0.2 er) + kv (vb - v))
+    self.declare_parameter('hsc_ey_out', 0.08)           # [m] outward of the turn by more: no positive correction, never above the wheels
+    self.declare_parameter('hsc_ey_k', 4.0)              # [m/s per m] ... and the speed command below the wheel speed by k x (outward - ey_out)
+    self.declare_parameter('hsc_abort', '0.15,0.25')     # |ed| [m], |eh| [rad] beyond -> policy for the rest of the pass
+    self.declare_parameter('hsc_entry', '0.10,0.12')     # |ed| [m], |eh| [rad] at most to engage (else 675 drives this pass)
+    self.declare_parameter('hsc_age', 0.06)              # [s] scan age (car clock) above this on 2 steps in a row -> policy
+    self.declare_parameter('hsc_align', True)            # scan-to-map aligned pose (as passage_align)
+    self.declare_parameter('hsc_align_hold', 0.10)       # [s] a rejected alignment: PF pose + the last correction for at most this long
+    self.declare_parameter('hsc_vmin', 1.0)              # [m/s] wheel speed below: no controller (standing start / restart in the zone)
+    self.declare_parameter('hsc_stand', 6.0)             # [s] no controller within this time after the car stood (standing lap -> 675)
+    self.declare_parameter('hsc_hist', True)             # the RMA history records the transmitted action on controller steps
+    self.declare_parameter('hsc_log', 2)                 # per-step [hsc] log line every n-th controller step (0 = pass summary only)
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_cap', '')          # (12/16) 's0:s1:v,...' speed caps along the race line ('' = off)
@@ -319,6 +365,18 @@ class AgentNode(Node):
     self.declare_parameter('launch_mode', 'hold')          # 'hold' (run 34) | 'slip' (run 41)
     self.declare_parameter('launch_body_acc', 3.0)         # [m/s^2] assumed body acceleration (slip mode)
     self.declare_parameter('launch_margin', 0.45)          # [m/s] allowed wheel speed above the body estimate (slip mode)
+    self.declare_parameter('launch_wheel_margin', 0.12)    # [m/s] (12/17) slip mode: ceiling >= wheels + this (Codex softer candidate 0.42)
+    # (12/17 fast release, Codex r189 4) the keyboard's `r` (s -> r) is announced by key_teleop on teleop_release_topic. With
+    # fast_release the node forwards it to the mux (mux_release_topic): the mux drops the teleop input at once (instead of its
+    # 0.2 s timeout) and acknowledges on mux_release_ack_topic; from that ack the node drives (teleop no longer active, the
+    # launch_test arms). Any later /teleop message (s, space, arrows) takes the car back at once, in the mux and here; /teleop
+    # messages arriving < release_grace s after the release were sent before `r` and are ignored. Without the ack (old mux
+    # binary) everything stays as before. The release / mux ack / first command / first wheel motion are logged ([launch]).
+    self.declare_parameter('fast_release', False)
+    self.declare_parameter('teleop_release_topic', 'teleop_release')
+    self.declare_parameter('mux_release_topic', 'teleop_release_mux')
+    self.declare_parameter('mux_release_ack_topic', 'teleop_release_ack')
+    self.declare_parameter('release_grace', 0.05)          # [s] (= mux.yaml release_grace)
     # (12/17 00:00, Codex r187 4.2) S1 -> S2 STEERING LEAD, off by default (steer_lead 0): on a right -> left steering transition in the
     # window the policy's steering angle d0 [rad] becomes d0 + w(s) x min(steer_lead_max, steer_lead x rate), rate = max(0, (d0 -
     # d0 70 ms ago) / 0.07) from the UNMODIFIED policy steering; w = 0 -> 1 -> 1 -> 0 over the 4 window points
@@ -812,6 +870,7 @@ class AgentNode(Node):
     self.pc_win = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('passage_ctrl').value or '').split(';') if p.strip()]
     self.pc_pose, self.pc_t, self.pc_hits, self.pc_align_ok = None, -1e9, 0, 0
     self.pc_det = None
+    self.hsc, self.hsc_on = None, False                  # (12/17) hairpin + S controller (hscParse after the course is loaded)
     self.push_sectors = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('push_sectors').value or '').split(';') if p.strip()]
     self.self_mask = []
     for part in str(self.get_parameter('self_mask').value or '').split(';'):
@@ -905,6 +964,8 @@ class AgentNode(Node):
         self.get_logger().warn(f'[passage] tracks the line of {pl_} (L {self.pc_tp.L:.2f} m)')
       if self.ptk is not None and bool(self.get_parameter('passage_track_align').value):
         self.ptk.use_map(course)
+      if bool(self.get_parameter('hsc').value):
+        self.hsc = self.hscParse(course)                 # (12/17) hairpin + S controller
       self.carpv = CarPreview(course, map_dir, self.obs_cfg['preview'], laser_x=float(self.get_parameter('laser_x').value),
                               lidar_pos_offset=lidar_off, log=self.get_logger().info,
                               stride=int(self.get_parameter('loc_stride').value),
@@ -989,8 +1050,10 @@ class AgentNode(Node):
     # empty then (like a simulator reset) instead of filling it with commands the car never ran. 11/24 run 1515: behind
     # the hold the history fed back on itself (steering 0 -> 0.42 rad with the car standing) and the car set off at 0.40 rad
     self.teleop_time = None
+    # (12/17, Codex r189 4) newest only: a queued backlog processed after a slow scan callback extended the hold
     self.teleop_sub = self.create_subscription(AckermannDriveStamped, self.get_parameter('teleop_topic').value,
-                                               self.teleopCallback, 10)
+                                               self.teleopCallback, 1)
+    self.releaseInit()
     self.odom_speed, self.odom_time = None, None
     if self.use_speed or self.obs_cfg['preview']['enabled']:
       # (12/16 18:30, Codex r172) newest only: with depth 10 a backlog after an executor stall was processed in a burst and the PF
@@ -1154,6 +1217,11 @@ class AgentNode(Node):
         self.drive_pub_v = float(getattr(getattr(m, 'drive', None), 'speed', 0.0) or 0.0)
         r_ = _p(m)
         try:
+          if getattr(self, 'rel_info', None) is not None:
+            self.releasePubHook(self.drive_pub_v, self.drive_pub_t)     # (12/17) [launch] first command after the release
+        except Exception as e:            # noqa: BLE001
+          self.get_logger().error(f'[launch] {e!r}', throttle_duration_sec=10.0)
+        try:
           self.ctlLog(m, prev_, self.drive_pub_t)     # (12/16 23:20) per-message timing row + the gap line (after sending)
         except Exception as e:            # noqa: BLE001 (never block a command)
           self.get_logger().error(f'[timing] ctl log: {e!r}', throttle_duration_sec=10.0)
@@ -1253,7 +1321,115 @@ class AgentNode(Node):
                     actor=actor, cmd_gain=cmd_gain, name=f'{name}/{algo_idx}')
 
   def teleopCallback(self, msg: AckermannDriveStamped):
-    self.teleop_time = time.monotonic()
+    t_ = time.monotonic()
+    g_ = float(self.get_parameter('release_grace').value)
+    for r_ in (getattr(self, 'rel_t', None), getattr(self, 'rel_ack_t', None)):
+      if getattr(self, 'fast_release', False) and r_ is not None and 0.0 <= t_ - r_ < g_:
+        self.rel_stragglers = getattr(self, 'rel_stragglers', 0) + 1
+        return                    # (12/17) sent before the `r`: not a new key press (the mux ignores it the same way)
+    self.teleop_time = t_
+
+  def teleopActive(self, now=None):
+    '''the keyboard has the car: a /teleop message newer than TELEOP_HOLD and (12/17 fast release) no mux release ack after it'''
+    tt_ = self.teleop_time
+    if tt_ is None:
+      return False
+    now = time.monotonic() if now is None else now
+    if now - tt_ >= TELEOP_HOLD:
+      return False
+    ra_ = getattr(self, 'rel_ack_t', None)
+    return not (ra_ is not None and ra_ >= tt_)
+
+  def releaseAcked(self):
+    '''(12/17) the mux acknowledged a release after the last /teleop (fast release handover)'''
+    tt_, ra_ = self.teleop_time, getattr(self, 'rel_ack_t', None)
+    return tt_ is not None and ra_ is not None and ra_ >= tt_
+
+  def handoverAt(self):
+    '''(12/17) monotonic time from which this node's /drive reaches the car after the last keyboard hold: the mux release ack
+    (fast release), else the last /teleop + the mux timeout. None = never held by the keyboard'''
+    tt_ = self.teleop_time
+    if tt_ is None:
+      return None
+    ra_ = getattr(self, 'rel_ack_t', None)
+    if ra_ is not None and ra_ >= tt_:
+      return ra_
+    return tt_ + MUX_TELEOP_TIMEOUT
+
+  # ------------------------------------------------------------------ (12/17) explicit teleop release (fast_release)
+  def releaseInit(self):
+    self.fast_release = bool(self.get_parameter('fast_release').value)
+    self.rel_t, self.rel_ack_t, self.rel_seq, self.rel_stragglers = None, None, '', 0
+    self.rel_info = None                # the last release: dict(t, seq, v, ack, first_cmd, wheels, fwd)
+    self.rel_mux_pub = None
+    if StdHeader is None:
+      return
+    q_ = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.RELIABLE)
+    self.create_subscription(StdHeader, self.get_parameter('teleop_release_topic').value, self.teleopReleaseCallback, q_)
+    if self.fast_release:
+      self.rel_mux_pub = self.create_publisher(StdHeader, self.get_parameter('mux_release_topic').value, q_)
+      self.create_subscription(StdHeader, self.get_parameter('mux_release_ack_topic').value, self.muxAckCallback, q_)
+      self.get_logger().warn(f"[launch] FAST RELEASE: the keyboard's r ({self.get_parameter('teleop_release_topic').value}) is "
+                             f"forwarded to the mux ({self.get_parameter('mux_release_topic').value}); this node drives from the "
+                             f"mux ack, not {MUX_TELEOP_TIMEOUT:.2f} s after the last /teleop")
+
+  def teleopReleaseCallback(self, msg):
+    t_ = time.monotonic()
+    seq_ = str(getattr(msg, 'frame_id', '') or '')
+    held_ = self.teleop_time is not None and t_ - self.teleop_time < 1.0
+    self.rel_t, self.rel_seq = t_, seq_
+    v_ = float(self.odom_speed or 0.0)
+    fwd_ = False
+    if self.fast_release and self.rel_mux_pub is not None:
+      try:
+        h_ = StdHeader()
+        h_.stamp = msg.stamp
+        h_.frame_id = seq_
+        self.rel_mux_pub.publish(h_)
+        fwd_ = True
+      except Exception as e:            # noqa: BLE001 (the mux then hands over after its timeout, as before)
+        self.get_logger().error(f'[launch] release forward failed: {e!r}')
+    self.rel_info = dict(t=t_, seq=seq_, v=v_, ack=None, first_cmd=None, wheels=None, fwd=fwd_, held=held_)
+    L_ = self.launch
+    self.get_logger().warn(f"[launch] release '{seq_}' (keyboard r): {'forwarded to the mux' if fwd_ else 'not forwarded (fast_release off)'}, "
+                           f"last /teleop {(t_ - self.teleop_time) * 1e3 if self.teleop_time is not None else float('nan'):.0f} ms before, "
+                           f"wheels {v_:.2f} m/s, launch {L_['state'] if L_ is not None else 'off'}")
+
+  def muxAckCallback(self, msg):
+    t_ = time.monotonic()
+    self.rel_ack_t = t_
+    ri_ = self.rel_info
+    if ri_ is not None and ri_['ack'] is None:
+      ri_['ack'] = t_
+    self.get_logger().warn(f"[launch] mux handover (ack '{getattr(msg, 'frame_id', '')}') "
+                           f"+{(t_ - ri_['t']) * 1e3 if ri_ is not None else float('nan'):.0f} ms after the release: this node drives now")
+
+  def releasePubHook(self, v_cmd, t_pub):
+    '''(12/17) every /drive message: the first positive command after a release (and after the handover) is logged'''
+    ri_ = self.rel_info
+    if ri_ is None or ri_['first_cmd'] is not None or v_cmd <= 0.0:
+      return
+    ho_ = self.handoverAt()
+    if ho_ is None or t_pub < ho_ - 1e-3:
+      return                        # still held by the keyboard (dropped by the mux)
+    ri_['first_cmd'] = t_pub
+    L_ = self.launch
+    self.get_logger().warn(f"[launch] first command {v_cmd:.2f} m/s +{(t_pub - ri_['t']) * 1e3:.0f} ms after the release "
+                           f"({'mux ack' if ri_['ack'] is not None else 'mux timeout ' + format(MUX_TELEOP_TIMEOUT, '.2f') + ' s'}"
+                           f"{', ack +%.0f ms' % ((ri_['ack'] - ri_['t']) * 1e3) if ri_['ack'] is not None else ''}), launch "
+                           f"{L_['state'] if L_ is not None else 'off'}")
+
+  def releaseWheelHook(self):
+    '''(12/17) every scan: first wheel motion (odom > 0.1 m/s) after a release'''
+    ri_ = self.rel_info
+    if ri_ is None or ri_['wheels'] is not None or abs(float(self.odom_speed or 0.0)) < 0.1:
+      return
+    t_ = time.monotonic()
+    ri_['wheels'] = t_
+    if t_ - ri_['t'] < 5.0:
+      self.get_logger().warn(f"[launch] wheels moving +{(t_ - ri_['t']) * 1e3:.0f} ms after the release '{ri_['seq']}' (first command "
+                             f"+{(ri_['first_cmd'] - ri_['t']) * 1e3 if ri_['first_cmd'] is not None else float('nan'):.0f} ms, "
+                             f"stragglers ignored {self.rel_stragglers})")
 
   def odomCallback(self, odom_msg: Odometry):
     self.odom_speed = odom_msg.twist.twist.linear.x
@@ -1351,9 +1527,14 @@ class AgentNode(Node):
         self.get_logger().error(f'[scan] unexpected layout: angle_min {scan_msg.angle_min:.4f}, increment '
                                 f'{scan_msg.angle_increment:.6f}, {len(scan_msg.ranges)} beams (expected -2.3562, 0.004363, 1081)')
       self.scan_checked = True
-    teleop_active = self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD
+    teleop_active = self.teleopActive()
     if teleop_active:
       self.resetHistories()
+    if getattr(self, 'rel_info', None) is not None:
+      try:
+        self.releaseWheelHook()
+      except Exception as e:      # noqa: BLE001
+        self.get_logger().error(f'[launch] {e!r}', throttle_duration_sec=5.0)
     self.cb_sec = 'race'
     if getattr(self, 'race', None) is not None and self.raceStep(scan_msg, teleop_active):
       return                      # (12/16) race mode HOLD: a zero command was published, the car waits for its pose
@@ -1573,6 +1754,16 @@ class AgentNode(Node):
             self.pc_dbg['v_t'] = float(v_t)
         except Exception as e:                           # noqa: BLE001
           self.get_logger().error(f'[passage] control failed: {e!r}', throttle_duration_sec=2.0)
+    self.hsc_on = False
+    if getattr(self, 'hsc', None) is not None:
+      try:                                               # (12/17) hairpin + S controller (own block: hscStep)
+        st_h = scan_msg.header.stamp
+        self.hsc_on = self.hscStep(action, pol, cap, fb_now, teleop_active, lost_for,
+                                   float(st_h) if isinstance(st_h, (int, float)) else st_h.sec + 1e-9 * st_h.nanosec)
+      except Exception as e:                             # noqa: BLE001 (never stop driving: the policy's action stays)
+        self.hsc_on = False
+        self.hsc['latch'] = 'error'
+        self.get_logger().error(f'[hsc] control failed: {e!r}', throttle_duration_sec=2.0)
     self.ptk_on = False
     if self.ptk is not None and self.odom_speed is not None:
       try:
@@ -1618,7 +1809,7 @@ class AgentNode(Node):
         self.pps_latch = False
         self.pps_release_n = getattr(self, 'pps_release_n', 0) + 1
       sec_ok = bool(getattr(self, 'pps_latch', False))
-    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not getattr(self, 'hsc_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
       if sec_ok:
         tpb = float(self.get_parameter('h2h_trail_pp_sec_v').value)
@@ -1751,6 +1942,7 @@ class AgentNode(Node):
     lt_s = str(self.get_parameter('loop_trim').value or '')
     lt_on = False
     if lt_s and not fb_now and not teleop_active and lost_for <= 0.0 and self.carpv is not None and self.carpv.hint is not None \
+       and not getattr(self, 'hsc_on', False) \
        and float(self.odom_speed or 0.0) >= 1.0:
       # (12/16 r186 B2) loop-entry trim: a smooth reduction of the speed request (see loop_trim); a reduction only, so it may act
       # under the H2H caps too; the slew / onset guards below shape it like the policy's own braking
@@ -2189,6 +2381,8 @@ class AgentNode(Node):
         pol.actor.override_last(a_h)
       except Exception as e:    # noqa: BLE001
         self.get_logger().error(f'[rule] s2_trim history failed: {e!r}', throttle_duration_sec=5.0)
+    if getattr(self, 'hsc_on', False) and not fb_now:
+      self.hscHist(pol, steer_unmapped, side_gain, float(action[1]), float(msg.drive.steering_angle), float(msg.drive.speed))
     self.pushHistories(steer_unmapped / side_gain, action[1])
 
   # ------------------------------------------------------------------ (12/16) race mode (see the race_* parameters)
@@ -2481,6 +2675,339 @@ class AgentNode(Node):
     return f'last-resort pose wrong ({bad})'
 
   # ------------------------------------------------------------------ (12/16 22:50, Codex r186) optional single-section rules
+  # ------------------------------------------------------------------ (12/17) hairpin + S controller (hsc_* parameters)
+  def hscParse(self, course):
+    '''hsc_* parameters -> controller state (raises on a malformed table: the node must not start with a broken controller)'''
+    rows = [r for r in str(self.get_parameter('hsc_tab').value or '').split(';') if r.strip()]
+    T = np.array([[float(q) for q in r.split(',')] for r in rows], float)
+    if T.ndim != 2 or T.shape[1] != 7 or len(T) < 4 or np.any(np.diff(T[:, 0]) <= 0):
+      raise RuntimeError('hsc_tab must be "s,d,v,u,vb,r,e;..." (7 fields) with >= 4 rows and increasing s')
+    q = lambda k: [float(x) for x in str(self.get_parameter(k).value).replace(':', ',').split(',')]
+    w0, w1 = q('hsc_win')
+    bi, bo = q('hsc_blend')
+    ke, kp, T_, kd, fbmax = q('hsc_gains')
+    ab_e, ab_h = q('hsc_abort')
+    en_e, en_h = q('hsc_entry')
+    from utils.h2h.detect import CourseMap, Detector
+    det = self.pc_det if self.pc_det is not None else Detector(CourseMap(course), float(self.get_parameter('laser_x').value),
+                                                               {'align_iters': 4})
+    sp = q('hsc_slow')
+    H = dict(tab=T, win=(w0, w1), bi=bi, bo=bo, ke=ke, kp=kp, T=T_, kd=kd, fbmax=fbmax, ab_e=ab_e, ab_h=ab_h, en_e=en_e, en_h=en_h,
+             det=det, align=bool(self.get_parameter('hsc_align').value), line=None, pose=None, t=-1e9, stamp=None, r=0.0, corr=None,
+             aligned=False, fresh=False, clr=(np.inf, np.inf), latch=None, pas=None, passes=0, eng_passes=0, engaged=0, bad=0, step=0,
+             s_prev=None, slow=(int(sp[0]), sp[1]))
+    self.get_logger().warn(f'[hsc] HAIRPIN + S CONTROLLER s {w0:.1f}-{w1:.1f} ({len(T)} table rows s {T[0, 0]:.1f}-{T[-1, 0]:.1f}, speed x '
+                           f'{float(self.get_parameter("hsc_vscale").value):.2f}, first {H["slow"][0]} passes x {H["slow"][1]:.2f}, '
+                           f'gains e {ke} psi {kp} T {T_} r {kd} max {fbmax}, align {H["align"]})')
+    return H
+
+  def hscLine(self):
+    '''course race line on a 2 cm grid around the window (position, smoothed tangent heading) for the continuous station'''
+    H, tp = self.hsc, self.carpv.tp
+    T = H['tab']
+    ds = 0.02
+    sg = np.arange(min(T[0, 0], H['win'][0]) - 1.5, max(T[-1, 0], H['win'][1]) + 1.5 + 1e-9, ds)
+    xy = np.asarray(tp.xy, float)
+    n, L = int(tp.n), float(tp.L)
+    f = (sg % L) / float(tp.ds)
+    i0 = np.floor(f).astype(int) % n
+    a = (f - np.floor(f))[:, None]
+    P = xy[i0] * (1.0 - a) + xy[(i0 + 1) % n] * a
+    h = np.unwrap(np.arctan2(np.gradient(P[:, 1]), np.gradient(P[:, 0])))
+    m = max(int(round(0.1 / ds)), 1)                     # the l1207 polyline's corners (0.1 m spacing) smoothed out
+    h = np.convolve(np.pad(h, m, mode='edge'), np.ones(2 * m + 1) / (2 * m + 1), 'valid')
+    H['line'] = dict(s=sg, xy=P, h=h, ds=ds)
+
+  def hscProject(self, x, y, s_guess):
+    '''continuous station on the course line near s_guess -> (s, lateral offset + left, tangent heading)'''
+    ln = self.hsc['line']
+    P, h, ds = ln['xy'], ln['h'], ln['ds']
+    j0 = int(round((s_guess - ln['s'][0]) / ds))
+    jj = np.clip(j0 + np.arange(-60, 61), 0, len(P) - 1)
+    j = int(jj[np.argmin((P[jj, 0] - x) ** 2 + (P[jj, 1] - y) ** 2)])
+    c, s_ = np.cos(h[j]), np.sin(h[j])
+    along = c * (x - P[j, 0]) + s_ * (y - P[j, 1])
+    lat = -s_ * (x - P[j, 0]) + c * (y - P[j, 1])
+    return float(ln['s'][j] + along), float(lat), float(h[j] + along * (h[min(j + 1, len(h) - 1)] - h[max(j - 1, 0)]) / (2 * ds))
+
+  def hscPose(self, ranges, angles, pose, valid, stamp):
+    '''(localization step) scan-to-map aligned pose + measured yaw rate + body clearance (LiDAR and map) near the window'''
+    H = self.hsc
+    if not valid or pose is None or self.carpv.hint is None:
+      H['pose'] = None
+      return
+    tp = self.carpv.tp
+    s_h = (int(self.carpv.hint) % int(tp.n)) * float(tp.ds)
+    w0, w1 = H['win']
+    if not (w0 - 1.5 <= s_h <= w1 + 0.5):
+      H['pose'], H['corr'] = None, None
+      return
+    px, py, yw = (float(q) for q in pose[:3])
+    det = H['det']
+    r_ = np.asarray(ranges, float)
+    a_r = np.asarray(angles, float)
+    n_ = min(len(r_), len(a_r))
+    r_, a_r = r_[:n_], a_r[:n_]
+    t_now = time.monotonic()
+    ok, fresh = not H['align'], not H['align']
+    if H['align']:
+      okr = np.isfinite(r_) & (r_ > 0.05) & (r_ < 6.0)
+      xs, ys = (r_ * np.cos(a_r))[okr][::2], (r_ * np.sin(a_r))[okr][::2]
+      lx, ly = px + det.laser_x * np.cos(yw), py + det.laser_x * np.sin(yw)
+      T_, okA = det._align(xs, ys, lx, ly, yw)
+      if okA:
+        H['corr'] = (np.asarray(T_, float), t_now)
+        ok = fresh = True
+      elif H['corr'] is not None and t_now - H['corr'][1] <= float(self.get_parameter('hsc_align_hold').value):
+        T_ = H['corr'][0]                                # a rejected alignment: the last correction, briefly
+        ok = True
+        H['held'] = H.get('held', 0) + 1
+      if ok:
+        yw = yw + float(T_[2])
+        lx, ly = lx + float(T_[0]), ly + float(T_[1])
+        px, py = lx - det.laser_x * np.cos(yw), ly - det.laser_x * np.sin(yw)
+    if ok and H['pose'] is not None and 0.0 < t_now - H['t'] < 0.2:
+      r_new = ((yw - H['pose'][2] + np.pi) % (2 * np.pi) - np.pi) / (t_now - H['t'])
+      H['r'] = 0.5 * H['r'] + 0.5 * r_new
+    elif ok:
+      H['r'] = 0.0
+    # body clearance (footprint 0.60 x 0.30 m, -0.35 .. +0.25 m from base_link): LiDAR returns (own box / self returns excluded) and
+    # the map walls at the aligned pose
+    lxb = float(det.laser_x)
+    okc = np.isfinite(r_) & (r_ > 0.05) & (r_ < 1.5) & ~((a_r > np.radians(-135)) & (a_r < np.radians(-45)) & (r_ < 0.35))
+    u_ = lxb + r_[okc] * np.cos(a_r[okc]) + 0.05
+    v_ = r_[okc] * np.sin(a_r[okc])
+    dl = np.hypot(np.maximum(np.abs(u_) - 0.30, 0.0), np.maximum(np.abs(v_) - 0.15, 0.0))
+    dl = dl[dl > 0.005]
+    cl_l = float(dl.min()) if len(dl) else np.inf
+    H['pose'] = (px, py, yw) if ok else None
+    H['t'], H['stamp'], H['aligned'], H['fresh'] = t_now, stamp, ok, fresh
+    H['clr'] = (cl_l, self.hscMapClr(px, py, yw) if ok else np.nan)
+
+  def hscMapClr(self, x, y, yw):
+    '''footprint (0.60 x 0.30 m, -0.35 .. +0.25 m from base_link) to the course map walls [m] (EDT, 5 cm cells)'''
+    bu = np.r_[np.linspace(-0.35, 0.25, 7), np.linspace(-0.35, 0.25, 7), -0.35, -0.35, 0.25, 0.25]
+    bv = np.r_[np.full(7, 0.15), np.full(7, -0.15), 0.05, -0.05, 0.05, -0.05]
+    c, s_ = np.cos(yw), np.sin(yw)
+    return float(np.min(self.hsc['det'].cmap.dist(x + c * bu - s_ * bv, y + s_ * bu + c * bv)))
+
+  def hscBlock(self, fb_now, teleop_active, lost_for):
+    '''why the controller must not drive now ('' = clear)'''
+    if fb_now or teleop_active or lost_for > 0.0:
+      return 'lost / fallback / teleop'
+    hh = getattr(self, 'h2h', None)
+    if hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT')):
+      return 'h2h'
+    if getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None \
+       or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0:
+      return 'h2h recent'
+    R_ = getattr(self, 'race', None)
+    if R_ is not None and (R_.state != 'drive' or R_.get('rs_odom') is not None or R_.get('lr') is not None):
+      return 'race hold / restart'
+    if getattr(self, 'reloc_active', False) or getattr(self, 'zero_why', None) or getattr(self, 'start_block_t0', None) is not None:
+      return 'relocation / start gate / stop'
+    if float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
+       and float(self.get_parameter('restart_pp_below').value or 0.0) > 0:
+      return 'restart steering'
+    if self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False):
+      return 'tracker'
+    if float(self.odom_speed) < float(self.get_parameter('hsc_vmin').value):
+      return 'slow'
+    if time.monotonic() - self.hsc.get('t_stand', -1e9) < float(self.get_parameter('hsc_stand').value):
+      return 'standing lap'
+    if not self.abOn():
+      return f'A/B arm {getattr(self, "ab_arm", "-")} (base = 675)'
+    return ''
+
+  def hscStep(self, action, pol, cap, fb_now, teleop_active, lost_for, stamp):
+    '''(12/17) hairpin + S controller: True = it drives this step (action changed in place, normalized like the policy's).
+    Feedback law of Codex r188 s4.3: deviations actual - reference (offset d, body heading relative to the l1207 tangent e, yaw rate
+    r), predicted over T with the reference's own yaw rate excluded; FF steering / speed command looked up v x hsc_phase ahead.'''
+    H = self.hsc
+    if self.carpv is None or self.carpv.hint is None or self.odom_speed is None:
+      return False
+    if float(self.odom_speed) < 0.3:
+      H['t_stand'] = time.monotonic()                    # standing (start / restart): the next pass stays with the policy (hsc_stand)
+    tp = self.carpv.tp
+    s_h = (int(self.carpv.hint) % int(tp.n)) * float(tp.ds)
+    w0, w1 = H['win']
+    if not (w0 - 0.3 <= s_h <= w1 + 0.3):
+      if H['pas'] is not None:
+        self.hscPassEnd()
+      H['latch'], H['s_prev'] = None, None
+      return False
+    if H['line'] is None:
+      self.hscLine()
+    v = float(self.odom_speed)
+    age = 0.0
+    if not isinstance(stamp, (int, float)) or stamp > 1e9:          # the car: scan age on the node clock
+      try:
+        age = self.get_clock().now().nanoseconds * 1e-9 - float(stamp)
+        age = age if -0.02 <= age <= 1.0 else 0.0
+      except Exception:                                  # noqa: BLE001
+        age = 0.0
+    st_ = None
+    if H['pose'] is not None and time.monotonic() - H['t'] < 0.2:
+      x, y, yw = H['pose']
+      r = float(np.clip(H['r'], -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
+      ta = max(age, 0.0)                                 # propagate to the command time (observation age)
+      if ta > 0:
+        x, y, yw = x + v * np.cos(yw) * ta, y + v * np.sin(yw) * ta, yw + r * ta
+      xr, yr = x - 0.04 * np.cos(yw), y - 0.04 * np.sin(yw)        # table reference point (Codex r188: base_link - 0.04 m)
+      s_c, d_c, h_c = self.hscProject(xr, yr, H['s_prev'] if H['s_prev'] is not None else s_h)
+      H['s_prev'] = s_c
+      st_ = (x, y, yw, r, s_c, d_c, h_c)
+    s_now = st_[4] if st_ is not None else s_h
+    if not (w0 <= s_now <= w1):
+      if H['pas'] is not None and s_now > w1:
+        self.hscPassEnd()
+      return False
+    if H['pas'] is None:
+      H['pas'] = dict(t0=stamp, s0=s_now, rows=[], eng=0, why='', t48=None, t169=None)
+      H['passes'] += 1
+    P = H['pas']
+    if P['t48'] is None and s_now >= 4.8:
+      P['t48'] = stamp
+    if P['t169'] is None and s_now >= 16.9:
+      P['t169'] = stamp
+    if H['latch']:
+      return False
+    why = self.hscBlock(fb_now, teleop_active, lost_for)
+    if not why:
+      if st_ is None:
+        why = 'no pose'
+      elif not H['aligned']:
+        why = 'no scan alignment'
+      else:
+        H['bad'] = H['bad'] + 1 if age > float(self.get_parameter('hsc_age').value) else 0
+        if H['bad'] >= 2:
+          why = f'stale scan ({age * 1e3:.0f} ms)'
+    T = H['tab']
+    if not why:
+      x, y, yw, r, s_c, d_c, h_c = st_
+      ref = [float(np.interp(s_c, T[:, 0], T[:, k])) for k in range(7)]
+      ed = d_c - ref[1]
+      eh = float((yw - h_c - ref[6] + np.pi) % (2 * np.pi) - np.pi)
+      er = r - ref[5]
+      if P['eng'] == 0:
+        if abs(ed) > H['en_e'] or abs(eh) > H['en_h']:
+          why = f'entry off the reference (ed {ed:+.2f} m, eh {np.degrees(eh):+.0f} deg)'
+      elif abs(ed) > H['ab_e'] or abs(eh) > H['ab_h']:
+        why = f'off the reference (ed {ed:+.2f} m, eh {np.degrees(eh):+.0f} deg)'
+    if why:
+      if P['eng'] == 0 and s_now <= w0 + H['bi'] + 0.3:
+        P['why'] = why                                  # not engaged yet: may still engage inside the entry blend
+        return False
+      H['latch'] = why
+      if P['eng'] > 0:
+        self.get_logger().warn(f'[hsc] policy drives from s {s_now:.2f}: {why}')
+      return False
+    # ---- steering: FF (looked up v x phase ahead) + reference-relative predicted feedback, bounded
+    s_cmd = s_c + v * float(self.get_parameter('hsc_phase').value)
+    u_ff = float(np.interp(s_cmd, T[:, 0], T[:, 3]))
+    Tp = H['T']
+    ed_p = ed + v * Tp * (eh + 0.5 * Tp * er)
+    eh_p = eh + Tp * er
+    corr = -np.arctan(H['ke'] * ed_p / (max(v, 1.0) + 0.5)) - H['kp'] * eh_p - H['kd'] * er
+    corr = float(np.clip(corr, -H['fbmax'], H['fbmax']))
+    u = float(np.clip(u_ff + corr, -0.499, 0.499))
+    # ---- speed: direct command table (+ bounded tracking correction); no positive correction when outward / near a wall / held pose
+    if P['eng'] == 0:
+      P['slow'] = H['eng_passes'] < H['slow'][0]         # commissioning: the first engaged passes slower
+    vs = float(self.get_parameter('hsc_vscale').value) * (H['slow'][1] if P['slow'] else 1.0)
+    v_ff = float(np.interp(s_cmd, T[:, 0], T[:, 2])) * vs
+    turn = float(np.clip(ref[5] / 1.5, -1.0, 1.0))
+    dv = float(self.get_parameter('hsc_kv').value) * (ref[4] * vs - v) + turn * (2.0 * eh + 0.5 * ed + 0.2 * er)
+    dvl = [float(q) for q in str(self.get_parameter('hsc_dv').value).split(',')]
+    dv = float(np.clip(dv, dvl[0], dvl[1]))
+    out = -ed * float(np.sign(turn)) if abs(turn) > 0.3 else 0.0                 # outward of the turn [m]
+    xq, yq, yq_ = x + v * np.cos(yw) * 0.25, y + v * np.sin(yw) * 0.25, yw + r * 0.25
+    cl_p = self.hscMapClr(0.5 * (x + xq), 0.5 * (y + yq), yw + r * 0.125)
+    cl_p = min(cl_p, self.hscMapClr(xq, yq, yq_))
+    if out > float(self.get_parameter('hsc_ey_out').value) or cl_p < 0.15 or not H['fresh']:
+      dv = min(dv, 0.0)
+    v_t = v_ff + dv
+    eo = float(self.get_parameter('hsc_ey_out').value)
+    if out > eo:                                         # outside of the turn: never above the wheels, slower the further out
+      v_t = min(v_t, max(v - float(self.get_parameter('hsc_ey_k').value) * (out - eo), min(v_ff, 1.2)))
+    if cap > 0:
+      v_t = min(v_t, cap)
+    v_t = max(v_t, 0.0)
+    # ---- normalized like the policy's action; blends with the policy at the window ends
+    g = pol.cmd_gain[0] if u > 0 else pol.cmd_gain[1]
+    sg = self.gain_left if u > 0 else self.gain_right
+    a0 = float(np.clip(u / (pol.args.max_steer * g * sg), -1.0, 1.0))
+    a1 = float(normalize_speed(float(self.car_to_policy_speed(v_t)), pol.args.min_speed, pol.args.max_speed))
+    w = 1.0
+    if H['bi'] > 0:
+      w = min(w, (s_now - w0) / H['bi'])
+    if H['bo'] > 0:
+      w = min(w, (w1 - s_now) / H['bo'])
+    w = float(np.clip(w, 0.0, 1.0))
+    a_new = (w * a0 + (1.0 - w) * float(action[0]), w * a1 + (1.0 - w) * float(action[1]))
+    try:
+      self.hscRecord(P, s_now, ed, eh, r, er, u_ff, u, corr, v_t, dv, v, w, cl_p, x, y, yw, vs)
+    except Exception as e:                               # noqa: BLE001 (bookkeeping only)
+      self.get_logger().error(f'[hsc] record failed: {e!r}', throttle_duration_sec=5.0)
+    action[0], action[1] = a_new
+    return True
+
+  def hscRecord(self, P, s_now, ed, eh, r, er, u_ff, u, corr, v_t, dv, v, w, cl_p, x, y, yw, vs):
+    '''pass row + per-step log line of a controller step'''
+    H = self.hsc
+    if P['eng'] == 0:
+      H['eng_passes'] += 1
+      self.get_logger().warn(f'[hsc] controller drives from s {s_now:.2f} (pass {H["passes"]}, speed x {vs:.2f})')
+    P['eng'] += 1
+    H['engaged'] += 1
+    H['step'] += 1
+    cl_l, cl_m = H['clr']
+    P['rows'].append([s_now, ed, eh, r, u_ff, u, v_t, v, w, cl_l, cl_m, np.nan, np.nan, cl_p, er, corr, dv])
+    nl = int(self.get_parameter('hsc_log').value or 0)
+    if nl > 0 and H['step'] % nl == 0:
+      self.get_logger().info(f'[hsc] s {s_now:.2f} ed {ed:+.3f} eh {np.degrees(eh):+.1f} r {r:+.2f} er {er:+.2f} ff {u_ff:+.3f} c {corr:+.3f} '
+                             f'v {v_t:.2f} dv {dv:+.2f} vw {v:.2f} w {w:.2f} clr {cl_l:.3f} {cl_m:.3f} {cl_p:.3f} al {int(H["fresh"])} '
+                             f'x {x:.3f} y {y:.3f} yaw {yw:.3f}')
+
+  def hscHist(self, pol, steer_unmapped, side_gain, v_pol, pub_steer, pub_speed):
+    '''(12/17) controller step: the RMA history gets the TRANSMITTED action (after every guard), the pass record the published one'''
+    P = self.hsc.get('pas')
+    if P is not None and P['rows']:
+      P['rows'][-1][11:13] = [pub_steer, pub_speed]
+    if bool(self.get_parameter('hsc_hist').value) and hasattr(pol.actor, 'override_last') \
+       and getattr(pol.actor, 'prev_hist', None) is not None:
+      try:
+        g = pol.cmd_gain[0] if steer_unmapped > 0 else pol.cmd_gain[1]
+        pol.actor.override_last(np.clip(np.array([steer_unmapped / side_gain / (pol.args.max_steer * g),
+                                                  normalize_speed(v_pol, pol.args.min_speed, pol.args.max_speed)], np.float32), -1.0, 1.0))
+      except Exception as e:      # noqa: BLE001
+        self.get_logger().error(f'[hsc] history failed: {e!r}', throttle_duration_sec=5.0)
+
+  def hscPassEnd(self):
+    '''one summary line per pass through the window: zone time s 4.8-16.9, engagement, errors, clearance, reversal stations'''
+    H = self.hsc
+    P, H['pas'] = H['pas'], None
+    Z = np.array(P['rows'], float) if P['rows'] else np.zeros((0, 17))
+    zt = (P['t169'] - P['t48']) if (P['t48'] is not None and P['t169'] is not None) else np.nan
+    msg = f'[hsc] pass {H["passes"]}: s4.8-16.9 {zt:.3f} s, controller {P["eng"]} steps'
+    if len(Z):
+      s_, pu = Z[:, 0], Z[:, 11]
+
+      def cross(a_, b_, sgn):
+        m = (s_ >= a_) & (s_ <= b_) & np.isfinite(pu) & (sgn * pu > 0)
+        return float(s_[m][0]) if m.any() else np.nan
+      m_ = (s_ > 9.3) & (Z[:, 3] < 0)
+      yz = float(s_[m_][0]) if m_.any() else np.nan
+      r104 = float(np.interp(10.4, s_, Z[:, 3])) if s_[0] < 10.4 < s_[-1] else np.nan
+      msg += (f' (s {s_[0]:.2f}-{s_[-1]:.2f}{", slow" if P.get("slow") else ""}), ed {Z[:, 1].min():+.3f}..{Z[:, 1].max():+.3f} m, |eh| max '
+              f'{np.degrees(np.abs(Z[:, 2]).max()):.0f} deg, clearance lidar {np.min(Z[:, 9]):.3f} m at s {s_[np.argmin(Z[:, 9])]:.2f} / '
+              f'map {np.nanmin(Z[:, 10]):.3f} m at s {s_[np.nanargmin(Z[:, 10])]:.2f}, steering reversals s {cross(8.8, 10.8, -1):.2f} / '
+              f'{cross(11.6, 13.4, 1):.2f}, right yaw from s {yz:.2f}, yaw rate at s 10.4 {r104:+.2f}, min speed cmd {np.nanmin(Z[:, 12]):.2f}')
+    if P['why'] or H['latch']:
+      msg += f' | handed back / not engaged: {H["latch"] or P["why"]}'
+    self.get_logger().warn(msg)
+    H['last_pass'] = dict(zone=zt, eng=P['eng'], rows=Z, why=H['latch'] or P['why'])
+
   def abUpdate(self, lost_for):
     """(12/17 r187 6.2) in-run A/B: count crossings of the course s ab_gate (valid pose, forward); segment k uses ab_pattern[k]"""
     if self.carpv is None or self.carpv.hint is None or lost_for > 0.0:
@@ -2574,7 +3101,8 @@ class AgentNode(Node):
     if clear and (getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None
                   or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0):
       clear = False; blk.append('h2h recent')
-    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)):
+    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)
+                  or getattr(self, 'hsc_on', False)):          # (12/17) the hairpin + S controller drives
       clear = False; blk.append('tracker')
     if clear and float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
        and float(self.get_parameter('restart_pp_below').value or 0.0) > 0:
@@ -2665,33 +3193,60 @@ class AgentNode(Node):
     self.s2_on = self.s2_now
 
   def launchCeiling(self, action, teleop_active, now_t):
-    '''launch_test (C2): the first launch of this node only. Starts at the first sent positive command while standing (after the
-    start gate); command <= launch_hold_v for launch_hold_t, then the ceiling rises at launch_ramp; done when the command is below
-    the ceiling (the policy has rejoined) or after 3 s. A race-mode hold / restart before it -> never used.'''
+    '''launch_test (C2): the first launch of this node only. (12/17, Codex r189 4) armed by the keyboard release: while the keyboard
+    holds the car at a standstill (|v| < 0.3) the launch is ready; from the handover (the mux release ack with fast_release, else the
+    last /teleop + the mux timeout 0.2 s -- NOT the node's own 0.25 s teleop window: the car had already set off by then and the rule
+    never ran on the car, runs 34 / 41) the first positive command starts the ceiling, only at a standstill with a valid pose (after
+    the start gate). Ceiling: command <= launch_hold_v for launch_hold_t, then +launch_ramp (or the slip ceiling); done when the
+    policy is below it or after 3 s. Cancelled for good: a race-mode hold / restart, moving at the release, a lost pose, or a
+    completed launch. Never held by the keyboard (simulator) = the first positive command at a standstill starts it, as before.'''
     L_ = self.launch
     if L_['state'] == 'done':
       return
     R_ = getattr(self, 'race', None)
     if R_ is not None and (R_.n_hold or R_.n_restart):
-      L_['state'] = 'done'
+      self.launchDone('race hold / restart')
       return
     v = float(self.odom_speed or 0.0)
-    if teleop_active:
-      if L_['state'] == 'hold' and v < 0.3:
-        L_['state'], L_['t0'] = 'wait', None
-      return
-    if L_['state'] == 'wait':
-      if float(action[1]) <= 0.0 or v >= 0.3:
-        if v >= 0.5:
-          L_['state'] = 'done'                         # moving without a launch from standstill seen: not the race start
+    ho_ = self.handoverAt()
+    if ho_ is not None and not self.releaseAcked():
+      ho_ -= 0.03                 # mux timeout path: this node may see the last /teleop a little later than the mux
+    if ho_ is not None and time.monotonic() < ho_:
+      # the keyboard has the car (its commands win in the mux): ready while it stands, cancelled when it is driven / pushed
+      if L_['state'] == 'hold' and abs(v) >= 0.3:
+        self.launchDone(f'keyboard took the car back during the launch at {v:.2f} m/s')
         return
+      if L_['state'] != 'armed' or L_.get('why') != 'held':
+        L_.update(state='armed' if abs(v) < 0.3 else 'wait', t0=None, why='held')
+        L_.pop('c_prev', None); L_.pop('t_last', None)
+      elif abs(v) >= 0.3:
+        L_['state'] = 'wait'
+      return
+    if L_['state'] == 'wait' and L_.get('why') == 'held':
+      self.launchDone(f'released while moving ({v:.2f} m/s)')       # not a standing start
+      return
+    if L_['state'] in ('wait', 'armed'):
+      if float(action[1]) <= 0.0 or abs(v) >= 0.3:
+        if v >= 0.5:
+          self.launchDone(f'moving ({v:.2f} m/s) without a launch from standstill')   # not the race start
+        return
+      lost_ = getattr(self, 'lost_since', None) is not None or self.carpv is None or not bool(getattr(self.carpv, 'started', True))
+      if lost_:
+        self.launchDone('no valid pose at the first command')
+        return
+      ri_ = getattr(self, 'rel_info', None)
       L_['state'], L_['t0'] = 'hold', now_t
+      self.launch_hits = 0          # (a launch started before a keyboard hold and re-armed by it counts from the new start)
+      L_['rel'] = None if ri_ is None or ho_ is None else round((time.monotonic() - ri_['t']) * 1e3)
       self.get_logger().warn('[rule] launch_test: first launch, ceiling '
                              f"{float(self.get_parameter('launch_hold_v').value):.1f} m/s for "
                              f"{float(self.get_parameter('launch_hold_t').value):.2f} s, then +"
-                             f"{float(self.get_parameter('launch_ramp').value):.0f} m/s^2")
-    if float(action[1]) <= 0.0 and v < 0.3:
-      L_['state'], L_['t0'] = 'wait', None              # held again before moving (start gate): the timer starts over
+                             f"{float(self.get_parameter('launch_ramp').value):.0f} m/s^2 "
+                             f"({'mode ' + str(self.get_parameter('launch_mode').value)}, wheel margin "
+                             f"{float(self.get_parameter('launch_wheel_margin').value):.2f}; "
+                             f"{'+%d ms after the keyboard release' % L_['rel'] if L_['rel'] is not None else 'no keyboard release seen'})")
+    if float(action[1]) <= 0.0 and abs(v) < 0.3:
+      L_['state'], L_['t0'] = 'armed', None             # held again before moving (start gate): the timer starts over
       L_.pop('c_prev', None); L_.pop('t_last', None)
       return
     te = now_t - L_['t0']
@@ -2704,7 +3259,7 @@ class AgentNode(Node):
       if te <= ht_:
         raw_ = max(float(self.get_parameter('launch_hold_v').value) - 2.0 * max(te - 0.10, 0.0),
                    float(self.get_parameter('launch_body_acc').value) * max(te - 0.12, 0.0) + float(self.get_parameter('launch_margin').value),
-                   v + 0.12)
+                   v + float(self.get_parameter('launch_wheel_margin').value))
         cc_ = raw_ if cp_ is None else float(np.clip(raw_, cp_ - 2.0 * dtl, cp_ + 6.0 * dtl))
       else:
         cc_ = (cp_ if cp_ is not None else v) + float(self.get_parameter('launch_ramp').value) * dtl
@@ -2719,13 +3274,23 @@ class AgentNode(Node):
       c_ = float(self.car_to_policy_speed(c_))
       done_ = float(action[1]) <= c_ or te > 3.0
     if done_:
-      L_['state'] = 'done'
       self.get_logger().info(f'[rule] launch_test released after {te:.2f} s ({self.launch_hits} steps capped, wheels {v:.2f} m/s; '
                              f'speed_slew_up keeps ramping the command from here)')
+      self.launchDone(f'completed after {te:.2f} s')
       return
     if float(action[1]) > c_:
       action[1] = c_
       self.launch_hits += 1
+
+  def launchDone(self, why):
+    '''(12/17) launch_test over for good: one [launch] line (state, capped steps, release / handover timing)'''
+    L_ = self.launch
+    prev_ = L_['state']
+    L_['state'] = 'done'
+    ri_ = getattr(self, 'rel_info', None)
+    rel_ = '-' if ri_ is None else (f"release '{ri_['seq']}', mux ack " + (f"+{(ri_['ack'] - ri_['t']) * 1e3:.0f} ms" if ri_['ack'] is not None else 'none')
+                                   + (f", first command +{(ri_['first_cmd'] - ri_['t']) * 1e3:.0f} ms" if ri_['first_cmd'] is not None else ''))
+    self.get_logger().warn(f'[launch] launch_test done ({why}): was {prev_}, {self.launch_hits} steps capped; {rel_}')
 
   def resetHistories(self):
     self.history.reset()
@@ -2827,7 +3392,8 @@ class AgentNode(Node):
     if clear and (getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None
                   or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0):
       clear = False; blk.append('h2h recent')
-    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)):
+    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)
+                  or getattr(self, 'hsc_on', False)):          # (12/17) the hairpin + S controller drives
       clear = False; blk.append('tracker')
     if clear and float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
        and float(self.get_parameter('restart_pp_below').value or 0.0) > 0:
@@ -3258,6 +3824,12 @@ class AgentNode(Node):
           self.pc_pose, self.pc_t = (px_, py_, yw_), t_now_
       except Exception as e:                             # noqa: BLE001
         self.get_logger().error(f'[passage] pose failed: {e!r}', throttle_duration_sec=2.0)
+    if getattr(self, 'hsc', None) is not None:
+      try:                                               # (12/17) hairpin + S controller pose (scan-to-map aligned)
+        self.hscPose(ranges, angles, pose, valid, stamp)
+      except Exception as e:                             # noqa: BLE001
+        self.hsc['pose'] = None
+        self.get_logger().error(f'[hsc] pose failed: {e!r}', throttle_duration_sec=2.0)
     if self.h2h is not None:
       if not getattr(self, 'loc_async', False) and valid and pose is not None:
         self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose
@@ -3268,7 +3840,7 @@ class AgentNode(Node):
   def ptkHoldover(self, seq):
     '''(12/16) the scan after command `seq` did not come through: send the command the tracker predicted for it (once)'''
     nx = self.ptk_next
-    if nx is None or nx[0] != seq or self.ptk_seq != seq or self.ptk_held is not None        or (self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD):
+    if nx is None or nx[0] != seq or self.ptk_seq != seq or self.ptk_held is not None        or self.teleopActive():
       return None
     _, su, sv_, _ = nx
     msg = AckermannDriveStamped()
@@ -3834,8 +4406,7 @@ class AgentNode(Node):
     '''(12/16 23:00, P32) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped command'''
     gp_ = lambda k: self.get_parameter(k).value
     self.vs_stage = ''
-    tt_ = getattr(self, 'teleop_time', None)
-    if not bool(gp_('vesc_shape')) or self.odom_speed is None or (tt_ is not None and time.monotonic() - tt_ < TELEOP_HOLD):
+    if not bool(gp_('vesc_shape')) or self.odom_speed is None or self.teleopActive():
       self.vs_prev, self.vs_t, self.vs_braking = cmd, now_t, False
       return cmd
     vw = abs(float(self.odom_speed))

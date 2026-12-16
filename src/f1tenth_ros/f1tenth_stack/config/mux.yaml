@@ -13,3 +13,12 @@ ackermann_mux:
         topic   : teleop
         timeout : 0.2
         priority: 100
+    # (12/17 fast release) explicit teleop release: agent_node with fast_release: true forwards the keyboard's `r`
+    # (key_teleop /teleop_release) here -> the teleop input (priority >= 100) counts as expired at once instead of after its
+    # 0.2 s timeout; any later teleop message (s / space / arrows) takes the car back immediately, as before. Teleop
+    # messages arriving < release_grace s after the release (sent before `r`) do not take it back. Needs the rebuilt
+    # ackermann_mux (tools/deploy_car.sh --build); an old binary ignores these keys. Off: release_topic: ''
+    release_topic: teleop_release_mux
+    release_ack_topic: teleop_release_ack
+    release_min_priority: 100
+    release_grace: 0.05

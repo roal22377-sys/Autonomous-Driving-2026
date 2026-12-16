@@ -182,7 +182,24 @@ public:
   bool isMasked(priority_type lock_priority) const
   {
     // std::cout << hasExpired() << " / " << (getPriority() < lock_priority) << std::endl;
-    return hasExpired() || (getPriority() < lock_priority);
+    return hasExpired() || isReleased() || (getPriority() < lock_priority);
+  }
+
+  /**
+   * (12/17 fast release) explicit release of this input (the operator pressed `r`): it counts as expired at once
+   * until a message arrives later than release time + grace (a straggler sent before the release does not take it back;
+   * the operator's next key press does, immediately). Without a release this handle behaves exactly as before.
+   */
+  void release(const rclcpp::Time & t, double grace)
+  {
+    released_at_ = t;
+    release_grace_ = grace;
+    has_release_ = true;
+  }
+
+  bool isReleased() const
+  {
+    return has_release_ && (stamp_.seconds() <= released_at_.seconds() + release_grace_);
   }
 
   void callback(const ackermann_msgs::msg::AckermannDriveStamped::ConstSharedPtr msg)
@@ -198,6 +215,11 @@ public:
       mux_->publishAckermann(msg);
     }
   }
+
+private:
+  rclcpp::Time released_at_{0, 0, RCL_ROS_TIME};
+  double release_grace_{0.0};
+  bool has_release_{false};
 };
 
 class LockTopicHandle : public TopicHandle_<std_msgs::msg::Bool>

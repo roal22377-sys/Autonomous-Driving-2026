@@ -2539,6 +2539,119 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_2312_extracted"
+  },
+  {
+   "run": "1216_2344",
+   "model": "preview_race675g_finL_vgm_h2h_lead15",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_lead15.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "d1b1902c",
+   "notes": "Run 38 = 675 + S2 steer lead 15 ms (A/B base/off/on/on/off), 00:40 build, fresh pack 16.6 V. Laps 10.79 (standing) / 10.01 / 9.97 / 10.04 / 9.99 / 10.02 -> 5 laps from the start 50.80 s = best today, first 9.x laps on the long route. Rule fired only 1 pass (8 steps, max 0.084 rad) -> the gain is 675 + fresh pack + straight placement, not the rule (off laps 10.01 / 9.99 vs on 9.97 / 10.04). 0 faults, no crash.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_675",
+    "rule_lead15",
+    "ab",
+    "best_5lap"
+   ],
+   "laps": [
+    10.81,
+    10.04,
+    9.99,
+    10.07,
+    10.01,
+    10.04
+   ],
+   "sum5": 50.92,
+   "fault_t": [],
+   "auto_s": 75.9,
+   "battery_v": [
+    16.6,
+    16.3
+   ],
+   "loc_valid_pct": 98.4,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2344_extracted"
+  },
+  {
+   "run": "1216_2347",
+   "model": "preview_race675g_finL_vgm_h2h_s2c",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_s2c.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "d1b1902c",
+   "notes": "Run 40 = 675 + S2 floor step C (A/B), 16.5 V. Laps 13.53 (lap 1 with a VESC fault-4 at the hairpin exit s 10.8: accelerating at 30 A, policy cmd 3.55 -> 2.06 at 2.9 m/s full lock -> -27 A -> cut 3 s) / 10.04 / 10.04 / 10.04 / 10.17 / 10.07 / 10.25. Rule fired 3 passes / 6 steps in one ON lap only.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_675",
+    "rule_s2c",
+    "ab",
+    "vesc_fault"
+   ],
+   "laps": [
+    10.07,
+    10.06,
+    10.07,
+    10.19,
+    10.09,
+    10.27
+   ],
+   "sum5": 50.48,
+   "fault_t": [
+    55.4
+   ],
+   "auto_s": 83.6,
+   "battery_v": [
+    16.4,
+    16.2
+   ],
+   "loc_valid_pct": 98.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2347_extracted"
+  },
+  {
+   "run": "1216_2350",
+   "model": "preview_race675g_finL_vgm_h2h_lead25",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_lead25.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "d1b1902c",
+   "notes": "Run 39 = 675 + S2 steer lead 25 ms (A/B), 16.3 V. 3 wall hits: (1) lap 1 loop exit s 38.9 after localization invalid through the loop (s 34-37.7), slid out d -0.78 at full lock 2.4 -> 1.0 m/s; (2) right after RESTART 1, last corner s 42.4: accelerating to 3.9 m/s at full left lock, slid out d -0.89 to the wall; (3) END: hairpin exit -> S1 s 10.5-12.4 in a rule-OFF lap: 3.4-3.5 m/s at full right lock (line 2.9), slid out d -0.2 -> -0.47, wall at s 12.4. Self-restart 6.5 s / 8.1 s. Laps 10.12-10.37. Rule fired 2 passes / 14 steps.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_675",
+    "rule_lead25",
+    "ab",
+    "crash",
+    "self_restart_ok"
+   ],
+   "laps": [
+    10.15,
+    10.16,
+    10.19,
+    10.22,
+    10.39
+   ],
+   "sum5": 51.11,
+   "fault_t": [],
+   "auto_s": 87.1,
+   "battery_v": [
+    16.3,
+    16.1
+   ],
+   "loc_valid_pct": 79.9,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2350_extracted"
   }
  ]
 }

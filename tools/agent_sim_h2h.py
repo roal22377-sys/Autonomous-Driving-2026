@@ -416,6 +416,26 @@ def run(a):
         if d is None:
             results.append(dict(run=r, error='no localization in 30 s'))
             continue
+        rel_t = None
+        if os.environ.get('SIM_START_TELEOP') == '1':
+            # (12/17 fast release) the car standing on the grid is held by the keyboard (s) for 1 s, then released (r) at the
+            # start: the node gets the release; with fast_release the mux ack comes 2 ms later, else the mux passes /drive 0.2 s
+            # after the last /teleop (below: commands before node.handoverAt() are not executed, as in the mux)
+            mod.TELEOP_HOLD = 0.25
+            for _ in range(int(1.0 / dt)):
+                t += dt
+                clock.now, clock.t_call = float(t), time.perf_counter()
+                node.teleopCallback(None)
+                dd = feed(st, t)
+                d = dd if dd is not None else d
+            clock.now, clock.t_call = float(t), time.perf_counter()
+            Hd = AR._msg(stamp=0.0, frame_id='')
+            node.teleopReleaseCallback(Hd(frame_id=f'release {r + 1}'))
+            rel_t = float(t)
+            if bool(params.get('fast_release')):
+                clock.now = float(t) + 0.002
+                node.muxAckCallback(Hd(frame_id=f'release {r + 1}'))
+            d = None
         pa.send(dict(cmd='go'))
         pa.recv()
         steer_cmd, speed_cmd = 0.0, 0.0
@@ -434,6 +454,10 @@ def run(a):
                     time.sleep(lag)
             if d is not None:
                 steer_cmd, speed_cmd = float(d.drive.steering_angle), float(d.drive.speed)
+            if rel_t is not None:
+                ho_ = node.handoverAt()
+                if ho_ is not None and clock.monotonic() < ho_:
+                    steer_cmd, speed_cmd = 0.0, 0.0         # (12/17) the mux still gives the car to the keyboard (stop)
             if hs is not None:
                 hold_tick(hs, st, t - t_start, node, clock, t)
                 if hs['state'] == 'on' and hs.get('standing'):
