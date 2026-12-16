@@ -166,6 +166,11 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P24. TOP PRIORITY (user, 18:20): "the car is bad at the hairpin and the S — that is where we lose the most, and that is also why the VESC cuts out"
+Hairpin + S (s 4–17.3) medians per model (s): 502 (1518) 4.81 · 601 (1626) 4.62 · 615 (1648) 4.63 · **622 (1709) 4.42** · 622 + guard + H2H (1802) 4.69. Sum of 622's best sectors there (1709): 0.94 + 1.05 + 0.79 + 1.16 = **3.94 s** → driving it like its own best every lap = −0.5 s → ~9.7–9.8 s laps. The rest of the lap is already at or above raceline_v.
+What the car does there (P13): full lock most of s 7–15, brake/throttle every ~2 m, near-stop at s 9 (1.1–1.7 m/s) — and every VESC fault 4 today on a clean lap came from those low-speed re-brakes. So fixing the hairpin/S driving fixes lap time AND the VESC at once.
+Ask both PCs: make this the main job tonight (hairpin/S line with the car's real steering + grip, one decel to a higher apex speed, no stop-go, train/eval on the REAL physics), and send the first candidate for the morning run. Report the hairpin+S sector time and the count of low-speed re-brakes per lap for each candidate.
+
 ### P23. URGENT (18:15): after the 17:50/18:05 builds the HAIRPIN got slower AND it still faulted (1802)
 User: "결과가 너무 별로. VESC도 한 번 꺼지고, 헤어핀에서 속도가 너무 느려서 손해가 엄청 크다."
 - Sector medians (s): hairpin entry s 4–8.6: **1709 1.09 → 1742 1.10 → 1802 1.14**; hairpin exit s 8.6–11: **1709 1.09 → 1742 1.23 → 1802 1.31**. Hairpin total ≈ **+0.27 s per lap** vs 1709 (before the guard, no H2H). v at s 9: 1.89 → 1.73 → 1.71 m/s; near-stops (< 1.3 m/s) at s 9 in 3 of 8 laps. Other sectors ≈ same. Laps 10.29–10.94 vs 1709 10.14–10.51.
