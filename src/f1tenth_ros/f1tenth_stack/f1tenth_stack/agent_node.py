@@ -723,6 +723,25 @@ class AgentNode(Node):
     # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
     # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
     self.declare_parameter('vesc_shape_drive_drop', 0.7)
+    # (12/17 P44, run 70) H2H CAP RAMP in the VESC shaper v2 (opt-in, default off = 66b): while the H2H cap binds (cap < the command it
+    # cuts) the published set point never steps down: it falls at h2h_cap_ramp_a from min(last output, wheel + 0.1) (the drive part
+    # above the wheels <= vesc_shape_drive_drop per message), never below h2h_cap_ramp_floor while the wheels turn above
+    # h2h_cap_ramp_stop_v (car 0537: a 0 m/s command COASTS at ~1.2 m/s^2, a set point >= 1 m/s and >= 1 m/s below the wheels brakes at
+    # ~4.3 m/s^2; 5 fault-4 cuts at one-message cap steps 5.8 -> 4.2, 5.9 -> 2.7, 0.8 -> 0.5, 0.2 -> 0, kick end 2.0 -> 1.3).
+    # Emergency: when stopping at that rate (+ the reaction lag) does not fit in the cap obstacle's gap - h2h_urgent_contact, the
+    # set point falls at the deceleration that still fits (still with the floor, never a 0 step). After a cap STOP (h2h_cap_ramp_rel_t s)
+    # the command rises <= h2h_cap_ramp_up above max(last output, wheel + 0.3, the start kick when standing) and does not fall back
+    # faster than h2h_cap_ramp_a (no kick-end drop). Solo driving (no cap) is untouched.
+    self.declare_parameter('h2h_cap_ramp', False)
+    self.declare_parameter('h2h_cap_ramp_a', 3.0)          # [m/s^2] set-point fall while the cap binds, wheels below _v (P19 rule)
+    self.declare_parameter('h2h_cap_ramp_step_hi', 1.0)    # [m/s per message] wheels at / above _v: fall below the wheels
+    self.declare_parameter('h2h_cap_ramp_v', 3.0)          # [m/s]
+    self.declare_parameter('h2h_cap_ramp_amax', 12.0)      # [m/s^2] emergency fall limit below _v (and <= 0.3 m/s per message)
+    self.declare_parameter('h2h_cap_ramp_floor', 1.0)      # [m/s] lowest set point while the wheels turn above stop_v (0 coasts)
+    self.declare_parameter('h2h_cap_ramp_stop_v', 1.5)     # [m/s] below this wheel speed the set point may fall (at _a) to 0
+    self.declare_parameter('h2h_cap_ramp_lag', 0.15)       # [s] reaction lag in the emergency stop-distance check
+    self.declare_parameter('h2h_cap_ramp_up', 1.5)         # [m/s^2] release after a cap STOP
+    self.declare_parameter('h2h_cap_ramp_rel_t', 1.5)      # [s] release window after the cap was a STOP
     self.declare_parameter('vesc_shape_log', '')       # '' = logs/vesc_%m%d_%H%M%S.csv unless h2h_log is 'none' (simulator); 'none' = off
     self.declare_parameter('vesc_shape_low_v', 3.0)
     self.declare_parameter('vesc_shape_rate_low', 3.0)
@@ -2764,6 +2783,7 @@ class AgentNode(Node):
           fl_ = max(vc_, min(g_, float(action[1]), vw_))
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
+      self.h2h_bind_mono = time.monotonic()   # (12/17 P44 h2h_cap_ramp) the cap cut the command this scan
     if self.gg_mode > 0 and self.odom_speed is not None:
       try:                                # (12/17 Codex r190 B6) grip guard: a ceiling after every other stage, before the slew memory
         self.gripGuard(action, scan_msg, now_t, teleop_active, fb_now)
@@ -6131,6 +6151,9 @@ class AgentNode(Node):
       if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
         out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)
         self.vs_hold_n = getattr(self, 'vs_hold_n', 0) + 1
+    if bool(gp_('h2h_cap_ramp')) and getattr(self, 'h2h_vc', None) is not None \
+       and mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15:
+      out = self.capRamp(cmd, out, prev, vw, dt, mo_)
     # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
     deb_t = float(gp_('vesc_shape_deb_t'))
     if deb_t > 0:
@@ -6161,6 +6184,64 @@ class AgentNode(Node):
     if br_:
       self.vs_brk_t = now_t
     self.vs_prev = out
+    return out
+
+  def capRamp(self, cmd, out, prev, vw, dt, mo_):
+    '''(12/17 P44, h2h_cap_ramp) the H2H cap ramp on the shaper output [car m/s] (see h2h_cap_ramp): only raises `out`, never
+    above the last output (fall) / only lowers it after a cap STOP (release)'''
+    gp_ = lambda k: self.get_parameter(k).value
+    vc_ = float(self.h2h_vc)
+    if vc_ <= 0.05:
+      self.cr_stop_mono = mo_
+    bind_ = mo_ - (getattr(self, 'h2h_bind_mono', None) or -1e9) < 0.15
+    rel_ = mo_ - (getattr(self, 'cr_stop_mono', None) or -1e9) < float(gp_('h2h_cap_ramp_rel_t'))
+    hi_ = vw >= float(gp_('h2h_cap_ramp_v'))
+    a_ = float(gp_('h2h_cap_ramp_a'))
+    if out < prev - 1e-3 and (bind_ or rel_):
+      emerg_ = False
+      dd_ = float(gp_('vesc_shape_drive_drop'))
+      if hi_:
+        # >= _v: below the wheels <= step_hi per message (P19: big brake steps at >= 3-5 m/s almost never faulted); the drive part
+        # and the crossing of the wheel speed (last output > wheels - 0.2: the current is still positive, a bigger step reverses it
+        # at once, P43 / 0537 5.9 -> 2.7 and 8.0 -> 4.2 at +30 A) <= drive_drop per message
+        fall_, cross_ = float(gp_('h2h_cap_ramp_step_hi')), dd_
+      else:
+        a_need = 0.0
+        try:                             # the stop must fit: cap obstacle gap - contact margin (+ its own stop) - the reaction lag
+          o_ = (self.h2h.res or {}).get('cap_by') or {}
+          if o_ and vw > 0.3:
+            vo_ = max(float(o_.get('vs', 0.0)), 0.0)
+            room_ = (float(o_['gap']) - float(gp_('h2h_urgent_contact')) + vo_ * vo_ / (2.0 * float(self.h2h.sm.cfg['safe_a_opp']))
+                     - vw * float(gp_('h2h_cap_ramp_lag')))
+            a_need = vw * vw / (2.0 * room_) if room_ > 0.05 else 1e3
+        except Exception:                # noqa: BLE001
+          a_need = 0.0
+        if a_need > a_:
+          a_, emerg_ = max(a_, min(a_need, float(gp_('h2h_cap_ramp_amax')))), True
+        # < _v: the low-speed rule (P19: fault 4 = abrupt braking at low speed): every fall, also the drive part / the kick end
+        # (0537 kick 2.0 -> 1.3 at 0.9 m/s), at a_ per time; an emergency at most 0.3 m/s per message
+        fall_ = min(a_ * dt, 0.3) if emerg_ else a_ * dt
+        cross_ = fall_
+      lim_ = min(prev, vw + 0.1) - fall_
+      if prev > vw - 0.2:
+        lim_ = max(lim_, prev - cross_)
+      if vw > float(gp_('h2h_cap_ramp_stop_v')):
+        lim_ = max(lim_, min(float(gp_('h2h_cap_ramp_floor')), prev))     # 0 coasts: brake with a positive set point
+      if lim_ > out + 1e-4:
+        out = lim_
+        self.vs_stage = 'cap_emerg' if emerg_ else 'cap_ramp'
+        self.cr_n = getattr(self, 'cr_n', 0) + 1
+        self.cr_emerg_n = getattr(self, 'cr_emerg_n', 0) + int(emerg_)
+    elif rel_ and vc_ > 0.05 and out > prev + 1e-3:
+      fl_ = max(prev, vw + 0.3)
+      kc_ = getattr(self, 'kick_cfg', None)
+      if kc_ and vw < float(kc_['below']):
+        fl_ = max(fl_, min(float(kc_['speed']), out))   # the motor start (kick) stays
+      lim_ = fl_ + float(gp_('h2h_cap_ramp_up')) * dt
+      if out > lim_ + 1e-4:
+        out = lim_
+        self.vs_stage = 'cap_rel'
+        self.cr_rel_n = getattr(self, 'cr_rel_n', 0) + 1
     return out
 
   def vescLog(self, t_, req_, out_):

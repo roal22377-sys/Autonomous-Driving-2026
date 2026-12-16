@@ -22,7 +22,7 @@ import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODE = os.path.join(REPO, 'src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py')
-METHODS = ('vescShape', 'vescShapeV1', 'vescShapeV2', 'vescWheel', 'vescReset', 'vescFeedback')
+METHODS = ('vescShape', 'vescShapeV1', 'vescShapeV2', 'vescWheel', 'vescReset', 'vescFeedback', 'capRamp')
 fails = []
 
 
@@ -54,7 +54,7 @@ def load(path):
       body += '\n'.join(ln[2:] if ln.startswith('  ') else ln for ln in seg.splitlines()) + '\n\n'
   exec(compile(body, path, 'exec'), ns)
   defaults = {}
-  for m in re.finditer(r"declare_parameter\('(vesc_shape[a-z0-9_]*)',\s*([^)#]+)\)", src):
+  for m in re.finditer(r"declare_parameter\('(vesc_shape[a-z0-9_]*|h2h_cap_ramp[a-z0-9_]*|h2h_urgent_contact)',\s*([^)#]+)\)", src):
     defaults[m.group(1)] = ast.literal_eval(m.group(2).strip())
   return ns, clock, defaults
 
