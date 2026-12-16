@@ -16,6 +16,7 @@ sm:
   ofree_lat: 0.40    # [m] the pass path must be this clear of the obstacle edge over the horizon (default 0.30)
   safe_gap: 1.20     # [m] trailing: centre-to-centre gap kept at standstill (default 1.0)
   safe_gap_static: 0.20   # (12/16 21:40, P27 spec 4) +0.2 m to safe_gap for a target slower than static_v_gap 0.3 m/s (stopped box / car / person): the stop + roll-out left 0.44 m body gap behind a box seen from 12 m -> 0.54-0.64 m
+  vs_tau: 0.15       # (12/16 23:00, car 2204 P32) [s] low-pass of each track's speed before the RSS law: opp_vs 1.8 -> -0.1 in one frame made the cap jump 2.7 -> 1.4 (VESC fault 4 at the brake)
   safe_a_ego: 4.0    # (12/12) [m/s^2] our braking assumed by the trailing law (default 3.0). Car 12/11: braking from the
                      # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
                      # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
