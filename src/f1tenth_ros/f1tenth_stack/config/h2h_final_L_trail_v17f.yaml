@@ -1,4 +1,7 @@
-# 12/17 v17f TEST = v17e + occl_hold 3.0 (a leader unseen through the loop is remembered 3 s). Revert: v17a.
+# 12/17 v17f (run 64) = h2h_final_L_trail_v17a.yaml + 5 tracker lines (track:): vs_fast_win 0.25 (a braking leader's speed from its last
+# 0.25 s of measurements, lower only), occl_gap 10 + occl_beyond (a lost leader up to 10 m ahead is remembered; the memory ends when a
+# car is seen beyond it), static_move_d 0.4 (a stopped car that drives off again is tracked as moving at once), occl_hold 3.0 (the loop).
+# Sim hardbrake 8 (seed 71): contacts 53 3/8, v17a 5/8, v17f 1/8 (0.03 m/s). Revert: v17a.
 # (12/17 05:00 v17a) RACE CANDIDATE H2H config of agent_preview_race675g_finL_vgm_h2h_fastrel_v17a.yaml = h2h_final_L_trail.yaml +
 # trail_only / follow_strict (GPT r191 #6 / #10A), far view on the upper straight, see-through ghost delete (A19), occlusion memory (A9).
 # Revert: h2h_cfg h2h_final_L_trail.yaml (run 53).
