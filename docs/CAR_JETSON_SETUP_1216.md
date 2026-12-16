@@ -19,6 +19,25 @@
 - 남은 가장 큰 CPU 사용은 **VS Code**(Pylance 포함, 코어 1개의 약 35 %). **주행할 때는 VS Code를 닫고 일반 터미널을 쓴다.**
 - 아직 켜져 있는 서비스: docker, containerd, bluetooth, ModemManager, apport. 주행 스택은 도커를 쓰지 않는다(`/opt/ros/foxy` 직접 설치). 끄려면 `sudo tools/car_optimize.sh`를 다시 실행해 4번에서 `y`.
 
+### 재부팅 후 확인 (12/16)
+
+| 항목 | 결과 |
+|---|---|
+| 전원 모드, 클럭 | 20 W 6코어, 6코어 모두 1.42 GHz 고정 (`jetson-clocks-boot` 자동 실행) |
+| 와이파이 카드 절전 | `power_scheme` 1 (항상 켜짐) |
+| 와이파이 | Ruckus-Wireless 1, 5 GHz, −63 dBm, 절전 꺼짐 |
+| 라우터 ping | **평균 2.3 ms, 최대 4.0 ms** (큰 업로드 중에는 53 / 179 ms였음) |
+| CPU 여유 | 약 85 % |
+
+- 업데이트·색인 프로그램(gnome-software, update-notifier, tracker)이 로그인할 때 다시 켜져서, 사용자 자동 실행을 껐다(sudo 필요 없음):
+  ```bash
+  mkdir -p ~/.config/autostart
+  for f in gnome-software-service update-notifier tracker-miner-fs tracker-extract; do
+    cp /etc/xdg/autostart/$f.desktop ~/.config/autostart/ && printf 'Hidden=true\nX-GNOME-Autostart-enabled=false\n' >> ~/.config/autostart/$f.desktop
+  done
+  ```
+  되돌리기: `rm ~/.config/autostart/{gnome-software-service,update-notifier,tracker-miner-fs,tracker-extract}.desktop`
+
 ## 2. 다시 설정하거나 확인하기
 
 ```bash
