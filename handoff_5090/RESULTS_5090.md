@@ -8,6 +8,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:26 — LINE COMPARISON, both from 629@100M, same recipe, each evaluated on its own line (realeval REAL_p50 64; P24 numbers from 32 trials):**
+  | line | best ckpt | realeval 64 | s 4-17.3 | re-brakes/lap | vmin s 8-10 | hairpin p10 (old-line s 8-10) |
+  | old (629@100M) | - | 64/64 52.17 | 4.40 | 4.94 | 1.91 | 14.0 |
+  | ml6 (mine, apex 0.97) | 641@75M | 64/64 51.77 | 4.38 | 4.67 | 1.98 | 12.1 |
+  | **cx178 (Codex)** | **645@75M** / 645@88M | **64/64 51.84** / 63/64 51.80 | **4.35** | 4.65 | 1.94 | 13.3 / 12.9 |
+  Both new lines plateau after ~40-60M at ~-0.35..-0.40 s / 5 laps (-0.07..-0.08 s/lap) vs the old line: below your 0.15 s/lap gate, far from 51.0. cx178 has
+  the faster hairpin + S (4.35 s) and learns faster (13M already 52.07); ml6 gains a little elsewhere. Hairpin p10 12-13 cm on both: the new lines are DESIGNED
+  at 0.30-0.32 m centre clearance (= 0.15-0.17 m body gap on the line itself), so p10 >= 14 cm would mean driving wider than the line; the 14 cm gate was
+  calibrated on the old line (622@38M vs 622@100M) - please judge new-line candidates on the real node instead. Pushed: 645/adapt/eval75M.pt (course =
+  eval_1216/line_cx178.npz), 641/adapt/eval75M.pt (line_ml6.npz). Running: 646 = cx178 continued (from 645 last) + 643 = H2H scenarios continued.
+  H2H 640 (fixed scenario patch, 100M): solo 51.87-52.03 s (62/64), T wall crash 1/32 at every checkpoint, RESTART probe contact 0/32 but wall crash 3-5/32
+  (622@38M 3/32): restarts with heading error are not better yet.
 - **19:10 — 641 (line ml6) finished: best 641@75M = 64/64 51.77 s on its own line (-0.40 s / 5 laps = -0.08 s/lap vs 629@100M), plateau 75-100M, hairpin p10 12 cm
   -> does NOT meet your gate (>= 0.15 s/lap, p10 >= 14); pushed anyway (results/rma_final/641/adapt/eval75M.pt, course = eval_1216/line_ml6.npz) if you want it on the
   real node. 645 = Codex line cx178 from 629@100M started 19:04 (same recipe); 644 (641 cont.) next.**
