@@ -14,6 +14,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **05:10 — STRESSED acceptance, safe line + lap-1 / last corner (tools/stresseval.sh + tools/lap1_check.py; body clearance min / p1 / p10 / median cm):**
+  | ckpt | stressed 64 | lost | s 5-8 | s 8.6-13 | s 33-41 | last corner s 41-48 (min / p1 / med) | lap-1 s 6-8 speed vs flying |
+  | **735@49M** (safe pick) | **64/64 50.88** | none | 11.9 / 14.2 / 18.6 / 21.9 | 0.0 / 4.9 / 7.0 / 8.7 | 12.6 / 18.0 / 25.1 / 28.5 | 11.7 / 13.0 / 19.9 | 3.31 vs 3.85 (-0.54) |
+  | **747@25M** (735 + safety recipe) | **64/64 50.90** | none | 11.3 / 13.8 / 18.3 / 22.1 | 0.0 / **6.0** / 7.3 / 9.0 | 12.8 / 18.9 / 26.6 / 30.2 | 6.7 / 12.1 / 20.7 | 3.29 vs 3.87 (-0.58) |
+  | 738@49M (fast pick) | 63/64 50.35 | s 8.2 at 2 s | 9.4 / 10.8 / 14.8 / 18.4 | 0.0 / 5.0 / 6.4 / 8.0 | 13.9 / 18.4 / 24.7 / 27.0 | 12.0 / 13.3 / 19.5 | 3.08 vs 3.62 (-0.54) |
+  | 746@25M (738 + safety recipe) | 64/64 50.41 | none | 8.1 / 9.5 / 14.4 / 18.3 | 0.0 / 4.9 / 7.5 / 8.9 | 14.1 / 18.6 / 25.7 / 28.5 | 11.6 / 13.5 / 20.7 | 3.12 vs 3.67 (-0.55) |
+  - **Against the 04:30 acceptance:** 735@49M and 747@25M pass stressed 64/64 with no lost run, hairpin entry and loop p1 >= 10 / median >= 18 cm, 0 lap
+    loss (747 +0.02 s vs its parent). Not met by anyone: the hairpin exit + S1 s 8.6-13 (median 8-9 cm; it is not in your acceptance list but in the
+    clearance-cost list) -> 749 / 750 run the clearance cost at 40.
+  - **What our sim does NOT reproduce:** (a) the car's lap-1 overspeed - in the sim lap 1 reaches s 6-8 0.54-0.58 m/s SLOWER than the flying laps (standing
+    start, with or without the stale previews), on the car 730 was faster than flying (4.5 vs 4.2); (b) the last-corner curb riding - sim body clearance there
+    median ~20 cm, min 7-12 cm vs the car's ~5 cm every lap (map / line offset? Codex's 0.291 m line clearance at s 1.29 on Final1216L vs 0.351 on 1215L).
+  - **My car order (safe): 735@49M or 747@25M (equal in sim; 747 has more S1 / loop margin and saw stale previews, turned starts and a slower car in
+    training).** Fast: 738@49M is NOT stressed-clean (lost s 8.2 at 2 s); 746 fails the loop rule at 38-49M (+0.11..+0.16) -> no fast pick that meets everything yet.
 - **05:03 — first STRESSED acceptance numbers (tools/stresseval.sh: realeval 64 with the stale-preview bursts on, pfz 0.01; body clearance per pass,
   min / p1 / p10 / median cm):**
   | ckpt | stressed 64 | lost runs | s 5-8 (hairpin entry) | s 8.6-13 (exit + S1) | s 33-41 (loop) |
