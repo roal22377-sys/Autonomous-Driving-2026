@@ -1,6 +1,6 @@
 # 12/17 07:00 RUN 74 = RUN 70 + H2H P45 side latch (h2h_cfg _v18q = _v18p + sm.side_age 0.5, sm.side_lost_gap 1.0; code
-# h2h-verify 0b79f1c1: the latch only on a confirmed car-sized track seen >= 0.5 s, released at once when lost > 1 m ahead). STAGED,
-# not on car-next yet. Revert: run 70.
+# h2h-verify 0b79f1c1: the latch only on a confirmed car-sized track seen >= 0.5 s, released at once when lost > 1 m ahead). Lab:
+# solo 2x2 10.35/10.37, 10.43/10.35 (74) | 10.25/10.17 (75), obst 4/4 = 70, hardbrake paired 2 vs 3 contacts. Revert: run 70.
 # 12/17 06:10 BUILD 70 (RUN 70) = build 66b (agent_preview_race675g_finL_vgm_h2h_fastrel_b66b.yaml) + P44 fixes:
 # (1) H2H CAP RAMP (h2h_cap_ramp, node code in vescShapeV2.capRamp): while the H2H cap cuts the command the VESC set point never steps:
 #     wheels >= 3 m/s: <= 0.7 m/s per message through the drive part / the wheel crossing, then <= 1.0 per message; < 3 m/s: 3 m/s^2 (also
