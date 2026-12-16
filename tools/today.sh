@@ -48,6 +48,8 @@ M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 M[59]=race722g_finL_vgm_h2h_fastrel
 N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(see 3번), 놓친 앞차 1.5초 기억, 직선 조향 고정, 서 있는 상자 앞 출발 킥 없음, 위치 끊김 때 cap 유지, 재출발 위치 4초/8초 완화. 혼자 랩은 53과 같음(시뮬 짝 비교 +0.001초/랩). 상자 시험 → 5랩 레이스"
 M[61]=race675g_finL_vgm_h2h_fastrel_v17a
+N[62]="53 + 바퀴 튐 감지 그림자 (slip_shape 1, Codex r195 3): 헤어핀 출구 s8.8-9.8에서 뒷바퀴가 갑자기 튀면 [slip] TRIGGER / WOULD shape 로그만 남김, 명령은 53과 똑같음 (랩 변화 0). 목적: 차에서 걸리는 시점 확인 (0240 재생: S1 벽 쪽 미끄러짐보다 0.36-0.43초 앞, VESC 꺼짐보다 0.12초 앞). 로그에서 grep '\[slip\]'"
+M[62]=race675g_finL_vgm_h2h_fastrel_slip
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
