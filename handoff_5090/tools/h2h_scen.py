@@ -30,6 +30,8 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  cc_cw=w       (04:40, needs cc=1) SECTOR wall clearance: cost w per s x min(1, (thr - centre wall distance) / 0.05) in cc_cwin triplets (lo, hi, thr)
+  pfz=r         (04:40) stale-preview bursts: rate r per s in the first 6 s (x pfz_late after), length pfz_len s, pose jumps back pfz_back m on recovery
   cc_hpw=w      (03:30, needs cc=1) hairpin wall margin: cost w per s x min(1, (cc_hp[2] - centre wall distance) / 0.05) in race-line s cc_hp[0:2]
   cc_lpw=w      (02:15, NEWS 02:15 r194 ask 3, needs cc=1) LOOP constraint: cost w per s x [min(1, (v - vref) / 0.3 m/s) in cc_lpv windows
                 (s 29-31 6.60, 31-32 5.58 = 675@50M) + min(1, (dref - d) / 0.05 m) in cc_lpd windows (s 33-34 -0.16, 34-35.5 -0.12; d + = left)]
@@ -69,7 +71,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
-         cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27))
+         cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
+         cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25))
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -408,6 +411,15 @@ def _cc_cost(self, idx):
         if bool(m_h.any()):
             dw_ = self.bank.dt_lookup(tid, self.state[idx, 0], self.state[idx, 1]).to(F64)
             c = c + float(S['cc_hpw']) * dt * torch.where(m_h, ((thr_h - dw_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+    if S['cc_cw'] > 0:                       # (04:40, NEWS 04:30 / 04:35) SECTOR wall clearance: car centre closer than thr to a wall inside the windows
+        cw_ = S['cc_cwin']                       # (triplets lo, hi, thr in race-line s; hairpin entry / hairpin exit + S1 / loop - NOT the straight or the last corner)
+        mw_ = torch.zeros_like(c, dtype=torch.bool); th_ = torch.zeros_like(c)
+        for k_ in range(0, len(cw_), 3):
+            m_ = (ls >= cw_[k_]) & (ls < cw_[k_ + 1])
+            mw_ = mw_ | m_; th_ = torch.where(m_, torch.full_like(th_, float(cw_[k_ + 2])), th_)
+        if bool(mw_.any()):
+            dw_ = self.bank.dt_lookup(tid, self.state[idx, 0], self.state[idx, 1]).to(F64)
+            c = c + float(S['cc_cw']) * dt * torch.where(mw_, ((th_ - dw_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
         zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])
@@ -565,6 +577,44 @@ def _frew_p(self, idx, cmd, lap_done):
 
 
 _F.step, _F._reward = _fstep_p, _frew_p
+
+# (04:40, NEWS 04:28 r196) STALE PREVIEW bursts: the preview features freeze for pfz_len s (rate pfz per s in the first 6 s of an episode, pfz x pfz_late
+# later), and on recovery the localised pose jumps BACK pfz_back m along the heading for 0.3 s (the car: PF age 0.2-0.6 s, pose back 0.15-0.25 m).
+_pfo = _F._preview_features
+
+
+def _pf_p(self, idx):
+    f = _pfo(self, idx)
+    if S['pfz'] <= 0:
+        return f
+    if getattr(self, 'pfz_left', None) is None:
+        self.pfz_left = torch.zeros(self.N, dtype=F64, device=self.device)
+        self.pfz_cache = torch.zeros(self.N, f.shape[1], dtype=f.dtype, device=f.device)
+        self.pfz_cnt = 0
+    n = idx.numel(); el = self.elapsed[idx].to(F64)
+    rate = torch.where(el < 6.0, torch.full_like(el, float(S['pfz'])), torch.full_like(el, float(S['pfz']) * float(S['pfz_late'])))
+    left = self.pfz_left[idx]
+    new_ep = el <= self.dt * 1.5
+    left = torch.where(new_ep, torch.zeros_like(left), left)
+    start = (left <= 0) & (self._u(n) < rate * self.dt) & ~new_ep
+    lo_, hi_ = S['pfz_len']
+    nl = torch.where(start, self._u(n, float(lo_), float(hi_)), left - self.dt)
+    ended = (left > 0) & (nl <= 0)
+    frozen = nl > 0
+    out = torch.where(frozen[:, None] & ~start[:, None], self.pfz_cache[idx], f)
+    self.pfz_cache[idx] = torch.where(frozen[:, None] & ~start[:, None], self.pfz_cache[idx], f)
+    self.pfz_left[idx] = nl
+    self.pfz_cnt += int(start.sum())
+    if bool(ended.any()) and hasattr(self, 'loc_jump'):
+        j = idx[ended]; m = j.numel()
+        b = self._u(m, float(S['pfz_back'][0]), float(S['pfz_back'][1]))
+        yaw = self.state[j, 4]
+        self.loc_jump[j] = torch.stack([-b * torch.cos(yaw), -b * torch.sin(yaw)], 1).to(self.loc_jump.dtype)
+        self.jump_left[j] = 0.3
+    return out
+
+
+_F._preview_features = _pf_p
 
 E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
     __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
