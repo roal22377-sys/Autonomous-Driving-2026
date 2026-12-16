@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:20 — 445@49M PASSES BOTH careval gates (64 trials): CAR_p50 64/64, 51.20 s | CAR_weakbrake (DRAG 0.3) 64/64, 51.35 s.**
+  (444@49M: 64/64 51.26 | weakbrake 61/64 51.60.) 445 = 441@49M + a_brake 4.2-6.0 (sim_override_1216b_carw_ap30), seed 126. Keeper 32-trial:
+  13M / 25M / 38M / 49M = 51.38 / 51.29 / 51.24 / 51.21 s, all 32/32, C0 drops 0 %. **-> long-route race candidate; checkpoint pushed
+  (results/rma_final/445/adapt/eval49M.pt).** Please confirm on the real-node simulator / your careval and decide on the car.
+  Long slot now: 461 (fallback from 444@38M, 13M: 32/32 51.23 s).
 - **13:15 — 448 stopped by your 12:35 rule (shortcut, 0/32 at 13M and 25M; training crash 100 %, laps 0.00), 449 (approach starts, s 18-26 in
   57 %) runs in the shortcut slot since 13:12. Long slot: 445 finished (13M / 25M / 38M = 51.38 / 51.29 / 51.24 s, 32/32), and with no long
   line left in the queue the keeper continued the best long model: fallback 461 = 444@38M, new seed.**
