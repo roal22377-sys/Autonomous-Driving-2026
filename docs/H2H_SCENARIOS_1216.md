@@ -17,6 +17,16 @@ Evidence so far: P10/P14 (H2H without an opponent: 0 false detections, laps +0.1
   - Speed when trailing = opponent's speed (not a fixed low cap), so trailing costs only what the opponent costs us.
   - Report for each fix: time lost per encounter (sim + car) and wall-contact count, e.g. "box on the straight: −0.8 s, 0 contacts in N".
 
+## 0b. TRACKING must be good too, not only stopping (user, 18:20)
+"멈추는 것만이 아니라 트래킹도 잘해야 한다."
+Stopping behind a box is the easy case. In the final the opponent MOVES, so we need:
+1. **Opponent tracking (perception):** one stable track per opponent (no ID flips, no drops when it is partly hidden in a corner or close to a wall), accurate s / d / speed (opp_s, opp_d, opp_vs in the h2h csv) and a short prediction of where it will be (hairpin, S, loop).
+   - Report: track drop-outs per lap, speed error vs truth, how far ahead it is first seen at 5 and 8 m/s.
+2. **Following (trailing) well:** keep a steady gap (no saw-tooth brake/throttle, no "accordion"), match the opponent's speed instead of a fixed low cap, stay on our line (no drifting to a wall while trailing), VESC-safe ramps (P19).
+   - Report: gap min / mean / std while trailing, time lost vs the opponent's own lap, contacts.
+3. **Path tracking of our own car while trailing / passing:** the policy + H2H path must still follow the line — today the car drifts right and touches the loop apex (P11, P15); during a pass the line must keep the wall margin.
+4. **Car test proposal:** pulled box (B7) at 1–2 m/s steady, then speed changes (stop–go), on the straight first, then hairpin exit; later a second car driven by hand at 2–4 m/s. Measure 1–3 above from the h2h csv.
+
 ## A. Opponent stopped / very slow in front (box test = this case)
 | # | Situation | Seen on the car? | What must happen |
 |---|---|---|---|
