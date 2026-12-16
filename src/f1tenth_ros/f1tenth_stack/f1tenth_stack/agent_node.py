@@ -238,6 +238,31 @@ class AgentNode(Node):
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_cap', '')          # (12/16) 's0:s1:v,...' speed caps along the race line ('' = off)
     self.declare_parameter('section_win_m', 12.0)
+    # (12/16 22:50, Codex r186 A5) S2 TROUGH TRIM, off by default: in the S2 trough (course s window, near the line, left lock,
+    # wheels 1.90-2.55 m/s, fresh pose / scan, nothing else intervening) the guarded command u0 becomes
+    # u0 + min(dv, max(0, target - u0)); after the window the raised floor falls at s2_trim_taper (no new downward step)
+    self.declare_parameter('s2_trim', False)
+    self.declare_parameter('s2_trim_win', '14.15:14.75')   # [m] course race-line s (moves with the line if the line is moved rigidly)
+    self.declare_parameter('s2_trim_ey', 0.10)             # [m] |lateral error to the race line| at most
+    self.declare_parameter('s2_trim_epsi', 10.0)           # [deg] |heading error to the race line| at most
+    self.declare_parameter('s2_trim_steer', 0.45)          # sent steering command above this (left = +)
+    self.declare_parameter('s2_trim_v', '1.90:2.55')       # [m/s] wheel speed (odom) range
+    self.declare_parameter('s2_trim_target', 1.75)         # [m/s] the command is raised toward this ...
+    self.declare_parameter('s2_trim_dv', 0.15)             # [m/s] ... by at most this
+    self.declare_parameter('s2_trim_age', 0.06)            # [s] max scan age (car clock) and control step
+    self.declare_parameter('s2_trim_taper', 1.5)           # [m/s^2] fall of the raised floor after the window
+    self.declare_parameter('s2_trim_hist', True)           # the RMA history records the speed actually sent on trimmed steps
+    # (12/16 22:50, Codex r186 B2) LOOP-ENTRY TRIM, off by default: the speed request - loop_trim_dv x w(s), w = 0 -> 1 over s0..s1
+    # (cosine), 1 to s2, 1 -> 0 over s2..s3; steering untouched, the guards act on the result as on the policy's own braking
+    self.declare_parameter('loop_trim', '')                # 's0:s1:s2:s3' [m, course race-line s] ('' = off)
+    self.declare_parameter('loop_trim_dv', 0.15)           # [m/s]
+    # (12/16 22:50, Codex r186 C2) LAUNCH TRACTION TEST, off by default: the FIRST launch of this node only (never a race-mode
+    # restart / recovery): command <= launch_hold_v for launch_hold_t after the first sent positive command, then the ceiling
+    # rises at launch_ramp until the policy's command is below it. Start kick, start gate and every VESC guard unchanged
+    self.declare_parameter('launch_test', False)
+    self.declare_parameter('launch_hold_v', 2.0)           # [m/s, car]
+    self.declare_parameter('launch_hold_t', 0.20)          # [s]
+    self.declare_parameter('launch_ramp', 6.0)             # [m/s^2] (= speed_slew_up)
     self.declare_parameter('push_dv', 0.0)
     self.declare_parameter('push_eps', -0.05)          # -0.05: engage only on a positive speed demand (cmd >= odom + 0.05, r123)
     self.declare_parameter('push_sectors', '')        # 's0:s1;...' [m along the course line] where the floor may act; '' = everywhere
@@ -594,6 +619,16 @@ class AgentNode(Node):
     self.push_hits, self.push_env = 0, {}
     self.sec_floor = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('section_floor').value or '').split(';') if p.strip()]
     self.sec_env, self.sec_hits = {}, 0
+    # (12/16 r186) s2_trim / loop_trim / launch_test state + counters (steps, episodes)
+    self.s2_floor, self.s2_on, self.s2_now, self.s2_trim_hits, self.s2_trim_n, self.s2_trim_dv_max = 0.0, False, False, 0, 0, 0.0
+    self.s2_block = {}
+    self.loop_on, self.loop_trim_hits, self.loop_trim_n = False, 0, 0
+    self.launch = None if not bool(self.get_parameter('launch_test').value) else dict(state='wait', t0=None)
+    self.launch_hits = 0
+    for k_, on_ in (('s2_trim', bool(self.get_parameter('s2_trim').value)), ('loop_trim', bool(self.get_parameter('loop_trim').value)),
+                    ('launch_test', self.launch is not None)):
+      if on_:
+        self.get_logger().warn(f'[rule] {k_} ON (r186 test rule)')
     self.pc_win = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('passage_ctrl').value or '').split(';') if p.strip()]
     self.pc_pose, self.pc_t, self.pc_hits, self.pc_align_ok = None, -1e9, 0, 0
     self.pc_det = None
@@ -1369,6 +1404,31 @@ class AgentNode(Node):
         q_ = [float(q) for q in w_.split(':') if q]
         if len(q_) == 3 and q_[0] <= s_c <= q_[1]:
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(q_[2])))
+    lt_s = str(self.get_parameter('loop_trim').value or '')
+    lt_on = False
+    if lt_s and not fb_now and not teleop_active and lost_for <= 0.0 and self.carpv is not None and self.carpv.hint is not None \
+       and float(self.odom_speed or 0.0) >= 1.0:
+      # (12/16 r186 B2) loop-entry trim: a smooth reduction of the speed request (see loop_trim); a reduction only, so it may act
+      # under the H2H caps too; the slew / onset guards below shape it like the policy's own braking
+      try:
+        a_, b_, c_, d_ = (float(q) for q in lt_s.split(':'))
+        s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+        w_ = 0.0
+        if a_ <= s_c < b_:
+          w_ = 0.5 - 0.5 * np.cos(np.pi * (s_c - a_) / max(b_ - a_, 1e-3))
+        elif b_ <= s_c <= c_:
+          w_ = 1.0
+        elif c_ < s_c <= d_:
+          w_ = 0.5 + 0.5 * np.cos(np.pi * (s_c - c_) / max(d_ - c_, 1e-3))
+        if w_ > 0.0 and float(action[1]) > 0.0:
+          action[1] = max(float(action[1]) - float(self.get_parameter('loop_trim_dv').value) * w_, 0.0)
+          lt_on = True
+          self.loop_trim_hits += 1
+      except Exception as e:                  # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[rule] loop_trim failed: {e!r}', throttle_duration_sec=2.0)
+    if lt_on and not self.loop_on:
+      self.loop_trim_n += 1
+    self.loop_on = lt_on
     if self.h2h is not None:
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
@@ -1478,6 +1538,13 @@ class AgentNode(Node):
           action[1] = lim
           self.onset_hits += 1
     v_guard = float(action[1])            # the command after the VESC guards (the stages below may only raise it)
+    self.s2_now = False
+    if bool(self.get_parameter('s2_trim').value):
+      try:
+        self.s2Trim(action, preview, fb_now, teleop_active, lost_for, now_t, dt, st_)
+      except Exception as e:                  # noqa: BLE001 (never stop driving)
+        self.s2_floor = 0.0
+        self.get_logger().error(f'[rule] s2_trim failed: {e!r}', throttle_duration_sec=2.0)
     if self.lock_vfloor > 0 and abs(raw_steer) >= self.lock_cmd and float(action[1]) > 0.0 and not fb_now \
        and lost_for <= 0.0 and not teleop_active:                                                        # (12/15) full-lock floor
       hh = getattr(self, 'h2h', None)
@@ -1636,6 +1703,12 @@ class AgentNode(Node):
     elif scm > 0:
       self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
       self.start_block_first, self.start_block_obj = None, False
+    if self.launch is not None:           # (12/16 r186 C2) launch traction test: a ceiling only (after the start gate, before the kick)
+      try:
+        self.launchCeiling(action, teleop_active, now_t)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.launch['state'] = 'done'
+        self.get_logger().error(f'[rule] launch_test failed: {e!r}', throttle_duration_sec=2.0)
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -1748,6 +1821,14 @@ class AgentNode(Node):
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
+    if self.s2_now and not fb_now and bool(self.get_parameter('s2_trim_hist').value) and hasattr(pol.actor, 'override_last') \
+       and getattr(pol.actor, 'prev_hist', None) is not None:     # (not after a held step's undo_last)
+      try:                      # (12/16 r186 A5) the RMA history gets the speed actually sent on a trimmed step (steering: the policy's own)
+        a_h = pol.actor.hist[0, -1, pol.actor.obs_dim:].cpu().numpy().copy()
+        a_h[1] = float(normalize_speed(float(action[1]), pol.args.min_speed, pol.args.max_speed))
+        pol.actor.override_last(a_h)
+      except Exception as e:    # noqa: BLE001
+        self.get_logger().error(f'[rule] s2_trim history failed: {e!r}', throttle_duration_sec=5.0)
     self.pushHistories(steer_unmapped / side_gain, action[1])
 
   # ------------------------------------------------------------------ (12/16) race mode (see the race_* parameters)
@@ -2026,6 +2107,128 @@ class AgentNode(Node):
     self.get_logger().warn(f'[race] LAST-RESORT start ABORTED after {moved:.1f} m: {bad} -> stop, hold, search again '
                            f'(that place excluded)')
     return f'last-resort pose wrong ({bad})'
+
+  # ------------------------------------------------------------------ (12/16 22:50, Codex r186) optional single-section rules
+  def s2Trim(self, action, preview, fb_now, teleop_active, lost_for, now_t, dt, stamp):
+    '''s2_trim (A5): action[1] = the guarded command u0 -> max(u0, floor), floor = u0 + min(dv, max(0, target - u0)) while
+    eligible, then falling at s2_trim_taper; never more than dv above u0. Ineligible because something else intervenes
+    (H2H / trailing / restart / lost / fallback / teleop) -> the floor is dropped at once (that stage shapes the command).'''
+    u0 = float(action[1])
+    blk = []
+    hh = getattr(self, 'h2h', None)
+    R_ = getattr(self, 'race', None)
+    clear = not fb_now and not teleop_active and lost_for <= 0.0 and self.carpv is not None and self.carpv.hint is not None \
+        and preview is not None and float(preview[-1]) > 0.5 and self.odom_speed is not None
+    if clear and hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT')):
+      clear = False; blk.append('h2h')
+    if clear and (getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None
+                  or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0):
+      clear = False; blk.append('h2h recent')
+    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)):
+      clear = False; blk.append('tracker')
+    if clear and float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
+       and float(self.get_parameter('restart_pp_below').value or 0.0) > 0:
+      clear = False; blk.append('restart')
+    if clear and R_ is not None and (R_.state != 'drive' or R_.get('rs_odom') is not None or R_.get('lr') is not None):
+      clear = False; blk.append('race restart')
+    if clear and (self.zero_why or getattr(self, 'start_block_t0', None) is not None):
+      clear = False; blk.append('start/stop')
+    el = False
+    if clear:
+      tp = self.carpv.tp
+      s_c = (int(self.carpv.hint) % int(tp.n)) * float(tp.ds)
+      a_, b_ = (float(q) for q in str(self.get_parameter('s2_trim_win').value).split(':'))
+      v0_, v1_ = (float(q) for q in str(self.get_parameter('s2_trim_v').value).split(':'))
+      age_lim = float(self.get_parameter('s2_trim_age').value)
+      dt_raw = (now_t - self.prev_cmd_time) if self.prev_cmd_time is not None else 1e9
+      age = 0.0
+      vo = float(self.odom_speed)
+      if a_ <= s_c <= b_:
+        if not isinstance(stamp, (int, float)):         # the car: scan age on the node clock (the sim / replay stamps are floats)
+          try:
+            age = self.get_clock().now().nanoseconds * 1e-9 - now_t
+            if not -0.02 <= age <= 1.0:                 # clocks not comparable: no age test (counted)
+              self.s2_block['age clock'] = self.s2_block.get('age clock', 0) + 1
+              age = 0.0
+          except Exception:                             # noqa: BLE001
+            age = 0.0
+        for k_, ok_ in (('ey', abs(float(preview[0])) <= float(self.get_parameter('s2_trim_ey').value)),
+                        ('epsi', abs(float(preview[1])) <= np.radians(float(self.get_parameter('s2_trim_epsi').value))),
+                        ('steer', float(action[0]) > float(self.get_parameter('s2_trim_steer').value)),
+                        ('v', v0_ <= vo <= v1_), ('age', age <= age_lim), ('dt', dt_raw <= age_lim)):
+          if not ok_:
+            blk.append(k_)
+        el = not blk
+    elif blk:
+      pass
+    else:
+      blk.append('unsafe')
+    if el:
+      dv_ = float(self.get_parameter('s2_trim_dv').value)
+      self.s2_floor = u0 + min(dv_, max(0.0, float(self.get_parameter('s2_trim_target').value) - u0))
+    elif clear:
+      self.s2_floor = max(0.0, self.s2_floor - float(self.get_parameter('s2_trim_taper').value) * dt)
+    else:
+      self.s2_floor = 0.0
+    if blk and self.carpv is not None and self.carpv.hint is not None:
+      s_b = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+      a_, b_ = (float(q) for q in str(self.get_parameter('s2_trim_win').value).split(':'))
+      if a_ <= s_b <= b_:                               # why not eligible inside the window (lap summary)
+        for k_ in blk:
+          self.s2_block[k_] = self.s2_block.get(k_, 0) + 1
+    u = min(max(u0, self.s2_floor), u0 + float(self.get_parameter('s2_trim_dv').value))
+    if u > u0 + 1e-4:
+      action[1] = u
+      self.s2_now = True
+      self.s2_trim_hits += 1
+      self.s2_trim_dv_max = max(self.s2_trim_dv_max, u - u0)
+      if not self.s2_on:
+        self.s2_trim_n += 1
+    elif self.s2_on and not self.s2_now:
+      self.get_logger().info(f'[rule] s2_trim pass {self.s2_trim_n}: {self.s2_trim_hits} steps so far, max +{self.s2_trim_dv_max:.2f} m/s; '
+                             f'not eligible in the window: {self.s2_block}')
+    self.s2_on = self.s2_now
+
+  def launchCeiling(self, action, teleop_active, now_t):
+    '''launch_test (C2): the first launch of this node only. Starts at the first sent positive command while standing (after the
+    start gate); command <= launch_hold_v for launch_hold_t, then the ceiling rises at launch_ramp; done when the command is below
+    the ceiling (the policy has rejoined) or after 3 s. A race-mode hold / restart before it -> never used.'''
+    L_ = self.launch
+    if L_['state'] == 'done':
+      return
+    R_ = getattr(self, 'race', None)
+    if R_ is not None and (R_.n_hold or R_.n_restart):
+      L_['state'] = 'done'
+      return
+    v = float(self.odom_speed or 0.0)
+    if teleop_active:
+      if L_['state'] == 'hold' and v < 0.3:
+        L_['state'], L_['t0'] = 'wait', None
+      return
+    if L_['state'] == 'wait':
+      if float(action[1]) <= 0.0 or v >= 0.3:
+        if v >= 0.5:
+          L_['state'] = 'done'                         # moving without a launch from standstill seen: not the race start
+        return
+      L_['state'], L_['t0'] = 'hold', now_t
+      self.get_logger().warn('[rule] launch_test: first launch, ceiling '
+                             f"{float(self.get_parameter('launch_hold_v').value):.1f} m/s for "
+                             f"{float(self.get_parameter('launch_hold_t').value):.2f} s, then +"
+                             f"{float(self.get_parameter('launch_ramp').value):.0f} m/s^2")
+    if float(action[1]) <= 0.0 and v < 0.3:
+      L_['state'], L_['t0'] = 'wait', None              # held again before moving (start gate): the timer starts over
+      return
+    te = now_t - L_['t0']
+    c_ = float(self.get_parameter('launch_hold_v').value) \
+        + float(self.get_parameter('launch_ramp').value) * max(0.0, te - float(self.get_parameter('launch_hold_t').value))
+    c_ = float(self.car_to_policy_speed(c_))
+    if float(action[1]) <= c_ or te > 3.0:
+      L_['state'] = 'done'
+      self.get_logger().info(f'[rule] launch_test released after {te:.2f} s ({self.launch_hits} steps capped, wheels {v:.2f} m/s; '
+                             f'speed_slew_up keeps ramping the command from here)')
+      return
+    action[1] = c_
+    self.launch_hits += 1
 
   def resetHistories(self):
     self.history.reset()

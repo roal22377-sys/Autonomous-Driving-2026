@@ -13,6 +13,9 @@ N=(x "407 긴 길 5랩" "437 긴 길 5랩" "407 긴 길 5랩 (반복)" "437 긴 
 M=(x race407g_finL_vg race437g_finL_vg race407g_finL_vg race437g_finL_vg race437g_finL_vgm_h2h race437g_finL_vgm_h2h_cap5 race437g_finL_vgm_h2h race437g_finL_vgm_h2h
    race437g_finS_ptkcar race437g_finS_ptkcar_vs08 race437g_finS_ptkcar_vs10 race198g_finL_vg race445g_finL_vg race502g_finL_vg race601g_finL_vg race601g_finL_vgm_h2h race601g_finL_vgm_h2h_racetest race622g_finL_vgm_h2h_cap5 race622g_finL_vgm_h2h race622g_finL_vgm_h2h race615g_finL_vg race615g_finL_vgm_h2h race622g_finL_vg race622g_finL_vgm_h2h race638g_finL_vgm_h2h race622g_finL_vgm_h2h_g0 race645g_cx178_vgm_h2h race7228g_finL_vgm_h2h race622g_finL_vgm_h2h_hpa race622g_finL_vgm_h2h_hpb race651g_cx178_vgm_h2h)
 # (12/16 23:30) runs 32+ : one line each (N[i] / M[i]) so parallel additions do not conflict. 32-34 S2/loop/launch rules, 35 shortcut (agents add their own lines).
+N[32]="622 + S2 보정 5랩 (S2 바닥 s14.15~14.75에서만 속도 명령 최대 +0.15 m/s, 1.75까지; 24번과 같은 팩에서 비교)"; M[32]=race622g_finL_vgm_h2h_s2trim
+N[33]="622 + 루프 진입 감속 5랩 (s27.6~30.5 속도 요청 최대 -0.15 m/s, 조향 그대로; 루프 바깥 벽 간격용)"; M[33]=race622g_finL_vgm_h2h_looptrim
+N[34]="622 + 출발 헛돎 시험 (첫 출발만 0.2초 2.0 m/s 뒤 +6 m/s^2; 24번과 번갈아 출발 3번 이상)"; M[34]=race622g_finL_vgm_h2h_launch
 N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시뮬 5랩 52.33 = 622 수준)"; M[36]=race674g_finL_vgm_h2h
 N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
 case "${1:-}" in
