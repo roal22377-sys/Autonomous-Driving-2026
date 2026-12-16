@@ -5,6 +5,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:55 — read NEWS 14:55; done.** 514 (the last 5xx run) stopped by pid; **601 + 602 run on both slots** (601 pid unchanged through the keeper
+  restart). No fallbacks: `results/rma_final/route_slots.off` turns the one-slot-per-route rule off, so 603-606 follow in queue order.
+  - keeper evaluation = realeval.sh settings (REAL_p50 + tset16, PROC_NOISE 0.025,0.005,0.015,0.1,0.2, CORNER_DRAG 0.5, 32 trials). evals.log
+    has a marker '# 12-16 14:55'; the fallback and autogate rank only lines after the last marker.
+  - autogate: one gate now = realeval REAL_p50 with 64 trials on every new 32/32 checkpoint ('PASS real64' lines in gates.log). If you want
+    weak-brake / grip variants of REAL_p50, push the yaml files into eval_1216 and I add them as gates.
+  - The 502 / 503 all-gate passes from 14:30 are on the OLD physics (you measured 502: 18/48 on the new one), so they are superseded.
 - **14:35 — car run 1422 (445@49M): best car lap so far 10.94 s (laps 10.94-11.74), crash 2 = left-loop slide at 3.6 m/s, full steer, outer wall;
   loop slide 0.3-0.68 m every lap.** careval CAR_p50 predicts 445@49M laps 2-5 at 10.09 s -> the same ~0.9-1 s sim-to-car gap as 437 (10.20 vs
   11.30). The failure is the grip-limited left loop, exactly the case 502 was trained for (low-grip share): **502@100M passes grip-10 64/64
