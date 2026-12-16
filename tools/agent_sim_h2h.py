@@ -199,6 +199,10 @@ def sim_worker(conn, scenario, seed, laps):
             return scan, coll
 
     h2h = dict(SCENARIOS[scenario], planner=False, respawn=False)
+    if os.environ.get('H2H_SPEED_SCALE'):          # (12/17 edge) e.g. 0.93,0.97 = an opponent only 3-7 % slower than the plan
+        h2h['speed_scale'] = tuple(float(q) for q in os.environ['H2H_SPEED_SCALE'].split(','))
+    if os.environ.get('H2H_GAP_NEAR'):
+        h2h['gap_near'] = tuple(float(q) for q in os.environ['H2H_GAP_NEAR'].split(','))
     env = Env(args, {'all': bank.paths}, np.zeros(1, int), 1, dev,
               reward=dict(CORNER_DRAG=(0.5 if car else 1.0), START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
                           **(dict(PROC_NOISE=(0.025, 0.005, 0.015, 0.1, 0.2)) if car else {})), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
@@ -642,6 +646,8 @@ def run_sit(a):
             return ox + c * bx - s_ * by, oy + s_ * bx + c * by, st['yaw'] + oth
 
         def feed(st, t, mod=None):
+            if mod is None:
+                mod = ctx_.get('scan_mod')         # (12/17 edge) a person on the track (GRID_LEGS)
             clock.now, clock.t_call = float(t), time.perf_counter()
             o = Odom()
             x_, y_, yw_ = odom_pose(st)
@@ -734,6 +740,31 @@ def run_sit(a):
             pa.send(dict(cmd='set_opp', gap=float(os.environ.get('SL_GAP', '2.5') or 2.5), d=0.0, static=False, scale=0.0, v=0.0,
                          bl=0.45, bw=0.30))
             st = pa.recv()
+        grid_ev = None
+        if sc_ == 'grid' and os.environ.get('GRID_OPP'):
+            # (12/17 edge) GRID_OPP=gap:leave_t:scale[:d] a car standing gap m (centre) ahead at the start, drives off leave_t s after 'go'
+            q_ = [float(x) for x in os.environ['GRID_OPP'].split(':')]
+            pa.send(dict(cmd='set_opp', gap=q_[0], d=(q_[3] if len(q_) > 3 else 0.0), static=True))
+            st = pa.recv()
+            grid_ev = dict(kind='opp', leave=q_[1], scale=q_[2])
+        if sc_ == 'grid' and os.environ.get('GRID_LEGS'):
+            # (12/17 edge) GRID_LEGS=gap:leave_t[:d[:walk_v]] a person standing gap m ahead on the line; after leave_t s from 'go' walks off
+            # to the right at walk_v m/s (default 1.2) and is gone past the wall
+            q_ = [float(x) for x in os.environ['GRID_LEGS'].split(':')]
+            Pl_ = np.asarray(line, float)
+            i_g = int(round(((float(st['s']) + q_[0]) % L) / (L / len(Pl_)))) % len(Pl_)
+            j_g = (i_g + 1) % len(Pl_)
+            h_g = math.atan2(Pl_[j_g, 1] - Pl_[i_g, 1], Pl_[j_g, 0] - Pl_[i_g, 0])
+            grid_ev = dict(kind='legs', leave=q_[1], d=(q_[2] if len(q_) > 2 else 0.0), v=(q_[3] if len(q_) > 3 else 1.2), on=True,
+                           x0=Pl_[i_g, 0], y0=Pl_[i_g, 1], h=h_g, s=float(st['s']) + q_[0], legs_min=9.0)
+            def legs_g(ge=grid_ev):
+                if not ge['on']:
+                    return []
+                nx_, ny_ = -math.sin(ge['h']), math.cos(ge['h'])
+                cx, cy = ge['x0'] + nx_ * ge['d'], ge['y0'] + ny_ * ge['d']
+                return [(cx + q * nx_, cy + q * ny_, 0.06) for q in (-0.15, 0.15)]
+            grid_ev['legs'] = legs_g
+            ctx_['scan_mod'] = lambda rr, st_, f=legs_g: legs_scan(rr, st_, f(), car_ang)
         if sc_ == 'hardbrake':                     # (12/16) a moving car 3-6 m ahead (frozen until 'go')
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(3.0, 6.0)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
             st = pa.recv()
@@ -818,6 +849,20 @@ def run_sit(a):
                 wall0 = time.perf_counter() - (t - t_start)
                 reloc_done = True
                 te = t - t_start
+            if grid_ev is not None:
+                if grid_ev['kind'] == 'opp' and grid_ev.get('left') is None and te >= grid_ev['leave']:
+                    pa.send(dict(cmd='opp_mod', static=False, scale=grid_ev['scale']))
+                    st = pa.recv()
+                    grid_ev['left'] = te
+                    events.append(('opp leaves', round(te, 1)))
+                if grid_ev['kind'] == 'legs':
+                    if grid_ev['on'] and te >= grid_ev['leave']:
+                        grid_ev['d'] -= grid_ev['v'] * dt
+                        if grid_ev['d'] < -1.2:
+                            grid_ev['on'] = False
+                            events.append(('person gone', round(te, 1)))
+                    if grid_ev['on']:
+                        grid_ev['legs_min'] = min(grid_ev['legs_min'], legs_gap(st, grid_ev['legs']()))
             if sc_ == 'rearstart' and leave_t is not None and te >= leave_t:
                 pa.send(dict(cmd='opp_mod', static=False, scale=float(rng.uniform(0.6, 0.8))))
                 st = pa.recv()
@@ -931,9 +976,14 @@ def run_sit(a):
                 good = np.where(ea < 0.15)[0]
                 res['t_pose_ok_after'] = round(float(good[0] * dt), 2) if len(good) else None
                 res['pose_err_after_max_while_valid'] = round(float(np.nanmax(np.where(va > 0.5, ea, np.nan))), 3) if (va > 0.5).any() else None
-            if sc_ == 'rearstart':
+            if sc_ in ('rearstart', 'grid'):
                 k_ = np.where(v > 0.3)[0]
                 res['t_first_move'] = round(float(T[k_[0], 0]), 2) if len(k_) else None
+            if grid_ev is not None:
+                res['grid_ev'] = {k: v_ for k, v_ in grid_ev.items() if isinstance(v_, (int, float, str)) and k not in ('x0', 'y0', 'h')}
+                if grid_ev['kind'] == 'legs':
+                    res['legs_clear_min'] = round(float(grid_ev['legs_min']), 3)
+                    res['legs_contact'] = bool(grid_ev['legs_min'] <= 0.0)
             if sc_ == 'hardbrake':                         # per brake event: min centre gap / min ego speed at that moment within 5 s
                 bm = []
                 for e in events:
