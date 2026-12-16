@@ -557,6 +557,8 @@ class AgentNode(Node):
     self.declare_parameter('ready_cmd', 35.0)
     self.declare_parameter('ready_gap', 0.060)
     self.declare_parameter('ready_min_s', 30.0)
+    self.declare_parameter('diag_top', 0)            # (12/17 05:15) [diag]: the N busiest processes of the car (0 = off)
+    self.declare_parameter('ready_gaps', 0)          # (12/17 05:15) /drive gaps > ready_gap allowed per good second (0 = old)
     # (12/17 Codex r190 C) torch intra-op threads for the policy (0 = torch default = all cores; the start-up window 10-24 s after the
     # first /drive is a whole-computer CPU shortage: the H2H detection process and the mux slow down too). Not set in any config yet
     self.declare_parameter('torch_threads', 0)      # no 'OK' before this long after the first /drive (start-up window +10..24 s)
@@ -4540,6 +4542,54 @@ class AgentNode(Node):
     except Exception as e:                         # noqa: BLE001
       self.get_logger().error(f'[grip] history failed: {e!r}', throttle_duration_sec=5.0)
 
+  def topStart(self):
+    '''(12/17 05:15) diag_top: a background thread samples /proc every 5 s -> self.top_txt = the diag_top busiest processes of the
+    whole car ('name pid CPU %'). The start-up window 10-24 s after the first command is a whole-car CPU shortage (this process
+    falls to ~53 % CPU while the load rises): this names the process that takes it'''
+    if getattr(self, 'top_thread', None) is not None:
+      return
+    n_top, tck = int(self.get_parameter('diag_top').value), float(os.sysconf('SC_CLK_TCK'))
+
+    def name_(pid):
+      try:
+        with open(f'/proc/{pid}/cmdline', 'rb') as f_:
+          a_ = [q.decode(errors='ignore') for q in f_.read().split(b'\0') if q]
+        if not a_:
+          return '?'
+        b_ = os.path.basename(a_[0])
+        if b_.startswith('python') or b_ in ('ros2', 'bash', 'sh') and len(a_) > 1:
+          rest_ = [q for q in a_[1:] if not q.startswith('-')]
+          return (b_ + ' ' + ' '.join(os.path.basename(q) for q in rest_[:2]))[:48]
+        return b_[:32]
+      except Exception:                    # noqa: BLE001
+        return '?'
+
+    def loop():
+      prev, t_prev = {}, time.monotonic()
+      while True:
+        try:
+          cur = {}
+          for pid in os.listdir('/proc'):
+            if pid.isdigit():
+              try:
+                with open(f'/proc/{pid}/stat') as f_:
+                  q_ = f_.read().rsplit(')', 1)[1].split()
+                cur[pid] = int(q_[11]) + int(q_[12])          # utime + stime [ticks]
+              except Exception:            # noqa: BLE001
+                pass
+          now_ = time.monotonic()
+          dt_ = max(now_ - t_prev, 1e-3)
+          use = sorted(((cur[p_] - prev[p_]) / tck / dt_ * 100, p_) for p_ in cur if p_ in prev)[::-1][:n_top]
+          if prev:
+            self.top_txt = ', '.join(f'{name_(p_)} {p_} {u_:.0f} %' for u_, p_ in use if u_ >= 1.0)
+          prev, t_prev = cur, now_
+        except Exception as e:             # noqa: BLE001
+          self.top_txt = f'failed {e!r}'
+        time.sleep(5.0)
+
+    self.top_thread = threading.Thread(target=loop, daemon=True, name='diag_top')
+    self.top_thread.start()
+
   def readyTick(self, pdt_):
     '''(12/17 Codex r190 C) per /drive message while the keyboard holds the car before the first release: one '[ready]' line per
     second (PF results / s, /drive / s, invalid previews, /drive gaps > ready_gap) and 'OK to release' after ready_n good seconds'''
@@ -4566,17 +4616,31 @@ class AgentNode(Node):
       return
     pf_hz, cmd_hz = (self.pf_res_n - R['pf0']) / dt_, R['cmd'] / dt_
     started = self.carpv is not None and bool(getattr(self.carpv, 'started', False))
-    good = started and pf_hz >= float(self.get_parameter('ready_pf').value) and cmd_hz >= float(self.get_parameter('ready_cmd').value) \
-      and R['inval'] == 0 and R['gap'] == 0
+    rpf_, rcmd_ = float(self.get_parameter('ready_pf').value), float(self.get_parameter('ready_cmd').value)
+    rgaps_ = int(self.get_parameter('ready_gaps').value or 0)
+    why_ = []                                      # (12/17 05:15) every reason of a NOT OK second, in words
+    if not started:
+      why_.append('no pose yet')
+    if pf_hz < rpf_:
+      why_.append(f'PF {pf_hz:.1f} Hz < {rpf_:.0f}')
+    if cmd_hz < rcmd_:
+      why_.append(f'cmd {cmd_hz:.1f} Hz < {rcmd_:.0f}')
+    if R['inval'] > 0:
+      why_.append(f"{R['inval']} invalid poses")
+    if R['gap'] > rgaps_:
+      why_.append(f"{R['gap']} gaps > {float(self.get_parameter('ready_gap').value) * 1e3:.0f} ms")
+    good = not why_
     R['ok'] = R['ok'] + 1 if good else 0
     need = int(self.get_parameter('ready_n').value)
     since_ = now - R['t_first']
     young = since_ < float(self.get_parameter('ready_min_s').value)
     if young:
       R['ok'] = min(R['ok'], need - 1)            # never 'OK' inside the start-up window (2344 / 2347 were fast at +3..13 s, slow after)
-    self.get_logger().info(f"[ready] PF {pf_hz:.1f} Hz, cmd {cmd_hz:.1f} Hz, invalid {R['inval']}, gaps {R['gap']}"
-                           + ('' if started else ', no pose yet') + f" ({R['ok']}/{need} good s, {since_:.0f} s since the first command"
-                           + (f", wait until {float(self.get_parameter('ready_min_s').value):.0f} s)" if young else ')'))
+      why_.append(f"start-up window: wait until {float(self.get_parameter('ready_min_s').value):.0f} s after the first command")
+    ok_now = R['ok'] >= need
+    self.get_logger().info(f"[ready] {'OK' if ok_now else 'NOT OK'}: PF {pf_hz:.1f} Hz, cmd {cmd_hz:.1f} Hz, invalid {R['inval']}, "
+                           f"gaps {R['gap']} ({min(R['ok'], need)}/{need} good s, {since_:.0f} s since the first command)"
+                           + ('' if ok_now or not why_ else ' <- ' + '; '.join(why_)))
     if R['ok'] >= need and not R['said']:
       R['said'] = True
       self.get_logger().warn(f'[ready] OK to release ({need} s in a row: PF >= {float(self.get_parameter("ready_pf").value):.0f} Hz, '
@@ -4807,6 +4871,9 @@ class AgentNode(Node):
                   break
             sysd_ = (f' | process CPU {(pt_ - sp_[0]) / max(dt_r, 1e-3) * 100:.0f} %, load {os.getloadavg()[0]:.1f}, '
                      f'invol. switches {ru_.ru_nivcsw - sp_[1]}{mem_}')
+            if int(self.get_parameter('diag_top').value or 0) > 0:
+              self.topStart()
+              sysd_ += f" | top {getattr(self, 'top_txt', '') or '-'}"   # (12/17 05:15) who else takes the CPU (whole car)
           self.sys_prev = (pt_, ru_.ru_nivcsw)
         except Exception:                    # noqa: BLE001
           pass
