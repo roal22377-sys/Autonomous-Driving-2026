@@ -2,6 +2,17 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## (06:00) USER: "H2H 아직 별로 — 앞에 물체 봐도 속도를 잘 못 줄이고, 박으려 하고, 트래킹도 잘하는지 모르겠음" → measured on 1217_0537 (66, v18 box tests, `h2h_*.csv`, script logic: object episodes = rows with a gap < 8 m)
+15 episodes ≥ 0.5 s. **In 10 of 15 the gap went below 0** (the car reached / overlapped the box).
+| problem | episodes (t) | numbers |
+|---|---|---|
+| **seen early, still not slowed** | 136.8, 173.4, 261.3 | first seen at **5.0 / 6.5 / 5.6 m** at 5.2 / 8.3 / 4.8 m/s (needed only 1.6–3 m/s²) → gap −0.6 / −0.8 / −1.8 m. Object kind stayed `new` (not trusted yet) → cap too late |
+| **seen too late** | 82.3, 224.5, 274.3, 125.1 | first seen at **0.2 / 1.3 / 2.9 / 2.5 m** at 3.6–6.8 m/s → gap −3.4 / −0.7 / −1.3 / −0.2 m |
+| static stop OK | 91.3, 187.8 | seen 3.5 / 3.9 m at 3.9 / 5.4 m/s → stopped, min gap 0.79 / **0.26** m |
+| **following a ≥ 2 m/s target: OK** | 201.8, 215.4 | target 2.15 / 2.03, ego 2.44 / 2.14 m/s (error 0.5–0.6), gap 3.0–3.7 m steady, cap 0 share 0–4 % |
+| **following a slow target (0.5–1.3 m/s): bad** | 149.1, 233.3, 284.9, 298.5 | gap p10 0.15 / −0.31 / −2.4 m, cap 0 share 18–53 % = stop-go, closes in to contact |
+→ Ask: (1) trust a `new` object on our line within ~6 m immediately for the speed cap (ghost filter must not delay a real one); (2) cap = constant deceleration from the first detection (2–3 m/s², no steps → also the VESC rule); (3) slow-target following: hold a fixed gap (≈ 1.5–2 m) with a smooth speed match, no stop-go; (4) the detection range (first seen at 0.2–2.9 m in 4 episodes: LiDAR geometry / box size vs the opponent car?). Test in replay of 0537 + sim with a 1:10 car target.
+
 ## UPDATE 05:45 (P44, build 66)
 - **Start delay 4.1 s:** `r` pressed inside the CPU stall (+33–38 s: PF 6–9 Hz, invalid poses); start gate held 3.4 + 1.1 s. `[diag]`: agent_node ~100 %, **live_status.py (PLACE helper) 29–42 %**, drive_watchdog 28–38 %. Car at s 0.0 (lap wrap) → course-wide start search ×6.
 - Solo laps 10.02–10.42 (65: 9.89–10.13).
