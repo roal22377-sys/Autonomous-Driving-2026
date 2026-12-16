@@ -63,7 +63,7 @@ N[66]="빌드 66 (경주 후보) = 65 + 재시작(박은 자리 주변만, 반�
 M[66]=race675g_finL_vgm_h2h_fastrel_b66
 N[68]="66 + 5090 빠른 모델 738@49M (모델만 다름, 67과 같은 모델). 실차 미검증"
 M[68]=race675g_finL_vgm_h2h_fastrel_b66_738
-N[69]="66b = 66 + H2H 나란히 금지 (움직이는 차가 옆 1.4 m 안에 있고 따라잡을 때는 옆에 나란히 서지 않고 그 차 속도 - 0.3으로 물러나서 따라감; P43 루프 입구 충돌 2 대책). H2H 설정만 다름. 혼자 랩은 66과 같음"
+N[69]="66b = 66 + H2H 나란히 금지 (움직이는 차가 옆 1.4 m 안에 있고 따라잡을 때는 옆에 나란히 서지 않고 그 차 속도 - 0.3으로 물러나서 따라감; P43 루프 입구 충돌 2 대책) + Stanley 조향 반납 조건 (TRAIL 뒤 조향을 라인 위·정렬일 때만 정책에 돌려주고, 돌려준 뒤 속도는 2.5 m/s^2로만 올림; 66은 1초 뒤 무조건 반납). 혼자 랩은 66과 같음"
 M[69]=race675g_finL_vgm_h2h_fastrel_b66b
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
