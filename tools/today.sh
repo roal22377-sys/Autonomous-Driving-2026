@@ -127,8 +127,11 @@ case "${1:-}" in
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     # (12/17 02:30) car CPU capture for 150 s in the background (cause of the start-up slowdown): top 25 lines per second -> logs/cpu_1217_HHMM.txt (upload picks it up)
-    CPUF="logs/cpu_$(date +%m%d_%H%M%S).txt"; setsid nohup ssh -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}" "top -b -d 1 -n 150 -w 220 | awk '/^top -/{n=0} {n++; if(n<=25) print}'" > "$CPUF" 2>/dev/null < /dev/null &
-    echo "[cpu] 차 컴퓨터 CPU 150초 기록 중 -> $CPUF"
+    # (12/17 08:13) the car CPU capture (top, ~10 % of a core for 150 s, inside the start and lap 1) only with CPU_CAPTURE=1
+    if [ "${CPU_CAPTURE:-0}" = 1 ]; then
+      CPUF="logs/cpu_$(date +%m%d_%H%M%S).txt"; setsid nohup ssh -o ConnectTimeout=10 $([ "${SSH_MUX:-1}" = 1 ] && echo "-o ControlMaster=auto -o ControlPath=/tmp/ds-ssh-%C -o ControlPersist=1800") "${CAR_HOST:-jowonjun@10.106.0.73}" "top -b -d 1 -n 150 -w 220 | awk '/^top -/{n=0} {n++; if(n<=25) print}'" > "$CPUF" 2>/dev/null < /dev/null &
+      echo "[cpu] 차 컴퓨터 CPU 150초 기록 중 -> $CPUF"
+    fi
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
   *) sed -n 2,8p "$0"; for i in $(seq 99); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
 esac

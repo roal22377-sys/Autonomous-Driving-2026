@@ -164,6 +164,20 @@ class WatchdogLogic:
     return max(0.0, v - (DEC_LOW if v < V_LOW else DEC) * dt)
 
 
+class LazyLogic(WatchdogLogic):
+  '''(12/17 P46) WatchdogLogic whose 'applied' / 'odom_v' come from the newest raw message (self.raw[name] = (bytes, type,
+  extract)), deserialized only when read; same values as on_applied / on_odom with every message'''
+  def _lazy(self, name):
+    r = self.__dict__.get('raw', {}).pop(name, None)
+    if r is not None:
+      from rclpy.serialization import deserialize_message
+      self.__dict__['_' + name] = r[2](deserialize_message(r[0], r[1]))
+    return self.__dict__.get('_' + name)
+
+  applied = property(lambda self: self._lazy('applied'), lambda self, v: self.__dict__.__setitem__('_applied', v))
+  odom_v = property(lambda self: self._lazy('odom_v'), lambda self, v: self.__dict__.__setitem__('_odom_v', v))
+
+
 def read_agent_cfg(cfg, course=''):
   '''(12/17 r191 #3) (race_mode, course path or None, notes) from an agent yaml (agent_node.ros__parameters). The course is
   resolved like the agent (relative to the working directory), else relative to any parent of the yaml that holds the path.
@@ -203,7 +217,8 @@ def main(args=None):
 
   class DriveWatchdog(Node):
     def __init__(self):
-      super().__init__('drive_watchdog')
+      # (12/17 P46) no parameter services: 6 fewer entities in every executor wait (nothing sets this node's parameters at run time)
+      super().__init__('drive_watchdog', start_parameter_services=False)
       # the race line of the agent's course (forward check): agent_config yaml -> agent_node.ros__parameters.course, resolved
       # like the agent (relative to the working directory), else relative to any parent of the yaml that holds the path
       cfg = self.declare_parameter('agent_config', '').value
@@ -231,20 +246,85 @@ def main(args=None):
       self.pub = self.create_publisher(AckermannDriveStamped, 'watchdog', 10)
       now = lambda: self.get_clock().now().nanoseconds * 1e-9
       self.now = now
-      self.create_subscription(AckermannDriveStamped, 'drive', lambda m: self.L.on_drive(now(), m.drive.speed, m.drive.steering_angle), 10)
-      self.create_subscription(AckermannDriveStamped, 'ackermann_cmd', lambda m: self.L.on_applied(now(), m.drive.speed, m.drive.steering_angle), 10)
-      self.create_subscription(AckermannDriveStamped, 'teleop', lambda m: self.L.on_teleop(now()), 10)
-      self.create_subscription(Odometry, 'odom', lambda m: self.L.on_odom(now(), m.twist.twist.linear.x), 10)
 
       def loc(m):
         q = m.pose.orientation
         self.L.on_loc(now(), m.pose.position.x, m.pose.position.y, 2 * math.atan2(q.z, q.w), m.header.frame_id == 'map')
-      self.create_subscription(PoseStamped, 'loc_pose', loc, 10)
+      # (12/17 P46: this node took 26-38 % of a car core = ~280 Python executor wake-ups / s: /drive 40, /ackermann_cmd ~50,
+      # /odom 50, /loc_pose ~15, the 40 Hz timer) POLL: the inputs sit on a second node that is never spun and are taken at the
+      # start of every 40 Hz tick, each message at its own RECEIVE time (rmw message info; the tick time only if that is missing):
+      # every decision is made in tick() anyway, so the trip / resume / handover timing is the callbacks' (all queued /drive,
+      # /teleop and /loc_pose messages in order, the newest /ackermann_cmd and /odom). poll:=false = the old callbacks
+      self.rx, self.polled = None, []
+      if self.declare_parameter('poll', True).value:
+        try:
+          from rclpy.impl.implementation_singleton import rclpy_implementation as _rclpy
+          from rclpy.serialization import deserialize_message
+          self._rclpy, self._deser = _rclpy, deserialize_message
+          self.rx = rclpy.create_node('drive_watchdog_rx')
+          # /ackermann_cmd and /odom only set 'the latest value' (applied: read at a trip; odom_v: read while tripped): their
+          # newest raw message is kept and deserialized only when the logic reads it (LazyLogic) -- no work while armed
+          a0_, v0_ = self.L.__dict__.get('applied', (0.0, 0.0)), self.L.__dict__.get('odom_v', 0.0)
+          self.L.__class__ = LazyLogic
+          self.L.raw = {}
+          self.L.applied, self.L.odom_v = a0_, v0_
+          for topic, typ, depth, fn, every in (
+              ('drive', AckermannDriveStamped, 20, lambda t, m: self.L.on_drive(t, m.drive.speed, m.drive.steering_angle), True),
+              ('ackermann_cmd', AckermannDriveStamped, 1,
+               ('applied', lambda m: (float(m.drive.speed), float(m.drive.steering_angle))), False),
+              ('teleop', AckermannDriveStamped, 10, lambda t, m: self.L.on_teleop(t), True),
+              ('odom', Odometry, 1, ('odom_v', lambda m: float(m.twist.twist.linear.x)), False),
+              ('loc_pose', PoseStamped, 10, lambda t, m: self._loc_at(t, m), True)):
+            sub = self.rx.create_subscription(typ, topic, lambda m: None, depth, raw=True)
+            self.polled.append((sub, typ, fn, every))
+          self.poll_inputs()
+          self.get_logger().info('[watchdog] poll mode: inputs taken at the 40 Hz tick, each at its receive time')
+        except Exception as e:           # noqa: BLE001
+          self.get_logger().warn(f'[watchdog] poll mode off ({e!r}): callbacks')
+          if self.rx is not None:
+            self.rx.destroy_node()
+          self.rx, self.polled = None, []
+      if self.rx is None:
+        self.create_subscription(AckermannDriveStamped, 'drive', lambda m: self.L.on_drive(now(), m.drive.speed, m.drive.steering_angle), 10)
+        self.create_subscription(AckermannDriveStamped, 'ackermann_cmd', lambda m: self.L.on_applied(now(), m.drive.speed, m.drive.steering_angle), 10)
+        self.create_subscription(AckermannDriveStamped, 'teleop', lambda m: self.L.on_teleop(now()), 10)
+        self.create_subscription(Odometry, 'odom', lambda m: self.L.on_odom(now(), m.twist.twist.linear.x), 10)
+        self.create_subscription(PoseStamped, 'loc_pose', loc, 10)
       self.prev_state = None
       self.dt = 0.025
-      self.create_timer(self.dt, self.tick)
+      if self.rx is None:
+        self.create_timer(self.dt, self.tick)
+      # poll mode: main() calls tick() every dt from a plain loop (no executor: no wait-set work 40x / s)
+
+    def _loc_at(self, t, m):
+      q = m.pose.orientation
+      self.L.on_loc(t, m.pose.position.x, m.pose.position.y, 2 * math.atan2(q.z, q.w), m.header.frame_id == 'map')
+
+    def poll_inputs(self):
+      t = self.now()
+      for sub, typ, fn, every in self.polled:
+        got = []
+        for _ in range(50):
+          with sub.handle as capsule:
+            r = self._rclpy.rclpy_take(capsule, sub.msg_type, True)
+          m, info = (r[0], r[1]) if isinstance(r, tuple) else (r, None)   # Foxy: (msg, info), msg None = nothing queued
+          if m is None:
+            break
+          rt = 1e-9 * float((info or {}).get('received_timestamp', 0) or 0)
+          got.append((rt if 0.0 <= t - rt < 1.0 else t, m))           # receive time (system clock = the node clock), else the tick
+        if isinstance(fn, tuple):        # lazy: the newest raw message, deserialized on read (LazyLogic)
+          if got:
+            self.L.raw[fn[0]] = (got[-1][1], typ, fn[1])
+          continue
+        for tm, raw in (got if every else got[-1:]):
+          fn(tm, self._deser(raw, typ))
 
     def tick(self):
+      if self.rx is not None:
+        try:
+          self.poll_inputs()
+        except Exception as e:           # noqa: BLE001 (never stop the watchdog tick)
+          self.get_logger().error(f'[watchdog] poll failed: {e!r}', throttle_duration_sec=2.0)
       out = self.L.tick(self.now(), self.dt)
       if self.L.state != self.prev_state:
         q_ = self.L.last_quick
@@ -273,7 +353,21 @@ def main(args=None):
   rclpy.init(args=args)
   n = DriveWatchdog()
   try:
-    rclpy.spin(n)
+    if n.rx is None:
+      rclpy.spin(n)
+    else:
+      import time as _time
+      nxt = _time.monotonic()
+      while rclpy.ok():
+        n.tick()
+        nxt += n.dt
+        d = nxt - _time.monotonic()
+        if d > 0:
+          _time.sleep(d)
+        else:
+          nxt = _time.monotonic()        # late (CPU): no catch-up burst
+  except KeyboardInterrupt:
+    pass
   finally:
     n.destroy_node()
     rclpy.shutdown()

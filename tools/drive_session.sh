@@ -47,6 +47,14 @@ H2H_ARGS="$H2H_ARGS${RACE_GRID:+ -p race_grid:=\"$RACE_GRID\"}"
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
+# (12/17 P46 start-up, car topH 0716) every NEW ssh login made the car's polkitd (30-66 %), accounts-daemon (31-37 %) and dbus burst
+# for ~1-2 s (1:1 with each new root sshd: the 5-6 tabs, loc_gui, the cpu capture; 07:17:08 / 07:17:20 inside the ready window).
+# SSH_MUX=1 (default): one connection, every tab / helper opens a channel on it (no new login on the car). SSH_MUX=0 = old
+SSH_MUX=${SSH_MUX:-1}
+if [ "$SSH_MUX" = 1 ]; then
+  SSH_OPTS="$SSH_OPTS -o ControlMaster=auto -o ControlPath=/tmp/ds-ssh-%C -o ControlPersist=1800"
+fi
+export SSH_MUX
 CAR_ENV='export PYTHONPATH=$HOME/venv/torch210/lib/python3.8/site-packages:$PYTHONPATH && source ~/venv/torch210/bin/activate && cd ~/ros2_ws && source /opt/ros/foxy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=6'
 # (12/17 P44 start stall, car 0610 vmstat: at node +39-45 s context switches 20k -> 250-316k/s, sys 50 %, idle 0, run queue 16-25 =
 # a thread spin / yield storm, not IO) the agent node only: OpenMP / BLAS thread pools small and passive (torch_threads in the yaml
@@ -190,8 +198,20 @@ mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) &
 # user 05:55: no placement helper, the race line is drawn in loc_gui). STATUS_ARGS adds options, e.g. '--scan' (front/left/right)
 # or '--config <agent yaml> --place_only' (PLACE line until the car drives, then the tool exits)
 STATUS_ARGS=${STATUS_ARGS:-}
-mktab status   "sleep 6"          'python3 tools/live_status.py '"$STATUS_ARGS"
-mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
+# (12/17 08:13 run 76 lap-1 crash = PF starved by CPU: python3 tabs 17-18 % each while driving) the status tab is OFF by default too;
+# STATUS=1 = the old live_status tab (close it before r)
+if [ "${STATUS:-0}" = 1 ]; then
+  mktab status   "sleep 6"          'python3 tools/live_status.py '"$STATUS_ARGS"
+else
+  printf '%s\n' "echo 'live status OFF (car CPU while driving). STATUS=1 tools/drive_session.sh = old tab.'" 'read -p "Enter to close this tab"' > "$TABS/status.sh"
+fi
+# (12/17 P46) the cmd monitor (ros2 topic echo /ackermann_cmd, 40 Hz printing) took ~28 % of a car core for the whole run, also during
+# the ready window. Off by default (the status tab shows cmd_v / steer at 4 Hz); MONITOR=1 = the old echo tab
+if [ "${MONITOR:-0}" = 1 ]; then
+  mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
+else
+  printf '%s\n' "echo 'cmd monitor OFF (P46: ros2 topic echo = ~28 % car CPU; the agent tab and the bag have the commands). MONITOR=1 tools/drive_session.sh = old tab.'" 'read -p "Enter to close this tab"' > "$TABS/monitor.sh"
+fi
 if [ $STRAIGHT = 1 ]; then
   LAST="6 STRAIGHT test"
   mktab agent  "echo 'Straight alignment: wait for bringup, press r in the TELEOP tab (s = emergency stop).'; sleep 6" \

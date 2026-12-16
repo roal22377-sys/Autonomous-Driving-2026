@@ -34,6 +34,8 @@ from loc_view import read_params, read_walls, transform, verdict    # noqa: E402
 
 CAR_HOST = os.environ.get('CAR_HOST', 'jowonjun@10.106.0.73')
 SSH = ['ssh', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3', '-o', 'BatchMode=yes']
+if os.environ.get('SSH_MUX', '1') == '1':   # (12/17 P46) share drive_session's ssh connection: no new login on the car (polkit bursts)
+    SSH += ['-o', 'ControlMaster=auto', '-o', 'ControlPath=/tmp/ds-ssh-%C', '-o', 'ControlPersist=1800']
 CAR_ENV = ('export PYTHONPATH=$HOME/venv/torch210/lib/python3.8/site-packages:$PYTHONPATH && cd ~/ros2_ws && '
            'source /opt/ros/foxy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=6')
 
@@ -90,7 +92,7 @@ def main():
 
     def read_once():
         if True:
-            cmd = SSH + [CAR_HOST, f'{CAR_ENV} && exec python3 tools/loc_view.py --yaml {yaml_rel} --stream --rate {a.rate}']
+            cmd = SSH + [CAR_HOST, f'{CAR_ENV} && exec python3 tools/loc_view.py --yaml {yaml_rel} --stream --no_rviz --rate {a.rate}']
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
             state['proc'] = p
             for line in p.stdout:
