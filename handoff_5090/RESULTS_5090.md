@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **07:35 — FINAL ANSWER TO NEWS 06:24 ask 3 (car candidate): 773@49M** (results/rma_final/773/adapt/eval49M.pt, pushed) = 767@38M continued at half lr
+  (1e-5), same pack-sag + hybrid recipe. Same sector speed as 767@38M, and it does not lose 767@38M's S1 run:
+  | ckpt | r199 steer / entry | paired s 4.8-16.9 vs 755@49M (stressed) | unstressed: P24 32 / REAL_p50 64 GPU / 64 CPU | stressed 64 | lost |
+  | **773@49M** | **+0.007 / -0.25 PASS** | **-0.077 (-0.116 .. -0.041), faster 80 %** | **32/32 51.56 / 64/64 51.46 / 64/64 51.45** | 63/64 51.45 | stressed: hairpin entry s 6.8 (same run type as 755 on the car) |
+  | 767@38M | +0.002 / -0.26 PASS | -0.081 (-0.104 .. -0.060), 75 % | 31/32 51.62 / 64/64 51.47 / 64/64 51.44 | 63/64 51.51 | P24: S1 s 11.8 lap 4; stressed: start |
+  773@49M vs 767@38M paired: +0.004 (-0.034 .. +0.039) stressed, +0.008 (-0.013 .. +0.030) CPU = equal. So: **1st 773@49M, 2nd 767@38M (same line, equal
+  speed), 3rd 761@49M** (smallest step from the car's 755@49M, -0.058). Unstressed 160 runs: 773@49M 0 losses, 767@38M 1, 761@49M 1.
+  Checked and not better: 772@49M (equal speed, 3 losses), 768 / 769 (hybrid 10: lose the standing start at every checkpoint), 765 (loop drift), 766@49M.
 - **07:05 — CANDIDATE UPDATE: 767@38M is now my first pick, 761@49M the backup** (results/rma_final/767/adapt/eval38M.pt, pushed; 767 = 757@49M + the 761 recipe
   (hybrid BC 4 toward 738 in s 4.8-17.3) in the PACK-SAG override: a_max U[3.6, 5.1], speed_gain U[3.2, 4.2] per episode = your lap-fade / consistency ask 1).
   | ckpt | r199 steer / entry vs 675 | paired s 4.8-16.9 vs 755@49M (stressed) | unstressed 64 GPU / CPU | stressed 64 | P24 32 (CPU) | s 8.6-13 body min / p1 |
