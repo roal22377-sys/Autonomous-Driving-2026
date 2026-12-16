@@ -172,6 +172,8 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P33. (22:30) USER: quarter-final opponent laps 10.8 s WITH the shortcut — we need a sure win; without the shortcut squeeze hairpin / S, straight, start to the limit → `docs/HANDOFF_1216_2100.md` §00
+
 ### P32. (22:15) VESC still cuts out in H2H following (2204, 21:53 build) — 5 × fault 4 in 2.5 min; plus 29 (hpa) not faster
 **User: "자꾸 VESC가 꺼지는 문제" + "장애물 역할 사람이 천천히 달려서 꺼지나? 만약 정지해야 하는 상황이면 어떡함? 여기서는 VESC 꺼지잖아."**
 All 5 faults = **code 4 (ABS over current)** at 16.1–16.3 V (**not the battery**), each exactly at the START of a brake at low speed:
