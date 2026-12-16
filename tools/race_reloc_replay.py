@@ -14,6 +14,7 @@ import argparse
 import csv
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -40,7 +41,9 @@ def main():
     ap.add_argument('--map', default=os.path.join(REPO, 'maps/run_1215_2022'))
     ap.add_argument('--course', default=os.path.join(REPO, 'src/f1tenth/installation/maps_real/Final1215L_l1207.npz'))
     ap.add_argument('--all', action='store_true', help='search every standing stretch, not only after a hold')
-    ap.add_argument('--every', type=float, default=0.25)
+    ap.add_argument('--every', type=float, default=0.05)
+    ap.add_argument('--slow', type=float, default=1.0, help='a search takes slow x its time here (Jetson: ~3-4); the result '
+                    'counts at the scan time + that, the next search starts after it')
     ap.add_argument('--set', nargs='*', default=[], help='Relocator / GlobalSearch overrides key=value')
     a = ap.parse_args()
     ov = {k: float(v) for k, v in (kv.split('=', 1) for kv in a.set)}
@@ -80,8 +83,11 @@ def main():
                 acc_last = None
             if rel.due(t[k]):
                 op = rel.open_share(r)
-                hyps = gs.search(r, ang) if op >= rel.c['open_min'] else []
-                p = rel.add(t[k], hyps, t[k], open_share=op)
+                win = rel.next_window()
+                c0 = time.perf_counter()
+                hyps = gs.search(r, ang, window=win) if op >= rel.c['open_min'] else []
+                dt = a.slow * (time.perf_counter() - c0)
+                p = rel.add(t[k] + dt, hyps, t[k], open_share=op, local=win is not None, ms=1e3 * dt)
                 if p is not None and (acc_last is None or np.hypot(*(p[:2] - acc_last[:2])) > 0.3):
                     acc_last = p
                     b = rel.last['best']
@@ -90,7 +96,8 @@ def main():
                     out.append((t[k], mode[k], p, b, lval[k], dd, dh))
                     print(f'  {t[k]:7.2f} ACCEPT x {p[0]:.2f} y {p[1]:.2f} yaw {np.degrees(p[2]):.0f} | share {b["share"]:.2f} lead {b["lead"]:.2f} '
                           f'res {b["res"] * 100:.1f} cm | standing {st:.1f} s, mode {mode[k]} | logged PF {lx[k]:.2f} {ly[k]:.2f} valid {int(lval[k])}: '
-                          f'{dd:.2f} m {dh:.0f} deg' + (f' | {t[k] - hold_t:.1f} s after the hold' if hold_t is not None else ''), flush=True)
+                          f'{dd:.2f} m {dh:.0f} deg | {rel.last.get("tier")} tier, {rel.n_search} searches'
+                          + (f' | {t[k] + dt - hold_t:.1f} s after the hold' if hold_t is not None else ''), flush=True)
                     if not a.all:                 # as the node: back to driving; the next crash is a new hold
                         holding, hold_t = False, None
                         det.reset()

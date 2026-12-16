@@ -345,6 +345,7 @@ class AgentNode(Node):
     self.declare_parameter('race_mode', False)
     self.declare_parameter('race_lost_hold', 1.0)      # standing (< 0.3 m/s) with the localization lost this long -> HOLD [s] (0 = off)
     self.declare_parameter('race_min_hold', 2.0)       # a HOLD lasts at least this long [s]
+    self.declare_parameter('race_hold_decel', 2.0)     # (12/16 17:35, P19) the HOLD speed command falls at most this fast [m/s^2]
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
@@ -1324,16 +1325,19 @@ class AgentNode(Node):
         return False
       R.state, R.why, R.t0, R.carried, R.crash_scan, R.accepted, R.lost_t0 = 'hold', why, now, False, ranges.copy(), None, None
       R.n_hold += 1
-      R.out, R.last_t = min(float(R.last_cmd), max(v, 0.0)), now   # ramp down from the wheel speed (stuck: ~1 m/s, not the 4 m/s
-                                                                  # the policy asked for: no more pushing into the wall)
+      # (12/16 17:35, P19: the 1714 HOLD cut 3 -> 0 m/s at once -> VESC fault 4) the ramp starts at the command, cut only down to
+      # the highest wheel speed of the last 0.4 s + 0.5 m/s (the VESC is never asked to brake at the switch; stuck at a wall:
+      # ~1.5 m/s, not the 4 m/s the policy asked for -> less pushing), then falls at race_hold_decel (2 m/s^2)
+      wheel = max([max(v, 0.0)] + [x for _, x in R.det.vs])
+      R.out, R.last_t = min(float(R.last_cmd), wheel + 0.5), now
       lvp = getattr(self, 'last_valid_pose', None)
       with R.lock:
         R.rel.reset(prior=lvp, prior_extra=R.get('dsv', 0.0))   # marshals put the car back near the crash: far poses need a bigger lead
       self.get_logger().warn(f'[race] HOLD {R.n_hold}: {why} -> speed 0, searching the pose while the car stands')
-    # ---- HOLD: speed ramped to 0 (4 m/s^2 from the wheel speed, as the watchdog), steering 0, published every scan (the watchdog stays armed)
+    # ---- HOLD: speed ramped to 0 (race_hold_decel, see above), steering 0, published every scan (the watchdog stays armed)
     dt = min(max(now - (R.last_t or now), 0.0), 0.1)
     R.last_t = now
-    R.out = max(0.0, R.out - 4.0 * dt)
+    R.out = max(0.0, R.out - float(self.get_parameter('race_hold_decel').value) * dt)
     msg = AckermannDriveStamped()
     msg.header.stamp = scan_msg.header.stamp
     msg.drive.speed, msg.drive.steering_angle = float(R.out), 0.0
@@ -1359,8 +1363,9 @@ class AgentNode(Node):
     if now - R.log_t > 1.0:
       R.log_t = now
       lv = R.rel.last or {}
+      ms = ' / '.join(f'{k[0].upper()} {v:.0f}' for k, v in sorted(R.rel.ms.items()))
       self.get_logger().info(f"[race] holding {now - R.t0:.1f} s, standing {standing:.1f} s, moved {int(R.carried)}, "
-                             f"searches {R.rel.n_search}, last: {lv.get('why', '-')}")
+                             f"searches {R.rel.n_search} ({ms or '-'} ms), last {lv.get('kind', '-')}: {lv.get('why', '-')}")
     acc = R.accepted
     if acc is not None and scan_moved(R.acc_scan, ranges) >= R.rel.c['still_frac']:
       R.accepted = acc = None         # the scene changed since the accepted scan: search again
@@ -1377,10 +1382,17 @@ class AgentNode(Node):
   def raceSearch(self, ranges, angles, t_scan):
     '''background: one global search; an accepted pose is stored for raceStep'''
     try:
-      op = self.race.rel.open_share(ranges)
-      hyps = self.race.rel.gs.search(ranges, angles) if op >= self.race.rel.c['open_min'] else []
+      t0 = time.monotonic()
       with self.race.lock:
-        pose = self.race.rel.add(time.monotonic(), hyps, t_scan, open_share=op)
+        win = self.race.rel.next_window()   # (12/16 17:35) a local pass around the crash place after a passing full one
+      op = self.race.rel.open_share(ranges)
+      hyps = self.race.rel.gs.search(ranges, angles, window=win) if op >= self.race.rel.c['open_min'] else []
+      slow = float(os.environ.get('RACE_SEARCH_SLOW', '1') or 1)   # sim only: emulate a slower CPU (Jetson)
+      if slow > 1:
+        time.sleep((slow - 1) * (time.monotonic() - t0))
+      with self.race.lock:
+        pose = self.race.rel.add(time.monotonic(), hyps, t_scan, open_share=op, local=win is not None,
+                                 ms=1e3 * (time.monotonic() - t0))
         if pose is not None and self.race.rel.still_since is not None and t_scan >= self.race.rel.still_since:
           self.race.accepted, self.race.acc_scan = np.asarray(pose, float), ranges
     except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
@@ -1425,7 +1437,9 @@ class AgentNode(Node):
     R.n_restart += 1
     self.get_logger().warn(f"[race] RESTART {R.n_restart} after {now - R.t0:.1f} s ({R.why}; moved {int(R.carried)}): pose x {pose[0]:.2f} "
                            f"y {pose[1]:.2f} yaw {np.degrees(pose[2]):.0f} deg, share {b.get('share', float('nan')):.2f}, "
-                           f"lead {b.get('lead', float('nan')):.2f}, {R.rel.n_search} searches" + (f'; {note}' if note else ''))
+                           f"lead {b.get('lead', float('nan')):.2f}, {R.rel.n_search} searches, "
+                           f"{(R.rel.last or {}).get('tier', '-')} tier, standing {now - (R.rel.still_since or now):.1f} s"
+                           + (f'; {note}' if note else ''))
 
   def resetHistories(self):
     self.history.reset()

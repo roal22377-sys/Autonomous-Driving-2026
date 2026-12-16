@@ -14,7 +14,7 @@
          error outside the span of the neighbouring rays (people and cars make beams shorter, never longer: a wrong place
          is usually given away by beams that reach too far).
     Relocator: the pose is accepted only when the car stands still, `n_ok` searches in a row over >= `t_ok` s agree and
-    every one passes the limits (share, through, residual, lead over the best OTHER place, on the corridor, heading
+    (12/16 17:35: near the crash place n_near passes, one of them full-course, see CFG) every one passes the limits (share, through, residual, lead over the best OTHER place, on the corridor, heading
     within head_max of the driving direction). A wrong pose is worse than waiting.
 
     Offline (12/16, tools/reloc_eval.py): 400 simulated standing scans at random places of today's walls (+-40 deg,
@@ -61,9 +61,10 @@ class GlobalSearch:
         o = np.arange(-c['yaw_max'], c['yaw_max'] + 1e-6, c['grid_yaw'])
         self.grid = np.column_stack([np.repeat(xy, len(o), 0), wrap(np.repeat(self.cl_h[j], len(o)) + np.tile(o, len(xy)))])
 
-    def coarse(self, r, a):
+    def coarse(self, r, a, grid=None):
         '''mean clipped range error of every grid pose [m] (None: too few returns)'''
         c, L = self.c, self.loc
+        grid = self.grid if grid is None else grid
         hit = np.isfinite(r) & (r > L.cfg['r_min']) & (r < L.pf['max_range'])
         i = np.linspace(0, len(r) - 1, c['n_beams']).round().astype(int)
         i = i[hit[i]]
@@ -71,9 +72,9 @@ class GlobalSearch:
             return None
         obs = np.rint(r[i] / L.gres).astype(np.int64)
         cut = int(round(c['clip'] / L.gres))
-        out = np.empty(len(self.grid), np.float32)
-        for k in range(0, len(self.grid), 20000):
-            e, _ = L._expected(self.grid[k:k + 20000], a[i])
+        out = np.empty(len(grid), np.float32)
+        for k in range(0, len(grid), 20000):
+            e, _ = L._expected(grid[k:k + 20000], a[i])
             e -= obs[None]
             np.abs(e, out=e)
             np.minimum(e, cut, out=e)
@@ -110,11 +111,17 @@ class GlobalSearch:
         sh = float(on.mean())
         return sh - c['k_through'] * th - c['k_err'] * er, sh, th, er
 
-    def search(self, ranges, angles):
-        '''-> list of dict(pose, score, share, through, err, res, n) best first (distinct places), [] if nothing fits'''
+    def search(self, ranges, angles, window=None):
+        '''-> list of dict(pose, score, share, through, err, res, n) best first (distinct places), [] if nothing fits.
+        window (x, y, radius): only the grid places within radius of (x, y) (the fast local pass of the race restart)'''
         c, L = self.c, self.loc
         r, a = np.asarray(ranges, float), np.asarray(angles, float)
-        e = self.coarse(r, a)
+        grid = self.grid
+        if window is not None:
+            grid = grid[np.hypot(grid[:, 0] - window[0], grid[:, 1] - window[1]) < window[2]]
+            if len(grid) < 50:
+                return []
+        e = self.coarse(r, a, grid)
         if e is None:
             return []
         src, rs, as_ = self.prep(r, a)
@@ -122,7 +129,7 @@ class GlobalSearch:
             return []
         n0 = min(1500, len(e) - 1)
         order = np.argpartition(e, n0)[:n0]
-        P = self.grid[order[np.argsort(e[order])]]
+        P = grid[order[np.argsort(e[order])]]
         cand, alive = [], np.ones(len(P), bool)
         while alive.any() and len(cand) < c['top']:
             k = int(np.argmax(alive))
@@ -185,9 +192,19 @@ class GlobalSearch:
 class Relocator:
     '''acceptance of GlobalSearch results while the car stands (see the module doc). ROS-free: agent_node and the replay /
     offline tools use the same code.'''
-    CFG = dict(still_s=1.5, still_v=0.05, still_d=0.05, still_frac=0.12, every=0.25, n_ok=3, t_ok=1.0, agree_xy=0.15,
+    CFG = dict(still_s=1.5, still_v=0.05, still_d=0.05, still_frac=0.12, every=0.05, n_ok=3, t_ok=1.0, agree_xy=0.15,
                agree_yaw=0.12, share_min=0.8, through_max=0.08, err_max=0.10, res_max=0.025, lead_min=0.15,
-               head_max=np.radians(60), corridor=1.3, open_m=1.0, open_min=0.2, open_far=0.5, prior_r=4.0, lead_far=0.3, lead_away=0.05)
+               head_max=np.radians(60), corridor=1.3, open_m=1.0, open_min=0.2, open_far=0.5, prior_r=4.0, lead_far=0.3, lead_away=0.05,
+               still_near=0.7, n_near=2, t_near=0.1, local=False, win_extra=1.0)
+    # (12/16 17:35, car 1714: 6-13 s from standing to go) two speeds of acceptance:
+    #   NEAR the crash place (best pose within prior_rad of the prior): standing >= still_near [s] when the pass ends,
+    #     n_near agreeing passing searches over >= t_near [s] (different scans), at least one of them a full-course search
+    #     (its lead over look-alikes far away, lead_away, is checked there). Searches run back to back (every).
+    #   FAR from it (or no prior): unchanged, n_ok full-course passes over >= t_ok s and standing >= still_s.
+    #   local=True: every other pass searches only the grid within prior_rad + win_extra of the prior (49 vs 90 ms on the PC,
+    #     ICP of the 24 seeds dominates). OFF: it sees more look-alikes near the crash place than the full search (24 seeds
+    #     over the course) and refused a stopped-car-ahead case for 60 s (lead 0.07) that the full search accepted at 5.8 s;
+    #     it would save only ~0.2 s on the car.
     # open_m / open_min: at least this share of the returns farther than open_m [m] (a marshal bent over the car). Normal
     #   scans of this narrow track: 0.25-0.7 beyond 1 m (1 % of the driving scans below 0.27), so it does not separate the
     #   car log 1422 211 s case (nose-in at the loop wall, 27 % beyond 1 m, the mirror place 15 m away accepted with share
@@ -215,6 +232,15 @@ class Relocator:
         self.last_search = -1e9
         self.last = None                # the last search's verdict (dict) for the log
         self.n_search = 0
+        self.ms = {}                    # kind -> mean search time [ms] (for the log)
+
+    def next_window(self):
+        '''the next search: None = the whole course, (x, y, radius) = local pass around the prior'''
+        lv = self.last or {}
+        if (not self.c['local'] or self.prior is None or lv.get('kind') != 'global' or lv.get('why') != 'ok'
+                or (lv.get('best') or {}).get('far', True)):
+            return None                 # local passes only right after a full-course pass that passed near the prior
+        return (float(self.prior[0]), float(self.prior[1]), self.prior_rad + float(self.c['win_extra']))
 
     def still(self, t, ranges, v):
         '''car standing: |odom v| < still_v and the scan unchanged against the scan where the standing began (share of
@@ -243,8 +269,8 @@ class Relocator:
         q = np.isfinite(r) & (r > 0.05)
         return float((r[q] > self.c['open_m']).mean()) if q.sum() > 50 else 0.0
 
-    def verdict(self, hyps, open_share=1.0):
-        '''one search -> (pose or None, why)'''
+    def verdict(self, hyps, open_share=1.0, local=False):
+        '''one search -> (pose or None, why); local: the hypotheses come from the window around the prior only'''
         c = self.c
         if open_share < c['open_min']:
             return None, f'closed scan ({open_share:.2f} beyond {c["open_m"]:.1f} m)'
@@ -260,6 +286,8 @@ class Relocator:
             l_near, l_away = self.gs.lead([b] + near), self.gs.lead([b] + away)
             ld = l_near if l_away >= c['lead_away'] else min(l_near, l_away)
         b['lead'], b['cl_d'], b['head'], b['far'] = ld, d, dh, far
+        if far and local:
+            return None, 'local pass: best place far from the crash place'
         if far and ld < c['lead_far']:
             return None, f'far from the crash place, lead {ld:.2f}'
         if far and open_share < c['open_far']:
@@ -272,17 +300,38 @@ class Relocator:
                 return None, why
         return b['pose'], 'ok'
 
-    def add(self, t, hyps, t_scan=None, open_share=1.0):
-        '''a finished search (scan time t_scan) -> accepted pose or None'''
+    def add(self, t, hyps, t_scan=None, open_share=1.0, local=False, ms=None):
+        '''a finished search (scan time t_scan; local: a window pass) -> accepted pose or None'''
         c = self.c
         self.last_search = t
         self.n_search += 1
+        kind = 'local' if local else 'global'
+        if ms is not None:
+            self.ms[kind] = ms if kind not in self.ms else 0.7 * self.ms[kind] + 0.3 * ms
         ts = t if t_scan is None else t_scan
-        p, why = self.verdict(hyps, open_share)
-        self.last = dict(t=ts, why=why, best=hyps[0] if hyps else None)
+        p, why = self.verdict(hyps, open_share, local=local)
+        self.last = dict(t=ts, why=why, best=hyps[0] if hyps else None, kind=kind)
         if p is None or self.still_since is None or ts < self.still_since:
             self.ok_hist = []
             return None
+        if self.ok_hist:
+            q = self.ok_hist[-1][1]
+            if np.hypot(p[0] - q[0], p[1] - q[1]) > c['agree_xy'] or abs(wrap(p[2] - q[2])) > c['agree_yaw']:
+                self.ok_hist = []
+        far = bool(hyps[0].get('far', True))
+        self.ok_hist.append((ts, np.asarray(p, float), kind, far))
+        h = self.ok_hist
+        if not far and not any(e[3] for e in h):
+            if (len(h) >= c['n_near'] and any(e[2] == 'global' for e in h) and ts - h[0][0] >= c['t_near']
+                    and t - self.still_since >= c['still_near']):
+                self.last['tier'] = 'near'
+                return h[-1][1]
+            return None
+        g = [e for e in h if e[2] == 'global']
+        if len(g) >= c['n_ok'] and g[-1][0] - g[0][0] >= c['t_ok'] and ts - self.still_since >= c['still_s']:
+            self.last['tier'] = 'far'
+            return h[-1][1]
+        return None
         if self.ok_hist:
             q = self.ok_hist[-1][1]
             if np.hypot(p[0] - q[0], p[1] - q[1]) > c['agree_xy'] or abs(wrap(p[2] - q[2])) > c['agree_yaw']:
