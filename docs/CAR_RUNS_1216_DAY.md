@@ -172,6 +172,30 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P38. (12/17 00:45) runs 53 / 42 / 43 / 47 on the 00:20 build (675, H2H active): **53 = new best lap 9.86 s, fast release works (+67 ms handover, +90 ms wheels)**; H2H obstacle laps: 4 VESC cuts + a swerve toward the wall; 47 controller slower
+| run | # | what | pack | laps | VESC cuts | notes |
+|---|---|---|---|---|---|---|
+| 1217_0024 | **53** fast release | 16.6 | 12.30 (incl. wheels-up s/r) / **9.86 / 9.94** / 10.17 / 10.22, then obstacles | 2 (both in the obstacle laps) | mux handover +67 ms, wheels +90 ms after `r` (was ~250) → keep |
+| 1217_0027 | 42 hairpin H | 16.5 | 11.14 / 11.42 / 10.17 / 10.37 / 10.39 / 10.47 / (15.18 obstacle) | 1 | |
+| 1217_0031 | 43 hairpin V | 16.4 | 10.14 / 10.17 / 10.44 / 10.39 | 1 | |
+| 1217_0034 | 47 hsc C | 16.2 | 12.22 / 10.79 / 10.76 / 10.94 / 10.99 / 10.79 / (obstacles) | 0 | controller engaged only 1–10 steps per pass, handed back ("off the reference" ed 0.13–0.17 m / "stale scan" 61–68 ms / "entry off the reference"); S2 1.64 s → **0.6–0.8 s/lap slower → do not run 48 until 47 follows** |
+
+**USER (00:50): "x = 15에서 많이 밀리고 그랬음. 뭔가 안 맞는 듯."** (the hairpin / S zone, s 4.8–16.9) — the 47 controller's reference table does not match where the car really is there:
+it hands back after 1–10 steps "off the reference" (ed 0.13–0.17 m, heading −4..−6°) and "entry off the reference", and clearance dropped to 0.25–0.27 m at s 6.6–6.8; laps 10.8–11.0.
+Please check the table vs the car's actual line in that zone (map / localization offset there? the car slides wider than the table), before 48 or any table-based controller.
+
+**USER (00:45): "H2H에서 VESC 꺼지고, 장애물 보고 조향 틀어서 박을 뻔한 적 있었음."** — All 4 cuts = fault 4 at 16.1–16.4 V, all in H2H TRAIL with an obstacle / person, **still with the new VESC shaper on**:
+1. **53, t 118.4 (s 21.6, straight):** standing behind a STATIC object (gap 1.75–1.89 m), v_cap jumps 0 → 1.09 → 0.10 → 0.30 → 1.05 → 1.58 within 0.8 s (static object, gap stable) → the car is started at **30 A with full steering lock (−0.49)**, then cut again → −13 A → cut. **v_cap flickers for a static object at a constant gap.**
+2. **53, t 123.1 (s 24, straight):** following a slow object (opp_vs 1.96 → 0.35 in 0.6 s), v_cap 2.87 → 0.74 in 0.7 s at 2.9 m/s → −13 A → cut.
+3. **42, t 109.9 (s 45.2, last corner → start straight at 6.1 m/s):** GB, then a NEW object at gap 1.45 m appears (hyst) → v_cap 0 → cmd 5.77 → 0.55 → cut. The object was seen only at 1.45 m at 6 m/s (late detection around the last corner).
+4. **43, t 121.3 (s 23, straight):** following, opp_vs 2.26 → 0.78, v_cap 3.06 → 0.62 in 0.7 s at 2.4–2.9 m/s → −18 A → cut.
+→ The shaper (brake onset ≤ 0.7 m/s below the wheels, 0.30 m/s per message) does not prevent it. The cut happens at the FIRST brake step after 30 A of drive (+30 → −13 A in one VESC sample).
+  Ask: no drive → brake reversal in < ~0.3 s below 4 m/s (coast at 0 A first), v_cap must not flicker for a static object (hold the stop until the gap grows), earlier detection
+  around the last corner, and test these exact 4 moments in the car-replay sim.
+
+**Swerve toward the wall (53, t ~116.5–117.5, s 18–21.6, straight):** a new object ahead at gap 3.9 → 1.8 m, the car moved LEFT d +0.13 → +0.44 → +0.70 → +0.85 (wall 0.35 m) with steer +0.42 then full lock −0.50 while braking 4.4 → 0.7 m/s, and stopped 0.35 m from the wall at d +0.85. The evasion path took the car toward the wall instead of
+staying on the line and stopping → please check the avoid side choice / wall margin of the evasion path for objects on the straight (side −1 chosen, opp d +0.30–0.42).
+
 ### P37. (00:00) 38 / 40 / 39 on the 00:40 build (675 + one rule, A/B in-run): **38 gave the first 9.x long-route laps (5 laps 50.80 s)**; 39 ended in the wall (3 hits); the rules almost never fire
 | run | # | rule | pack | laps (lap 1 standing) | 5 laps from start | faults | crashes |
 |---|---|---|---|---|---|---|---|

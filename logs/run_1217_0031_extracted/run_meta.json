@@ -1,0 +1,19 @@
+{
+ "run": "1217_0031",
+ "model": "preview_race675g_finL_vgm_h2h_hpv",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_hpv.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "366e7f22",
+ "notes": "Run 43 = 675 + hairpin V (A/B), 16.4 V. Laps 10.14 / 10.17 / 10.44 / 10.39. 1 VESC fault while following (v_cap 3.06 -> 0.62 in 0.7 s at 2.4-2.9 m/s).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "model_675",
+  "rule_hpv",
+  "ab",
+  "h2h_active",
+  "obstacle",
+  "vesc_fault"
+ ]
+}

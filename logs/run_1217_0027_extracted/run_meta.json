@@ -1,0 +1,19 @@
+{
+ "run": "1217_0027",
+ "model": "preview_race675g_finL_vgm_h2h_hph",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_hph.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "366e7f22",
+ "notes": "Run 42 = 675 + hairpin H (A/B), 16.5 V. Laps 11.14 / 11.42 / 10.17 / 10.37 / 10.39 / 10.47 / 15.18 (obstacle). 1 VESC fault at s 45.2: new object first seen at 1.45 m at 6 m/s, cmd 5.77 -> 0.55.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "model_675",
+  "rule_hph",
+  "ab",
+  "h2h_active",
+  "obstacle",
+  "vesc_fault"
+ ]
+}
