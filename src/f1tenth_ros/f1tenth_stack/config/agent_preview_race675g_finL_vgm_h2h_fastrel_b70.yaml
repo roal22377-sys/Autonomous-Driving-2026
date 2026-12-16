@@ -12,6 +12,7 @@
 # (4) H2H planner P44 (h2h-verify 6fd6911d): h2h_final_L_trail_v18p.yaml = v18s + sm.stop_curve [1.5, 4.0, 1.2, 0.3, 1.0] (constant
 #     decel cap from the first sighting of an on-path object, positive down to 1.2 m, held 1 s through new-track flicker), follow_gap_slow
 #     [1.5, 1.7], follow_cont_vmin 0.3; side latch r198 (no yield when overtaken, USER 06:00; code, also in 69).
+#     P45 ghost caps (mitigation B, config only): detect.far_view 11 -> 0, track.view_fwd 11.5 -> 8.0 (the v17 view range).
 # CHECKS (lab 06:30): tests 8/8, colcon; real-node solo 2x2 (car phys, seed 71) 70 10.37/10.35, 10.45/10.37 = 69 10.35/10.32,
 # 10.43/10.35; 71 (755) 10.25/10.17, 72 (753) 10.32/10.02 (1x1 load smoke); obst straight 4/4 stopped, 0 contacts (69 4/4, 0), restart
 # after the box is removed 1.6 s (69 0.6 s: the 1 s stop_curve hold); hardbrake 8 (unpaired): 70 contacts 2 (0.23 / 0.99 m/s) + the
