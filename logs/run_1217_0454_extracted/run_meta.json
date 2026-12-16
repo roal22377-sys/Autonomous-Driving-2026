@@ -1,0 +1,18 @@
+{
+ "run": "1217_0454",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_sg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_sg.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "e4cb3136",
+ "notes": "Run 65 (53 + start gate + VESC shaper v2), fresh 16.6 V, start procedure. Laps 10.89 / 9.89 / 9.92 / 10.12 / 10.13 / 10.02 / 10.12 -> 5 laps 50.95 s. 0 VESC faults, 0 crashes, 0 holds; solo (H2H GB only). Clearance clean except the last-corner curb (7/8 passes < 0.15 m, d -0.35).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "start_gate",
+  "shaper_v2",
+  "clean"
+ ]
+}

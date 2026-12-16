@@ -2,6 +2,12 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## UPDATE 05:10 (P43)
+- **65 (53 + start gate + shaper v2) = 50.95 s, 0 faults, 0 crashes** — safest so far.
+- **H2H still steers (evasion path=1 four times, d +0.45..+0.64 at up to 4.15 m/s)** — v18 speed-only is not on the car yet.
+- **Side-by-side crash at the loop entry: H2H fell back to GB (no cap) while overlapping the opponent (gap < 0); car at 6.4 m/s moved 1.1 m into the wall.**
+- 2 more VESC cuts at low speed (accel out of TRAIL; restart next to a static object). 738: loop-inside crash at 5.95 m/s, flying laps 10.1–10.4 (not faster on the car).
+
 ## CORRECTION (04:25, user): clearance margin must NOT cost lap time — measured first, don't add a blanket 0.15–0.20 m margin
 User: "여유를 강제하면 랩타임 엄청 안 좋아질 것 같은데, 지금 극한으로 깎아서 이 정도인 것 같은데."
 Measured on 7 runs today (0130 0135 0139 0236 0240 0352 0358, ~60 passes per sector, observational): **passes closer to the boundary were NOT faster.**

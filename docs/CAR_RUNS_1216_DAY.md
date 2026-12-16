@@ -172,6 +172,21 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P43. (05:10) 65 (53 + start gate + shaper v2) = **50.95 s, clean**; 67 (738) = 51.24 s solo, loop-inside crash, then **H2H: crash side by side at the loop entry, evasion path still steering, 2 VESC cuts**
+| run | # | model | pack | laps | 5 laps | VESC | crashes | restarts |
+|---|---|---|---|---|---|---|---|---|
+| 1217_0454 | **65** | 675 | 16.6 | 10.89 / 9.89 / 9.92 / 10.12 / 10.13 / 10.02 / 10.12 | **50.95** | 0 | 0 | – |
+| 1217_0458 | 67 | **738** | 16.4 | 10.19 / 10.12 / 10.29 / 10.24 / 10.40, then H2H laps 17.75 / 17.35 | 51.24 | **2** | **2** | 7.0 / 11.9 s |
+- **65:** start gate + shaper v2 cost nothing visible: lap 1 10.89, flying 9.89–10.13, 0 faults, no lap-1 hairpin crash. Sector medians = 53 (hairpin exit 1.06, loop 1.10). vs 0236 (50.21) +0.74 s, mostly lap 1 and S2 (1.30 vs 1.20).
+- **738 is not faster on the car:** flying 10.12–10.40 (sim 9.875); **lap 1 10.19 = best lap 1 so far**. Loop clearance: 4/11 passes < 0.15 m; **crash 1 = loop inside s 36–37 at 5.95 m/s, H2H idle (GB)** = the same loop problem as 730.
+
+**USER (05:10): "H2H는 아직도 박고 VESC 많이 꺼짐. 아직도 피하려고 조향하는 거 맞음? 피하려다 벽에 박네."** — answer from the log:
+1. **Yes, the H2H evasion path still steers in this build** (v18 "speed only, no steering" is build 66, not on the car): `path = 1` four times (0.2–1.6 s each), side +1, the car moved to **d +0.45 … +0.64 at up to 4.15 m/s** (t 177, 178, 205, 221).
+2. **Crash 2 (t 182) happened side by side with the opponent at the loop entry, with H2H in GB (no cap, path 0):** opponent "dynamic" at opp_d +0.75…+1.0, gap went 1.5 → 0 → −1.6 (overlapping), our car at **6.4 m/s**, then d −0.27 → **+1.1 into the left wall** at s 31–33. Here the steering is the RL policy itself reacting to the opponent in the LiDAR (and/or contact), not the H2H path. **H2H must keep a speed cap while overlapping (gap < 0)** — it dropped to GB.
+3. **VESC cuts (2):** t 159.7 accelerating out of TRAIL at 1.6 m/s (cmd 2.02 → 2.87, current reversal); t 207.5 restart from a stop next to a static object (cmd 0 → 1.07) right after a 1.6 s evasion at 4 m/s. Both at low speed (USER RULE: don't fix by slowing).
+4. Restarts 7.0 / 11.9 s (restart v17b not in this build).
+→ For the training PCs / build 66: H2H v18 speed-only (no evasion path), keep a smooth speed cap while side by side (gap < 0), no 0-cap for a moving target, smooth low-speed restarts; 738 loop-inside fix before the race.
+
 ### P42. (04:50) 53 again with the 04:28 start procedure, **low pack 15.9 V**: laps 10.74 / 9.87 / 10.30 / 10.16 / 10.07 / 10.42 → **5 laps 51.14 s**, 0 faults, 0 crashes, 0 holds
 - Pack 15.9 V at start (min 15.3) — below the 16.4 V rule (user warned, ran without a swap). vs 0236 on 16.6 V (50.21 s): +0.93 s; S2 1.34 vs 1.20, hairpin exit 1.11 vs 1.06, last corner 0.91 vs 0.84.
 - Lap 1 10.74 with no hairpin crash (start procedure: node load 0.01 before start, [ready] OK, wheels +81 ms).
