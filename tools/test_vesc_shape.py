@@ -7,7 +7,7 @@ B. continuity across the old 4.5 m/s cliff: first shaped output for a zero reque
 C. stale wheel (odom stops / repeats): zero requests reach 0 within stale_t + a few messages
 D. stale urgency during race HOLD: level 2 set 1 s ago counts as 0
 E. ownership: teleop resets the brake state
-F. P38 car cuts (logs/run_1217_0024/0027/0031 vesc_*.csv): requests as logged -> old sent (logged) vs new sent
+F. P38 / P39 car cuts (logs/run_1217_0024/0027/0031/0139 vesc_*.csv): requests as logged -> old sent (logged) vs new sent
 G. pre-shaper fault sequences 2204 (5 cuts) / 2347: car command (drive.csv) vs new shaper: depth below the wheel in the first 0.2 s
 H. debounce: stop / start / stop within 0.5 s at standstill -> the second start waits'''
 import argparse
@@ -216,7 +216,9 @@ def main():
   check('after teleop: onset limits apply from the wheel speed (not from the agent\'s unsent command)', 0.0 < o <= 1.6)
 
   print('F. P38 car cuts: requests as logged (open loop) -> logged sent (v1 shaper) / v2 default / v2 + step_keep (Codex r192 C4)')
-  cases = [('0024', 118.38), ('0024', 123.09), ('0027', 109.86), ('0031', 121.28)]
+  # P38 (4 cuts) + P39 0139 (703): t46.83 = H2H STOP 'bounds' (urgency 2) at the hairpin exit in a solo run (urgent path, not
+  # the shaper's ordinary limits); t67.89 = pushing the S1 wall at +30 A (drive command 4.9 at wheel 1.15: no brake request)
+  cases = [('0024', 118.38), ('0024', 123.09), ('0027', 109.86), ('0031', 121.28), ('0139', 46.83), ('0139', 67.89)]
   import pandas as pd
   for run, tf in cases:
     d = os.path.join(REPO, f'logs/run_1217_{run}_extracted')
