@@ -2,7 +2,7 @@
 # (never below the wheel speed + 0.1 m/s: it removes acceleration, it does not brake), before the VESC shaper (final layer):
 #  R right exit (S1 inside wall, 2350 hit 3 + its near-contact): steer <= -0.43, request >= 3.60, wheel 2.35-4.5, right body gap <= 0.35 m
 #    -> 2.80 m/s for 0.25 s while steer <= -0.30;  L left recovery after right steering -> 3.10;  H first 2 s after a race restart OR
-#    any standstill >= 0.5 s once the car has driven (not the grid `r` launch), |steer| >= 0.35, wheels >= 1.0 -> 2.50 (2350 hit 2,
+#    any standstill >= 0.5 s once the car has driven (not the grid `r` launch), from the first positive command, |steer| >= 0.35 -> 2.50 (2350 hit 2,
 #    1217_0139 S1 wall after a VESC-cut standstill);  T (two invalid previews in a row, hit 1) OFF here (grip_rules RLH)
 # Car-log replay (node code): 0 cuts on 2312 / 2344 / 2305 / 1217_0024; 2350: hit 1 2, hit 2 14, near-contact 9, hit 3 9; 1217_0031 two
 # close S1 passes (x~15) 19. Sim (real node, car physics, 8x3 solo paired): 0 cuts, lap +-0. Log: '[grip] CUT' lines, ctl csv gg_*.
@@ -152,10 +152,17 @@ agent_node:
     # wheels 1.0-1.8 m/s and 3.2-3.7 asked -> S1 wall 1.6 s later; at 2.0 H cut only 2 steps after the slide, at 1.0 54 steps
     # 50.05-51.46 s (u 3.0-4.6 -> 2.5), all before the wall. Clean laps 0130 / 0135 / 2312 / 2344: no H window, 0 cuts either way.
     # Cost: an H2H stop then a hard start right after steering >= 0.35 (0024: 8 steps, 0.2 s, 5.6-6.8 -> 2.5)
+    # (12/17 02:30, Codex r194 6.9) H acts from the FIRST positive command after the standstill (code: launch phase) and at any wheel
+    # speed (grip_h_wheel 0.0): a full-lock launch is capped from step 1. Replay: 0139 the same (its full lock came at wheels 1.0+),
+    # clean runs 0130 / 0135 / 2312 / 2344 still 0; cost 0024 H2H restart 39 steps over 1.0 s (u 2.6-6.8 -> 2.5), 2347 +3 steps
     grip_rules: 'RLH'
-    grip_h_wheel: 1.0
+    grip_h_wheel: 0.0
     # (12/17 02:20, P39 item 2) standing exception to the PF age gate: 1217_0135 (this config) stood at the grid with the PF valid but its
     # results 300-380 ms old (start-up CPU shortage: PF 7-8 Hz, /drive 11-14 Hz) -> loc_max_age 0.25 made it 'localization lost' ->
     # race start held one step. A PF result up to 1.0 s old stays valid while the odometry moved <= 3 cm / 3 deg since its scan
     # (no drift to bound). 0135: 13 of its 28 age rejects were standing. Moving cars keep the 0.25 s gate. Off: loc_still_m 0
+    # (02:30, Codex r194 6.9) also needs the scan unchanged since that PF scan (<= loc_still_scan 0.12 of the beams moved > 5 cm + 1 %,
+    # the relocalizer's standing level) and the PF match explained >= loc_still_expl 0.75: a car carried with still wheels is refused.
+    # Logs: grid standing 0130 / 0135 / 0139 404 scan pairs moved p99 0.4 % (all pass, 0135's 13 standing rejects all pass);
+    # 0139 HOLD 1 / 2 (crash, carried, put down; odometry still): 30 / 38 of 272 / 217 pairs (0.3 s apart) refused = the carry moments
     loc_still_m: 0.03
