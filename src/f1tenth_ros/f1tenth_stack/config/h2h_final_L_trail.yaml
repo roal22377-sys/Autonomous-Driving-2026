@@ -46,6 +46,13 @@ detect:
   align_stride: 8    # every 8th beam (was 4)
   need_align: true   # (12/16 race mode) no obstacles from a scan that does not align onto the map walls (wrong pose: walls become 'cars')
   wall_touch: 0.05   # (12/16 race mode) a cluster with a point within 5 cm of a mapped wall is never an obstacle
+  infl_soft: 0.12    # (12/16 18:40 H2H A5/C3) hysteresis: a cluster dropped only by the centroid-to-wall test (0.20 + 0.02 m/m) but >= 0.12 m
+                     # from the walls UPDATES an existing track (never starts one). Sim: car 0.14 m off the line at the S exit counted at
+                     # 1.0 m -> 3.2 m and stopped 0.59 m behind (was a near-miss at 4.3 m/s); 0 change in 16 corner / 16 wall runs;
+                     # car replays 1709 / 1631 (no opponent): identical false-track counts
+  max_size: 0.80     # (12/16 18:50 H2H A6/C2, default 0.60) a car ACROSS the track (0.72 x 0.30 m) was dropped by the size gate and never seen
+  pre_extent: 1.00   # (default 0.85) -> sim: missed + wall crash -> seen at 7.3 m, stopped 0.19 m behind; car replays 1709 / 1631: false
+                     # events 6 -> 7 / 2 -> 2 (all the same far ghost at s ~24 seen from s 16.5 at 7.5 m: cap 6.2 m/s, above our speed there)
 track:
   near_n: 2          # (12/16 11:40) a track on our line inside the braking distance counts after 2 measurements (visible -> TRAIL 0.12 s instead
                      #   of 0.22 s; blind corners). 0 false caps: 6 x 5 solo laps in the car-physics sim, 10 real solo laps replayed
