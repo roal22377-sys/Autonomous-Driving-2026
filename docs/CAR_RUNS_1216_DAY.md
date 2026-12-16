@@ -1,4 +1,4 @@
-# 12/16 13:20–16:35 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–16:50 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -22,6 +22,7 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 14 | 1518 502 + odom_yaw_fit | **10.75 / 10.78 / 10.74 / 10.52 (car BEST)** | lap 5: **VESC fault 4 in the S** (3 s cut-out, coasted to a stop) | **151 rows code 4** | 15.6 → 15.1 |
 | **15** | **1626 601_vg (long route)** | **7 laps 10.37–10.51 s (CAR BEST 10.37)** | 1st lap: stuck at the loop exit s 36.5 after a loc jump at s 32.8, re-placed, then clean | 0 | 16.5 → 16.0 |
 | 16 | 1631 601_vgm_h2h, no opponent | 10.37 / 10.87 / 10.59 / 10.72 / 10.85 (+ 11.44 standing start) | none (user stopped); H2H mode GB 720/720 = 0 false detections | 0 | 16.3 → 15.6 |
+| **21** | **1648 615_vg (long route)** | **10.44 / 10.24 (CAR BEST) / 10.35 / 10.59 / 10.59** | 6th lap: **loop entry s 31.5–35, loc jumps then stuck on the INSIDE (left) wall at s 36.7** (same place as 1626's first lap) | 0 | 16.1 → 15.5 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -119,6 +120,17 @@ Tool: `tools/lap_sector_loss.py` (run on the car). Sector medians, 1626 (7 laps)
 ### P14. 601 H2H re-test (1631): detection clean, laps 0.3 s slower than 1626
 - H2H mode GB in all 720 rows, no v_cap, cmd < agent only 2 rows (start/stop) → **0 false detections** (walls not taken as cars). loc 37.7 Hz, valid 100 %, 0 faults.
 - Flying laps 10.37 / 10.87 / 10.59 / 10.72 / 10.85 (median 10.72 vs 1626 10.42) → the "within 0.1 s" condition is NOT met. Loss is spread over sectors (+0.1 hairpin exit, +0.12 S 2, +0.09 start), and the near-stop at s 9 happened in 3 of 6 laps (1626: 1 of 7). Not from H2H braking; maybe the `vgm` config differences or CPU load from detection — to check on the lab PC.
+
+### P15. 615 (1648) and the loop-entry crash (also 1626 lap 1)
+- 615 vs 601 (1626) sector medians: S 1 −0.07, long straight −0.07, hairpin exit −0.02; S 2 +0.07, loop exit +0.07. Median lap 10.44 vs 10.42 → **not 0.1 s faster in median**, best lap 10.24 (car best). Same full-lock brake/throttle pattern in the hairpin + S as P13 (s 9 median v 1.92 vs raceline_v 2.8).
+- **Crash, identical in 1648 (t 109.3) and 1626 (t 95.0):** braking into the left loop at s 31–32 (5–6 m/s), the loc pose **jumps ~0.3 m toward the inside and back 0.3–0.9 m in s** (loc_res −1 = scan matches rejected at s 30.1, 33.8; 1626 at s 29.7, 32.8, 34.9). Within 0.5 s the car is reported 0–0.18 m from the **left (inside) wall** of the loop, speed drops 5.4 → 3.3 m/s at full motor current 30 A (contact), loc goes invalid, car stuck at s 36.7 with the wheels spinning at 1.3 m/s (30 A) until the user stops it.
+- So this is not the right-side slide of P11 — it is the loop APEX (inside wall), with localization unstable in exactly that spot. Both 601 and 615 hit it, once each in ~6–7 laps.
+- Asks: (1) check the loc map / scan matching around s 29–35 (why matches get rejected there at 5–7 m/s); (2) more margin to the inside wall at the loop apex in training/eval (the models run the loop 0.3–0.6 m/s above raceline_v); (3) H2H/watchdog: a stuck car at 30 A with 1.3 m/s wheel speed and no loc movement should be detected and stopped (race rule P9: auto-restart).
+
+### P16. User: "the hairpin and corners can still be faster, not optimal yet"
+- Agreed by the data (P13): s 4–17.3 = 44 % of lap time, sum of best sectors 9.31 s (615) / 9.33 s (601) vs best laps 10.24 / 10.37.
+- The raceline itself is slow there (raceline_v 2.5–2.9 m/s) and needs full lock on most of s 7–15, so the policy has no steering left and only modulates speed (brake/throttle every ~2 m, near-stop at s 9).
+- Ask: recompute the hairpin + S line with the car's real max steer and the measured low grip, aiming for less full-lock time and a steady speed (~3 m/s), and train/eval against that. Target: hairpin + S from ~4.6 s toward ~4.0 s.
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):

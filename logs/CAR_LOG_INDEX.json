@@ -1847,6 +1847,40 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1631_extracted"
+  },
+  {
+   "run": "1216_1648",
+   "model": "preview_race615g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race615g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/615/adapt/eval50M.pt",
+   "course": "Final1215L_l1207",
+   "car_commit": "5538b0cd",
+   "notes": "Run 21: 615 (601 continued, 50M) long route cap 8. Laps 10.44 / 10.24 (CAR BEST) / 10.35 / 10.59 / 10.59, 0 faults, loc 100 % until the crash. 6th lap: loop entry s 31.5-35 loc pose jumps (scan matches rejected), contact with the INSIDE (left) loop wall, stuck at s 36.7 wheels spinning 1.3 m/s at 30 A. Same spot as 1626 lap 1. docs/CAR_RUNS_1216_DAY.md P15/P16.",
+   "labels": [
+    "final_map",
+    "clean_laps",
+    "model_615",
+    "wall_contact",
+    "loc_loss"
+   ],
+   "laps": [
+    10.47,
+    10.26,
+    10.37,
+    10.62,
+    10.62
+   ],
+   "sum5": 52.34,
+   "fault_t": [],
+   "auto_s": 69.2,
+   "battery_v": [
+    16.0,
+    15.8
+   ],
+   "loc_valid_pct": 94.8,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1648_extracted"
   }
  ]
 }
