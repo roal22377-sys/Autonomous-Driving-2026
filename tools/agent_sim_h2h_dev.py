@@ -36,7 +36,7 @@ import time
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SIM_TREE = '/home/daehyeok/projects/ad_h2h15/src/f1tenth'
+SIM_TREE = os.environ.get('SIM_TREE', '/home/daehyeok/projects/ad_h2h15/src/f1tenth')   # (12/17) env: other machines (tools/h2h_suite_5090.sh)
 CB1 = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CB1_p50.yaml'
 CAR = os.environ.get('SIM_CFG', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/REAL_p50.yaml')   # (12/16 15:10) REAL = fit on the afternoon car runs (wheel slip, low grip); was CAR_p50     # (12/16 r159) fit on the car logs
 TRACK = os.environ.get('SIM_TRACK', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/tset16/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
@@ -169,7 +169,7 @@ def sim_worker(conn, scenario, seed, laps):
     import torch
     torch.set_num_threads(int(os.environ.get('OMP_NUM_THREADS', '2')))
     from train_ppo_s2r import merge_sim_override
-    tmp = f'/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/cfg_{os.getpid()}'
+    tmp = os.path.join(os.environ.get('SIM_TMP', '/tmp/claude-1000/s/822700645467/scratchpad/h2hsim'), f'cfg_{os.getpid()}')
     os.makedirs(tmp, exist_ok=True)
     car = os.environ.get('SIM_PHYS', 'car') == 'car'
     os.environ['F1_TASK_CONFIG'] = merge_sim_override('results/rma/9/backup/f1tenth.yaml', CAR if car else CB1, tmp)
@@ -1746,6 +1746,10 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
             s_t = (s_c + (float(rng.uniform(-0.3, 0.3)) if it_ >= 120 else 0.0)) % L
             d_t = float(np.clip(d_c * (1.0 - min(it_, 60) / 60.0), -0.9, 0.9)) + (float(rng.uniform(-0.25, 0.25)) if it_ >= 60 else 0.0)
             dy_t = dyl_[r % len(dyl_)]
+        elif place == 'hand':                        # (12/17 user: OUR operator runs over and turns the car by hand) near the crash
+            s_t = (s_c + float(rng.uniform(-1.0, 0.5))) % L     # spot, toward the line, heading roughly along the line: 0-20 deg
+            d_t = float(np.clip(d_c * float(rng.uniform(0.0, 0.6)), -0.9, 0.9)) + float(rng.uniform(-0.2, 0.2))   # (half) or 20-60 deg off
+            dy_t = float(rng.choice([-1.0, 1.0])) * (float(rng.uniform(0.0, 20.0)) if r % 2 == 0 else float(rng.uniform(20.0, 60.0)))
         elif place == 'kidnap':                      # (12/17 h2h-verify) thrown 0.5-2 m (any direction) + heading error 10-RC_KID_YAW deg
             if kid_ is None or it_ % 20 == 0:
                 kid_ = (float(rng.uniform(0.5, 2.0)), float(rng.uniform(-np.pi, np.pi)),

@@ -129,7 +129,18 @@ class GlobalSearch:
         r, a = np.asarray(ranges, float), np.asarray(angles, float)
         grid = self.grid
         top, iters = c['top'], 10
-        if window is not None:
+        if window is not None and len(window) > 3 and window[3] == 'rev':
+            # (12/17) put down BACKWARDS? the window places, headings 180 +- (180 - crash-tier heading range) from the driving direction
+            m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
+            half = max(np.pi - max(float(c.get('win_yaw_max') or 0.0), c['yaw_max']), np.radians(30))
+            o = np.arange(-half, half + 1e-6, c['grid_yaw'])
+            xy_, h_ = self.grid_xy[m_], self.grid_h[m_] + np.pi
+            grid = np.column_stack([np.repeat(xy_, len(o), 0), wrap(np.repeat(h_, len(o)) + np.tile(o, len(xy_)))])
+            if len(grid) < 50:
+                return []
+            top = int(c.get('win_top') or 0) or top
+            iters = int(c.get('win_iters') or 0) or iters
+        elif window is not None:
             if float(c.get('win_yaw_max') or 0.0) > c['yaw_max']:
                 m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
                 o = np.arange(-float(c['win_yaw_max']), float(c['win_yaw_max']) + 1e-6, c['grid_yaw'])
@@ -234,7 +245,12 @@ class Relocator:
                crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
                crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
                last_rej_yaw=0.5, crash_relax_s=0.0, crash_relax_share=0.75, crash_relax_through=0.10, crash_relax_err=0.15,
-               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False, win_per_full=2)
+               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False, win_per_full=2, win_rev=0, crash_loose_behind=9.0)
+    # (12/17 v17b, sim racecrash 'anywhere' a_rc2 run 2: put down 8.4 m from the crash place, the loose tier took a crash-window
+    #   look-alike 10.9 m / 179 deg wrong) crash_loose_behind < 9: the loose fit is taken only in a FULL-course pass and only when no
+    #   place elsewhere scores more than this above it (window passes keep the relaxed fit)
+    # (12/17) win_rev > 0: while the crash tier finds nothing in its window (heading), every win_rev-th window pass searches the window
+    #   with REVERSED headings; a good fit there = the car stands backwards (self.backwards = time): never accepted, only reported
     # (12/17 h2h-verify, car 0139) win_per_full: crash-place window passes per full-course pass (2 = old). crash_head also limits the
     #   crash tier's own heading fit check (was head_max 60 deg there): a turned put-down (marshals) within crash_head is taken
     # (12/17 h2h-verify) LOOSE CRASH TIER: standing >= crash_loose_s [s] (0 = off) the best crash-window hypothesis (directional
@@ -322,6 +338,7 @@ class Relocator:
         self.crash_extra = min(max(float(prior_extra), 0.0), float(self.c['crash_travel']))
         self.anchor_s = [self.gs.course_s(a) for a in self.anchors] if getattr(self.gs, 'cl_s', None) is not None else []
         self.crash_hist = []            # (t, pose, kind) of consecutive passing crash-tier passes
+        self.backwards, self.pending_rev, self.n_rev = None, False, 0
         self.crash_last = None          # the last crash-tier verdict (for the log)
         self.ok_hist = []               # (t, pose) of consecutive passing searches
         self.still_since, self.ref, self.ref_t = None, None, None
@@ -378,6 +395,12 @@ class Relocator:
                 k = 0
             if k < int(self.c.get('win_per_full', 2)):
                 self.n_win = k + 1
+                wr = int(self.c.get('win_rev') or 0)
+                if wr > 0 and str(getattr(self, 'crash_last', '') or '').startswith('nothing in the crash-place window'):
+                    self.n_rev = getattr(self, 'n_rev', 0) + 1
+                    if self.n_rev % wr == 0:
+                        self.pending_rev = True
+                        return cw + ('rev',)
                 return cw
             self.n_win = 0
             return None
@@ -530,7 +553,8 @@ class Relocator:
         c = self.c
         if relaxed == 'loose':
             c = dict(c, crash_share=min(c['crash_share'], c['last_share']), crash_through=max(c['crash_through'], c['last_through']),
-                     crash_err=9.0, crash_res=9.0, crash_lead=0.0, crash_lead_in=0.0)
+                     crash_err=9.0, crash_res=9.0, crash_lead=0.0, crash_lead_in=0.0,
+                     crash_behind=min(c['crash_behind'], c.get('crash_loose_behind', 9.0)))
         elif relaxed:
             c = dict(c, crash_share=min(c['crash_share'], c['crash_relax_share']), crash_through=max(c['crash_through'], c['crash_relax_through']),
                      crash_err=max(c['crash_err'], c['crash_relax_err']), crash_res=max(c['crash_res'], c['crash_relax_res']))
@@ -576,10 +600,21 @@ class Relocator:
             self.ms[kind] = ms if kind not in self.ms else 0.7 * self.ms[kind] + 0.3 * ms
         ts = t if t_scan is None else t_scan
         standing = self.still_since is not None and ts >= self.still_since
+        if getattr(self, 'pending_rev', False):    # (12/17) the reversed-heading window pass: report only
+            self.pending_rev = False
+            b = max(hyps, key=lambda h: h['score']) if hyps else None
+            if (b is not None and standing and b['share'] >= c['crash_share'] and b['through'] <= max(c['crash_through'], c['crash_relax_through'])
+                    and self.in_crash_window(b) and abs(self.gs.course_error(b['pose'])[1]) > np.pi - max(float(self.gs.c.get('win_yaw_max') or 0.0), self.gs.c['yaw_max'])):
+                self.backwards = (ts, np.asarray(b['pose'], float))
+            return None
+        if (self.backwards is not None and self.still_since is not None and self.backwards[0] >= self.still_since):
+            # (12/17) standing backwards: every forward-heading place is wrong -> no tier may accept until the car is moved
+            self.last = dict(t=ts, why='put down backwards: turn the car to the race direction', best=None, kind=kind)
+            return None
         # ---- (12/16 21:00) crash-place tier
         crx = (c['crash_relax_s'] > 0 and standing and ts - self.still_since >= c['crash_relax_s'])
         if c['crash_loose_s'] > 0 and standing and ts - self.still_since >= c['crash_loose_s']:
-            crx = 'loose'
+            crx = 'loose' if (not local or c.get('crash_loose_behind', 9.0) >= 9.0) else True
         cb, cwhy, cfits = self.crash_verdict(hyps, open_share, full=not local, relaxed=crx)
         if crx and cb is not None:
             cwhy = f'ok ({"loose" if crx == "loose" else "relaxed"} fit)'

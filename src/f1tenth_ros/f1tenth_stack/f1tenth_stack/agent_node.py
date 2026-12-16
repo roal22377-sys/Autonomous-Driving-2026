@@ -2750,6 +2750,15 @@ class AgentNode(Node):
     if due:
       R.thread = threading.Thread(target=self.raceSearch, args=(ranges.copy(), angles, now), daemon=True)
       R.thread.start()
+    bw_ = getattr(R.rel, 'backwards', None)
+    if bw_ is not None and now - R.get('bw_log_t', -1e9) > 3.0 and R.rel.still_since is not None and bw_[0] >= R.rel.still_since:
+      R.bw_log_t = now                    # (12/17) the reversed window pass fits: the car stands backwards (never accepted)
+      try:
+        off_ = abs(np.degrees(float(R.rel.gs.course_error(bw_[1])[1])))
+      except Exception:                   # noqa: BLE001 (log only)
+        off_ = float('nan')
+      self.get_logger().warn(f'[race] put down backwards (heading off by {off_:.0f} deg): turn the car to the race direction '
+                             f'(fits at x {bw_[1][0]:.2f} y {bw_[1][1]:.2f} heading {np.degrees(bw_[1][2]):.0f} deg)')
     if now - R.log_t > 1.0:
       R.log_t = now
       lv = R.rel.last or {}

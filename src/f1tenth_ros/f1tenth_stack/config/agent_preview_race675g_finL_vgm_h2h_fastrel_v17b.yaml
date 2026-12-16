@@ -1,17 +1,8 @@
-# 12/17 v17b CANDIDATE = v17a + the Codex r194 must-fix items below (TEST before use). v17a header follows.
-# 12/17 05:00 v17a = RACE CANDIDATE (one file): run 55 (= run 53: 675 + fast release, H2H active, race mode + grip guard RLH +
-# standing PF age exception) + the validated 12/17 H2H / race fixes (h2h-verify v17a; v17b = push-wall, near-wall restart, recovery
-# search, handback: later). VESC shaper v2 = code defaults (no vesc_shape_* keys here). Lines marked (v17a) differ from run 55;
-# each has its old value. Revert: run 55 / run 53.
-# 12/17 02:00 GRIP GUARD ON (run 55, Codex r190 B6): run 53 (675 + fast release, H2H active, race mode) + grip_guard 2. A speed CEILING only
-# (never below the wheel speed + 0.1 m/s: it removes acceleration, it does not brake), before the VESC shaper (final layer):
-#  R right exit (S1 inside wall, 2350 hit 3 + its near-contact): steer <= -0.43, request >= 3.60, wheel 2.35-4.5, right body gap <= 0.35 m
-#    -> 2.80 m/s for 0.25 s while steer <= -0.30;  L left recovery after right steering -> 3.10;  H first 2 s after a race restart OR
-#    any standstill >= 0.5 s once the car has driven (not the grid `r` launch), |steer| >= 0.35, wheels >= 1.0 -> 2.50 (2350 hit 2,
-#    1217_0139 S1 wall after a VESC-cut standstill);  T (two invalid previews in a row, hit 1) OFF here (grip_rules RLH)
-# Car-log replay (node code): 0 cuts on 2312 / 2344 / 2305 / 1217_0024; 2350: hit 1 2, hit 2 14, near-contact 9, hit 3 9; 1217_0031 two
-# close S1 passes (x~15) 19. Sim (real node, car physics, 8x3 solo paired): 0 cuts, lap +-0. Log: '[grip] CUT' lines, ctl csv gg_*.
-# Revert: run 53 (grip_guard 1 = shadow only).
+# 12/17 v17b CANDIDATE = v17a (run 53 base, grip shadow) + the Codex r194 must-fix items (TEST before use). Revert: v17a / run 53.
+# 12/17 05:30 v17a = RACE CANDIDATE (one file): run 53 (675 + fast release, H2H active, race mode, grip guard 1 = shadow only)
+# + the validated 12/17 H2H / race fixes (h2h-verify v17a). v17b (push-wall, near-wall restart, recovery search, handback) = separate
+# file. VESC shaper v2 = code defaults (no vesc_shape_* keys here). Lines marked (v17a) differ from run 53; each has its old value.
+# (03:10: rebuilt on 53 - run 58 retired.) Revert: run 53.
 # 12/17 FAST RELEASE (run 53): the 675 race H2H config (run 37) + fast_release only. The keyboard's r is forwarded to the mux, which hands
 # the car over at once (mux ack) instead of 0.2 s after the last /teleop (Codex r189 4: 0.15-0.19 s on the race clock). Stop priority
 # unchanged: any /teleop message (s, space, arrows) takes the car back at once. Needs ackermann_mux + key_teleop rebuilt (today.sh setup).
@@ -98,10 +89,10 @@ agent_node:
     start_clear_det_age: 0.5    # (v17a) H2H detections older than 0.5 s do not hold the start (old 0 = no check)
     start_clear_reset: 2.0      # (v17a) a block episode ends after 2 s clear / while the keyboard holds the car (old 0)
     # (v17b, car 0139 restart 2 put down 45-55 deg turned -> 'nothing in the crash-place window' 6 s; car search 0.8-1.6 s) crash place
-    # heading +-90 deg (window passes search +-100 deg), window passes 8 ICP seeds x 6 iterations (PC 50 -> 25 ms), 4 window passes per
-    # full pass, relaxed fit after 2 s. Car-timed replay from the put-down: 0139 #1 4.4 -> 3.6 s, #2 never -> 1.6 s (v17a values: 
+    # heading +-75 deg (window passes search +-85 deg; 12/17 our operator turns the car by hand: +-20-60 deg), window passes 8 ICP seeds x 6 iterations (PC 50 -> 25 ms), 4 window passes per
+    # full pass, relaxed fit after 2 s, every 3rd window pass reversed while nothing fits (backwards put-down: logged, never taken). Car-timed replay from the put-down: 0139 #1 4.4 -> 3.6 s, #2 never -> 1.6 s (v17a values: 
     # 'crash_relax_s=4.0,crash_loose_s=8.0,last_window=1')
-    race_reloc: 'crash_relax_s=2.0,crash_loose_s=8.0,last_window=1,crash_head=1.571,win_yaw_max=1.745,win_top=8,win_iters=6,win_per_full=4'
+    race_reloc: 'crash_relax_s=2.0,crash_loose_s=8.0,last_window=1,crash_head=1.309,win_yaw_max=1.484,win_top=8,win_iters=6,win_per_full=4,win_rev=3,crash_loose_behind=0.15'
     race_stuck: 'push_gap=1.0'  # (v17b, 0139 t67.4) HOLD when pushing a wall: command >= wheels + 1.0, scan still, return < 0.3 m (old '': 0.4-0.5 s later)
     race_wall_clear: 0.06       # (v17b, 0139 S1) wall guard after a restart / any standstill: swept body clearance (old 0 = off)
     h2h_handback: '0.15,0.15,8' # (v17b, E1 run 12) Stanley / curvature ceiling handed back only on the line and aligned (old '' = by time)
@@ -172,18 +163,6 @@ agent_node:
     zone_margin: 1.5
     # (12/17) fast release, see the header; the only line that differs from agent_preview_race675g_finL_vgm_h2h.yaml
     fast_release: true
-    # (12/17 02:00 run 55) the lines that differ from agent_preview_race675g_finL_vgm_h2h_fastrel.yaml (run 53: 1 = shadow)
-    grip_guard: 2
-    # (12/17 02:10, P39 proposal) R + L + H only (T off: on the new logs it only capped a straight in the start-up window, 1217_0034
-    # lap 1, 6.35 -> 3.71 m/s; Codex: low confidence for hit 1). H is armed by ANY standstill after driving (grip_h_any, code default)
-    # and acts from 1.0 m/s (Codex 2.0): 1217_0139 stood 3 s at s 10.3 after a VESC cut and accelerated at full right lock with
-    # wheels 1.0-1.8 m/s and 3.2-3.7 asked -> S1 wall 1.6 s later; at 2.0 H cut only 2 steps after the slide, at 1.0 54 steps
-    # 50.05-51.46 s (u 3.0-4.6 -> 2.5), all before the wall. Clean laps 0130 / 0135 / 2312 / 2344: no H window, 0 cuts either way.
-    # Cost: an H2H stop then a hard start right after steering >= 0.35 (0024: 8 steps, 0.2 s, 5.6-6.8 -> 2.5)
-    grip_rules: 'RLH'
-    grip_h_wheel: 1.0
-    # (12/17 02:20, P39 item 2) standing exception to the PF age gate: 1217_0135 (this config) stood at the grid with the PF valid but its
-    # results 300-380 ms old (start-up CPU shortage: PF 7-8 Hz, /drive 11-14 Hz) -> loc_max_age 0.25 made it 'localization lost' ->
-    # race start held one step. A PF result up to 1.0 s old stays valid while the odometry moved <= 3 cm / 3 deg since its scan
-    # (no drift to bound). 0135: 13 of its 28 age rejects were standing. Moving cars keep the 0.25 s gate. Off: loc_still_m 0
-    loc_still_m: 0.03
+    # (12/17 02:00 grip guard, Codex r190 B6) SHADOW: computed + logged ('[grip] shadow' lines, ctl csv gg_* columns), the command is NOT
+    # changed. Run 55 = the same with grip_guard 2 (on). Off: grip_guard 0
+    grip_guard: 1
