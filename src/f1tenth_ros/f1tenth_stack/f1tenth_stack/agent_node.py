@@ -94,6 +94,8 @@ class AgentNode(Node):
 
   def _pf_args(self):
     a = {'method': 'pf', 'n_particles': int(self.get_parameter('pf_particles').value)}
+    if self.odom_yaw_fit is not None:        # the odometry is already scaled: the filter's own turn factors are around 1 now
+      a.update(yaw_scale=(0.6, 1.5), gate_yaw_scale=1.0, stuck_yaw_scales=(1.0, 1.3, 0.7))
     for k in ('confirm_path', 'inject_odom'):
       v = float(self.get_parameter('pf_' + k).value)
       if v >= 0:
@@ -228,6 +230,12 @@ class AgentNode(Node):
     # Jetson) runs before the policy and the node skips scans: 23-26 policy commands per second on 12/03-12/04
     # (12/02 icp 36, simulator 40). loc_max_age [s]: an older pose counts as not valid.
     self.declare_parameter('loc_async', False)
+    # (12/16 14:45) 'a,b': the heading changes of the wheel odometry are multiplied by a / (1 + b v^2) before the localization uses them.
+    # vesc_to_odom turns by v tan(steer) / 0.35 m; on the final floor the car turns 0.71 x that at 1.2 m/s, 0.56 at 2.6, 0.37 at 4.5, 0.22 at
+    # 7.5 (4 runs of 12/15-16, against the scan-matched pose; fit '0.72,0.05'). The pose is moved on with this odometry from its scan to the
+    # current one (30-60 ms): that made the heading jump 10-20 deg and lost the pose on the start straight (runs 1331, 1342). '' = off.
+    # Only for the real car: the closed-loop simulator's odometry is exact.
+    self.declare_parameter('odom_yaw_fit', '')
     self.declare_parameter('loc_max_age', 0.25)
     # localization lost longer than this [s] -> speed 0 (brake, the model keeps steering) until it is valid again.
     # The 11/25 preview model drives poorly on LiDAR alone (IL 13 r3, whole run without localization: 9 % of the
@@ -519,6 +527,9 @@ class AgentNode(Node):
 
     # track preview (plan B): localization on the course map -> race line / speed plan ahead (utils/localizer.py)
     self.carpv, self.odom_pose = None, None
+    yf_ = str(self.get_parameter('odom_yaw_fit').value or '').strip()
+    self.odom_yaw_fit = tuple(float(q) for q in yf_.split(',')) if yf_ else None
+    self.odom_raw = self.odom_fit = None
     self.loc_pub = None
     self.h2h = None
     if self.obs_cfg['preview']['enabled']:
@@ -659,7 +670,26 @@ class AgentNode(Node):
       pose = (odom_msg.pose.pose.position.x, odom_msg.pose.pose.position.y,
               float(np.arctan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))))
       if np.all(np.isfinite(pose)):          # a broken message must not reach the localization
+        if self.odom_yaw_fit is not None:
+          pose = self.fitOdom(pose, float(self.odom_speed or 0.0))
         self.odom_pose = pose
+
+  def fitOdom(self, raw, v):
+    '''odometry with its heading changes scaled (odom_yaw_fit); displacements are turned with the corrected heading'''
+    if self.odom_raw is None:
+      self.odom_raw, self.odom_fit = raw, raw
+      return raw
+    r0, f0 = self.odom_raw, self.odom_fit
+    c, s_ = np.cos(r0[2]), np.sin(r0[2])
+    dx, dy = raw[0] - r0[0], raw[1] - r0[1]
+    lx, ly = c * dx + s_ * dy, -s_ * dx + c * dy
+    dth = (raw[2] - r0[2] + np.pi) % (2 * np.pi) - np.pi
+    k = self.odom_yaw_fit[0] / (1.0 + self.odom_yaw_fit[1] * v * v)
+    a = f0[2] - 0.5 * dth * (1.0 - k)                # the arc's chord: raw dx, dy are already turned by half of dth
+    ca, sa = np.cos(a), np.sin(a)
+    self.odom_raw = raw
+    self.odom_fit = (f0[0] + ca * lx - sa * ly, f0[1] + sa * lx + ca * ly, (f0[2] + k * dth + np.pi) % (2 * np.pi) - np.pi)
+    return tuple(float(q) for q in self.odom_fit)
 
   def scanCallback(self, scan_msg: LaserScan):
     if self.self_mask:                            # (12/15) ignore our own detection box (see the parameter)

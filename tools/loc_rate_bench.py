@@ -196,6 +196,8 @@ def one(a):
     if node.h2h is not None:
         out['h2h'] = dict(detections_hz=round(getattr(node.h2h, 'n_results', node.h2h.stats['det']) / T, 1), used_hz=round(node.h2h.stats['det'] / T, 1),
                           modes=dict(node.h2h.stats['modes']), caps=int(getattr(node, 'bench_caps', 0)))
+    if os.environ.get('BENCH_DUMP'):                              # poses: t (scan), x, y, yaw, valid
+        np.save(os.environ['BENCH_DUMP'], np.column_stack([tt, xy, ok]))
     print('BENCH ' + json.dumps(out), flush=True)
     if prof is not None:
         import pstats

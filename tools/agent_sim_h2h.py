@@ -216,6 +216,8 @@ def load_node(config, sets, h2h_cfg, h2h_log):
     params = dict(YAML().load(open(config))['agent_node']['ros__parameters'])
     params.update(h2h_mode='active', h2h_log=h2h_log,
                   h2h_cfg=h2h_cfg or params.get('h2h_cfg') or 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L.yaml')
+    if params.get('odom_yaw_fit'):
+        params['odom_yaw_fit'] = ''            # the simulator's odometry is exact: no correction of the car's wheel odometry here
     print('[sim] h2h_cfg', params['h2h_cfg'], '| physics', os.environ.get('SIM_PHYS', 'car'), flush=True)
     if os.environ.get('AGENT_SIM_SYNC') == '1':
         params['loc_async'] = False

@@ -82,6 +82,7 @@ agent_node:
     h2h_go_above: 2.0
     h2h_go_time: 0.25
     h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
+    odom_yaw_fit: '0.72,0.05'   # (12/16 14:45) [needs the 14:45 build] real turn = wheel-odometry turn x 0.72 / (1 + 0.05 v^2): the pose was lost / jumped without it
     h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
     h2h_detect_hz: 20.0
     start_clear_m: 1.6   # (12/16 race situations) standing + something (not a mapped wall) within 1.6 m ahead -> do not start (restart behind a stopped car: rear-ends 3/8 -> 0/8)
