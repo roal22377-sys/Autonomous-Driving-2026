@@ -63,8 +63,8 @@ class GlobalSearch:
         o = np.arange(-c['yaw_max'], c['yaw_max'] + 1e-6, c['grid_yaw'])
         self.grid = np.column_stack([np.repeat(xy, len(o), 0), wrap(np.repeat(self.cl_h[j], len(o)) + np.tile(o, len(xy)))])
 
-    def coarse(self, r, a, grid=None):
-        '''mean clipped range error of every grid pose [m] (None: too few returns)'''
+    def coarse(self, r, a, grid=None, stop=None):
+        '''mean clipped range error of every grid pose [m] (None: too few returns, or stop() became true between chunks)'''
         c, L = self.c, self.loc
         grid = self.grid if grid is None else grid
         hit = np.isfinite(r) & (r > L.cfg['r_min']) & (r < L.pf['max_range'])
@@ -76,6 +76,8 @@ class GlobalSearch:
         cut = int(round(c['clip'] / L.gres))
         out = np.empty(len(grid), np.float32)
         for k in range(0, len(grid), 20000):
+            if stop is not None and k > 0 and stop():
+                return None                  # (12/16 23:20) the car restarts: free the CPU now, not after the whole grid
             e, _ = L._expected(grid[k:k + 20000], a[i])
             e -= obs[None]
             np.abs(e, out=e)
@@ -124,8 +126,8 @@ class GlobalSearch:
             grid = grid[np.hypot(grid[:, 0] - window[0], grid[:, 1] - window[1]) < window[2]]
             if len(grid) < 50:
                 return []
-        e = self.coarse(r, a, grid)
-        if e is None:
+        e = self.coarse(r, a, grid, stop=stop)
+        if e is None or (stop is not None and stop()):
             return []
         src, rs, as_ = self.prep(r, a)
         if len(src) < 50:

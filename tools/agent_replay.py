@@ -136,7 +136,10 @@ def main():
     params = dict(YAML().load(open(a.config))['agent_node']['ros__parameters'])
     for kv in a.set:
         k, v = kv.split('=', 1)
-        params[k] = type(params[k])(v) if k in params and not isinstance(params[k], str) else v
+        if (k in params and isinstance(params[k], bool)) or v.strip().lower() in ('true', 'false'):
+            params[k] = v.strip().lower() in ('1', 'true', 'yes')     # (bool('False') is True)
+        else:
+            params[k] = type(params[k])(v) if k in params and not isinstance(params[k], str) else v
     os.chdir(REPO)                        # the car runs the node from the checkout root (~/ros2_ws)
     install_ros_stubs()
     _Node.PARAMS = params
@@ -191,6 +194,10 @@ def main():
         print(f'[replay] click at t {a.click:.2f}: logged pose of t {r["t"]:.2f} ({r["loc_x"]:.2f}, {r["loc_y"]:.2f}, '
               f'{np.degrees(r["loc_yaw"]):.0f} deg)')
     realtime = bool(os.environ.get('REPLAY_REALTIME'))       # pace scans at the log's rate (background threads keep up)
+    prof_win = [float(q) for q in os.environ['REPLAY_PROF'].split(',')] if os.environ.get('REPLAY_PROF') else None
+    if prof_win is not None:
+        import cProfile
+        prof = cProfile.Profile()
     wall0 = time.perf_counter()
     for k, t in enumerate(ts):
         if realtime:
@@ -216,13 +223,23 @@ def main():
             rr[:] = np.inf
         s.ranges = list(rr)
         t0 = time.perf_counter()
-        scan_cb(s)
+        if prof_win is not None and prof_win[0] <= t < prof_win[1]:
+            prof.runcall(scan_cb, s)             # (12/16 22:50) REPLAY_PROF="t0,t1": profile the scan callback in this window
+        else:
+            scan_cb(s)
         T.append(time.perf_counter() - t0)
     drv = node.pubs[params.get('drive_topic', 'drive')].msgs
     if os.environ.get('REPLAY_DUMP'):          # commanded (stamp, steering, speed) per scan, for checking the node's output
         np.savetxt(os.environ['REPLAY_DUMP'], np.array([[float(m.header.stamp) if not hasattr(m.header.stamp, 'sec') else 0.0,
                    m.drive.steering_angle, m.drive.speed] for m in drv]), delimiter=',', header='stamp,steer,speed', comments='')
     T = np.array(T)
+    if prof_win is not None:
+        import pstats
+        tw = np.asarray(ts)[:len(T)]
+        m_ = (tw >= prof_win[0]) & (tw < prof_win[1])
+        print(f'[replay] callback in {prof_win}: median {np.median(T[m_])*1e3:.1f} ms, p90 {np.percentile(T[m_], 90)*1e3:.1f} ms, '
+              f'max {T[m_].max()*1e3:.0f} ms; outside: median {np.median(T[~m_])*1e3:.1f} ms, p90 {np.percentile(T[~m_], 90)*1e3:.1f} ms')
+        pstats.Stats(prof).sort_stats('cumulative').print_stats(30)
     if a.blackout and drv:
         b0, b1 = (float(x) for x in a.blackout.split(','))
         tt = np.array([m.header.stamp for m in drv])
