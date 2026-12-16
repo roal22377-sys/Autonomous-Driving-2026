@@ -4,6 +4,12 @@ Final model **622@38M** (car 1709 solo: 10.14 best, median 10.26; 1742 H2H 10.37
 realistic from the best contiguous parts. Status: OPEN / WORKING (who) / FIXED (commit, needs [빌드]?) / VERIFY ON CAR.
 
 ## L. Lap time
+**18:50 key fact: the race-line plan itself (raceline + raceline_v) is 10.30 s/lap and the car already drives 10.24.** Same sectors car vs real node: s4-8.6 1.10 / 1.29,
+s8.6-11 1.16 / 0.96, s11-17.3 2.26 / 2.32 -> the car enters the hairpin faster than the sim and loses it at the apex; the s 4-17.3 total is equal (4.52 / 4.57).
+Car full-lock radius (PF path, 1709/1742/1802) 0.85 m at 2.0-2.5 m/s (sim 0.89-0.90). Car-side speed tweaks give nothing on the real node (floor 0.9 +0.28 s,
+Codex C 10.39 vs 10.37). Straights: 0.8 s/lap at the 8 m/s cap (raising it <= 0.05 s). **=> 9.x needs a faster LINE (Codex r178 hairpin/S, 5090 min-time line
+with the car's measured limits) + PPO fine-tune on it tonight.**
+
 | # | Loss | Evidence | Who / status |
 |---|---|---|---|
 | L1 | **Hairpin s 6-9.5**: line radius 0.85 m at full lock, brake -> throttle -> brake, near-stop 1.2-2.0 m/s at s 9, 0.95-1.39 s per lap (best 0.63 s in s 8-9.5) | 1709, 1802 per lap (lab PC `hairpin.py`) | real node 18:25: section_floor 7.0:10.5:0.9 -> vmin 1.76 -> 2.10, re-brakes 4.5 -> 2.2/lap, but exit + S slower, **lap +0.28 s (rejected)**: the line is tighter than the car can hold above ~1.8 m/s. Now: Codex r177 variant C (floor 7.7:9.35:0.78 + cap 7.4:8.6:2.10) on the real node; **Codex r178: wider hairpin/S line** (largest apex radius with 0.30 m margin) -> 5090 overnight fine-tune if >= 0.25 s/lap; 5060 runs from 224: re-brake cost window 1.2-5.5 m/s (was 2.5-3.6), cost 2 |
