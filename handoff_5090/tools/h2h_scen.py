@@ -19,6 +19,8 @@
   sg=0.3        share of episodes with ONE stop-and-go stretch at sg_s: sg_len (5-20) s of alternating 0.8-2.5 s phases held at v 0 / capped at sg_cap (2.5)
   ss=0.2        share of episode starts at standstill (v 0, wherever the start put the car, incl. mid-straight before the loop)
   rp=0.3        (22:20, NEWS 22:00) share of RE-PLACEMENTS: standing start off the line, heading +-rp_head (0.52 rad = 30 deg), offset +-rp_lat (0.5 m), anywhere
+  acap=3.0      (23:10, NEWS 22:50 launch) car-measured current-limited acceleration: below acap_v (4 m/s) the speed may rise at most acap m/s^2
+                (car ~30 A launch: 4 m/s at ~1.2 s; the sim reached it in 0.83 s)
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
   every env has s_rel = time since its last release (-1 = none) for 'crash in the corners after a hold' metrics
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
@@ -37,7 +39,7 @@ E = gpu_h2h.GpuH2HEnv
 S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_a=6.0, b3_hold=(0.5, 2.0),
          b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
          a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
-         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0)
+         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -296,7 +298,12 @@ def step_p(self, action):
         if CNT['steps'] % 2000 == 0:
             print('[scen] ' + ' '.join(f'{k} {v}' for k, v in CNT.items()), flush=True)
     self.s_freeze = hold if (hold is not None and S['freeze'] > 0) else None
+    v_prev = self.state[:, 3].clone() if S['acap'] > 0 else None
     out = _step(self, action)
+    if v_prev is not None:                              # (23:10) low-speed acceleration cap (car current limit)
+        lim = v_prev + float(S['acap']) * self.dt
+        low = (v_prev < float(S['acap_v'])) & (self.state[:, 3] > lim) & (self.elapsed > self.dt * 1.5)
+        self.state[:, 3] = torch.where(low, lim, self.state[:, 3])
     if hold is not None:                                # the sim's speed floor would creep into the obstacle; the car stands still
         self.state[:, 3] = torch.where(hold, torch.zeros_like(self.state[:, 3]), self.state[:, 3])
         self.state[:, 5] = torch.where(hold, torch.zeros_like(self.state[:, 5]), self.state[:, 5])

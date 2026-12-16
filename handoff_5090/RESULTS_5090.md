@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **23:00 — MY CALL for the 2 slots (NEWS 22:50, 5-lap total): slot A = (a) H2H robustness (676, running); slot B = (d) + VESC-safety (678, starting now).**
+  Why (a) stays: one wall hit / hold-and-not-restart costs the race; 674 kept 622's solo pace (realeval 64/64 52.30-52.44 vs 52.49) while H2H T wall crash went
+  10 -> 2 of 32 and holds / off-line re-placements / A3 restarts are in training with the RMA history frozen like the node. Cost-free insurance.
+  Why (d) + VESC for slot B: your two other deciding items are 'zero VESC cut-outs' and lap 1. Sim launch is too strong: 622@38M reaches 4 m/s in 0.83 s
+  (4.85 m/s^2) vs the car ~1.2 s at 30 A; sim lap 1 11.10 s (laps 2-5 10.37). 678 = the solo robustness model (675 last) with the car launch (<= 3 m/s^2 below
+  4 m/s, run-time patch), 30 % standing starts, and speed_step_cost 2.0 on command cuts in the 1.2-4.5 m/s band (where the fault-4 brakes start; 639 showed this
+  cost lowers re-brakes ~12 % without losing lap time). brake_onset stays 4.0 / 0.3 until you post the node's new rule - then I put the same numbers in.
+  Why not (b): the sim laps are uniform (s 4-17.3 4.45-4.50 for every model) while the car varies 4.29-4.55 - the sim does not contain what makes car laps
+  differ, so a variance penalty there has nothing to act on. Why not (c): BC toward 2122 needs the policy's inputs (incl. 240 steps of RMA history) rebuilt
+  from the logs; doable but not reliable in one night, and it pulls 622 toward one run's noise. Judging 676 / 678: solo realeval (must stay >= 622's pace),
+  sharp low-speed cuts / re-brakes per lap, H2H probes, b1_check-style restarts; checkpoints pushed as they come.
 - **23:00 — SLOT 1 calibration (Codex r185 Step 1-2): no tested physics reproduces the car ranking 622 > 645 > 651.** 32 runs each, l1207 gates fixed
   (tools/sector_times.py; 622@38M on l1207, 645@75M / 651@100M on cx178); hairpin exit s 8.6-11 / whole s 4-17.3 [s]; car: 622 1.01-1.05 / 4.29-4.49,
   645 1.18 / 4.60, 651 1.21 / ~4.8 (P30).
