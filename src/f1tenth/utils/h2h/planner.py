@@ -196,7 +196,8 @@ class H2H:
             self.f_id = o.get('id')
             self.f_d = float(o['d'])
             if o.get('kind') == 'static' and not (bool(c.get('follow_cont')) and self.f_vs is not None
-                                                  and float(self.f_vs) > max(float(c.get('follow_floor_v') or 0.0), 0.5)):
+                                                  and float(self.f_vs) > max(float(c.get('follow_floor_v') or 0.0),
+                                                                             float(c.get('follow_cont_vmin', 0.5)))):
                 # (v18: follow_cont) a target the follow law still MEASURES moving > 0.5 m/s (gap slope, same object) is not stopped
                 # for by a static label alone (replay 0403 t 93.24: new -> static after 0.3 s while the slope said 1.65 m/s)
                 self.f_state, self.f_vs, self.f_moving = None, None, False
@@ -266,6 +267,9 @@ class H2H:
         vo_b = min(vl, max(float(o['vs']), 0.0)) if (o.get('ghost') or o.get('kind') == 'static') else (min(vl, vkf) if vkf > 0.0 else vl)
         bound = trailing_speed(gap, vo_b, True, cbx)
         gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
+        gs_ = c.get('follow_gap_slow')
+        if gs_ and vl < float(gs_[0]):
+            gref = float(gs_[1])             # (P44, sm.follow_gap_slow [v, gap]) a slow lead: a fixed gap, speed matched (no stop-go)
         fhg_ = float(c.get('follow_hard_gap') or 0.0)
         em_ = False
         if gap < float(c.get('follow_stop_gap', 0.8)):
@@ -314,69 +318,166 @@ class H2H:
         self.f_gap, self.f_ref = gap, gref
         return cur
 
-    def _side_rule(self, res, obs, t, v, d_e):
-        '''(12/17 P43, sm.side_hold) NO SIDE BY SIDE: a MOVING car (ever dynamic, not a new / static track) off our path (not the
-        trailing cap's target) within side_lat m across (centres) that we reach (0 < gap <= side_gap) -> a speed cap that falls at
-        <= side_dn m/s^2 to its speed - side_dv and then follows it at side_ref m (vs + side_k (gap - side_ref), never above
-        vs - side_dv closer than side_ref). Latched to that car while it is <= side_gap + 1.5 m ahead or ALONGSIDE (gap down to
-        -side_back, also when it left the front view: the last cap holds side_hold_t s). Released with a rise of <= side_up m/s^2.
-        Car 0458 t 180.5: the opponent at d +1.0 (we -0.3) went from 1.5 m ahead to 1.6 m behind with H2H in GB and no cap at
-        6.4 m/s; the policy then flinched into the loop-entry wall. The r196 doctrine: never pass, stuck behind is acceptable'''
+    def _stop_curve(self, res, obs, t, v, s_e, d_e, v_cap, lf):
+        '''(12/17 P44, car 0537, sm.stop_curve = [a_min, a_max, gap_stop, t_react, hold_s]) STOP CURVE for an object on our path that
+        the follow law does not follow (static / new / not moving): from its first sighting a CONSTANT deceleration
+        a = v^2 / (2 (gap - gap_stop - v t_react)), clipped to a_min..a_max, latched for the episode; cap = sqrt(2 a (gap - gap_stop)).
+        It replaces the RSS law's stop_below cut (RSS < 1 m/s -> 0) by the curve's positive values down to gap_stop: on the car a 0 m/s
+        command COASTS at 1.2 m/s^2 (0537 vesc log, sent < 1 m/s), a positive one brakes at ~4 (median 4.26), so the curve keeps the
+        motor braking (the node's floor / ramp shapes the command). The RSS law without stop_below stays the bound (never above it).
+        The object vanishing for a frame (a new track dropped, 0537 t 173.4: 4 cap gaps -> policy 7.5 m/s): the curve holds toward
+        its last position for hold_s s while it is ahead. follow_on is set while the curve binds (no node STOP latch from it).'''
         c = self.sm.cfg
-        lat, gmax, back = float(c.get('side_lat', 1.4)), float(c.get('side_gap', 10.0)), float(c.get('side_back', 2.0))
+        a_min, a_max, gs, tr, hold = (float(q) for q in c['stop_curve'])
+        o = res.get('cap_by')
+        S = getattr(self, 'sc', None)
+        v = max(float(v), 0.0)
+        if S is not None and t - S['t'] > 1.0:
+            S = self.sc = None
+        if o is not None and getattr(self, 'follow_on', False) and not getattr(self, 'sd_cap', None):
+            self.sc = None                       # a moving leader: the follow law has it
+            return v_cap
+        if o is not None:
+            g = float(o['gap'])
+            same = S is not None and (S['id'] == o.get('id') or abs(g - (S['gap'] - v * (t - S['t']))) < 0.8)
+            if not same:
+                a_req = v * v / (2.0 * max(g - gs - v * tr, 0.05))
+                S = self.sc = dict(id=o.get('id'), a=min(max(a_req, a_min), a_max), t0=t)
+            S.update(id=o.get('id'), gap=g, s=float(o['s']), t=t, vs=max(float(o['vs']), 0.0) if o.get('kind') == 'dynamic' else 0.0,
+                     n=(int(S.get('n', 0)) + 1) if same else 1)     # planner steps with this object as the cap target
+            vo = S['vs']
+        elif S is not None and t - S['t'] < hold and S.get('n', 0) >= 3 and S['gap'] <= float(c.get('stop_hold_gap', 5.0)):
+            # (held only for an object that set the cap in >= 3 steps within stop_hold_gap m: solo 0534 / 0236 phantoms at 4-10 m seen once or
+            # far away (loop entry s 33, hairpin apex) would have braked the car for 1 s)
+            g = S['gap'] - v * (t - S['t'])     # (the object is taken as standing where it was last seen)
+            if g <= 0.3:
+                self.sc = None
+                return v_cap
+            vo = 0.0
+            self.stats['sc_hold'] = self.stats.get('sc_hold', 0) + 1
+        else:
+            self.sc = None
+            return v_cap
+        curve = float(np.sqrt(2.0 * S['a'] * max(g - gs, 0.0) + vo * vo))
+        cfg_ = getattr(self, 'sc_cfg', None)
+        if cfg_ is None or cfg_[0] is not c:
+            # the bound = the old RSS law without stop_below (positive down to its stop gap): equal to the old law wherever that was
+            # >= stop_below (solo phantoms 0534 / 0236 unchanged; an RSS with a_ego 3 lowered them by 0.3-1.1 m/s)
+            cfg_ = self.sc_cfg = (c, dict(c, stop_below=0.0))
+        sb_ = float(c.get('stop_below') or 0.0)
+        if o is not None and v_cap is not None and v_cap >= max(sb_, 1e-3):
+            bound = float(v_cap)                 # the old cap where it was positive (solo phantoms unchanged unless the curve is lower)
+        elif v_cap is not None and v < float(c.get('stop_curve_vlow', 1.5)):
+            return v_cap                         # slow already: the old law's stop (a positive crawl at 0.5 m/s toward a box 1.4 m
+            #                                      ahead = drive <-> brake toggles at low speed, the VESC fault trigger; replay 0403 t 63.7)
+        else:
+            bound = trailing_speed(g, vo, True, cfg_[1])
+        cap = min(curve, bound)
+        if v_cap is None or cap < v_cap or (o is None) or (v_cap is not None and v_cap <= 0.0 and cap > 0.0 and not getattr(self, 'sd_cap', None)):
+            self.sc_cap = cap
+            self.follow_on = True               # smooth: no node STOP latch from this cap (0 only at gap_stop)
+            self.stats['sc_bind'] = self.stats.get('sc_bind', 0) + 1
+            return cap
+        return v_cap
+
+    def _side_rule(self, res, obs, t, v, d_e):
+        '''(12/17 P43 + Codex r198 sec. 2, sm.side_hold) NO SIDE BY SIDE = an encounter latch beside the trailing cap. Car 0458 t 180.5:
+        the opponent at d +1.0 (we -0.3) went from 1.5 m ahead to 1.6 m behind with H2H in GB without a cap at 6.4 m/s (TRAIL released
+        1.5 s before, target id 19 -> 33 just before the overlap); the policy then flinched into the loop-entry wall. r196: never pass.
+        - acquire: a MOVING car (dynamic, >= side_vmin) ahead within side_lat m across (centres) now or in side_pred s; not the trailing
+          cap's target (on our path: the follow law has it) nor a part of it; identity kept across id changes (a track where the
+          latched car is predicted, within 1.0 m along / 0.6 m across, takes over with the filtered speed)
+        - approach: cap = vs + sqrt(2 side_dn (gap - side_ref - side_t_react c)), c = closing speed: matching starts at
+          gap = side_ref + side_t_react c + c^2 / (2 side_dn) (2.2 + 0.55 c + c^2/5: 5.65 m at c = 3)
+        - yield: closer than side_ref -> its filtered speed - side_dv (and less the closer), the cap falls <= side_dn m/s^2
+        - hold: latched while alongside (gap down to -side_back) with side_lat_hold m across; lost from view: the predicted gap
+          (filtered speed) is used for side_pred s, then the cap stays (no acceleration) until it is seen ahead or side_hold_t s
+        - being overtaken (USER 06:00, r198 yield rejected): a car from behind / alongside or faster than us -> no cap, no steering
+          change (only a car ahead that we catch is latched; a latched car pulling away > 0.5 m/s faster releases it)
+        - released with a rise of <= side_up m/s^2 (no step back to the policy); a stale latch (no step for 1 s) is forgotten'''
+        c = self.sm.cfg
+        lat, lat_h = float(c.get('side_lat', 1.2)), float(c.get('side_lat_hold', 1.5))
+        gmax, back = float(c.get('side_gap', 10.0)), float(c.get('side_back', 2.0))
         dv, dn, up = float(c.get('side_dv', 0.3)), float(c.get('side_dn', 2.5)), float(c.get('side_up', 1.5))
-        ref, k, hold = float(c.get('side_ref', 3.0)), float(c.get('side_k', 0.5)), float(c.get('side_hold_t', 1.5))
+        ref, k, hold = float(c.get('side_ref', 2.2)), float(c.get('side_k', 0.5)), float(c.get('side_hold_t', 1.5))
+        vmin, tstop = float(c.get('side_vmin', 0.3)), float(c.get('side_stop_t', 2.0))
+        tpred, trc = float(c.get('side_pred', 0.6)), float(c.get('side_t_react', 0.55))
         S = getattr(self, 'sd', None)
         if S is not None and t - S['t'] > 1.0:
             S = self.sd = None                   # stale (no H2H step for 1 s: idle / lost / restart): forgotten
         dt = min(max(t - S['t'], 0.0), 0.2) if S else 0.0
+        v = float(v)
         cb = res.get('cap_by')
-        vmin, tstop = float(c.get('side_vmin', 0.3)), float(c.get('side_stop_t', 2.0))
-        cand = []
-        for o in obs:
-            lat_ = S is not None and S['id'] == o.get('id')
-            if not o.get('dyn') or o.get('kind') in ('new', 'static') and not lat_:
-                continue
-            if float(o['vs']) < -0.5 or abs(float(o['d']) - d_e) >= lat:
-                continue
-            if not lat_ and float(o['vs']) < vmin:
-                continue                         # a car standing off the line is not raced (static rules as before)
-            if lat_ and float(o['vs']) < vmin and t - S.get('t_move', t) > tstop:
-                continue                         # it stopped for side_stop_t s (crashed / parked): released
+
+        def part_of_cb(o):
             g = float(o['gap'])
-            if cb is not None and g > 0.0 and (cb.get('id') == o.get('id') or (abs(float(cb['gap']) - g) < 0.8
-                                                                              and abs(float(cb['d']) - float(o['d'])) < 0.6)):
-                continue                         # on our path (or a part of that object: legs / box): the trailing cap / follow law has it
-            if 0.0 < g <= gmax or (lat_ and -back < g <= gmax + 1.5):
-                cand.append(o)
-        if cand:
-            o = min(cand, key=lambda q: q['gap'])
-            vs_, g_ = max(float(o['vs']), 0.0), float(o['gap'])
-            if g_ >= ref:                        # far: the speed from which side_dn still ends at its speed side_ref m behind it
-                tr_ = float(c.get('side_t_react', 0.4))
-                tgt = vs_ + float(np.sqrt(2.0 * dn * max(g_ - ref - max(float(v) - vs_, 0.0) * tr_, 0.0)))
-            else:                                # closer than side_ref: fall back (<= its speed - side_dv), then follow at side_ref
-                tgt = max(min(vs_ - dv, vs_ + k * (g_ - ref)), 0.0)
-            if S is None and tgt > float(v) + 1.5:
-                return None                      # not needed yet (nothing latched)
+            return cb is not None and g > 0.0 and (cb.get('id') == o.get('id') or (abs(float(cb['gap']) - g) < 0.8
+                                                                                and abs(float(cb['d']) - float(o['d'])) < 0.6))
+        pick, mode, from_latch = None, 'side', False
+        if S is not None and not S.get('rel'):
+            gp_ = S['gap'] + (S['vf'] - v) * (t - S['t_last'])          # where the latched car is now (predicted)
+            same = [o for o in obs if o.get('id') == S['id']]
+            if not same:                                                # id changed: the track where it is predicted
+                same = [o for o in obs if o.get('kind') != 'static' and abs(float(o['gap']) - gp_) < 1.0
+                        and abs(float(o['d']) - S['d']) < 0.6]
+                if same:
+                    self.stats['side_stitch'] = self.stats.get('side_stitch', 0) + 1
+            for o in sorted(same, key=lambda q: abs(float(q['gap']) - gp_)):
+                g = float(o['gap'])
+                if abs(float(o['d']) - d_e) < lat_h and -back < g <= gmax + 1.5 and not part_of_cb(o):
+                    if float(o['vs']) < vmin and t - S.get('t_move', t) > tstop:
+                        break                    # it stopped for side_stop_t s (crashed / parked): released (static rules as before)
+                    if g > 0.0 and float(o['vs']) > v + 0.5:
+                        break                    # it pulls away (faster than us): released, no cap behind a faster car
+                    pick, mode, from_latch = o, S.get('mode', 'side'), True
+                    break
+        if pick is None:
+            for o in obs:
+                if not o.get('dyn') or o.get('kind') in ('new', 'static') or float(o['vs']) < vmin or part_of_cb(o):
+                    continue
+                g, dd = float(o['gap']), float(o['d']) - d_e
+                near = abs(dd) <= lat or abs(dd + float(o.get('vd', 0.0)) * tpred) <= lat
+                # (USER 06:00: no yield) only a car AHEAD that we are CATCHING (closing speed > 0); a faster car / one coming from
+                # behind or alongside causes no cap and no steering change: we keep our line and speed
+                if near and 0.0 < g <= gmax and v > float(o['vs']) and (pick is None or g < float(pick['gap'])):
+                    pick, mode = o, 'side'
+        if pick is not None:
+            o = pick
+            vf = S['vf'] if from_latch else float(o['vs'])
+            vo_ = float(o['vs']) if o.get('kind') != 'new' else vf          # a stitched NEW track: no speed credit of its own
+            vf = vf + min(dt / (0.3 + dt), 1.0) * (vo_ - vf) if (from_latch and dt > 0) else vo_
+            vs_, g_ = max(vf, 0.0), float(o['gap'])
+            if True:
+                mode = 'side'
+                if g_ >= ref:
+                    tgt = vs_ + float(np.sqrt(2.0 * dn * max(g_ - ref - max(v - vs_, 0.0) * trc, 0.0)))
+                else:
+                    tgt = max(min(vs_ - dv, vs_ + k * (g_ - ref)), 0.0)
+                if (S is None or S.get('rel')) and tgt > v + 1.5:
+                    return None                  # not needed yet (nothing latched)
             if S is None or S.get('rel'):
                 pv_ = getattr(self, 'sd_last', None)
-                cur = float(v) if S is None else float(S['cur'])
+                cur = v if S is None else float(S['cur'])
                 if pv_ is not None and 0.0 <= t - pv_[0] < 0.3 and pv_[1] is not None:
                     cur = min(cur, float(pv_[1]))       # continues from the last H2H cap (no step up)
             else:
                 cur = float(S['cur'])
             cur = max(tgt, cur - dn * dt) if cur > tgt else min(tgt, cur + up * dt)
-            tm_ = t if (S is None or S['id'] != o.get('id') or vs_ >= vmin) else S.get('t_move', t)
-            self.sd = dict(id=o.get('id'), t=t, t_last=t, cur=cur, rel=False, gap=float(o['gap']), t_move=tm_)
+            tm_ = t if (S is None or S.get('rel') or vs_ >= vmin) else S.get('t_move', t)
+            v0_ = v
+            self.sd = dict(id=o.get('id'), t=t, t_last=t, cur=cur, rel=False, gap=g_, d=float(o['d']), vf=vf, t_move=tm_, mode=mode, v0=v0_)
             return cur
         if S is None:
             return None
-        if not S.get('rel') and t - S['t_last'] < hold and S.get('gap', 9.0) <= 0.5:
-            S['t'] = t                           # alongside / just behind and out of view: the last cap holds
+        if not S.get('rel') and t - S['t_last'] < hold:
+            gp_ = S['gap'] + (S['vf'] - v) * (t - S['t_last'])
+            if t - S['t_last'] < tpred and gp_ >= ref:
+                tgt = max(S['vf'], 0.0) + float(np.sqrt(2.0 * dn * max(gp_ - ref - max(v - S['vf'], 0.0) * trc, 0.0)))
+                S['cur'] = max(tgt, S['cur'] - dn * dt) if S['cur'] > tgt else S['cur']   # predicted: may fall, never rises
+            S['t'] = t                           # out of view (alongside / behind / lost): the cap holds, no acceleration
             return float(S['cur'])
         cur = float(S['cur']) + up * dt          # released: the cap rises at side_up until the policy is below it
-        if cur > float(v) + 1.0:
+        if cur > v + 1.0:
             self.sd = None
             return None
         S.update(t=t, cur=cur, rel=True)
@@ -694,6 +795,12 @@ class H2H:
                 self.follow_on = True            # smooth speed matching: no STOP latch in the node (as the follow law)
                 self.stats['side_hold'] = self.stats.get('side_hold', 0) + 1
             self.sd_cap = sc_
+        self.sc_cap = None
+        if self.sm.cfg.get('stop_curve'):
+            try:
+                v_cap = self._stop_curve(res, obs, t, v, s_e, d_e, v_cap, lf)
+            except Exception:                    # noqa: BLE001 (never stop the step)
+                self.sc = None
         self.sd_last = (t, v_cap)
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
                                v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)

@@ -252,6 +252,10 @@ def main():
                 print(f'[replay] blackout {lab}: commanded speed {vv[m].min():.2f}..{vv[m].max():.2f} m/s')
     print(f'\n[replay] {len(ts)} scans -> {len(drv)} drive commands; scan callback median {np.median(T)*1e3:.1f} ms, '
           f'p99 {np.percentile(T, 99)*1e3:.1f} ms, max {T.max()*1e3:.0f} ms (this PC; first scan includes the start search)')
+    if drv and os.environ.get('REPLAY_DRV_OUT'):
+        np.save(os.environ['REPLAY_DRV_OUT'], np.array([(m.header.stamp, m.drive.steering_angle, m.drive.speed) for m in drv], float))
+    if os.environ.get('REPLAY_PP_OUT'):
+        np.save(os.environ['REPLAY_PP_OUT'], np.array(getattr(node, 'pp_rows', []), float).reshape(-1, 7))
     if drv:
         st = np.array([m.drive.steering_angle for m in drv])
         v = np.array([m.drive.speed for m in drv])

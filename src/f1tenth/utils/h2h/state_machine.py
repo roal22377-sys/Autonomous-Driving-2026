@@ -98,8 +98,11 @@ SM_DEFAULT = dict(
     follow_cont=False, follow_cont_dd=0.5, follow_hard_gap=0.0, new_inherit_r=0.0, follow_t_react=0.0, follow_kf=False, follow_init_bound=False, follow_floor_v=0.0, follow_appr=False, static_pass=None, sp_car_w=0.30, side_hold=False,
     # (12/17 P43 side_hold: NO SIDE BY SIDE, planner._side_rule) lateral [m, centres], zone ahead / alongside [m], fall-back speed below the
     # car [m/s], decel / rise [m/s^2], follow gap and gain, hold out of view [s], min speed to engage [m/s], stopped release [s], react [s]
-    side_lat=1.4, side_gap=10.0, side_back=2.0, side_dv=0.3, side_dn=2.5, side_up=1.5, side_ref=3.0, side_k=0.5, side_hold_t=1.5,
-    side_vmin=0.3, side_stop_t=2.0, side_t_react=0.4,   # (12/17 P41 / r196 v18) planner.follow; off = old
+    side_lat=1.2, side_lat_hold=1.5, side_gap=10.0, side_back=2.0, side_dv=0.3, side_dn=2.5, side_up=1.5, side_ref=2.2, side_k=0.5,
+    side_hold_t=1.5, side_vmin=0.3, side_stop_t=2.0, side_t_react=0.55, side_pred=0.6,
+    # (12/17 P44) planner._stop_curve [a_min, a_max, gap_stop, t_react, hold_s] (None = off); follow_gap_slow [v_below, gap] (None = off);
+    # follow_cont_vmin: the follow law's measured speed above which a 'static' label does not stop a followed target (old 0.5)
+    stop_curve=None, stop_hold_gap=5.0, stop_curve_vlow=1.5, follow_gap_slow=None, follow_cont_vmin=0.5,   # (12/17 P41 / r196 v18) planner.follow; off = old
     follow_kick_min=0.3, follow_kick_gap=1.3,
     static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
     static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)

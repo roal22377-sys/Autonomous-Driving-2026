@@ -75,6 +75,11 @@ sm:
   # stopping profile, fall back to its speed - 0.3 and follow 3 m behind; held alongside / out of view 1.5 s (planner._side_rule)
   side_hold: true         # (old false)
   side_gap: 10.0          # [m] zone ahead (the profile only binds when we close in)
+  # (12/17 P44, car 0537: a 0 m/s command coasts at 1.2 m/s^2, a positive one brakes at ~4) stop curve for an on-path object that is not
+  # followed: constant decel from the first sighting (1.5..4 m/s^2) to 1.2 m, positive down to there, held 1 s if it vanishes
+  stop_curve: [1.5, 4.0, 1.2, 0.3, 1.0]   # [a_min, a_max (= safe_a_ego; car 0537: 2.5-3.5 median with a positive command), stop gap, t_react, hold s] (old none)
+  follow_gap_slow: [1.5, 1.7]             # a lead slower than 1.5 m/s: followed at 1.7 m, speed matched (old none: gref 2.2 + RSS)
+  follow_cont_vmin: 0.3                   # a followed target measured > 0.3 m/s is not stopped for by a 'static' label (old 0.5)
   new_inherit_r: 0.0      # (v18) OFF: never give speed credit to a NEW track (r196)
   follow_k: 1.0
   follow_vmin: 0.35
