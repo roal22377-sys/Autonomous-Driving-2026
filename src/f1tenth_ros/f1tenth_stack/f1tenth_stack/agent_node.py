@@ -7,6 +7,7 @@ import threading
 sim_path = 'src/f1tenth'
 sys.path.append(sim_path)
 from utils.vectorize import RunningMeanStd
+from utils.race_mode import scan_moved      # (12/17) loc_still: share of beams changed between two scans
 from utils.observation import get_obs_config, make_observation, ActionHistory, get_kick_config, apply_start_kick, \
     apply_speed_slew, get_slew_config, apply_speed_jerk, \
     get_pulse_config, pulse_cap_profile, apply_pulse_cap
@@ -432,6 +433,8 @@ class AgentNode(Node):
     # moved <= loc_still_m m (and <= 3 deg) since its scan (no drift to bound). 0 = off (the plain age gate)
     self.declare_parameter('loc_still_m', 0.0)
     self.declare_parameter('loc_still_age', 1.0)
+    self.declare_parameter('loc_still_scan', 0.12)   # ... and <= this share of the beams changed since that scan (not carried)
+    self.declare_parameter('loc_still_expl', 0.75)   # ... and the PF result explains >= this share of its scan
     # localization lost longer than this [s] -> speed 0 (brake, the model keeps steering) until it is valid again.
     # The 11/25 preview model drives poorly on LiDAR alone (IL 13 r3, whole run without localization: 9 % of the
     # eval tracks at cap 8, 53 % of the short courses). <= 0: keep driving
@@ -1043,6 +1046,12 @@ class AgentNode(Node):
       self.loc_pub = self.create_publisher(PoseStamped, 'loc_pose', 10)
       self.loc_async = bool(self.get_parameter('loc_async').value)
       self.loc_max_age = float(self.get_parameter('loc_max_age').value)
+      # (12/17 P39 / Codex r194 6.9) standing exception to the age gate (loc_still_m 0 = off) and its recent scans
+      self.loc_still_m = float(self.get_parameter('loc_still_m').value or 0.0)
+      self.loc_still_age = float(self.get_parameter('loc_still_age').value)
+      self.loc_still_scan = float(self.get_parameter('loc_still_scan').value)
+      self.loc_still_expl = float(self.get_parameter('loc_still_expl').value)
+      self.loc_scans, self.loc_still_last = deque(), None
       self.loc_lock = threading.Lock()        # carpv.loc: one user at a time (worker / start search)
       self.loc_job, self.loc_result, self.loc_thread = None, None, None
       self.sh, self.sh_last, self.sh_still0 = None, None, None     # (12/16 P20) standstill pose hold
@@ -2717,7 +2726,7 @@ class AgentNode(Node):
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
     gg_ = getattr(self, 'gg', None)
     if gg_ is not None and gg_.get('drove'):  # (12/17 grip guard H) an automatic restart after driving (not the `r` launch)
-      gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'] = True, None, deque(), 'race restart'
+      gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'], gg_['h_launch'] = True, None, deque(), 'race restart', False
     R.lost_slow_v0 = None
     R.lr = None
     if (R.rel.last or {}).get('tier') == 'last resort':
@@ -3723,7 +3732,7 @@ class AgentNode(Node):
       if G.get('st0') is None:
         G['st0'] = now_t
       elif G['drove'] and bool(P('grip_h_any')) and not G['h_arm'] and now_t - G['st0'] >= float(P('grip_h_stand')):
-        G['h_arm'], G['h_t0'], G['h_why'] = True, None, f"standstill {float(P('grip_h_stand')):.1f} s"
+        G['h_arm'], G['h_t0'], G['h_launch'], G['h_why'] = True, None, False, f"standstill {float(P('grip_h_stand')):.1f} s"
     else:
       G['st0'] = None
     if teleop_active:
@@ -3732,9 +3741,12 @@ class AgentNode(Node):
       return
     if wheel >= 1.0:
       G['drove'] = True
-    if G['h_arm'] and u > 0.05 and wheel >= stv_:  # the car moves again after a restart / standstill: the H window starts
-      G['h_arm'], G['h_t0'] = False, now_t         # (a VESC fault-4 cut stands ~3 s with a positive command: count from the motion)
-      self.get_logger().warn(f"[grip] restart window H starts ({float(P('grip_h_t')):.1f} s, after {G.get('h_why', 'a restart')})")
+    if G['h_arm'] and u > 0.05:
+      if not G.get('h_launch'):                    # (12/17 Codex r194 6.9) H acts from the FIRST positive command after the standstill
+        G['h_launch'] = True                       # (launch phase: the wheels still stand; the 2 s are not counted yet)
+      if wheel >= stv_:                            # the car moves again after a restart / standstill: the 2 s H window starts
+        G['h_arm'], G['h_launch'], G['h_t0'] = False, False, now_t   # (a VESC fault-4 cut stands ~3 s with a positive command)
+        self.get_logger().warn(f"[grip] restart window H starts ({float(P('grip_h_t')):.1f} s, after {G.get('h_why', 'a restart')})")
     win_ = max(float(P('grip_l_win')), float(P('grip_h_win')))
     sw = G['sw']
     sw.append((now_t, steer))
@@ -3755,12 +3767,11 @@ class AgentNode(Node):
       ceil = min(ceil, float(P('grip_r_ceil'))); why.append('R')
     if 'L' in on_ and steer >= float(P('grip_l_steer')) and wheel >= float(P('grip_l_wheel')) and l_min <= float(P('grip_l_prev')):
       ceil = min(ceil, float(P('grip_l_ceil'))); why.append('L')
-    if G['h_t0'] is not None:
-      if now_t - G['h_t0'] < float(P('grip_h_t')):
-        if 'H' in on_ and wheel >= float(P('grip_h_wheel')) and h_max >= float(P('grip_h_steer')):
-          ceil = min(ceil, float(P('grip_h_ceil'))); why.append('H')
-      else:
-        G['h_t0'] = None
+    if G['h_t0'] is not None and now_t - G['h_t0'] >= float(P('grip_h_t')):
+      G['h_t0'] = None
+    if (G['h_t0'] is not None or G.get('h_launch')) and 'H' in on_ and wheel >= float(P('grip_h_wheel')) \
+       and h_max >= float(P('grip_h_steer')):
+      ceil = min(ceil, float(P('grip_h_ceil'))); why.append('H')
     tw0, tw1 = (float(q) for q in str(P('grip_t_wheel')).split(':'))
     v_ = self.gg_vals
     if 'T' in on_ and v_[2] is not None and abs(v_[2] - now_t) < 1e-4 and v_[0] is False and v_[1] is False and tw0 <= wheel <= tw1:
@@ -4233,10 +4244,16 @@ class AgentNode(Node):
       loc_async: hand this scan to the localization thread (it takes the newest scan whenever it is free) and use
       its newest pose, moved on by the wheel odometry from that scan to this one -> (pose, valid, info, step time)
     '''
+    rc_ = ranges.copy()
     with self.loc_cv:
-      self.loc_job = (ranges.copy(), angles, tuple(self.odom_pose), stamp)
+      self.loc_job = (rc_, angles, tuple(self.odom_pose), stamp)
       self.loc_cv.notify()
       res = self.loc_result
+    if self.loc_still_m > 0:             # (12/17 P39 / Codex r194 6.9) recent scans for the standing exception's scan check
+      ls_ = self.loc_scans
+      ls_.append((stamp, rc_))
+      while ls_ and stamp - ls_[0][0] > self.loc_still_age + 0.2:
+        ls_.popleft()
     if self.loc_thread is None or not self.loc_thread.is_alive():
       self.loc_thread = threading.Thread(target=self.locWorker, daemon=True)
       self.loc_thread.start()
@@ -4252,15 +4269,25 @@ class AgentNode(Node):
       # (12/17 P39, 1217_0135 lap 1 +1.4 s) the age gate bounds the odometry drift over the age; a car that has not moved since that
       # scan has none: an accepted PF pose up to loc_still_age old counts as fresh while the odometry moved <= loc_still_m and
       # <= 3 deg since (the start-up CPU shortage made 300-380 ms results 'lost while standing' -> the race start was held)
+      # (Codex r194 6.9) a marshal can carry the car with the wheels still: the scan must not have changed since that PF scan
+      # (scan_moved <= loc_still_scan, the relocalizer's standing level) and the PF match must be good (explained >= loc_still_expl)
       try:
-        sm_ = float(self.get_parameter('loc_still_m').value or 0.0)
-        if sm_ > 0 and odom_then is not None and self.odom_pose is not None \
-           and age <= float(self.get_parameter('loc_still_age').value):
+        sm_ = self.loc_still_m
+        if sm_ > 0 and odom_then is not None and self.odom_pose is not None and age <= self.loc_still_age:
           o0_, o1_ = odom_then, self.odom_pose
           dyw_ = abs((float(o1_[2]) - float(o0_[2]) + np.pi) % (2 * np.pi) - np.pi)
           if float(np.hypot(float(o1_[0]) - float(o0_[0]), float(o1_[1]) - float(o0_[1]))) <= sm_ and dyw_ <= np.radians(3.0):
-            still_ok = True
-            self.loc_still_n = getattr(self, 'loc_still_n', 0) + 1
+            ref_ = None
+            for ts_, rs_ in self.loc_scans:
+              if abs(ts_ - stamp_then) < 0.005:
+                ref_ = rs_
+                break
+            ex_ = float(info.get('explained', float('nan')))
+            mv_ = scan_moved(ref_, ranges) if ref_ is not None and len(ref_) == len(ranges) else 1.0
+            self.loc_still_last = (mv_, ex_)
+            if mv_ <= self.loc_still_scan and ex_ >= self.loc_still_expl:
+              still_ok = True
+              self.loc_still_n = getattr(self, 'loc_still_n', 0) + 1
       except Exception:                  # noqa: BLE001
         still_ok = False
     try:                                 # (12/17 Codex r190 C5) per-scan PF diagnostics for the ctl log: why a preview is invalid
