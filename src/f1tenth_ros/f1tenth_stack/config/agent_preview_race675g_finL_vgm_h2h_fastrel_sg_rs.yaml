@@ -126,6 +126,8 @@ agent_node:
     lost_hold_win: '4.5:8.0'     # (sg) was '' (off)
     lost_hold_age: 0.25          # (sg)
     lost_hold_t: 0.3             # (sg)
+    lost_hold_stale: 0.3         # (12/17 P45) one stale-but-good PF result (<= 0.3 s old, explained >= 0.85) is not a loss: 0610 / 0615
+    lost_hold_expl: 0.85         # hairpin cuts 2.90 -> 1.60 m/s were all such single ticks; 0358 lap 1 (weak match 0.75-0.79) still held
     race_lost_hold: 1.0
     race_map_dir: maps/run_1216_1335   # (12/16) the global search on a map of TODAY's walls (the PF keeps map_dir). On the 12/15 map
                              # the long straight (s 21-25) is ambiguous and a moved wall gave one 2.6 m wrong pose in ~45 restarts;

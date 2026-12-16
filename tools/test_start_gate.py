@@ -142,6 +142,29 @@ got = [n.hold(1.15 + k * dt, 5.6 + k * 0.01, 3.5) for k in range(16)]
 check(got[0] == 3.0 and got[-1] == 3.5, 'settled again for lost_hold_t: the hold ends')
 n.hold(2.0, 9.0, 4.0)
 check(n.hold(2.025, 9.1, 6.0, valid=False) == 6.0, 'outside the window: no hold')
+# (12/17 P45) lost hold, stale-but-good: one PF result 0.25 s old (explained 0.95) inside the window must not cut the exit acceleration
+# with lost_hold_stale 0.3; a weak stale match (explained 0.77, 0358 lap 1) still holds; lost_hold_stale 0 = the old behaviour
+def lh_case(stale, expl):
+    n = Node(lost_hold_stale=stale, lost_hold_expl=0.85)
+    t = 0.0
+    for k in range(40):                  # settled at 2.0 m/s in the window
+        t = k * dt
+        n.hold(t, 6.0, 2.0)
+    n.lost_since = None
+    a_ = [0.0, 2.9]
+    n.loc_diag = (0.25, 1, 0.03, 0.01, expl, 'age', 0.0)
+    n.lost_since = t                     # this tick: preview invalid by age
+    n.lostHold(a_, 1, 0.025, False, t + dt)
+    n.lostHoldPost(a_[1], t + dt)
+    n.lost_since = None
+    b_ = [0.0, 3.2]
+    n.loc_diag = (0.1, 1, 0.03, 0.01, 0.95, '', 0.0)
+    n.lostHold(b_, 1, 0.0, False, t + 2 * dt)
+    return a_[1], b_[1]
+check(lh_case(0.3, 0.95) == (2.9, 3.2), f'lost_hold_stale 0.3: one 0.25 s old good PF result -> no cut {lh_case(0.3, 0.95)}')
+check(lh_case(0.3, 0.77)[0] == 2.0, f'lost_hold_stale 0.3: a weak stale match (explained 0.77) still holds {lh_case(0.3, 0.77)}')
+check(lh_case(0.0, 0.95)[0] == 2.0, f'lost_hold_stale 0 (default): old behaviour, held {lh_case(0.0, 0.95)}')
+
 # (12/17 P44) standing exception: PF results 0.25-0.38 s old while the car stands (loc_diag why 'age_still', valid kept by
 # loc_still_m) -> with race_start_gate_still the gate does not hold; without it (default) the old behaviour (held)
 for still, want in ((True, 5.0), (False, 0.0)):
