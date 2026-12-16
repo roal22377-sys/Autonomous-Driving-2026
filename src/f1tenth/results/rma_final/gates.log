@@ -23,3 +23,6 @@
 512_eval38M 12-16 14:45:03 Final1215S_lspr | p50 finished 62/64 51.06 | FAIL p50
 503_eval38M 12-16 14:46:14 Final1215L_l1207 | p50 finished 64/64 51.17 | weak finished 61/64 51.30 | FAIL weak
 503_eval25M 12-16 14:48:18 Final1215L_l1207 | p50 finished 64/64 51.19 | weak finished 61/64 51.34 | FAIL weak
+513_eval13M 12-16 15:03:38 Final1215S_lspr | skipped: Final1215S_lspr not in tset16 (new physics eval)
+513_eval25M 12-16 15:05:38 Final1215S_lspr | skipped: Final1215S_lspr not in tset16 (new physics eval)
+513_eval38M 12-16 15:07:38 Final1215S_lspr | skipped: Final1215S_lspr not in tset16 (new physics eval)
