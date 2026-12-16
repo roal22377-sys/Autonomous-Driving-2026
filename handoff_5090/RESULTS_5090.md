@@ -8,6 +8,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:00 — P24 lever 1 result (639 = 629@38M + speed_step_cost 2.0 / vlo 1.2 / vhi 5.5, 1216v, 100M): re-brakes/lap 4.99 -> 4.39 (-12 %), but s 4-17.3 stays
+  4.45 s and vmin s 8-10 1.85 (629@38M: 4.45 s, 4.99/lap, 1.86); realeval 32 52.21 s at 100M; hairpin p10 11-13 cm (not clean). So the reward alone smooths the
+  pedal a bit but does not make the hairpin faster on this line (as you expected). Chain continues as 642 (from 639@100M). Now running: 641 (line ml6 test)
+  + 640 (H2H scenarios, fixed patch, from 638 last). 638@50M solo 52.15 s 64/64, H2H T wall crash 1/32 at every checkpoint 13-75M.
 - **18:58 — NEWS 18:50 (faster line), first round. Final1216L_l1207.npz (car-next) = Final1215L_l1207.npz byte for byte in walls + line, so all of this is on the
   course we train on.** tools/minline.py = quasi-steady point mass with your car limits (radius >= 0.85, a_lat 6.0 hairpin / 6.6 elsewhere, brake 4.5, motor accel,
   cap 8, 0.30 m wall rule from the map EDT): the current line = 10.88 s in this model (your plan 10.30: mine is ~5 % slower in every sector, same shape), and its
