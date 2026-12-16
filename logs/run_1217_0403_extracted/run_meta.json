@@ -1,0 +1,21 @@
+{
+ "run": "1217_0403",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_v17a",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_v17a.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d9e8d4e7",
+ "notes": "Run 61 = 53 + H2H v17a box tests, 16.2 V. 6 VESC fault-4, ALL in TRAIL: v_cap -> 0 at gap 0.6-1.4 m even with the person walking 1.4-2.1 m/s, v_cap flickers 0 <-> 1.7 (opp kind new <-> dynamic), car at 2-3.5 m/s. Static box: drove around it at d +0.62 with gap 0.31 m (no straight stop) and got stuck next to it (HOLD 1, restart 8.0 s moved 0). Loop entry while trailing a person (gap 1.0): moved left d +0.05 -> +0.54 into the wall at s 32.3 (HOLD 2). 'Standing with the localization lost' 6x blocked restarts. Laps 11.83 / 23.52 / 24.14 / 10.65 / 20.5 (box laps).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "h2h_v17a",
+  "box_test",
+  "vesc_fault",
+  "swerve",
+  "crash",
+  "slow_restart"
+ ]
+}

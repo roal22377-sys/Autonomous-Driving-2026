@@ -1,0 +1,21 @@
+{
+ "run": "1217_0358",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_apex",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_apex.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d9e8d4e7",
+ "notes": "Run 60 = 675 + apex floor 1.6 + exit rise limit, 16.4 V. Released while 'standing with the localization lost' (wheels +291 ms). Lap-1 crash: hairpin at 3.37 m/s at s 8.3 (line 2.47, flying 2.0), full left lock understeer -> outer wall d -0.74 at s 9.3-9.7. RESTART 5.8 s next to the wall -> hit again at s 12.4 (cmd 5.25 into the wall). Loop inside crash s 37 at 3.3-5.5 m/s. Restarts 5.8 / 16.3 / 6.7 / 37.4 s. Laps 9.82 / 10.02 / 10.42 / 10.40 / 10.47 / 10.44 / 11.24 / 11.20 / 10.97 (slower than 53). 1 VESC fault (full lock, cmd 0.97 -> 0.19 at 1.65 m/s).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "apex_floor",
+  "crash",
+  "lap1_crash",
+  "vesc_fault",
+  "slow_restart",
+  "curb"
+ ]
+}
