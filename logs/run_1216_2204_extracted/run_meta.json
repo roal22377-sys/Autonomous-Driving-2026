@@ -1,0 +1,18 @@
+{
+ "run": "1216_2204",
+ "model": "preview_race622g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "f2580db9",
+ "notes": "H2H tests (622, 21:53 build), 16.3 V: following a slowly running person, person ahead, box, marshal re-placement. 5 VESC fault-4 (ABS over current) at 16.1-16.3 V, all at the start of a brake at 0.5-4 m/s: 4 in TRAIL when v_cap fell to 0 / 1.4 m/s within 0.2-0.4 s (opponent speed estimate jumped 1.8 -> -0.1, 0.85 -> stop), 1 in GB in S2 (cmd 3.7 -> 2.0). Each fault: motor current from +10..30 A to -10..-31 A in one step, input current -6..-18 A (regen). start gate hold 10 s (object within 1.6 m), race HOLD 1 restart after 13.5 s, HOLD 2 (driving command, no motion).",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_622",
+  "h2h_test",
+  "vesc_fault",
+  "follow"
+ ]
+}

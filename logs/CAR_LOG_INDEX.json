@@ -2362,6 +2362,113 @@
    "auto_stops": 2,
    "c0_wall_x": [],
    "dir": "logs/run_1216_2130_extracted"
+  },
+  {
+   "run": "1216_2156",
+   "model": "preview_race622g_finL_vgm_h2h_hpa",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h_hpa.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "f2580db9",
+   "notes": "Run 29 = 622 + hpa hard-coded hairpin (apex 2.15 m/s, s 7.4-10.2), 21:53 build, no box, 16.6 V. Laps 10.24 / 10.49 / 10.44 / 10.39 / 10.54 (median 10.44); hairpin+S medians 1.12 / 1.16 / 1.03 / 1.24 = 4.55 s vs 622 (2159) 4.45 -> not faster. 0 VESC faults, no crash.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "hairpin_rule_hpa",
+    "candidate"
+   ],
+   "laps": [
+    10.27,
+    10.51,
+    10.47,
+    10.41,
+    10.57
+   ],
+   "sum5": 52.23,
+   "fault_t": [],
+   "auto_s": 67.7,
+   "battery_v": [
+    16.5,
+    16.2
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2156_extracted"
+  },
+  {
+   "run": "1216_2159",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "f2580db9",
+   "notes": "Run 24 baseline after 29, 21:53 build, no box, 16.4 V. Laps 11.39 (standing) / 10.19 / 10.51 / 10.31 / 10.34 / 10.69 (median 10.34); hairpin+S 1.12 / 1.08 / 0.98 / 1.27 = 4.45 s. 0 faults.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "baseline"
+   ],
+   "laps": [
+    10.22,
+    10.54,
+    10.34,
+    10.37,
+    10.72
+   ],
+   "sum5": 52.19,
+   "fault_t": [],
+   "auto_s": 73.5,
+   "battery_v": [
+    16.4,
+    16.1
+   ],
+   "loc_valid_pct": 99.7,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2159_extracted"
+  },
+  {
+   "run": "1216_2204",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "f2580db9",
+   "notes": "H2H tests (622, 21:53 build), 16.3 V: following a slowly running person, person ahead, box, marshal re-placement. 5 VESC fault-4 (ABS over current) at 16.1-16.3 V, all at the start of a brake at 0.5-4 m/s: 4 in TRAIL when v_cap fell to 0 / 1.4 m/s within 0.2-0.4 s (opponent speed estimate jumped 1.8 -> -0.1, 0.85 -> stop), 1 in GB in S2 (cmd 3.7 -> 2.0). Each fault: motor current from +10..30 A to -10..-31 A in one step, input current -6..-18 A (regen). start gate hold 10 s (object within 1.6 m), race HOLD 1 restart after 13.5 s, HOLD 2 (driving command, no motion).",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "h2h_test",
+    "vesc_fault",
+    "follow"
+   ],
+   "laps": [
+    30.72
+   ],
+   "sum5": null,
+   "fault_t": [
+    56.1,
+    105.6,
+    119.3,
+    124.1,
+    142.8
+   ],
+   "auto_s": 98.4,
+   "battery_v": [
+    16.2,
+    16.2
+   ],
+   "loc_valid_pct": 85.6,
+   "auto_stops": 3,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2204_extracted"
   }
  ]
 }

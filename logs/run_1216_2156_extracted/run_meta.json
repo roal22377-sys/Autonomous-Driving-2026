@@ -1,0 +1,17 @@
+{
+ "run": "1216_2156",
+ "model": "preview_race622g_finL_vgm_h2h_hpa",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h_hpa.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "f2580db9",
+ "notes": "Run 29 = 622 + hpa hard-coded hairpin (apex 2.15 m/s, s 7.4-10.2), 21:53 build, no box, 16.6 V. Laps 10.24 / 10.49 / 10.44 / 10.39 / 10.54 (median 10.44); hairpin+S medians 1.12 / 1.16 / 1.03 / 1.24 = 4.55 s vs 622 (2159) 4.45 -> not faster. 0 VESC faults, no crash.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_622",
+  "hairpin_rule_hpa",
+  "candidate"
+ ]
+}

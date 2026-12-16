@@ -172,6 +172,26 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P32. (22:15) VESC still cuts out in H2H following (2204, 21:53 build) — 5 × fault 4 in 2.5 min; plus 29 (hpa) not faster
+**User: "자꾸 VESC가 꺼지는 문제" + "장애물 역할 사람이 천천히 달려서 꺼지나? 만약 정지해야 하는 상황이면 어떡함? 여기서는 VESC 꺼지잖아."**
+All 5 faults = **code 4 (ABS over current)** at 16.1–16.3 V (**not the battery**), each exactly at the START of a brake at low speed:
+| t | state | what happened in the 0.4 s before | speed | motor current step |
+|---|---|---|---|---|
+| 56.1 | GB (no opponent), S2 s 15 | policy cmd 3.7 → 2.0 | 3.0 | +10 → −10 A |
+| 105.6 | TRAIL, straight s 21.6 | opp_vs 1.8 → **−0.1** (noise), v_cap 2.7 → **1.36**, gap 1.84 | 3.2 → 1.8 | −11 → −7 A, Iin −6 |
+| 119.3 | TRAIL, loop s 36 | opp_vs 2.1 → 0.5 → −0.1, v_cap 1.8 → 0.6 → **0** | 2.0 → 1.3 | −20 A, Iin −12 |
+| 124.1 | TRAIL new target, s 40 | GB at 4.3 m/s → TRAIL gap 2.5 → 1.4 in 0.2 s, v_cap 2.2 → **0** | 3.9 → 2.6 | +30 → −9 A |
+| 142.8 | TRAIL slow follow, s 23 | crawling 0.5–0.7 m/s, v_cap 0.7 ↔ 1.5 | 0.7 → 0.5 | +10 → **−31 A**, Iin −18 |
+- Pattern = same as today's earlier faults: **any sudden speed cut below ~4 m/s → the VESC speed PID asks a big brake (regen) current in one step → ABS over current.** The 21:15
+  "gentle STOP below 3 m/s" is not enough: the cap itself still drops to 0 / 1.4 in 0.2 s, and opp_vs noise (1.8 → −0.1) makes the cap jump.
+- The slow person (0.5–2 m/s) made it happen more often, but a real race has slow / stopped cars too → **the stop itself must not trip the VESC.**
+- Ask (no VESC limit changes, user rule): (1) limit the commanded DEcel below ~4 m/s in software (e.g. ≤ 2–3 m/s² ramp on `speed` sent to the VESC, also for STOP / v_cap = 0 / policy cuts), since we brake earlier anyway with gap ≥ 1.8 m;
+  (2) below ~1 m/s send speed 0 via a ramp / or coast (no hard brake) and hold with a small brake; (3) low-pass the opponent speed (opp_vs 1.8 → −0.1 in one frame) and
+  rate-limit v_cap changes; (4) check in the VESC log whether the PID brake on a step to 0 at low erpm is what spikes (current −31 A from +10 at 0.7 m/s). Please test in sim
+  with the car's VESC model / replay these 5 moments.
+- 29 (hpa, 2156): laps 10.24–10.54 (median 10.44), hairpin+S 4.55 vs 622 (2159) 4.45 → **not faster**. 2159 622: 10.19–10.69 (median 10.34).
+- 2204 holds: start gate 10 s (object within 1.6 m), race HOLD 1 → restart after 13.5 s, HOLD 2 (driving command, no motion).
+
 ### P31. (21:50) USER: "출발에서 더 가속 빠르게 주면서 갈 수 있을까? 출발에서 버리는 랩타임도 많은 것 같음" — standing start
 Measured (2122 / 2127 / 2018 / 1940, from the first wheel motion):
 - `r` → wheels turn: 0.03–0.05 s (no software delay). The command is already 7.3–8.0 m/s from the first sample (the 6 m/s² slew is not limiting).
