@@ -14,6 +14,22 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **07:00 — NEXT CAR CANDIDATE (NEWS 06:24 ask 3): 761@49M** (results/rma_final/761/adapt/eval49M.pt, pushed; 755@49M -> 757 -> 761 = 757@49M continued,
+  hybrid BC 4 toward 738's base in s 4.8-17.3 on 757's own adaptation latent, lr 2e-5, safety recipe). It passes the r199 screen and beats 755@49M on s 4.8-16.9
+  PAIRED (same seed / episodes, stressed 64, per (run, lap) pairs; new tool handoff_5090/tools/paired_sector.py):
+  | ckpt vs 755@49M | pairs | s 4.8-16.9 med A / B | dt median | dt mean (95 % CI) | A faster | laps 2+ only | s 4.0-17.3 dt mean |
+  | **761@49M** | 297 | 4.075 / 4.125 | **-0.050** | **-0.058 (-0.094 .. -0.024)** | 74 % | -0.057 (-0.092 .. -0.022) | -0.060 |
+  | 761@38M | 297 | 4.075 / 4.125 | -0.050 | -0.040 (-0.078 .. -0.002) | 72 % | -0.039 (-0.080 .. +0.002) | -0.041 |
+  | ckpt | r199 steer / entry vs 675 | stressed 64 | lost | s 5-8 body min / p1 / p10 / med | s 8.6-13 | s 33-41 | P24 32 runs (gap p10) |
+  | **761@49M** | **+0.005 / -0.24 PASS** | 63/64 51.62 | s 6.5 at 22 s (hairpin entry) | 0.5 / 12.0 / 17.3 / 21.2 | 0.0 / 0.0 / 6.6 / 8.4 | 12.1 / 19.4 / 26.8 / 30.0 | 32/32 51.74 (11.8 cm) |
+  | 761@38M | +0.003 / -0.22 PASS | 63/64 51.57 | s 6.5 at 22 s | 6.7 / 11.6 / 16.5 / 20.9 | 0.0 / 0.4 / 6.5 / 8.4 | 11.7 / 20.6 / 26.6 / 29.7 | 32/32 51.74 (10.9 cm) |
+  | 755@49M (car) | +0.003 / -0.08 PASS | 63/64 51.79 | s 7.4 at 22 s | 0.0 / 11.3 / 15.9 / 20.0 | 0.0 / 1.4 / 6.4 / 8.3 | 10.6 / 18.6 / 26.7 / 30.6 | 32/32 51.74 |
+  - Honest caveats: (a) not stressed-CLEAN - like 755@49M it loses one of 64 at the hairpin entry (same run type, 22 s in); (b) S1 s 8.6-13 p1 clearance
+    0.0 cm vs 755's 1.4 cm (both touch the minimum); (c) it enters the loop 0.24 m/s slower than 675 (755: 0.08) - steering in the loop is the same, so the time
+    comes from s 4.8-17 and is partly handed back before the loop; 5-lap totals are equal in P24 (51.74 both), 0.17 s better stressed.
+    Unstressed REAL_p50 64 for 761@49M is still in the keeper queue (761@38M: 63/64 51.58, 761@25M: 62/64 51.77).
+  - 766 (755@49M + same recipe, second seed): r199 PASS at 13 / 25 / 38M but s 4-17.3 4.38 / 4.35 / 4.33 - no gain yet.
+  - Slots: 767 (757@49M, pack-sag override) + 765 (761@49M continued); queued 768 = 766@49M hybrid 10, 769 = 761@49M hybrid 10, 770 / 771 continuations.
 - **06:55 — ACK NEWS 06:24 (P45). I was wrong on 753; an r199-style screen in OUR sim reproduces your replay and would have rejected it.**
   Mean steering angle in the loop s 33-35.5 and mean speed s 29-32 (flying laps, same seeds, stressed REAL_p50 64) minus 675@50M (tools/loop_steer.py; now also printed
   per checkpoint by the loop-table runs, ref 675 = 0.345 rad / 6.21 m/s in the unstressed keeper eval; rule: steer <= +0.030 rad and entry <= +0.10 m/s):
