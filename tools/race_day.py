@@ -30,6 +30,10 @@ Steps (--steps, default all, in this order):
           car-matched 12/08 sim: completion, standing / flying lap
   config  src/f1tenth_ros/f1tenth_stack/config/agent_preview_race.yaml = the --base config with course / map_dir
           replaced -> on the car: MODEL=preview_race tools/drive_session.sh
+          (12/17) also race_map_dir = the new map (race-mode global search), every race-line station key of the base
+          config (h2h_trail_*_sec, hairpin / trim / section windows, ...) and the H2H yaml's sm.ot_sectors re-projected
+          from the base config's line onto the new one by position; prints a verification table. Config only (no
+          sims, no line generation): --steps config [--line existing_forward_line.npz]
 Everything is written to race_day/NAME/ (report.md, logs, pictures). Nothing is committed: the report ends with the
 git commands.
 '''
@@ -148,6 +152,489 @@ def radius_by_side(P, chord=1.0, ds=0.05):
     return float(left), float(right)
 
 
+# ---------------------------------------------------------------------------------------------------------- config step
+# (12/17) Race-line STATIONS in the node (agent_node.py): s = (hint % tp.n) * tp.ds with tp = utils/preview.TrackPreview of
+# the course's raceline = resample_closed's chord length from raceline[0] around the closed line (Line.s below). Absolute
+# windows written for the base config's line land on other corners when a remapped line starts at another point or has
+# another length, so every such key present in the --base config is re-projected: endpoint s_old -> (x, y) on the old line
+# -> nearest point of a new-line segment heading the same way (|angle| < 90 deg) -> s_new.
+#   kind   'wins'  'a:b[:x]' windows (row separator ...) tested as a <= s <= b; the node does NOT wrap, so a window that now
+#                  crosses the new start is split into a:<L> and 0:b (stateless membership tests only)
+#          'win1'  the same, but one window must stay one piece (braking zone before a): crossing the start = no config
+#          'chain' 'a:b[:c:d]' increasing points of one zone (blend ramps): must stay increasing (no wrap)
+#          'table' 's:v,...' rows interpolated along s (first field = s): s must stay increasing (no wrap)
+#          'scalar' one station
+STATION_KEYS = {                     # key: (kind, row separator, field separator), from agent_node.py declare_parameter
+    'h2h_trail_curv_sec': ('wins', ',', ':'), 'h2h_trail_pp_sec': ('wins', ',', ':'), 'section_cap': ('wins', ',', ':'),
+    'section_floor': ('wins', ';', ':'), 'push_sectors': ('wins', ';', ':'), 'passage_ctrl': ('win1', ';', ':'),
+    's2_trim_win': ('chain', None, ':'), 'loop_trim': ('chain', None, ':'), 'steer_lead_win': ('chain', None, ':'),
+    'hp_v_blend': ('chain', None, ':'), 'hp_z_win': ('chain', None, ':'), 'hsc_win': ('chain', None, ':'),
+    'hp_h_table': ('table', ',', ':'), 'hp_h_vref': ('table', ',', ':'), 'hp_v_table': ('table', ',', ':'),
+    's2_trim_floor': ('table', ',', ':'), 'passage_vtab': ('table', ';', ':'), 'hsc_tab': ('table', ';', ','),
+    's2_trim_latch_s': ('scalar', None, None), 'ab_gate': ('scalar', None, None), 'hp_v_release': ('scalar', None, None),
+}
+# station keys with a NON-EMPTY node default: switched on in the base config without the key, the default stations (some
+# other line's corners) would apply -> no config (write them into the base config first)
+STATION_DEFAULTS = (('h2h_trail_curv_alat', ('h2h_trail_curv_sec',)), ('s2_trim', ('s2_trim_win',)),
+                    ('s2_trim_latch', ('s2_trim_latch_s',)), ('steer_lead', ('steer_lead_win',)),
+                    ('hp_h', ('hp_h_table', 'hp_h_vref')), ('hp_v', ('hp_v_table', 'hp_v_blend', 'hp_v_release')),
+                    ('hp_z', ('hp_z_win',)), ('hsc', ('hsc_win',)), ('ab_pattern', ('ab_gate',)))
+# keys tied to the OLD line / map beyond plain stations: moved where possible, always a PROBLEM (rebuild them)
+LINE_KEYS = {'passage_line': 'a race line npz of the old map (the controller tracks it)',
+             'passage_track': 'tracker tables of the old map (passage_track_win / _slow are in their own line coordinate)',
+             'hsc_tab': 'its offsets d / headings e are measured against the old course line (only its s column moved)'}
+H2H_STATION_KEYS = (('sm', 'ot_sectors'),)   # utils/h2h/state_machine.py: [[a, b], ...], a > b = wraps through the start
+SNAP = 0.005                         # [m] stations this close to the lap end are the start (0)
+WIN_TOL = (0.10, 0.10)               # window / gap length change above max(10 %, 0.10 m) -> PROBLEM
+LINE_TOL = 0.5                       # [m] endpoint farther from the new line -> PROBLEM; median of the whole line -> no config
+
+
+def yload(txt):
+    try:
+        import yaml
+        return yaml.safe_load(txt)
+    except ImportError:
+        from ruamel.yaml import YAML
+        return YAML(typ='safe').load(txt)
+
+
+def in_repo(p):
+    return os.path.abspath(p).startswith(REPO + os.sep)
+
+
+def repo_path(p):
+    '''a config path as the node resolves it (run from the repo root, drive_session.sh)'''
+    return p if os.path.isabs(p) else os.path.join(REPO, p)
+
+
+def fmt_s(v):
+    '''station for a config string: 2 decimals without trailing zeros (19.0 -> 19)'''
+    t = f'{float(v):.2f}'.rstrip('0').rstrip('.')
+    return '0' if t in ('-0', '') else t
+
+
+def map_info(d):
+    '''map dir -> (origin x, y, resolution, (W, H) of the image) from map.yaml + the pgm header; None if missing'''
+    f = os.path.join(d, 'map.yaml')
+    if not os.path.exists(f):
+        return None
+    y = yload(open(f).read()) or {}
+    org = [float(q) for q in y.get('origin', [np.nan, np.nan])][:2]
+    wh = None
+    img = os.path.join(d, str(y.get('image', 'map.pgm')))
+    try:
+        with open(img, 'rb') as g:
+            tok = []
+            for line in g.read(512).split(b'\n'):
+                tok += line.split(b'#')[0].split()
+                if len(tok) >= 3:
+                    break
+            wh = (int(tok[1]), int(tok[2]))
+    except (OSError, ValueError, IndexError):
+        pass
+    return org[0], org[1], float(y.get('resolution', np.nan)), wh
+
+
+class Line:
+    '''closed race line of a course npz with the node's stations (see STATION_KEYS)'''
+
+    def __init__(self, path):
+        z = np.load(path, allow_pickle=True)
+        self.path = path
+        P = np.asarray(z['raceline'], float)[:, :2]
+        d = np.roll(P, -1, 0) - P
+        self.P, self.d, self.ln = P, d, np.hypot(d[:, 0], d[:, 1])
+        self.u = d / np.maximum(self.ln, 1e-12)[:, None]
+        self.s = np.r_[0.0, np.cumsum(self.ln)]
+        self.L = float(self.s[-1])
+        x, y = P[:, 0], P[:, 1]
+        self.area = 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))      # > 0: counter-clockwise
+        self.grid = (np.asarray(z['origin'], float)[:2], float(z['resolution']), tuple(np.asarray(z['occupancy']).shape[::-1])) \
+            if all(k in z.files for k in ('origin', 'resolution', 'occupancy')) else None
+        self.centerline = np.asarray(z['centerline'], float) if 'centerline' in z.files else None
+
+    def at(self, s):
+        '''(x, y), unit tangent at station s (taken mod L)'''
+        s = float(s) % self.L
+        i = int(np.clip(np.searchsorted(self.s, s, 'right') - 1, 0, len(self.P) - 1))
+        return self.P[i] + (s - self.s[i]) / max(self.ln[i], 1e-12) * self.d[i], self.u[i]
+
+    def project(self, xy, tan=None):
+        '''-> (s in [0, L), distance [m], unit tangent there): nearest point on a segment heading the same way as tan
+        (|angle| < 90 deg: never the neighbouring corridor of a hairpin, driven the other way); tan None: any segment'''
+        w = np.asarray(xy, float)[None] - self.P
+        t = np.clip(np.einsum('ij,ij->i', w, self.d) / np.maximum(self.ln ** 2, 1e-24), 0.0, 1.0)
+        dist = np.hypot(*(w - t[:, None] * self.d).T)
+        if tan is not None:
+            same = self.u @ np.asarray(tan, float) > 0.0
+            if same.any():
+                dist = np.where(same, dist, np.inf)
+        j = int(np.argmin(dist))
+        s = float(self.s[j] + t[j] * self.ln[j])
+        return (0.0 if s > self.L - SNAP else s), float(dist[j]), self.u[j]
+
+
+class StationMap:
+    '''old-line station -> new-line station by position; every call is one row of the verification table'''
+
+    def __init__(self, old, new):
+        self.old, self.new, self.rows = old, new, []
+
+    def __call__(self, key, s):
+        xy, tan = self.old.at(s)
+        s2, dist, _ = self.new.project(xy, tan)
+        self.rows.append((key, float(s), float(xy[0]), float(xy[1]), s2, dist))
+        return s2
+
+
+def move_key(key, val, f, Lo, Ln):
+    '''one station key of the base config -> (new value, problems, fatal problems). f: StationMap'''
+    kind, rsep, fsep = STATION_KEYS[key]
+    probs, fatal = [], []
+
+    def check(what, lo, ln):
+        if abs(ln - lo) > max(WIN_TOL[0] * lo, WIN_TOL[1]):
+            probs.append(f'{key}: {what} {lo:.2f} m on the old line -> {ln:.2f} m on the new one (> 10 %): check the new '
+                         f'line there')
+
+    if kind == 'scalar':
+        return round(f(key, float(val)), 2), probs, fatal
+    txt = str(val).strip()
+    if not txt:
+        return val, probs, fatal
+    if kind in ('chain', 'table'):
+        rows = [txt] if rsep is None else [r.strip() for r in txt.split(rsep) if r.strip()]
+        if kind == 'chain':
+            pts, rest = [float(q) for q in rows[0].split(fsep)], None
+        else:                                # (the node sorts hp_* tables by s; the others must be increasing already)
+            rows = sorted(rows, key=lambda r: float(r.split(fsep)[0]))
+            pts, rest = [float(r.split(fsep)[0]) for r in rows], [r.split(fsep)[1:] for r in rows]
+        new = [f(key, pts[0])]
+        for k in range(1, len(pts)):          # unwrapped: each gap keeps its direction (gap 0 stays 0)
+            gap = 0.0 if abs(pts[k] - pts[k - 1]) < SNAP else (f(key, pts[k]) - f(key, pts[k - 1])) % Ln
+            check(f'gap s {fmt_s(pts[k - 1])} -> {fmt_s(pts[k])}', abs(pts[k] - pts[k - 1]), gap)
+            new.append(new[-1] + gap)
+        if new[-1] - Ln > max(pts[-1] - Lo, 0.0) + SNAP:     # (past the lap end by no more than the base config was: ok)
+            fatal.append(f'{key} = {txt}: s {fmt_s(new[0])} -> {fmt_s(new[-1])} crosses the new start / finish (L {Ln:.2f}): '
+                         f'the node needs increasing s without a wrap')
+        if kind == 'chain':
+            return fsep.join(fmt_s(v) for v in new), probs, fatal
+        return rsep.join(fsep.join([fmt_s(v)] + r) for v, r in zip(new, rest)), probs, fatal
+    # windows
+    out, cont = [], []
+    for it in [r.strip() for r in txt.split(rsep) if r.strip()]:
+        q = it.split(fsep)
+        a, b, rest = float(q[0]), float(q[1]), q[2:]
+        ae, be = max(a, 0.0), min(b, Lo)     # what the node can match on the old line (s in [0, L))
+        if be <= ae:
+            probs.append(f'{key}: window {it} never matches on the old line (L {Lo:.2f}): kept as it is')
+            out.append(it)
+            continue
+        if ae <= SNAP and be >= Lo - SNAP:   # the whole lap
+            out.append(fsep.join([fmt_s(a), fmt_s(max(b, np.ceil(Ln * 100) / 100))] + rest))
+            continue
+        a2, e2 = f(key, ae), f(key, be)
+        ln = (e2 - a2) % Ln
+        check(f'window {it}', be - ae, ln)
+        b2, keep = a2 + ln, False
+        if b > Lo and abs(b2 - Ln) <= SNAP:  # still ends at the lap end: keep the base config's overshoot (same meaning)
+            b2, keep = Ln + (b - Lo), True
+        if a < 0 and a2 <= SNAP:
+            a2 = a
+        if b2 <= Ln + SNAP or keep:
+            out.append(fsep.join([fmt_s(a2), fmt_s(b2)] + rest))
+        elif kind == 'win1':
+            fatal.append(f'{key}: window {it} -> s {fmt_s(a2)} .. {fmt_s(b2 - Ln)} crosses the new start / finish (L {Ln:.2f}) '
+                         f'and cannot be split (braking zone before its start)')
+            out.append(fsep.join([fmt_s(a2), fmt_s(b2)] + rest))
+        else:                                # split at the lap end (the node tests a <= s <= b, s < L)
+            out.append(fsep.join([fmt_s(a2), fmt_s(np.ceil(Ln * 100) / 100)] + rest))
+            cont.append((b2 - Ln, rest))
+    for c, rest in cont:                     # 0:c unless a window from 0 already covers it
+        if not any(float(o.split(fsep)[0]) <= SNAP and float(o.split(fsep)[1]) >= c - SNAP for o in out):
+            out.append(fsep.join(['0', fmt_s(c)] + rest))
+    return rsep.join(out), probs, fatal
+
+
+def move_sectors(secs, f, Lo, Ln, key='sm.ot_sectors'):
+    '''H2H [[a, b], ...] (a > b wraps through the start) -> new list, problems'''
+    out, probs = [], []
+    for a, b in secs:
+        a, b = float(a), float(b)
+        lo = min(b, Lo) - a if a <= b else (b - a) % Lo
+        a2, e2 = f(key, a), f(key, min(b, Lo))
+        ln = (e2 - a2) % Ln
+        if abs(ln - lo) > max(WIN_TOL[0] * lo, WIN_TOL[1]):
+            probs.append(f'{key}: sector [{a}, {b}] {lo:.2f} m -> {ln:.2f} m on the new line (> 10 %)')
+        b2, keep = a2 + ln, False
+        if b > Lo and abs(b2 - Ln) <= SNAP:
+            b2, keep = Ln + (b - Lo), True
+        out.append([round(a2, 2), round(b2 if b2 <= Ln + SNAP or keep else b2 - Ln, 2)])   # crossed the start: a > b (wraps)
+    return out, probs
+
+
+def set_key(txt, key, value, note, keep_comment=False):
+    '''replace the one `key: value` line of a config text (indent kept); -> (text, ok)'''
+    pat = re.compile(rf'^([ \t]*){re.escape(key)}:[ \t]*([^\n#]*?)[ \t]*(#[^\n]*)?$', re.M)
+    m = list(pat.finditer(txt))
+    if len(m) != 1:
+        return txt, False
+    old_c = (m[0].group(3) or '')[1:].strip()
+    line = f'{m[0].group(1)}{key}: {value}   # {note}' + (f' | {old_c}' if keep_comment and old_c else '')
+    return txt[:m[0].start()] + line + txt[m[0].end():], True
+
+
+def config_step(rep, base_yaml, line_path, mapdir, config_out, base_name='', lines_tag='', stamp=None):
+    '''(12/17) the race config for the new map + line (see STATION_KEYS); -> dict(written, h2h_out, values, rows, fatal)'''
+    stamp = stamp or time.strftime('%m/%d %H:%M')
+    txt = open(base_yaml).read()
+    P = (yload(txt) or {}).get('agent_node', {}).get('ros__parameters', {})
+    fatal, notes = [], []
+    new = Line(line_path)
+    course_rel, map_rel = rel(line_path), rel(mapdir)
+    old_course = str(P.get('course') or '')
+    old = Line(repo_path(old_course)) if old_course and os.path.exists(repo_path(old_course)) else None
+    present = [k for k in STATION_KEYS if k in P and str(P[k]).strip() != '']
+    if old is None and present:
+        fatal.append(f'old line {old_course!r} (base course) not found: cannot re-project {", ".join(present)}')
+    f = StationMap(old, new) if old is not None else None
+
+    # ---- the two lines: same direction, same frame
+    match = None
+    if old is not None:
+        prj = [new.project(p) for p in old.P + 0.5 * old.d]    # every old segment's middle -> nearest point, any direction
+        dist = np.array([q[1] for q in prj])
+        dot = np.array([float(u @ q[2]) for u, q in zip(old.u, prj)])
+        match = dict(dot=float(dot.mean()), dot_min=float(dot.min()), med=float(np.median(dist)), max=float(dist.max()))
+        if match['dot'] <= 0.0:
+            fatal.append(f'the new line runs the other way (mean tangent dot {match["dot"]:.2f}): wrong direction file?')
+        if match['med'] > LINE_TOL:
+            fatal.append(f'the old line is {match["med"]:.2f} m (median) from the new one: another map frame or another '
+                         f'course; the stations cannot be moved by position')
+
+    # ---- station keys
+    values, probs = {}, []
+    for k in present:
+        if f is None:
+            break
+        try:
+            v, p_, fa = move_key(k, P[k], f, old.L, new.L)
+        except (ValueError, IndexError) as e:
+            v, p_, fa = P[k], [], [f'{k} = {P[k]!r}: not parsed ({e})']
+        values[k], probs, fatal = v, probs + p_, fatal + fa
+    for on, keys in STATION_DEFAULTS:
+        if P.get(on) and str(P.get(on)).strip().lower() not in ('0', '0.0', 'false', ''):
+            miss = [k for k in keys if k not in P]
+            if miss:
+                fatal.append(f'{on} is on but {", ".join(miss)} not in the base config: the node default stations (another '
+                             f'line) would apply -> write them into agent_{base_name}.yaml first')
+    for k, why in LINE_KEYS.items():
+        if str(P.get(k) or '').strip():
+            probs.append(f'{k} is set: {why} -> rebuild it for the new map / line')
+
+    # ---- H2H yaml
+    h2h_in = str(P.get('h2h_cfg') or '')
+    h2h_rel, h2h_out, h2h_txt, h2h_vals = h2h_in, None, None, {}
+    if h2h_in:
+        hp = repo_path(h2h_in)
+        if not os.path.exists(hp):
+            fatal.append(f'h2h_cfg {h2h_in} not found (the node does not start without it)')
+        else:
+            htxt = open(hp).read()
+            H = yload(htxt) or {}
+            for blk, k in H2H_STATION_KEYS:
+                secs = (H.get(blk) or {}).get(k)
+                if not secs:
+                    continue
+                if f is None:
+                    fatal.append(f'{blk}.{k} = {secs} in {h2h_in}: old line missing, cannot re-project')
+                    continue
+                v, p_ = move_sectors(secs, f, old.L, new.L, f'{blk}.{k}')
+                probs += p_
+                h2h_vals[f'{blk}.{k}'] = (secs, v)
+                htxt, ok = set_key(htxt, k, '[' + ', '.join(f'[{fmt_s(a)}, {fmt_s(b)}]' for a, b in v) + ']',
+                                   f'race day {stamp}: re-projected from {secs} ({os.path.basename(old.path)} s)')
+                if not ok:
+                    fatal.append(f'{blk}.{k} in {h2h_in}: not one flow-style line, cannot rewrite it')
+            if h2h_vals:
+                stem = os.path.splitext(os.path.basename(config_out))[0]
+                h2h_out = os.path.join(os.path.dirname(os.path.abspath(config_out)),
+                                       'h2h_' + (stem[len('agent_'):] if stem.startswith('agent_') else stem) + '.yaml')
+                h2h_txt = (f'# Race day {stamp}: tools/race_day.py copy of {h2h_in} with race-line stations re-projected onto '
+                           f'{course_rel}\n') + htxt
+                h2h_rel = rel(h2h_out)
+
+    # ---- config text
+    out = txt
+    note = f'race day {stamp}: tools/race_day.py'
+    out, n1 = set_key(out, 'course', course_rel, f'{note} ({lines_tag} line settings)')
+    out, n2 = set_key(out, 'map_dir', map_rel, note)
+    if not (n1 and n2):
+        fatal.append(f'course / map_dir not found once in {base_yaml}')
+    # race_map_dir = the new map, written explicitly. '' would make initRace hand the PF's own ParticleLocalizer
+    # (carpv.loc, used by the localization thread at the same time) to the race-mode GlobalSearch thread: a code path no
+    # race config has run. The explicit dir is the 12/16 tested path (its own ParticleLocalizer on the dir, 0 wrong poses
+    # in ~45 restarts) and keeps the PF and the recovery on the SAME new map (a stale dir would still exist on the car).
+    race_on = bool(P.get('race_mode')) or 'race_map_dir' in P
+    if 'race_map_dir' in P:
+        out, n3 = set_key(out, 'race_map_dir', map_rel, f'{note}: the race-mode global search on the same map as map_dir')
+        if not n3:
+            fatal.append(f'race_map_dir not found once in {base_yaml}')
+    elif race_on and n2:
+        m = re.search(r'^([ \t]*)map_dir:[^\n]*$', out, re.M)
+        out = out[:m.end()] + f'\n{m.group(1)}race_map_dir: {map_rel}   # {note}: the race-mode global search on the same map' \
+            + out[m.end():]
+    for k, v in values.items():
+        sv = f"'{v}'" if isinstance(P[k], str) else v
+        out, ok = set_key(out, k, sv, f'{note}: re-projected from {P[k]!r} ({os.path.basename(old.path)} s)',
+                          keep_comment=True)
+        if not ok:
+            fatal.append(f'{k} not found once in {base_yaml}')
+    if h2h_out:
+        out, ok = set_key(out, 'h2h_cfg', f"'{h2h_rel}'", f'{note}: copy of {h2h_in} with re-projected stations')
+        if not ok:
+            fatal.append(f'h2h_cfg not found once in {base_yaml}')
+    moved = ['course', 'map_dir'] + (['race_map_dir'] if race_on else []) + list(values) + (['h2h_cfg'] if h2h_out else [])
+    hdr = (f'# Race day {stamp}: written by tools/race_day.py from agent_{base_name}.yaml (changed: {", ".join(moved)}).\n'
+           f'# Old map: MODEL={base_name} tools/drive_session.sh\n')
+    out = hdr + out
+
+    # ---- verification table: the paths as the GENERATED text says (parsed back), not as meant
+    O = (yload(out) or {}).get('agent_node', {}).get('ros__parameters', {})
+    oc = str(O.get('course') or '')
+    R = {'map_dir': str(O.get('map_dir') or '(not set)'), 'race_map_dir': str(O.get('race_map_dir') or '(not set)'),
+         'course': oc or '(not set)', 'course _rev': oc[:-4] + '_rev.npz' if oc else '(not set)',
+         'h2h_cfg': str(O.get('h2h_cfg') or '(not set)')}
+    rep.add('### Verification')
+    rep.add('| key | value (as the node on the car resolves it, from the repo root) | exists | in repo | base config |')
+    rep.add('|---|---|---|---|---|')
+    base_v = {'map_dir': P.get('map_dir'), 'race_map_dir': P.get('race_map_dir'), 'course': old_course,
+              'course _rev': old_course[:-4] + '_rev.npz' if old_course else '', 'h2h_cfg': h2h_in}
+    for k, v in R.items():
+        ex = os.path.exists(repo_path(v)) or (k == 'h2h_cfg' and h2h_out is not None)
+        if v.startswith('('):
+            rep.add(f'| {k} | {v} | – | – | `{base_v[k]}` |')
+            continue
+        rep.add(f'| {k} | `{v}` | {"yes" if ex else "NO"} | {"yes" if in_repo(repo_path(v)) else "NO"} | `{base_v[k]}` |')
+        if not ex and k != 'course _rev':
+            fatal.append(f'{k} {v} does not exist')
+        elif not ex:
+            notes.append(f'{v} missing: CarPreview has no reverse line (only matters if the car is put down backwards)')
+        if ex and not in_repo(repo_path(v)):
+            probs.append(f'{k} {v} is outside the repo: the car will not have it')
+    rep.add('')
+    rep.add('| grid | origin x, y | resolution | size (W x H) |')
+    rep.add('|---|---|---|---|')
+    grids = {}
+    for name, v in (('map_dir', R['map_dir']), ('race_map_dir', R['race_map_dir']),
+                    ('map_dir (base)', str(P.get('map_dir') or '(not set)')),
+                    ('race_map_dir (base)', str(P.get('race_map_dir') or '(not set)'))):
+        if v.startswith('('):
+            continue
+        mi = map_info(repo_path(v))
+        grids[name] = mi
+        rep.add(f'| {name} `{v}` map.yaml | ' + ('missing |  |  |' if mi is None else
+                f'{mi[0]:.4f}, {mi[1]:.4f} | {mi[2]:.3f} | {mi[3][0] if mi[3] else "?"} x {mi[3][1] if mi[3] else "?"} |'))
+    for name, ln_ in (('course npz walls (H2H detection, recovery corridor)', new), ('course (base) npz walls', old)):
+        if ln_ is not None and ln_.grid is not None:
+            g = ln_.grid
+            rep.add(f'| {name} | {g[0][0]:.4f}, {g[0][1]:.4f} | {g[1]:.3f} | {g[2][0]} x {g[2][1]} |')
+    rep.add('')
+    if R['race_map_dir'].startswith('('):
+        rep.add('- map_dir == race_map_dir: n/a (race_mode off, no race_map_dir)')
+    else:
+        same = os.path.realpath(repo_path(R['map_dir'])) == os.path.realpath(repo_path(R['race_map_dir']))
+        rep.add(f'- map_dir == race_map_dir: {"yes" if same else "NO"}')
+        if not same:
+            fatal.append(f'map_dir {R["map_dir"]} != race_map_dir {R["race_map_dir"]} in the generated text')
+    mi = grids.get('map_dir')
+    if mi is not None and new.grid is not None:
+        g = new.grid
+        ok = np.allclose([mi[0], mi[1]], g[0], atol=1e-3) and abs(mi[2] - g[1]) < 1e-9 and (mi[3] is None or mi[3] == g[2])
+        rep.add(f'- course npz grid == map_dir grid (same frame for the PF and the H2H walls): {"yes" if ok else "NO"}')
+        if not ok:
+            probs.append(f'the course {course_rel} walls are not on the map_dir {map_rel} grid (origin / resolution / size '
+                         f'differ): course made from another map?')
+    rep.add('')
+    rep.add('| line | points | length | signed area | direction |')
+    rep.add('|---|---|---|---|---|')
+    for name, ln_ in (('old (base course)', old), ('new', new)):
+        if ln_ is not None:
+            rep.add(f'| {name} `{rel(ln_.path)}` | {len(ln_.P)} | {ln_.L:.2f} m | {ln_.area:+.1f} m^2 | '
+                    f'{"CCW" if ln_.area > 0 else "CW"} |')
+    if old is not None:
+        rep.add('')
+        rep.add(f'- new length vs old: {new.L - old.L:+.2f} m ({100 * (new.L / old.L - 1):+.1f} %); direction '
+                f'{"same" if (old.area > 0) == (new.area > 0) else "DIFFERENT"}')
+        rep.add(f'- matched points (every old-line segment middle -> nearest new-line point): mean tangent dot '
+                f'{match["dot"]:.3f} '
+                f'(min {match["dot_min"]:.3f}, must be > 0), distance median {match["med"]:.3f} m, max {match["max"]:.3f} m')
+        if (old.area > 0) != (new.area > 0):
+            fatal.append('old and new line go round in different directions (signed area)')
+    rep.add('')
+    if f is not None and f.rows:
+        rep.add('| key | s_old [m] | x, y on the old line | s_new [m] | distance to the new line |')
+        rep.add('|---|---|---|---|---|')
+        seen = set()
+        for key, s0, x, y, s1, d in f.rows:
+            if (key, round(s0, 3)) in seen:
+                continue
+            seen.add((key, round(s0, 3)))
+            rep.add(f'| {key} | {s0:.2f} | {x:.3f}, {y:.3f} | {s1:.2f} | {d:.3f} m' + (' **far**' if d > LINE_TOL else '') + ' |')
+            if d > LINE_TOL:
+                probs.append(f'{key}: s {s0:.2f} at ({x:.2f}, {y:.2f}) is {d:.2f} m from the new line (> {LINE_TOL} m): the '
+                             f'line moved there, check the window by hand')
+        rep.add('')
+        rep.add(f'- a window end past the old lap end (L {old.L:.2f}) is projected from L (= the start); if it still ends at '
+                f'the new lap end its overshoot is kept (e.g. 24:48 = from 24 to the end of the lap)')
+        rep.add('')
+    rep.add('| key | base config (old line) | written (new line) |')
+    rep.add('|---|---|---|')
+    for k in present:
+        rep.add(f'| {k} | `{P[k]}` | `{values.get(k, P[k])}` |')
+    for k, (a_, b_) in h2h_vals.items():
+        rep.add(f'| {k} (h2h_cfg) | `{a_}` | `{b_}` |')
+    hk = ', '.join(f'{b}.{k} = {(yload(open(repo_path(h2h_in)).read()) or {}).get(b, {}).get(k)!r}'
+                   for b, k in H2H_STATION_KEYS) if h2h_in and os.path.exists(repo_path(h2h_in)) else ''
+    if h2h_in and not h2h_vals:
+        rep.add(f'| h2h_cfg stations | {hk} (nothing to move: `{h2h_in}` kept) | |')
+    if not present and not h2h_vals:
+        rep.add('| (no station keys in the base config) | | |')
+    absent = [k for k in STATION_KEYS if k not in P]
+    rep.add('')
+    rep.add(f'- station keys not in the base config (node defaults, rules off unless STATION_DEFAULTS): {", ".join(absent)}')
+    for n_ in notes:
+        rep.add(f'- note: {n_}')
+    for p_ in probs:
+        rep.problem(p_)
+
+    # ---- write + read back
+    written = False
+    if fatal:
+        for p_ in fatal:
+            rep.problem(f'car config not written: {p_}')
+    else:
+        if h2h_out:
+            with open(h2h_out, 'w') as g:
+                g.write(h2h_txt)
+        with open(config_out, 'w') as g:
+            g.write(out)
+        written = True
+        Q = (yload(open(config_out).read()) or {}).get('agent_node', {}).get('ros__parameters', {})
+        want = dict(course=course_rel, map_dir=map_rel, **({'race_map_dir': map_rel} if race_on else {}),
+                    **{k: v for k, v in values.items()}, **({'h2h_cfg': h2h_rel} if h2h_out else {}))
+        bad = [k for k, v in want.items() if str(Q.get(k)) != str(v)]
+        if set(Q) - set(P) - {'race_map_dir'} or set(P) - set(Q):
+            bad.append(f'key set changed: {sorted(set(Q) ^ set(P))}')
+        bad += [k for k in P if k not in want and Q.get(k) != P[k]]
+        if bad:
+            rep.problem(f'{rel(config_out)} read back: {bad} differ from what was meant')
+        else:
+            rep.add(f'- read back `{rel(config_out)}`: every key as meant, all other keys = the base config')
+    return dict(written=written, h2h_out=h2h_out if written else None, values=values, rows=f.rows if f else [],
+                fatal=fatal, problems=probs, old=old, new=new, h2h=h2h_vals, text=out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('name', help='course name as in map_session.sh --finish NAME (letters / digits)')
@@ -164,6 +651,8 @@ def main():
     ap.add_argument('--poses', default=None, help='map_to_track.py --poses (e.g. without the lead-in to the course)')
     ap.add_argument('--maps_real', default=os.path.join(REPO, 'src/f1tenth/installation/maps_real'))
     ap.add_argument('--config_out', default=os.path.join(CONFIG_DIR, 'agent_preview_race.yaml'))
+    ap.add_argument('--line', default=None, help='(12/17) forward race line npz for the config step (default: '
+                    'maps_real/NAME_l<lines>.npz of the lines step); with --steps config nothing else is generated')
     ap.add_argument('--out', default=None, help='report folder (default race_day/NAME)')
     ap.add_argument('--py', default=None, help='python for the car-repo tools (default ~/venv/f1tenth)')
     ap.add_argument('--raceline_repo', default=f'{HOME}/projects/raceline_ext/wt1201',
@@ -478,39 +967,30 @@ def main():
         rep.add()
 
     # ---- config
+    h2h_copy = None
     if 'config' in steps:
         rep.add('## Car config')
+        fwd = os.path.abspath(a.line) if a.line else lines['']
         if not os.path.exists(base_yaml):
             rep.problem(f'base config {base_yaml} not found')
-        elif not os.path.exists(lines['']):      # (12/13) the car drives the forward line only (course: ...)
-            rep.problem('car config not written: forward race line missing')
+        elif not os.path.exists(fwd):            # (12/13) the car drives the forward line only (course: ...)
+            rep.problem(f'car config not written: forward race line {rel(fwd)} missing')
         else:
-            txt = open(base_yaml).read()
-            rel_course = rel(lines[''])
-            rel_map = rel(mapdir)
-            stamp = time.strftime('%m/%d %H:%M')
-            txt, n1 = re.subn(r'^(\s*)course:\s*\S+.*$',
-                              lambda m: f'{m.group(1)}course: {rel_course}   # race day {stamp}: tools/race_day.py '
-                                        f'({a.lines} line settings)', txt, count=1, flags=re.M)
-            txt, n2 = re.subn(r'^(\s*)map_dir:\s*\S+.*$',
-                              lambda m: f'{m.group(1)}map_dir: {rel_map}   # race day {stamp}', txt, count=1, flags=re.M)
-            if n1 != 1 or n2 != 1:
-                rep.problem(f'course / map_dir not found in {base_yaml}')
-            else:
-                hdr = (f'# Race day {stamp}: written by tools/race_day.py from agent_{a.base}.yaml (only course and map_dir '
-                       f'changed).\n# Old map: MODEL={a.base} tools/drive_session.sh\n')
-                with open(a.config_out, 'w') as f:
-                    f.write(hdr + txt)
+            # (12/17) course / map_dir + race_map_dir + re-projected race-line stations (+ H2H yaml copy if it has any)
+            res = config_step(rep, base_yaml, fwd, mapdir, a.config_out, a.base, a.lines)
+            if res['written']:
+                h2h_copy = res['h2h_out']
                 model = os.path.basename(a.config_out)[len('agent_'):-len('.yaml')]
-                rep.add(f'- `{rel(a.config_out)}` (from `agent_{a.base}.yaml`): course `{rel_course}`, '
-                        f'map_dir `{rel_map}`')
+                rep.add(f'- `{rel(a.config_out)}` (from `agent_{a.base}.yaml`): course `{rel(fwd)}`, map_dir / race_map_dir '
+                        f'`{rel(mapdir)}`' + (f', h2h_cfg `{rel(h2h_copy)}`' if h2h_copy else ''))
                 rep.add(f'- drive: `MODEL={model} tools/drive_session.sh` (old map: `MODEL={a.base} tools/drive_session.sh`)')
         rep.add()
 
     rep.add('## Next')
-    files = [rel(p) for p in list(lines.values()) + list(trk.values()) if os.path.exists(p)]
+    files = [rel(p) for p in list(lines.values()) + list(trk.values()) + ([os.path.abspath(a.line)] if a.line else [])
+             + ([h2h_copy] if h2h_copy else []) if os.path.exists(p)]
     rep.add('```bash')
-    rep.add(f'git add {rel(mapdir)} {" ".join(files)} {rel(a.config_out)} '
+    rep.add(f'git add {rel(mapdir)} {" ".join(dict.fromkeys(files))} {rel(a.config_out)} '
             f'race_day/{a.name}')
     model = os.path.basename(a.config_out)[len('agent_'):-len('.yaml')]
     rep.add(f'git commit -m "race day: {a.name} map, {a.lines} lines, {model} config" && git push')
