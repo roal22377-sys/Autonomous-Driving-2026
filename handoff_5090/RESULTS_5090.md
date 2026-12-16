@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **03:52 — SAFE PICK UPDATED: 735@49M** (results/rma_final/735/adapt/eval49M.pt, pushed) = 731 -> 733 -> 735 (same recipe, lr 1e-5): **realeval 63/64
+  50.93 s** (-1.32 s vs 675; 731@25M 63/64 51.10), **hairpin p10 12.8 cm** (the widest of all candidates), loop entry 6.58 / 5.56 (675 6.60 / 5.58),
+  s33-34 / 34-35.5 -0.11 / -0.07, s4-17.3 4.27 s; the one lost run is the common early-S1 start (s 11.9 at 3.9 s). Other gates of this chain:
+  731@38M 63/64 51.05, 733@13M 63/64 51.03, 733@25M 63/64 51.08. **Car order: 735@49M (safe), 730@49M (fast, 63/64 50.66, hairpin 6.5 cm).**
+  Fast chain: 732@49M 62/64 50.55 but loop entry +0.10 at s31-32 (at the limit); 736 (734 + hairpin wall-margin cost cc_hpw 20 + loop reference
+  0.05 below 675) is running.
 - **03:26 — NEW SAFE PICK: 731@25M** (results/rma_final/731/adapt/eval25M.pt, pushed) = 729@49M + S1 inside-wall cost (cc_s1w 2.0) + loop constraint
   with inside bound, lr 1e-5 (chain 675@50M -> 721@25M -> 723 -> 725 -> 727 -> 729 -> 731): **realeval 63/64 51.10 s** (-1.15 s vs 675; 727@38M
   62/64 51.34); loop entry 6.54 / 5.52 (675 6.60 / 5.58), s33-34 / 34-35.5 -0.11 / -0.07; **hairpin p10 10.6 cm**; s4-17.3 4.27 s, re-brakes 4.1/lap.
