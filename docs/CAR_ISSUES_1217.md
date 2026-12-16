@@ -2,6 +2,13 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★ USER RULE (03:00): VESC protection must NOT cost lap time ★★
+User: "VESC 꺼짐을 막기 위해서 랩타임 손해를 봐서는 안 됨. 이번에도 속도를 너무 줄여서 VESC가 꺼진 거다."
+- The log agrees: **every VESC fault-4 tonight happened at LOW speed (≈ 1–4 m/s)** after the car had slowed too much, when the command stepped back up or down sharply (0240 t 132.6: hairpin exit at 2 m/s, cmd 1.32 → 3.31, +23 A → −5 A; 0139: 3.3 m/s full lock cmd 2.60 → 0.97; H2H cuts: v_cap drops at 2.4–2.9 m/s). **No fault ever happened at speed.**
+- So: **do NOT fix VESC cuts with lower speed caps, slower corners, or extra braking.** Slowing down is what puts the car in the fault zone (low speed + current reversal).
+- Fix it by **keeping speed up** (carry ≥ 2.3 m/s at the hairpin apex, no deep dips) and **smoothing the command steps** (no big up/down jumps at low speed / full lock), with **0 lap-time loss** vs 53 (50.21 s) proven in replay / sim before a [빌드].
+- Any VESC / grip / H2H guard that makes the clean laps slower than 53 is rejected. (VESC hardware limits stay as they are — no raising.)
+
 ## ★ REQUEST (02:55, user): lab PC (Claude + Codex) AND 5090 — analyze these logs yourselves too, don't just take P40 ★
 Logs: `logs/run_1217_0236_extracted` (53, 50.21 s, clean) vs `logs/run_1217_0240_extracted` (58, 5 crashes) — same 675 model, same pack, back to back. Also `1217_0130/0135/0139` (P39) and `0024/0027/0031/0034` (P38).
 Please answer, each with numbers from the logs:
