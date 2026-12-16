@@ -49,7 +49,7 @@ from geometry_msgs.msg import Twist, TwistStamped
 import rclpy
 from rclpy.duration import Duration
 from rclpy.node import Node
-from rclpy.qos import qos_profile_system_default
+from rclpy.qos import qos_profile_system_default, QoSProfile, QoSDurabilityPolicy, QoSHistoryPolicy, QoSReliabilityPolicy
 from std_msgs.msg import Header
 
 
@@ -141,6 +141,20 @@ class SimpleKeyTeleop(Node):
         self._backward_rate = self.declare_parameter('backward_rate', 2.0).value
         self._rotation_rate = self.declare_parameter('rotation_rate', 0.2).value
         self._last_pressed = {}
+        # (12/17 fast release) the s -> r transition (the operator lets go of the car) is announced once on release_topic
+        # (std_msgs/Header: stamp = key press, frame_id = 'release N'). agent_node (fast_release: true) forwards it to the
+        # mux, which then hands the car over at once instead of after its 0.2 s teleop timeout. '' = off
+        self._release_topic = self.declare_parameter('release_topic', 'teleop_release').value
+        self._release_seq = 0
+        self._pub_release = None
+        if self._release_topic:
+            try:          # never let the release event break the keyboard stop
+                self._pub_release = self.create_publisher(
+                    Header, self._release_topic,
+                    QoSProfile(depth=1, history=QoSHistoryPolicy.KEEP_LAST, reliability=QoSReliabilityPolicy.RELIABLE,
+                               durability=QoSDurabilityPolicy.TRANSIENT_LOCAL))
+            except Exception as e:  # noqa: BLE001
+                self.get_logger().error('release topic off: %r' % (e,))
         self._is_key_pressed = False
         self._is_start = False
         self._angular = 0
@@ -215,7 +229,21 @@ class SimpleKeyTeleop(Node):
         elif keycode == ord('s'):
             self._is_start = True
         elif keycode == ord('r'):
+            if self._is_start:
+                self._publish_release()
             self._is_start = False
+
+    def _publish_release(self):
+        if self._pub_release is None:
+            return
+        try:
+            self._release_seq += 1
+            h = Header()
+            h.stamp = self.get_clock().now().to_msg()
+            h.frame_id = 'release %d' % self._release_seq
+            self._pub_release.publish(h)
+        except Exception as e:  # noqa: BLE001 (the agent then takes over after the mux timeout, as before)
+            self.get_logger().error('release event failed: %r' % (e,))
 
     def _publish(self):
         self._interface.clear()

@@ -25,6 +25,10 @@ from nav_msgs.msg import Odometry
 from ackermann_msgs.msg import AckermannDriveStamped
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+try:
+  from std_msgs.msg import Header as StdHeader       # (12/17 fast release) /teleop_release, /teleop_release_mux, /teleop_release_ack
+except ImportError:                                  # (simulator stubs without std_msgs)
+  StdHeader = None
 import numpy as np
 
 
@@ -117,6 +121,7 @@ class RmaPolicy:
 
 ODOM_TIMEOUT = 0.5      # [s] don't drive if the speed reading is older than this
 TELEOP_HOLD = 0.25      # [s] a /teleop message newer than this = the keyboard (mux priority 100, timeout 0.2 s) has the car
+MUX_TELEOP_TIMEOUT = 0.2   # [s] mux.yaml joystick timeout: without an explicit release the mux passes /drive this long after the last /teleop
 VESC_SERVO_RANGE = (0.0, 1.0)   # VESC firmware clamps the servo output to this, whatever vesc.yaml says
 
 def steering_command_limits(vesc_config):
@@ -319,6 +324,18 @@ class AgentNode(Node):
     self.declare_parameter('launch_mode', 'hold')          # 'hold' (run 34) | 'slip' (run 41)
     self.declare_parameter('launch_body_acc', 3.0)         # [m/s^2] assumed body acceleration (slip mode)
     self.declare_parameter('launch_margin', 0.45)          # [m/s] allowed wheel speed above the body estimate (slip mode)
+    self.declare_parameter('launch_wheel_margin', 0.12)    # [m/s] (12/17) slip mode: ceiling >= wheels + this (Codex softer candidate 0.42)
+    # (12/17 fast release, Codex r189 4) the keyboard's `r` (s -> r) is announced by key_teleop on teleop_release_topic. With
+    # fast_release the node forwards it to the mux (mux_release_topic): the mux drops the teleop input at once (instead of its
+    # 0.2 s timeout) and acknowledges on mux_release_ack_topic; from that ack the node drives (teleop no longer active, the
+    # launch_test arms). Any later /teleop message (s, space, arrows) takes the car back at once, in the mux and here; /teleop
+    # messages arriving < release_grace s after the release were sent before `r` and are ignored. Without the ack (old mux
+    # binary) everything stays as before. The release / mux ack / first command / first wheel motion are logged ([launch]).
+    self.declare_parameter('fast_release', False)
+    self.declare_parameter('teleop_release_topic', 'teleop_release')
+    self.declare_parameter('mux_release_topic', 'teleop_release_mux')
+    self.declare_parameter('mux_release_ack_topic', 'teleop_release_ack')
+    self.declare_parameter('release_grace', 0.05)          # [s] (= mux.yaml release_grace)
     # (12/17 00:00, Codex r187 4.2) S1 -> S2 STEERING LEAD, off by default (steer_lead 0): on a right -> left steering transition in the
     # window the policy's steering angle d0 [rad] becomes d0 + w(s) x min(steer_lead_max, steer_lead x rate), rate = max(0, (d0 -
     # d0 70 ms ago) / 0.07) from the UNMODIFIED policy steering; w = 0 -> 1 -> 1 -> 0 over the 4 window points
@@ -976,8 +993,10 @@ class AgentNode(Node):
     # empty then (like a simulator reset) instead of filling it with commands the car never ran. 11/24 run 1515: behind
     # the hold the history fed back on itself (steering 0 -> 0.42 rad with the car standing) and the car set off at 0.40 rad
     self.teleop_time = None
+    # (12/17, Codex r189 4) newest only: a queued backlog processed after a slow scan callback extended the hold
     self.teleop_sub = self.create_subscription(AckermannDriveStamped, self.get_parameter('teleop_topic').value,
-                                               self.teleopCallback, 10)
+                                               self.teleopCallback, 1)
+    self.releaseInit()
     self.odom_speed, self.odom_time = None, None
     if self.use_speed or self.obs_cfg['preview']['enabled']:
       # (12/16 18:30, Codex r172) newest only: with depth 10 a backlog after an executor stall was processed in a burst and the PF
@@ -1141,6 +1160,11 @@ class AgentNode(Node):
         self.drive_pub_v = float(getattr(getattr(m, 'drive', None), 'speed', 0.0) or 0.0)
         r_ = _p(m)
         try:
+          if getattr(self, 'rel_info', None) is not None:
+            self.releasePubHook(self.drive_pub_v, self.drive_pub_t)     # (12/17) [launch] first command after the release
+        except Exception as e:            # noqa: BLE001
+          self.get_logger().error(f'[launch] {e!r}', throttle_duration_sec=10.0)
+        try:
           self.ctlLog(m, prev_, self.drive_pub_t)     # (12/16 23:20) per-message timing row + the gap line (after sending)
         except Exception as e:            # noqa: BLE001 (never block a command)
           self.get_logger().error(f'[timing] ctl log: {e!r}', throttle_duration_sec=10.0)
@@ -1240,7 +1264,115 @@ class AgentNode(Node):
                     actor=actor, cmd_gain=cmd_gain, name=f'{name}/{algo_idx}')
 
   def teleopCallback(self, msg: AckermannDriveStamped):
-    self.teleop_time = time.monotonic()
+    t_ = time.monotonic()
+    g_ = float(self.get_parameter('release_grace').value)
+    for r_ in (getattr(self, 'rel_t', None), getattr(self, 'rel_ack_t', None)):
+      if getattr(self, 'fast_release', False) and r_ is not None and 0.0 <= t_ - r_ < g_:
+        self.rel_stragglers = getattr(self, 'rel_stragglers', 0) + 1
+        return                    # (12/17) sent before the `r`: not a new key press (the mux ignores it the same way)
+    self.teleop_time = t_
+
+  def teleopActive(self, now=None):
+    '''the keyboard has the car: a /teleop message newer than TELEOP_HOLD and (12/17 fast release) no mux release ack after it'''
+    tt_ = self.teleop_time
+    if tt_ is None:
+      return False
+    now = time.monotonic() if now is None else now
+    if now - tt_ >= TELEOP_HOLD:
+      return False
+    ra_ = getattr(self, 'rel_ack_t', None)
+    return not (ra_ is not None and ra_ >= tt_)
+
+  def releaseAcked(self):
+    '''(12/17) the mux acknowledged a release after the last /teleop (fast release handover)'''
+    tt_, ra_ = self.teleop_time, getattr(self, 'rel_ack_t', None)
+    return tt_ is not None and ra_ is not None and ra_ >= tt_
+
+  def handoverAt(self):
+    '''(12/17) monotonic time from which this node's /drive reaches the car after the last keyboard hold: the mux release ack
+    (fast release), else the last /teleop + the mux timeout. None = never held by the keyboard'''
+    tt_ = self.teleop_time
+    if tt_ is None:
+      return None
+    ra_ = getattr(self, 'rel_ack_t', None)
+    if ra_ is not None and ra_ >= tt_:
+      return ra_
+    return tt_ + MUX_TELEOP_TIMEOUT
+
+  # ------------------------------------------------------------------ (12/17) explicit teleop release (fast_release)
+  def releaseInit(self):
+    self.fast_release = bool(self.get_parameter('fast_release').value)
+    self.rel_t, self.rel_ack_t, self.rel_seq, self.rel_stragglers = None, None, '', 0
+    self.rel_info = None                # the last release: dict(t, seq, v, ack, first_cmd, wheels, fwd)
+    self.rel_mux_pub = None
+    if StdHeader is None:
+      return
+    q_ = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.RELIABLE)
+    self.create_subscription(StdHeader, self.get_parameter('teleop_release_topic').value, self.teleopReleaseCallback, q_)
+    if self.fast_release:
+      self.rel_mux_pub = self.create_publisher(StdHeader, self.get_parameter('mux_release_topic').value, q_)
+      self.create_subscription(StdHeader, self.get_parameter('mux_release_ack_topic').value, self.muxAckCallback, q_)
+      self.get_logger().warn(f"[launch] FAST RELEASE: the keyboard's r ({self.get_parameter('teleop_release_topic').value}) is "
+                             f"forwarded to the mux ({self.get_parameter('mux_release_topic').value}); this node drives from the "
+                             f"mux ack, not {MUX_TELEOP_TIMEOUT:.2f} s after the last /teleop")
+
+  def teleopReleaseCallback(self, msg):
+    t_ = time.monotonic()
+    seq_ = str(getattr(msg, 'frame_id', '') or '')
+    held_ = self.teleop_time is not None and t_ - self.teleop_time < 1.0
+    self.rel_t, self.rel_seq = t_, seq_
+    v_ = float(self.odom_speed or 0.0)
+    fwd_ = False
+    if self.fast_release and self.rel_mux_pub is not None:
+      try:
+        h_ = StdHeader()
+        h_.stamp = msg.stamp
+        h_.frame_id = seq_
+        self.rel_mux_pub.publish(h_)
+        fwd_ = True
+      except Exception as e:            # noqa: BLE001 (the mux then hands over after its timeout, as before)
+        self.get_logger().error(f'[launch] release forward failed: {e!r}')
+    self.rel_info = dict(t=t_, seq=seq_, v=v_, ack=None, first_cmd=None, wheels=None, fwd=fwd_, held=held_)
+    L_ = self.launch
+    self.get_logger().warn(f"[launch] release '{seq_}' (keyboard r): {'forwarded to the mux' if fwd_ else 'not forwarded (fast_release off)'}, "
+                           f"last /teleop {(t_ - self.teleop_time) * 1e3 if self.teleop_time is not None else float('nan'):.0f} ms before, "
+                           f"wheels {v_:.2f} m/s, launch {L_['state'] if L_ is not None else 'off'}")
+
+  def muxAckCallback(self, msg):
+    t_ = time.monotonic()
+    self.rel_ack_t = t_
+    ri_ = self.rel_info
+    if ri_ is not None and ri_['ack'] is None:
+      ri_['ack'] = t_
+    self.get_logger().warn(f"[launch] mux handover (ack '{getattr(msg, 'frame_id', '')}') "
+                           f"+{(t_ - ri_['t']) * 1e3 if ri_ is not None else float('nan'):.0f} ms after the release: this node drives now")
+
+  def releasePubHook(self, v_cmd, t_pub):
+    '''(12/17) every /drive message: the first positive command after a release (and after the handover) is logged'''
+    ri_ = self.rel_info
+    if ri_ is None or ri_['first_cmd'] is not None or v_cmd <= 0.0:
+      return
+    ho_ = self.handoverAt()
+    if ho_ is None or t_pub < ho_ - 1e-3:
+      return                        # still held by the keyboard (dropped by the mux)
+    ri_['first_cmd'] = t_pub
+    L_ = self.launch
+    self.get_logger().warn(f"[launch] first command {v_cmd:.2f} m/s +{(t_pub - ri_['t']) * 1e3:.0f} ms after the release "
+                           f"({'mux ack' if ri_['ack'] is not None else 'mux timeout ' + format(MUX_TELEOP_TIMEOUT, '.2f') + ' s'}"
+                           f"{', ack +%.0f ms' % ((ri_['ack'] - ri_['t']) * 1e3) if ri_['ack'] is not None else ''}), launch "
+                           f"{L_['state'] if L_ is not None else 'off'}")
+
+  def releaseWheelHook(self):
+    '''(12/17) every scan: first wheel motion (odom > 0.1 m/s) after a release'''
+    ri_ = self.rel_info
+    if ri_ is None or ri_['wheels'] is not None or abs(float(self.odom_speed or 0.0)) < 0.1:
+      return
+    t_ = time.monotonic()
+    ri_['wheels'] = t_
+    if t_ - ri_['t'] < 5.0:
+      self.get_logger().warn(f"[launch] wheels moving +{(t_ - ri_['t']) * 1e3:.0f} ms after the release '{ri_['seq']}' (first command "
+                             f"+{(ri_['first_cmd'] - ri_['t']) * 1e3 if ri_['first_cmd'] is not None else float('nan'):.0f} ms, "
+                             f"stragglers ignored {self.rel_stragglers})")
 
   def odomCallback(self, odom_msg: Odometry):
     self.odom_speed = odom_msg.twist.twist.linear.x
@@ -1338,9 +1470,14 @@ class AgentNode(Node):
         self.get_logger().error(f'[scan] unexpected layout: angle_min {scan_msg.angle_min:.4f}, increment '
                                 f'{scan_msg.angle_increment:.6f}, {len(scan_msg.ranges)} beams (expected -2.3562, 0.004363, 1081)')
       self.scan_checked = True
-    teleop_active = self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD
+    teleop_active = self.teleopActive()
     if teleop_active:
       self.resetHistories()
+    if getattr(self, 'rel_info', None) is not None:
+      try:
+        self.releaseWheelHook()
+      except Exception as e:      # noqa: BLE001
+        self.get_logger().error(f'[launch] {e!r}', throttle_duration_sec=5.0)
     self.cb_sec = 'race'
     if getattr(self, 'race', None) is not None and self.raceStep(scan_msg, teleop_active):
       return                      # (12/16) race mode HOLD: a zero command was published, the car waits for its pose
@@ -2652,33 +2789,60 @@ class AgentNode(Node):
     self.s2_on = self.s2_now
 
   def launchCeiling(self, action, teleop_active, now_t):
-    '''launch_test (C2): the first launch of this node only. Starts at the first sent positive command while standing (after the
-    start gate); command <= launch_hold_v for launch_hold_t, then the ceiling rises at launch_ramp; done when the command is below
-    the ceiling (the policy has rejoined) or after 3 s. A race-mode hold / restart before it -> never used.'''
+    '''launch_test (C2): the first launch of this node only. (12/17, Codex r189 4) armed by the keyboard release: while the keyboard
+    holds the car at a standstill (|v| < 0.3) the launch is ready; from the handover (the mux release ack with fast_release, else the
+    last /teleop + the mux timeout 0.2 s -- NOT the node's own 0.25 s teleop window: the car had already set off by then and the rule
+    never ran on the car, runs 34 / 41) the first positive command starts the ceiling, only at a standstill with a valid pose (after
+    the start gate). Ceiling: command <= launch_hold_v for launch_hold_t, then +launch_ramp (or the slip ceiling); done when the
+    policy is below it or after 3 s. Cancelled for good: a race-mode hold / restart, moving at the release, a lost pose, or a
+    completed launch. Never held by the keyboard (simulator) = the first positive command at a standstill starts it, as before.'''
     L_ = self.launch
     if L_['state'] == 'done':
       return
     R_ = getattr(self, 'race', None)
     if R_ is not None and (R_.n_hold or R_.n_restart):
-      L_['state'] = 'done'
+      self.launchDone('race hold / restart')
       return
     v = float(self.odom_speed or 0.0)
-    if teleop_active:
-      if L_['state'] == 'hold' and v < 0.3:
-        L_['state'], L_['t0'] = 'wait', None
-      return
-    if L_['state'] == 'wait':
-      if float(action[1]) <= 0.0 or v >= 0.3:
-        if v >= 0.5:
-          L_['state'] = 'done'                         # moving without a launch from standstill seen: not the race start
+    ho_ = self.handoverAt()
+    if ho_ is not None and not self.releaseAcked():
+      ho_ -= 0.03                 # mux timeout path: this node may see the last /teleop a little later than the mux
+    if ho_ is not None and time.monotonic() < ho_:
+      # the keyboard has the car (its commands win in the mux): ready while it stands, cancelled when it is driven / pushed
+      if L_['state'] == 'hold' and abs(v) >= 0.3:
+        self.launchDone(f'keyboard took the car back during the launch at {v:.2f} m/s')
         return
+      if L_['state'] != 'armed' or L_.get('why') != 'held':
+        L_.update(state='armed' if abs(v) < 0.3 else 'wait', t0=None, why='held')
+        L_.pop('c_prev', None); L_.pop('t_last', None)
+      elif abs(v) >= 0.3:
+        L_['state'] = 'wait'
+      return
+    if L_['state'] == 'wait' and L_.get('why') == 'held':
+      self.launchDone(f'released while moving ({v:.2f} m/s)')       # not a standing start
+      return
+    if L_['state'] in ('wait', 'armed'):
+      if float(action[1]) <= 0.0 or abs(v) >= 0.3:
+        if v >= 0.5:
+          self.launchDone(f'moving ({v:.2f} m/s) without a launch from standstill')   # not the race start
+        return
+      lost_ = getattr(self, 'lost_since', None) is not None or self.carpv is None or not bool(getattr(self.carpv, 'started', True))
+      if lost_:
+        self.launchDone('no valid pose at the first command')
+        return
+      ri_ = getattr(self, 'rel_info', None)
       L_['state'], L_['t0'] = 'hold', now_t
+      self.launch_hits = 0          # (a launch started before a keyboard hold and re-armed by it counts from the new start)
+      L_['rel'] = None if ri_ is None or ho_ is None else round((time.monotonic() - ri_['t']) * 1e3)
       self.get_logger().warn('[rule] launch_test: first launch, ceiling '
                              f"{float(self.get_parameter('launch_hold_v').value):.1f} m/s for "
                              f"{float(self.get_parameter('launch_hold_t').value):.2f} s, then +"
-                             f"{float(self.get_parameter('launch_ramp').value):.0f} m/s^2")
-    if float(action[1]) <= 0.0 and v < 0.3:
-      L_['state'], L_['t0'] = 'wait', None              # held again before moving (start gate): the timer starts over
+                             f"{float(self.get_parameter('launch_ramp').value):.0f} m/s^2 "
+                             f"({'mode ' + str(self.get_parameter('launch_mode').value)}, wheel margin "
+                             f"{float(self.get_parameter('launch_wheel_margin').value):.2f}; "
+                             f"{'+%d ms after the keyboard release' % L_['rel'] if L_['rel'] is not None else 'no keyboard release seen'})")
+    if float(action[1]) <= 0.0 and abs(v) < 0.3:
+      L_['state'], L_['t0'] = 'armed', None             # held again before moving (start gate): the timer starts over
       L_.pop('c_prev', None); L_.pop('t_last', None)
       return
     te = now_t - L_['t0']
@@ -2691,7 +2855,7 @@ class AgentNode(Node):
       if te <= ht_:
         raw_ = max(float(self.get_parameter('launch_hold_v').value) - 2.0 * max(te - 0.10, 0.0),
                    float(self.get_parameter('launch_body_acc').value) * max(te - 0.12, 0.0) + float(self.get_parameter('launch_margin').value),
-                   v + 0.12)
+                   v + float(self.get_parameter('launch_wheel_margin').value))
         cc_ = raw_ if cp_ is None else float(np.clip(raw_, cp_ - 2.0 * dtl, cp_ + 6.0 * dtl))
       else:
         cc_ = (cp_ if cp_ is not None else v) + float(self.get_parameter('launch_ramp').value) * dtl
@@ -2706,13 +2870,23 @@ class AgentNode(Node):
       c_ = float(self.car_to_policy_speed(c_))
       done_ = float(action[1]) <= c_ or te > 3.0
     if done_:
-      L_['state'] = 'done'
       self.get_logger().info(f'[rule] launch_test released after {te:.2f} s ({self.launch_hits} steps capped, wheels {v:.2f} m/s; '
                              f'speed_slew_up keeps ramping the command from here)')
+      self.launchDone(f'completed after {te:.2f} s')
       return
     if float(action[1]) > c_:
       action[1] = c_
       self.launch_hits += 1
+
+  def launchDone(self, why):
+    '''(12/17) launch_test over for good: one [launch] line (state, capped steps, release / handover timing)'''
+    L_ = self.launch
+    prev_ = L_['state']
+    L_['state'] = 'done'
+    ri_ = getattr(self, 'rel_info', None)
+    rel_ = '-' if ri_ is None else (f"release '{ri_['seq']}', mux ack " + (f"+{(ri_['ack'] - ri_['t']) * 1e3:.0f} ms" if ri_['ack'] is not None else 'none')
+                                   + (f", first command +{(ri_['first_cmd'] - ri_['t']) * 1e3:.0f} ms" if ri_['first_cmd'] is not None else ''))
+    self.get_logger().warn(f'[launch] launch_test done ({why}): was {prev_}, {self.launch_hits} steps capped; {rel_}')
 
   def resetHistories(self):
     self.history.reset()
@@ -3225,7 +3399,7 @@ class AgentNode(Node):
   def ptkHoldover(self, seq):
     '''(12/16) the scan after command `seq` did not come through: send the command the tracker predicted for it (once)'''
     nx = self.ptk_next
-    if nx is None or nx[0] != seq or self.ptk_seq != seq or self.ptk_held is not None        or (self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD):
+    if nx is None or nx[0] != seq or self.ptk_seq != seq or self.ptk_held is not None        or self.teleopActive():
       return None
     _, su, sv_, _ = nx
     msg = AckermannDriveStamped()
@@ -3791,8 +3965,7 @@ class AgentNode(Node):
     '''(12/16 23:00, P32) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped command'''
     gp_ = lambda k: self.get_parameter(k).value
     self.vs_stage = ''
-    tt_ = getattr(self, 'teleop_time', None)
-    if not bool(gp_('vesc_shape')) or self.odom_speed is None or (tt_ is not None and time.monotonic() - tt_ < TELEOP_HOLD):
+    if not bool(gp_('vesc_shape')) or self.odom_speed is None or self.teleopActive():
       self.vs_prev, self.vs_t, self.vs_braking = cmd, now_t, False
       return cmd
     vw = abs(float(self.odom_speed))

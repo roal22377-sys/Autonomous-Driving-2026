@@ -91,6 +91,22 @@ void AckermannMux::init()
     "ackermann_drive_out",
     rclcpp::QoS(rclcpp::KeepLast(1)));
 
+  /// (12/17) explicit teleop release (off when release_topic is empty or not set)
+  std::string release_topic, release_ack_topic = "teleop_release_ack";
+  this->get_parameter_or<std::string>("release_topic", release_topic, std::string(""));
+  this->get_parameter_or<std::string>("release_ack_topic", release_ack_topic, release_ack_topic);
+  this->get_parameter_or<int>("release_min_priority", release_min_priority_, release_min_priority_);
+  this->get_parameter_or<double>("release_grace", release_grace_, release_grace_);
+  if (!release_topic.empty()) {
+    auto qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable();
+    release_sub_ = this->create_subscription<std_msgs::msg::Header>(
+      release_topic, qos, std::bind(&AckermannMux::releaseCallback, this, std::placeholders::_1));
+    release_ack_pub_ = this->create_publisher<std_msgs::msg::Header>(release_ack_topic, qos);
+    RCLCPP_INFO(
+      get_logger(), "Explicit release on '%s': inputs with priority >= %d released at once (grace %.3f s), ack on '%s'.",
+      release_topic.c_str(), release_min_priority_, release_grace_, release_ack_topic.c_str());
+  }
+
   /// Diagnostics:
   diagnostics_ = std::make_shared<diagnostics_type>(this);
   status_ = std::make_shared<status_type>();
@@ -165,6 +181,25 @@ int AckermannMux::getLockPriority()
   RCLCPP_DEBUG(get_logger(), "Priority = %d.", static_cast<int>(priority));
 
   return priority;
+}
+
+void AckermannMux::releaseCallback(const std_msgs::msg::Header::ConstSharedPtr msg)
+{
+  const auto t = this->now();
+  int n = 0;
+  for (auto & velocity_h : *velocity_hs_) {
+    if (velocity_h.getPriority() >= release_min_priority_) {
+      velocity_h.release(t, release_grace_);
+      ++n;
+    }
+  }
+  RCLCPP_INFO(get_logger(), "[release] '%s': %d input(s) released", msg->frame_id.c_str(), n);
+  if (release_ack_pub_) {
+    std_msgs::msg::Header ack;
+    ack.stamp = t;
+    ack.frame_id = msg->frame_id;
+    release_ack_pub_->publish(ack);
+  }
 }
 
 bool AckermannMux::hasPriority(const VelocityTopicHandle & ackermann)

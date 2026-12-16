@@ -38,6 +38,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/header.hpp>
 #include <ackermann_msgs/msg/ackermann_drive_stamped.hpp>
 
 #include <list>
@@ -106,6 +107,15 @@ protected:
 
   std::shared_ptr<diagnostics_type> diagnostics_;
   std::shared_ptr<status_type> status_;
+
+  // (12/17 fast release) explicit teleop release: a message on release_topic (sent by agent_node after the keyboard's
+  // `r`, only with its fast_release parameter) masks every input with priority >= release_min_priority at once (see
+  // VelocityTopicHandle::release); an acknowledgement goes out on release_ack_topic. release_topic '' = off.
+  rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr release_sub_;
+  rclcpp::Publisher<std_msgs::msg::Header>::SharedPtr release_ack_pub_;
+  int release_min_priority_{100};
+  double release_grace_{0.05};
+  void releaseCallback(const std_msgs::msg::Header::ConstSharedPtr msg);
 };
 
 }  // namespace ackermann_mux
