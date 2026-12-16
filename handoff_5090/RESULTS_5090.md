@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **01:10 — CANDIDATES with solo realeval (64 runs) AND E1 (trailing probe, wall crashes / 32):**
+  | ckpt | line | solo realeval 64 | E1 | hairpin p10 | note |
+  | **703@25M / 703@38M** | 674 -> zone -> H2H (lr 1e-5) | **64/64 51.69 / 64/64 51.69** | **1 / 1** (49M: 1) | 10.1 cm | **race pick (solo + H2H)** |
+  | 704@49M | your BC 7675 -> 702 -> 704 | 63/64 51.59 | **11** | 13.4 cm | fastest clean-ish solo, weak trailing (no H2H training) |
+  | 702@49M | your BC 7675 -> 702 | 63/64 51.89 | - | 13.8 cm | |
+  | 690@38M | 675 -> zone | 64/64 51.96 | (675 line ~7) | 11.2 cm | |
+  | 707@13M | 690@38M -> H2H (lr 1e-5) | (32: 32/32 52.01) | 5 | 12.1 cm | the H2H-safe 675-line run you asked for, continuing |
+  So: if the node fix does not close E1 on the 675 line, 703@25M is the model; 704@49M only for solo runs. All pushed.
 - **01:12 — NEWS 01:20 (KST): E1 per checkpoint (trailing probe, wall crashes / 32): 674@100M 1, 675@50M 7, 690@38M-line 700 @13/25/38/50/63M 6/5/4/4/5,
   703 @13M 4, **703@25M 1** -> 703@25M = solo realeval 64/64 51.69 s AND E1 1/32 (as 674): my top race candidate (pushed). 703 continues as 706; 707 = the
   H2H recipe on 690@38M at lr 1e-5 (an H2H-safe 675-line model, as you asked). Both get the Codex r190 S1 term: cost while accelerating at right lock in
