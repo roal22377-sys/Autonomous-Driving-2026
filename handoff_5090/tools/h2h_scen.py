@@ -21,10 +21,15 @@
   rp=0.3        (22:20, NEWS 22:00) share of RE-PLACEMENTS: standing start off the line, heading +-rp_head (0.52 rad = 30 deg), offset +-rp_lat (0.5 m), anywhere
   acap=3.0      (23:10, NEWS 22:50 launch) car-measured current-limited acceleration: below acap_v (4 m/s) the speed may rise at most acap m/s^2
                 (car ~30 A launch: 4 m/s at ~1.2 s; the sim reached it in 0.83 s)
+  cc=1          (23:40, NEWS 23:55 / Codex r187 section 8) CONNECTED-CORNER costs on l1207 (race-line s): extra time cost cc_t1 (6) per s in s 4-29 and cc_t2 (3)
+                per s in s 13.5-22; small one-shot costs cc_w (0.5, ~one miss = 0.02-0.04 s) x normalised miss for: heading at s 14 outside +4.5 +-2.5 deg,
+                hairpin steering zero crossing outside s 9.58 +-0.12, S2 steering zero outside s 12.35 +-0.10, S2 speed command back to 2.5 m/s later than
+                0.48 s after s 13.5. No apex-speed or yaw reward.
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
   every env has s_rel = time since its last release (-1 = none) for 'crash in the corners after a hold' metrics
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
 Usage: python h2h_scen.py -u train_rma_gpu.py ...  (or any script that builds GpuH2HEnv, e.g. h2h_probe_final.py); keeper: ENV WRAP=<this> SCEN=<H2H_SCEN>'''
+import math
 import os
 import runpy
 import sys
@@ -39,7 +44,8 @@ E = gpu_h2h.GpuH2HEnv
 S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_a=6.0, b3_hold=(0.5, 2.0),
          b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
          a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
-         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0)
+         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0,
+         cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -61,6 +67,8 @@ def __init__(self, *a, **k):
     self.s_hold, self.s_hlen, self.s_sg, self.s_sglen, self.s_ph, self.s_rel = z(), z(), z(), z(), z(), z() - 1.0
     self.s_harm = torch.zeros(N, dtype=torch.bool, device=dev); self.s_sgarm = torch.zeros(N, dtype=torch.bool, device=dev)
     self.s_stop = torch.zeros(N, dtype=torch.bool, device=dev)
+    self.cc_ps, self.cc_pst, self.cc_t = z() - 1.0, z(), z() - 1.0           # (23:40) previous line s, previous steer, S2 recovery timer
+    self.cc_f = torch.zeros(N, 3, dtype=torch.bool, device=dev)                # done this lap: heading@14, zero1, zero2
     self.s_ok = True
 
 
@@ -314,8 +322,53 @@ def step_p(self, action):
     return out
 
 
+def _cc_cost(self, idx):
+    '''(23:40) connected-corner costs (Codex r187 section 8), per step for envs idx'''
+    dt, dev = self.dt, self.device
+    tid = self.tid[idx]; ln = self.line
+    ei = self.e_i[idx]; ds = ln['ds'][tid]; ls = ei.to(F64) * ds
+    ps = self.cc_ps[idx]
+    newlap = (ps >= 0) & (ls < ps - 10.0)
+    first = ps < 0
+    f = self.cc_f[idx].clone(); f[newlap | first] = False
+    t = torch.where(newlap | first, torch.full_like(ls, -1.0), self.cc_t[idx])
+    ps = torch.where(newlap | first, ls, ps)
+    w = float(S['cc_w'])
+    c = torch.zeros_like(ls)
+    c = c + float(S['cc_t1']) * dt * ((ls >= 4.0) & (ls < 29.0)).to(F64) + float(S['cc_t2']) * dt * ((ls >= 13.5) & (ls < 22.0)).to(F64)
+    # heading at s 14 (yaw relative to the line tangent, + = left)
+    x14 = (ps < 14.0) & (ls >= 14.0) & ~f[:, 0]
+    if bool(x14.any()):
+        n = ln['n'][tid]; i1 = torch.remainder(ei + 1, n)
+        p0, p1 = ln['xy'][tid, ei], ln['xy'][tid, i1]
+        hl = torch.atan2(p1[:, 1] - p0[:, 1], p1[:, 0] - p0[:, 0])
+        err = torch.rad2deg(torch.remainder(self.state[idx, 4] - hl + math.pi, 2 * math.pi) - math.pi)
+        miss = ((err - S['cc_h'][0]).abs() - S['cc_h'][1]).clamp(min=0.0) / S['cc_h'][1]
+        c = c + torch.where(x14, w * miss.clamp(max=1.0), torch.zeros_like(c)); f[:, 0] |= x14
+    # steering zero crossings (hairpin exit, S2)
+    st = self.state[idx, 2]; pst = self.cc_pst[idx]
+    zc = (torch.sign(st) != torch.sign(pst)) & (pst != 0)
+    for k, (tgt, tol), lo, hi in ((1, S['cc_z1'], 8.8, 10.4), (2, S['cc_z2'], 11.6, 13.0)):
+        hit = zc & (ls >= lo) & (ls < hi) & ~f[:, k]
+        late = (ps < hi) & (ls >= hi) & ~f[:, k] & ~hit
+        miss = ((ls - tgt).abs() - tol).clamp(min=0.0) / 0.3
+        c = c + torch.where(hit, w * miss.clamp(max=1.0), torch.zeros_like(c)) + torch.where(late, torch.full_like(c, w), torch.zeros_like(c))
+        f[:, k] |= hit | late
+    # S2 command recovery to 2.5 m/s after s 13.5
+    start = (ps < 13.5) & (ls >= 13.5)
+    t = torch.where(start, torch.zeros_like(t), torch.where(t >= 0, t + dt, t))
+    rec = (t >= 0) & (self.prev_speed_cmd[idx] >= 2.5)
+    give = (t >= 0) & ~rec & (ls >= 16.0)
+    c = c + torch.where(rec, w * ((t - S['cc_rec']).clamp(min=0.0) / 0.3).clamp(max=1.0), torch.zeros_like(c)) + torch.where(give, torch.full_like(c, w), torch.zeros_like(c))
+    t = torch.where(rec | give, torch.full_like(t, -1.0), t)
+    self.cc_ps[idx] = ls; self.cc_pst[idx] = st; self.cc_t[idx] = t; self.cc_f[idx] = f
+    return c
+
+
 def _reward_p(self, idx, cmd, lap_done):
     rew, comps = _rew(self, idx, cmd, lap_done)
+    if S['cc'] > 0 and getattr(self, 's_ok', False):
+        rew = rew - _cc_cost(self, idx)
     if S['ws'] > 0 or S['yr'] > 0:
         v = self.state[idx, 3].abs()
         if S['ws'] > 0:
