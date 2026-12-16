@@ -48,6 +48,9 @@ family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $
 echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
 F1_EVAL_SETS=real F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
   [ -n "$EVAL" ] && echo "$idx $EVAL" >> $R/eval_course.txt   # (12/16) per-run evaluation course (ENV EVAL=...)
+  # (5090 12/16 13:25) runs trained with the passage tracker in the loop are evaluated with it too (NEWS 13:20), else 0/32
+  local ht=$(echo "$set" | grep -oE "hybrid_tracker=[^ ]+" | cut -d= -f2) hte=$(echo "$set" | grep -oE "hybrid_tracker_est=[^ ]+" | cut -d= -f2)
+  [ -n "$ht" ] && echo "$idx HYBRID_TRACKER=$ht HYBRID_TRACKER_EST=${hte:-0}" >> $R/eval_env.txt
   say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
   run "$c"; [ "$DRY" = 1 ] || echo "$idx" >> $ST; return 0
 }
@@ -65,7 +68,8 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
     if [ -f $H5/eval_1216/careval.sh ]; then   # (5090 12/16 12:40, NEWS 12:35) exactly the 5060's careval.sh settings (CORNER_DRAG 1.0, eval_1216 cfg + tset), 32 trials
-      (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.05,0.01,0.03,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=1.0 \
+      local XE=$(awk -v r=$ri '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
+      (cd $CODE/src/f1tenth && env $XE TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.05,0.01,0.03,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=1.0 \
          CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $H5/eval_1216/tset $H5/eval_1216/CAR_p50.yaml $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
     else
     (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 START_FREE_CHECK=1 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
