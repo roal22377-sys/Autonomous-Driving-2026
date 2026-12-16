@@ -335,6 +335,11 @@ class AgentNode(Node):
     self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
     self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
     self.declare_parameter('start_clear_max', 15.0)    # ... at most this long in one block [s]
+    # (12/16 19:10, r174 A7) ... but an OBJECT (an H2H detection, or >= 3 raw returns > start_clear_obj_d from every mapped wall) holds
+    # up to start_clear_obj_max s (0 = until it is gone): a 0.85 m panel 0.65 m ahead was driven into after 15 s. The 15 s release
+    # stays for returns 0.15-0.3 m off the map (a wall board pushed by a crash must not hold the car forever)
+    self.declare_parameter('start_clear_obj_d', 0.3)
+    self.declare_parameter('start_clear_obj_max', 60.0)
     self.declare_parameter('start_clear_deg', 20.0)    # ... in this +- cone around straight ahead (H2H detections; raw LiDAR without H2H)
     self.declare_parameter('start_clear_go', 0.0)      # (12/16 race mode) ... and only after the cone was clear this long [s] (a person
                                                        # walking away clears it beam by beam; 0 = at once, as before)
@@ -350,7 +355,7 @@ class AgentNode(Node):
     self.declare_parameter('race_mode', False)
     self.declare_parameter('race_lost_hold', 1.0)      # standing (< 0.3 m/s) with the localization lost this long -> HOLD [s] (0 = off)
     self.declare_parameter('race_min_hold', 2.0)       # a HOLD lasts at least this long [s]
-    self.declare_parameter('race_hold_decel', 2.0)
+    self.declare_parameter('race_hold_decel', 2.0)     # (12/16 17:35, P19) the HOLD speed command falls at most this fast [m/s^2]
     # (12/16 18:30, P20 box test 1746) STANDSTILL POSE HOLD: wheels still (< 0.05 m/s) for 0.3 s -> the last valid pose is kept
     # (valid, no scan matching) up to stand_hold_max s: behind a box 0.2 m ahead with people around (700+ of 1081 beams < 1 m)
     # the PF drifted 0.6 m / 37 deg and went invalid -> race mode HOLD -> no restart for 36 s. Released when the wheels turn or
@@ -361,9 +366,9 @@ class AgentNode(Node):
     # PF flickered valid on garbage poses for 0.1 s.
     self.declare_parameter('stand_hold_max', 60.0)     # 0 = off
     self.declare_parameter('stand_hold_through', 0.45)   # 1746 box + people: rise up to 0.33 (held pose 0.3 m off along the straight)
-    # (12/16 18:30, P20) speed command 0 and |v| < 0.1 m/s: the steering holds the last steering while moving (>= 0.3 m/s)
-    # instead of the policy's swings behind an obstacle (-0.5 <-> +0.45 in 1746; it set off at full lock)
-    self.declare_parameter('stand_steer_hold', True)     # (12/16 17:35, P19) the HOLD speed command falls at most this fast [m/s^2]
+    # (12/16 18:30, P20) speed command 0 and |v| < 0.1 m/s: steering 0 (19:10, r174 A4: was the last steering while moving)
+    # instead of the policy's swings behind an obstacle (-0.5 <-> +0.45 in 1746; it set off at full lock). Race HOLD: 0 too
+    self.declare_parameter('stand_steer_hold', True)
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
@@ -681,6 +686,79 @@ class AgentNode(Node):
     
     self.speed = 0.0
     self.steering_angle = 0.0
+    self.stallInit()
+
+  def stallInit(self):
+    '''(12/16 19:10) node stalls: /drive stopped for 1.5-3 s while the scans kept coming in 11 of today's runs (1404 x3, 1422 x2,
+    1449 x2, 1626, 1631 x2, 1648, 1746 at 5 m/s -> the watchdog braked; the odom backlog after them moved the PF 1-2 m ahead).
+    The cause is not in the logs: a watcher thread names it on the car. (a) the scan callback busy > 0.4 s: its section and
+    the main thread's stack + every other thread's top line; (b) the watcher itself woke late (> 0.3 s: the whole process was
+    frozen: a C call holding the GIL, a garbage collection, no CPU); (c) garbage collections > 50 ms. gc.freeze(): everything
+    built at the start (torch, the model, maps) is left out of the collections from now on (a full collection walks it all)'''
+    import gc
+    self.cb_in, self.cb_sec, self.cb_tid, self.gc_slow, self.gc_t0 = None, '-', None, None, None
+    try:
+      gc.collect()
+      gc.freeze()
+      n_fz = gc.get_freeze_count()
+    except Exception:                     # noqa: BLE001 (Python < 3.7)
+      n_fz = -1
+
+    def gc_cb(phase, info):
+      if phase == 'start':
+        self.gc_t0 = time.perf_counter()
+      elif self.gc_t0 is not None:
+        d_ = time.perf_counter() - self.gc_t0
+        if d_ > 0.05:
+          self.gc_slow = (time.monotonic(), int(info.get('generation', -1)), d_)
+    try:
+      gc.callbacks.append(gc_cb)
+    except Exception:                     # noqa: BLE001
+      pass
+    self.stall_thread = threading.Thread(target=self.stallWatch, daemon=True)
+    self.stall_thread.start()
+    self.get_logger().info(f'[timing] stall watcher on; {n_fz} objects frozen out of the garbage collection')
+
+  def threadTops(self, skip=None):
+    '''one line per thread: name + its innermost frames in our code (not threading.py / queue waits)'''
+    import traceback
+    names = {t.ident: t.name for t in threading.enumerate()}
+    out = []
+    for tid, fr in sys._current_frames().items():
+      if tid == skip or tid == threading.get_ident():
+        continue
+      st = [f for f in traceback.extract_stack(fr) if 'threading.py' not in f.filename]
+      if st:
+        out.append(f"{names.get(tid, tid)}: " + ' < '.join(f'{os.path.basename(f.filename)}:{f.lineno} {f.name}' for f in st[-2:][::-1]))
+    return ' | '.join(out)
+
+  def stallWatch(self):
+    '''see stallInit'''
+    import traceback
+    period, rep_in, gc_rep = 0.1, None, None
+    t_exp = time.monotonic() + period
+    while True:
+      time.sleep(period)
+      try:
+        now = time.monotonic()
+        late, t_exp = now - t_exp, now + period
+        g_ = self.gc_slow
+        if g_ is not None and g_ is not gc_rep:
+          gc_rep = g_
+          self.get_logger().warn(f'[timing] garbage collection gen {g_[1]} took {g_[2]:.2f} s')
+        cin = self.cb_in
+        if late > 0.3:
+          self.get_logger().warn(f'[timing] whole node frozen {late:.2f} s (watcher could not run: GIL held by a C call, '
+                                 f'GC or no CPU); scan callback in {self.cb_sec if cin is not None else "-"}; {self.threadTops()}')
+        if cin is not None and now - cin > 0.4 and rep_in != cin:
+          rep_in = cin
+          fr = sys._current_frames().get(self.cb_tid)
+          st = traceback.extract_stack(fr)[-5:] if fr is not None else []
+          where = ' < '.join(f'{os.path.basename(f.filename)}:{f.lineno} {f.name}' for f in st[::-1])
+          self.get_logger().warn(f'[timing] scan callback busy {now - cin:.2f} s in section {self.cb_sec}: {where} || '
+                                 f'{self.threadTops(skip=self.cb_tid)}')
+      except Exception as e:              # noqa: BLE001 (never kill the node from this thread)
+        self.get_logger().error(f'[timing] stall watcher: {e!r}', throttle_duration_sec=10.0)
 
   def loadPolicy(self, name, algo_idx):
     '''a second, LiDAR-only model (no preview input) with its own observation config, normalizer and history'''
@@ -740,10 +818,24 @@ class AgentNode(Node):
     return tuple(float(q) for q in self.odom_fit)
 
   def scanCallback(self, scan_msg: LaserScan):
+    '''(12/16 19:10) the scan callback with its busy time for the stall watcher (stallInit)'''
+    t_in = time.monotonic()
+    self.cb_tid, self.cb_sec, self.cb_in = threading.get_ident(), 'start', t_in
+    try:
+      self.scanCallbackImpl(scan_msg)
+    finally:
+      self.cb_in = None
+      d_cb = time.monotonic() - t_in
+      if d_cb > 0.3:
+        self.get_logger().warn(f'[timing] scan callback took {d_cb:.2f} s (last section {self.cb_sec})')
+
+  def scanCallbackImpl(self, scan_msg: LaserScan):
     now_cb = time.monotonic()                     # (12/16 P20) 1746 115.5 s: no /drive for 1.9 s while the scans kept coming
     gap_cb, self.cb_last = now_cb - (getattr(self, 'cb_last', None) or now_cb), now_cb
     if gap_cb > 0.3:
       self.get_logger().warn(f'[timing] no scan processed for {gap_cb:.2f} s (node stalled; the watchdog stops the car)')
+    st_n = scan_msg.header.stamp
+    self.scan_now_t = float(st_n) if isinstance(st_n, (int, float)) else st_n.sec + 1e-9 * st_n.nanosec
     os_ = getattr(self, 'odom_stamp', None)
     if os_ is not None:
       st_c = scan_msg.header.stamp
@@ -776,6 +868,7 @@ class AgentNode(Node):
     teleop_active = self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD
     if teleop_active:
       self.resetHistories()
+    self.cb_sec = 'race'
     if getattr(self, 'race', None) is not None and self.raceStep(scan_msg, teleop_active):
       return                      # (12/16) race mode HOLD: a zero command was published, the car waits for its pose
     if self.ramp is not None:
@@ -816,6 +909,7 @@ class AgentNode(Node):
           k = int(getattr(self, 'reloc_k', 0)); self.reloc_k = k + 1
           self.pose_hint = (float(lp[0]), float(lp[1]), float(np.arctan2(np.sin(hl + offs[k % len(offs)]), np.cos(hl + offs[k % len(offs)]))))
           self.pose_hint_odom = self.odom_pose
+          self.start_gen = getattr(self, 'start_gen', 0) + 1
           self.carpv.started = False
           self.start_try = -1e9
           self.reloc_t = time.monotonic()
@@ -824,6 +918,7 @@ class AgentNode(Node):
                                  throttle_duration_sec=1.0)
         except Exception as e:      # noqa: BLE001
           self.get_logger().error(f'[preview] relocate search failed: {e!r}', throttle_duration_sec=2.0)
+      self.cb_sec = 'preview'
       preview = self.trackPreview(scan_msg)
       if preview is None and self.fb is None:
         self.resetHistories()
@@ -850,6 +945,7 @@ class AgentNode(Node):
       obs = self.getObs(raw_scan, self.odom_speed, preview)
 
     # model inference
+    self.cb_sec = 'policy'
     with torch.no_grad():
       state_tensor = torch.tensor(pol.rms.normalize(obs), dtype=torch.float32, device=self.device)
       action = pol.actor(state_tensor).loc.cpu().numpy()
@@ -1054,7 +1150,9 @@ class AgentNode(Node):
         if len(q_) == 3 and q_[0] <= s_c <= q_[1]:
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(q_[2])))
     if self.h2h is not None:
+      self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
+      self.cb_sec = 'speed stages'
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
     if self.pulse_cfg is not None and not fb_now and preview is not None and preview[-1] > 0.5 \
        and self.carpv is not None and self.carpv.hint is not None:
@@ -1177,7 +1275,7 @@ class AgentNode(Node):
       # 0.1-0.3 m into it before the tracker confirmed the obstacle (3/8 rear-ends in the closed loop)
       try:
         cdeg = np.radians(float(self.get_parameter('start_clear_deg').value))
-        blocked = False
+        blocked, obj_b = False, False
         det_ = getattr(self.h2h, 'last_det', None) if self.h2h is not None else None
         lvp = getattr(self, 'last_valid_pose', None)
         mmin = float(self.get_parameter('start_clear_match').value or 0.0)
@@ -1210,21 +1308,30 @@ class AgentNode(Node):
             lx2, ly2 = bx + lxw * np.cos(byaw), by + lxw * np.sin(byaw)
             px_ = lx2 + rr_[ok_] * np.cos(byaw + aa_[ok_])
             py_ = ly2 + rr_[ok_] * np.sin(byaw + aa_[ok_])
-            if int(np.sum(self.h2h.cmap.dist(px_, py_) > 0.15)) >= 3:
+            d_w = self.h2h.cmap.dist(px_, py_)
+            if int(np.sum(d_w > 0.15)) >= 3:
               blocked = True
+            if int(np.sum(d_w > float(self.get_parameter('start_clear_obj_d').value))) >= 3:
+              obj_b = True
         if det_ is not None and len(det_.get('obs', [])):
           # H2H detections (map walls already rejected): an obstacle within scm in the cone ahead of the laser
           lx_, ly_, lyaw_ = det_['laser']
           for o in np.asarray(det_['obs'], float):
             brg = float(np.arctan2(np.sin(np.arctan2(o[1] - ly_, o[0] - lx_) - lyaw_), np.cos(np.arctan2(o[1] - ly_, o[0] - lx_) - lyaw_)))
             if float(np.hypot(o[0] - lx_, o[1] - ly_)) < scm and abs(brg) <= cdeg:
-              blocked = True
+              blocked, obj_b = True, True
         elif self.h2h is None:                        # no H2H: raw returns in the cone (walls count too)
           rr_ = np.asarray(scan_msg.ranges, float)
           aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
           ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05)
           blocked = bool(ok_.any() and float(np.min(rr_[ok_])) < scm)
         now_g = time.monotonic()
+        if obj_b:
+          self.start_block_obj = True                 # sticky until the car moves: this block is an object, not a moved wall
+        om_ = float(self.get_parameter('start_clear_obj_max').value or 0.0)
+        lim_ = float(self.get_parameter('start_clear_max').value)
+        if getattr(self, 'start_block_obj', False):
+          lim_ = max(lim_, om_) if om_ > 0 else float('inf')
         if not blocked:
           self.start_block_t0 = None
         elif getattr(self, 'start_block_t0', None) is None:
@@ -1235,22 +1342,23 @@ class AgentNode(Node):
           if getattr(self, 'start_block_first', None) is None:
             self.start_block_first = now_g
         if not blocked and go_ > 0 and now_g - getattr(self, 'start_last_block', -1e9) < go_ \
-           and now_g - (getattr(self, 'start_block_first', None) or now_g) < float(self.get_parameter('start_clear_max').value):
+           and now_g - (getattr(self, 'start_block_first', None) or now_g) < lim_:
           action[1] = 0.0                              # (12/16) cleared only just now: wait start_clear_go
           self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
-        elif blocked and now_g - self.start_block_t0 < float(self.get_parameter('start_clear_max').value):
+        elif blocked and now_g - self.start_block_t0 < lim_:
           # (bounded: a moved wall board > 0.15 m off the map must not keep the car standing forever; the H2H cap still
           # holds the car behind a confirmed car after this)
           action[1] = 0.0
           self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
         elif blocked and not getattr(self, 'start_block_warned', False):
           self.start_block_warned = True
-          self.get_logger().warning(f'[speed] start gate blocked > {self.get_parameter("start_clear_max").value} s: released')
+          self.get_logger().warning(f'[speed] start gate blocked > {lim_:.0f} s: released '
+                                    f'({"object" if getattr(self, "start_block_obj", False) else "near a mapped wall"})')
       except Exception as e:      # noqa: BLE001
         self.get_logger().error(f'[speed] start clearance check failed: {e!r}', throttle_duration_sec=2.0)
     elif scm > 0:
       self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
-      self.start_block_first = None
+      self.start_block_first, self.start_block_obj = None, False
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -1261,14 +1369,17 @@ class AgentNode(Node):
       # (12/16 18:30) never above the wheel speed + 0.3 m/s: cutting a command that is still above the wheel speed asks the VESC
       # for no braking, and the ramp must not keep accelerating the car toward the obstacle (closed loop: the start kick 2.3 m/s
       # at 1.5 m/s wheel speed kept pushing 0.25 s after a STOP -> touched a stopped car at 0.25 m/s)
+      # (19:10, r174 E1) the same h2h_stop_decel ramp for a cap > 0 (a 6 -> 1.2 m/s cap was a step) and for the policy's own
+      # braking under a cap (the slewed 9 m/s^2 fall is kept, not cut to the cap at once); see also h2hRamp
       fl_ = vc_
       if bool(self.get_parameter('h2h_keep_guard').value) and self.prev_speed_cmd is not None and self.odom_speed is not None:
         vw_ = float(self.car_to_policy_speed(self.odom_speed)) + 0.3
-        if vc_ > 0.0:
-          fl_ = max(vc_, min(v_guard, float(action[1]), vw_))
-        elif vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value):
-          fl_ = max(vc_, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt, float(action[1]), vw_))
-          self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(fl_ > vc_ + 1e-3)
+        g_ = v_guard if vc_ > 0.0 else -np.inf
+        if vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value):
+          g_ = max(g_, float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt)
+        if np.isfinite(g_):
+          fl_ = max(vc_, min(g_, float(action[1]), vw_))
+          self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     # starting from rest: the VESC can't start the motor with a small command (same as utils/env.py)
@@ -1280,11 +1391,11 @@ class AgentNode(Node):
       action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     
     if bool(self.get_parameter('stand_steer_hold').value) and not teleop_active and self.odom_speed is not None:
-      vo_s = abs(float(self.odom_speed))
-      if vo_s >= 0.3:
-        self.steer_moving = float(action[0])
-      elif float(action[1]) <= 0.01 and vo_s < 0.1:
-        action[0] = float(getattr(self, 'steer_moving', 0.0))   # (12/16 P20) no steering swings while held at 0 m/s
+      if float(action[1]) <= 0.01 and abs(float(self.odom_speed)) < 0.1:
+        # (12/16 P20) no steering swings while held at 0 m/s; (r174 A4) straight, not the last moving steer (a rearstart held
+        # 0.457 rad from the last swerve -> the restart would launch sideways); the policy steers again with the first command
+        action[0] = 0.0
+    self.cb_sec = 'publish'
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
     msg.header.stamp = scan_msg.header.stamp
@@ -1461,6 +1572,7 @@ class AgentNode(Node):
     '''accepted pose: the localization restarts there; everything that carries history is reset'''
     R = self.race
     b = (R.rel.last or {}).get('best') or {}
+    self.start_gen = getattr(self, 'start_gen', 0) + 1     # (r174 D5) a start search still running is discarded
     with self.loc_lock:
       loc = self.carpv.loc
       loc.reset(np.asarray(pose, float), self.odom_pose)
@@ -1541,6 +1653,7 @@ class AgentNode(Node):
     q = m.pose.pose.orientation
     self.pose_hint = (float(m.pose.pose.position.x), float(m.pose.pose.position.y), float(2 * np.arctan2(q.z, q.w)))
     self.pose_hint_odom = self.odom_pose    # the car keeps moving after the click: the hint follows odom (hintNow)
+    self.start_gen = getattr(self, 'start_gen', 0) + 1     # (12/16 r174 D5) a search still running from before is discarded
     self.carpv.started = False
     self.start_try = -1e9
     R = getattr(self, 'race', None)
@@ -1591,15 +1704,22 @@ class AgentNode(Node):
     dyaw = float(np.arctan2(np.sin(o1[2] - o0[2]), np.cos(o1[2] - o0[2])))
     return (h[0] + ch * fx - sh * fy, h[1] + sh * fx + ch * fy, float(np.arctan2(np.sin(h[2] + dyaw), np.cos(h[2] + dyaw))))
 
-  def startSearch(self, ranges, angles, odom, hint, click=None):
+  def startSearch(self, ranges, angles, odom, hint, click=None, gen=None):
     '''background start search (see trackPreview); sets carpv.started when the pose is found'''
     t0 = time.monotonic()
     try:
       with self.loc_lock:
+        if gen is not None and gen != getattr(self, 'start_gen', 0):
+          return                    # (r174 D5) superseded before it began (a race restart got the lock first): nothing touched
         if self.carpv.hyps and hint is None:
           ok, msg = self.carpv.track_hyps(ranges, angles, odom)      # ambiguous start: follow the candidates (cheap)
         else:
           ok, msg = self.carpv.start(ranges, angles, odom, hint=hint)
+        if gen is not None and gen != getattr(self, 'start_gen', 0):
+          # (12/16 r174 D5) a click / relocation came in while this search ran: its result is not used (the course-wide
+          # search from the first scan won against the click in the sim and started 2-17 m off -> wall / rear-end)
+          self.carpv.started = False
+          ok, msg = False, f'localization: start search superseded by a newer pose hint -> discarded ({msg})'
         if ok:
           with self.loc_cv:
             self.loc_job, self.loc_result = None, None              # no pose from before this start
@@ -1639,7 +1759,7 @@ class AgentNode(Node):
         return None
       click = self.pose_hint
       hint = self.hintNow()
-      args = (ranges.copy(), angles.copy(), tuple(self.odom_pose), hint, click)
+      args = (ranges.copy(), angles.copy(), tuple(self.odom_pose), hint, click, getattr(self, 'start_gen', 0))
       self.start_thread = threading.Thread(target=self.startSearch, args=args, daemon=True)
       self.start_thread.start()
       return None
@@ -1668,6 +1788,18 @@ class AgentNode(Node):
       m.pose.position.z = float(info.get('res', 0.0)) if np.isfinite(info.get('res', np.inf)) else -1.0   # ICP residual [m]
       m.pose.orientation.z, m.pose.orientation.w = float(np.sin(pose[2] / 2)), float(np.cos(pose[2] / 2))
       self.loc_pub.publish(m)
+    # (12/16 19:10, r174 D4) diagnostic: a valid pose that moved > 0.3 m more than the wheel odometry since the last valid one
+    # (the 0.5-1 m one-scan steps in today's logs are expected to go with odom queue 1; this line says if they did not)
+    jp_ = getattr(self, 'jump_prev', None)
+    if valid and pose is not None and self.odom_pose is not None:
+      if jp_ is not None and time.monotonic() - jp_[2] < 0.2:
+        pr_ = self.carpv.propagate(jp_[0], jp_[1], self.odom_pose)
+        e_ = float(np.hypot(pose[0] - pr_[0], pose[1] - pr_[1]))
+        if e_ > 0.3:
+          self.jump_n = getattr(self, 'jump_n', 0) + 1
+          self.get_logger().warn(f'[loc] pose step {e_:.2f} m against the wheel odometry ({self.jump_n} so far)',
+                                 throttle_duration_sec=1.0)
+      self.jump_prev = (np.array(pose, float), tuple(self.odom_pose), time.monotonic())
     if valid and getattr(self, 'ramp', None) is not None and self.ramp.get('laps', 0) > 0 and self.carpv.hint is not None:
       # lap counter: the race-line index wraps from the last fifth to the first fifth while localized
       n, i = len(self.carpv.tp.xy), int(self.carpv.hint)
@@ -1746,6 +1878,7 @@ class AgentNode(Node):
     if self.h2h is not None:
       if not getattr(self, 'loc_async', False) and valid and pose is not None:
         self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose
+      self.cb_sec = 'h2h step'
       feat = self.h2hStep(feat, pose, valid, info, stamp)
     return feat
 
@@ -2137,7 +2270,7 @@ class AgentNode(Node):
       self.h2h_vc_prev = float(vc)
       self.h2h_vc = float(vc)
       if action[1] > vc:
-        action[1] = vc
+        action[1] = self.h2hRamp(float(action[1]), vc)
         applied = True
         # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
         if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below']:
@@ -2177,9 +2310,24 @@ class AgentNode(Node):
     except Exception as e:               # noqa: BLE001
       self.get_logger().error(f'[h2h] curvature ceiling failed: {e!r}', throttle_duration_sec=2.0)
     if self.tc_vc is not None and float(action[1]) > self.tc_vc:
-      action[1] = self.tc_vc             # a minimum with the RSS cap; the VESC guards below still shape the braking
+      action[1] = self.h2hRamp(float(action[1]), self.tc_vc)   # a minimum with the RSS cap; the VESC guards below shape it too
       applied = True
     h.write_log(before, float(action[1]), applied)
+
+  def h2hRamp(self, cmd, cut):
+    '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above
+    h2h_ramp_above the command falls at most h2h_stop_decel from the last command (a cap 6 -> 1.2 m/s was a step while a STOP
+    ramped), never above the wheel speed + 0.3 m/s (that part asks the VESC for no braking) nor above the policy command'''
+    if not bool(self.get_parameter('h2h_keep_guard').value) or self.prev_speed_cmd is None or self.odom_speed is None \
+       or getattr(self, 'scan_now_t', None) is None or self.prev_cmd_time is None:
+      return cut
+    vw_ = float(self.car_to_policy_speed(self.odom_speed))
+    if vw_ <= float(self.get_parameter('h2h_ramp_above').value):
+      return cut
+    dt_ = min(max(self.scan_now_t - self.prev_cmd_time, 0.005), 0.1)
+    out = max(cut, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt_, cmd, vw_ + 0.3))
+    self.h2h_cut_ramps = getattr(self, 'h2h_cut_ramps', 0) + int(out > cut + 1e-3)
+    return out
 
   def h2hMarkers(self):
     '''RViz (topic h2h_markers, frame map): confirmed tracks (orange spheres) and the path driven now (green line)'''
