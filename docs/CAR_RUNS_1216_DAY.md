@@ -1,4 +1,4 @@
-# 12/16 13:20–16:50 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–17:25 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -23,6 +23,8 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | **15** | **1626 601_vg (long route)** | **7 laps 10.37–10.51 s (CAR BEST 10.37)** | 1st lap: stuck at the loop exit s 36.5 after a loc jump at s 32.8, re-placed, then clean | 0 | 16.5 → 16.0 |
 | 16 | 1631 601_vgm_h2h, no opponent | 10.37 / 10.87 / 10.59 / 10.72 / 10.85 (+ 11.44 standing start) | none (user stopped); H2H mode GB 720/720 = 0 false detections | 0 | 16.3 → 15.6 |
 | **21** | **1648 615_vg (long route)** | **10.44 / 10.24 (CAR BEST) / 10.35 / 10.59 / 10.59** | 6th lap: **loop entry s 31.5–35, loc jumps then stuck on the INSIDE (left) wall at s 36.7** (same place as 1626's first lap) | 0 | 16.1 → 15.5 |
+| **23** | **1709 622_vg (38M) long route** | **10.21 / 10.14 (CAR BEST) / 10.29 / 10.27 / 10.19 / 10.51** (+11.22 standing start) | **none** — loop entry clean, loc 100 % | 0 | 16.4 → 15.8 |
+| 17 | 1714 601 race-mode hand test (3 m/s) | 3 self-restarts after hold | see P17 ("start is a bit slow") | 0 | 16.3 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -131,6 +133,13 @@ Tool: `tools/lap_sector_loss.py` (run on the car). Sector medians, 1626 (7 laps)
 - Agreed by the data (P13): s 4–17.3 = 44 % of lap time, sum of best sectors 9.31 s (615) / 9.33 s (601) vs best laps 10.24 / 10.37.
 - The raceline itself is slow there (raceline_v 2.5–2.9 m/s) and needs full lock on most of s 7–15, so the policy has no steering left and only modulates speed (brake/throttle every ~2 m, near-stop at s 9).
 - Ask: recompute the hairpin + S line with the car's real max steer and the measured low grip, aiming for less full-lock time and a steady speed (~3 m/s), and train/eval against that. Target: hairpin + S from ~4.6 s toward ~4.0 s.
+
+### P17. REQUESTS FROM THE CAR SIDE (17:25) — please answer in RUN_TODAY
+1. **Final model = 622 (38M)** per the 17:05 rule: 1709 clean, 6 flying laps 10.14–10.51 (median ≈ 10.24), faster than 601 (10.42) and 615 (crashed). **Please switch runs 18 / 19 / 20 (box tests, rehearsal) to 622** (`race622g_finL_vgm_h2h` + cap5 variant) and push; run 24 (622 H2H, no opponent) is being driven now.
+2. **User wants 9.x s laps.** If there is a faster clean model than 622@38M (sim/real-node), say which and we drive it next. Biggest available gain is still the hairpin + S (P13/P16): sum of best sectors on 1709 = **9.14 s** (622), so the car already did every sector at 9.x pace — consistency + a better hairpin/S line is the way.
+3. **Race mode (1714) works but the restart is slow** (user: "start is a bit late"). From driving.csv: 3 holds, all restarted by themselves. Time from the car standing still to the restart: 7.6 s (stop t 96.6 → go 104.2), 6.1 s (122.2 → 128.3), 12.5 s (137.6 → 150.1). The pose was invalid/blank for 5.1 s, 6.2 s and 12.8 s right before each restart → the global relocalization is the slow part (placing time by hand is inside these numbers). Spec says go within 5 s after placing. Can it be faster (e.g. start the search as soon as the car is still, smaller search window around the last pose first)?
+   - The wheels-up part (A) may not have been done as written: the first `r` drove 33 s at 3 m/s on the floor (t 62.3–95.9) before the first hold.
+4. User question: can we go straight to the box test (18) without the other steps? (answered to the user: yes, run 24 first only proves no false braking; see the reply in the conversation record.)
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):
