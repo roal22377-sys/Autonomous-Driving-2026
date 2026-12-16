@@ -715,6 +715,16 @@ class AgentNode(Node):
     # release speed + ramp * t for 1.5 s (0 = off)
     self.declare_parameter('h2h_handback', '')
     self.declare_parameter('h2h_handback_ramp', 0.0)
+    # (12/17 v17b, Codex r194 6.7) h2h_handback counts only consecutive valid samples after TRAIL / the cap ended (no pose / lost /
+    # TRAIL again restart it; no pose = not ok) and the ramp starts at EVERY return to the policy (latch release, leaving the
+    # section, curvature ceiling release). False = the 12/17 v17 behaviour
+    self.declare_parameter('h2h_handback_fix', False)
+    # (12/17 v17b, Codex r194 6.7) [m] the start kick after a standing hold timed out needs the corridor this far ahead of the bumper
+    # free of scan returns (raceFrontClear; 0 = old: no check)
+    self.declare_parameter('h2h_kick_clear', 0.0)
+    # (12/17 v17b, Codex r194 6.7) standing behind a target: the 'moves away' reference gap and timer restart when the target id,
+    # its kind or the STOP latch changes or no target sets the cap (False = old)
+    self.declare_parameter('h2h_leave_reset', False)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
@@ -826,14 +836,28 @@ class AgentNode(Node):
     # (12/17 h2h-verify, car 0139 run 56) 'pushing a wall' test (race_stuck push_gap > 0): a return within race_push_r [m] in the front
     # half (|angle| <= 100 deg, our own box -132..-48 deg excluded)
     self.declare_parameter('race_push_r', 0.30)
-    # (12/17 h2h-verify, car 0139 run 56: put down 0.14-0.18 m from the S1 inside wall, the restart steered full lock toward it at 1-2 m/s
-    # and hit it again at s 12.4) for race_wall_m [m] after an AUTOMATIC restart: while the side the steering turns to has a return
-    # closer than race_wall_clear [m] sideways (beams 5..47 deg to that side) and the way straight ahead (+-10 deg) is open > 0.6 m,
-    # the steering toward it is limited to race_wall_steer [rad] and the speed to race_wall_v [m/s]. 0 = off
+    # (12/17 v17b, car 0139 run 56 + Codex r194 6.5: put down 0.14-0.18 m from the S1 inside wall, the restart / the launch after a
+    # VESC-cut standstill steered full lock toward it at 1-2 m/s and hit it again) WALL GUARD, armed by an automatic RESTART and by any
+    # standstill >= race_wall_stand s once the car has driven (not the grid `r` start): the body (race_wall_body 'x_rear,x_front,half
+    # width' [m] about the base) is swept along the arc of the steering command for race_wall_look m (bicycle about the rear axle
+    # race_wall_axle, wheelbase race_wall_wb); the clearance to the scan points (2nd beam, inside the body = own returns, ignored)
+    # must stay >= min(race_wall_clear, the clearance now - 1 cm) (steering that brings the body closer to a wall that is already
+    # close gets no authority). Else the steering nearest the command that does is taken; none (blocked / boxed in) -> speed 0.
+    # Speed <= race_wall_v while the body is within race_wall_near of a return or the steering was changed (the start kick from rest
+    # stays possible: the motor needs it). Applied after every other speed stage (start kick included). The window ends once the
+    # LOCALIZED pose moved race_wall_m from where it was armed and the body was race_wall_near clear for 5 scans. 0 = off
     self.declare_parameter('race_wall_clear', 0.0)
     self.declare_parameter('race_wall_m', 2.0)
-    self.declare_parameter('race_wall_steer', 0.10)
     self.declare_parameter('race_wall_v', 1.0)
+    self.declare_parameter('race_wall_near', 0.30)
+    self.declare_parameter('race_wall_look', 0.5)
+    self.declare_parameter('race_wall_stand', 0.5)
+    self.declare_parameter('race_wall_body', '-0.18,0.36,0.15')
+    self.declare_parameter('race_wall_axle', -0.10)
+    self.declare_parameter('race_wall_wb', 0.33)
+    # race_wall_front / race_wall_side: the corridor ahead of the bumper that must be free for an in-place retry after 'pushing a wall'
+    self.declare_parameter('race_wall_front', 0.30)
+    self.declare_parameter('race_wall_side', 0.03)
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -1940,11 +1964,21 @@ class AgentNode(Node):
       if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None:
         self.pps_latch = True
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
+        if getattr(self, 'pps_latch', False) and bool(self.get_parameter('h2h_handback_fix').value):
+          self.hbRampStart(now_p)            # (12/17 v17b, Codex r194 6.7) every return to the policy is ramped
         self.pps_latch = False
       prl_ = float(self.get_parameter('h2h_trail_pp_release').value or 0.0)
       hb_s = str(self.get_parameter('h2h_handback').value or '')
       self.hb_ok = True
-      if hb_s and pp_pose_ is not None:
+      hb_fix = bool(self.get_parameter('h2h_handback_fix').value)
+      if hb_s and hb_fix:
+        # (12/17 v17b, Codex r194 6.7) n CONSECUTIVE valid samples AFTER TRAIL / the cap ended (prl_ s): no pose, a lost localization,
+        # TRAIL or a cap again restart the count; no pose = not ok (was: ok)
+        post_ = prl_ <= 0 or now_p - getattr(self, 'pps_trail_t', now_p) > prl_
+        if pp_pose_ is None or lost_for > 0.0 or not post_:
+          self.hb_n = 0
+          self.hb_ok = False
+      if hb_s and pp_pose_ is not None and (not hb_fix or (lost_for <= 0.0 and (prl_ <= 0 or now_p - getattr(self, 'pps_trail_t', now_p) > prl_))):
         try:                                 # (12/17) hand back to the policy only on the line and aligned with it
           hd_, hp_, hn_ = (float(q) for q in hb_s.split(','))
           tp_h = self.carpv.tp
@@ -1960,8 +1994,7 @@ class AgentNode(Node):
       if prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_ and not self.hb_ok:
         self.hb_hold_n = getattr(self, 'hb_hold_n', 0) + 1
       elif prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_:
-        if float(self.get_parameter('h2h_handback_ramp').value or 0.0) > 0:
-          self.hb_ramp = (now_p, float(self.odom_speed))
+        self.hbRampStart(now_p)
         # (12/16 21:20, sim dyn run 0 on the 21:15 merge: TRAIL stop in the hairpin, the opponent left, GB, but the latch kept the race-line
         # Stanley steering through the whole S at 1-3 m/s (sec_v 6.0) -> handed back to the policy at 3.2 m/s at s 16.4 -> wall) released
         # prl_ s after TRAIL and the H2H cap ended, like the curvature ceiling (h2h_trail_curv_release)
@@ -2198,32 +2231,6 @@ class AgentNode(Node):
         rc_ = float(self.get_parameter('race_lr_cap').value)
         if R_.lr.get('path', 0.0) < float(self.get_parameter('race_lr_m').value):
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
-      wc_ = float(self.get_parameter('race_wall_clear').value or 0.0)
-      if wc_ > 0 and R_.get('rw_odom') is not None and self.odom_pose is not None:
-        if float(np.hypot(self.odom_pose[0] - R_.rw_odom[0], self.odom_pose[1] - R_.rw_odom[1])) >= float(self.get_parameter('race_wall_m').value):
-          R_.rw_odom = None
-        elif abs(float(action[0])) > 1e-3:
-          # (12/17 h2h-verify, car 0139) do not steer into a wall that is right next to us after a restart (see race_wall_clear)
-          rw_r = np.asarray(scan_msg.ranges, float)
-          rw_a = float(scan_msg.angle_min) + float(scan_msg.angle_increment) * np.arange(len(rw_r))
-          ok_ = np.isfinite(rw_r) & (rw_r > 0.05)
-          sd_ = np.sign(float(action[0]))         # + = left (positive angles)
-          side_ = ok_ & (sd_ * rw_a >= np.radians(5.0)) & (sd_ * rw_a <= np.radians(47.0))
-          lat_ = float(np.min(rw_r[side_] * np.abs(np.sin(rw_a[side_])))) if side_.any() else np.inf
-          fw_ = ok_ & (np.abs(rw_a) <= np.radians(10.0))
-          ahead_ = float(np.min(rw_r[fw_])) if fw_.any() else np.inf
-          if lat_ < wc_ and ahead_ > 0.6:
-            lim_ = float(self.get_parameter('race_wall_steer').value)
-            if abs(float(action[0])) > lim_:
-              action[0] = sd_ * lim_
-            action[1] = min(float(action[1]), float(self.car_to_policy_speed(float(self.get_parameter('race_wall_v').value))))
-            self.race_wall_n = getattr(self, 'race_wall_n', 0) + 1
-            if not R_.get('rw_warned'):
-              R_.rw_warned = True
-              self.get_logger().warn(f'[race] restart next to a wall ({lat_:.2f} m on the {"left" if sd_ > 0 else "right"}): steering '
-                                     f'toward it <= {lim_:.2f} rad, <= {float(self.get_parameter("race_wall_v").value):.1f} m/s')
-      if R_.get('rw_odom') is None:
-        R_.rw_warned = False
       if R_.get('rs_odom') is not None and rc_ > 0 and self.odom_pose is not None:
         d_rs = float(np.hypot(self.odom_pose[0] - R_.rs_odom[0], self.odom_pose[1] - R_.rs_odom[1]))
         if d_rs >= rm_:
@@ -2505,6 +2512,7 @@ class AgentNode(Node):
     if vc_ is not None and float(action[1]) > pre_kick + 1e-3 and float(action[1]) > vc_ + 1e-3:
       # (12/16, r139) only the KICK past the cap is suppressed (standstill), with a tolerance: the float32 command rounding above the
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
+      self.kick_scan_msg = scan_msg       # (12/17 v17b) for the timeout kick's corridor test (h2h_kick_clear)
       if not self.h2hFollowKick(vc_):     # (12/16 20:20) following a moving leader with room: the short start kick is allowed
         action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     if getattr(self, 'race_inhibit_now', False) and float(action[1]) > 0.0:
@@ -2532,6 +2540,11 @@ class AgentNode(Node):
         self.zero_t0 = None
     except Exception as e:                # noqa: BLE001
       self.get_logger().error(f'[hold] log failed: {e!r}', throttle_duration_sec=10.0)
+    if float(self.get_parameter('race_wall_clear').value or 0.0) > 0:
+      try:                                # (12/17 v17b) wall guard: the last speed / steering stage (start kick included)
+        self.raceWallGuard(action, scan_msg, now_t, teleop_active)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[wall] guard failed: {e!r}', throttle_duration_sec=2.0)
     if bool(self.get_parameter('stand_steer_hold').value) and not teleop_active and self.odom_speed is not None:
       if float(action[1]) <= 0.01 and abs(float(self.odom_speed)) < 0.1:
         # (12/16 P20) no steering swings while held at 0 m/s; (r174 A4) straight, not the last moving steer (a rearstart held
@@ -2687,6 +2700,7 @@ class AgentNode(Node):
         return False
       R.state, R.why, R.t0, R.carried, R.crash_scan, R.accepted, R.lost_t0 = 'hold', why, now, False, ranges.copy(), None, None
       R.n_hold += 1
+      R.push_wait_log = False
       # (12/16 17:35, P19: the 1714 HOLD cut 3 -> 0 m/s at once -> VESC fault 4) the ramp starts at the command, cut only down to
       # the highest wheel speed of the last 0.4 s + 0.5 m/s (the VESC is never asked to brake at the switch; stuck at a wall:
       # ~1.5 m/s, not the 4 m/s the policy asked for -> less pushing), then falls at race_hold_decel (2 m/s^2)
@@ -2750,9 +2764,16 @@ class AgentNode(Node):
       R.accepted = acc = None         # the scene changed since the accepted scan: search again
     if acc is None or teleop_active or now - R.t0 < float(self.get_parameter('race_min_hold').value):
       return True
-    in_place = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving'))
+    # (12/17 Codex r194 6.4) 'pushing a wall' (race_stuck push_gap) is a stuck reason like 'wheels' / 'driving': in-place retry delay
+    #   and count apply; and the car pushed a WALL: in place it restarts only once the corridor ahead is clear (raceFrontClear)
+    in_place = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving') or R.why.startswith('pushing'))
     if in_place:
       if now - R.t0 < float(self.get_parameter('race_retry_s').value) or R.retries >= int(self.get_parameter('race_retries').value):
+        return True
+      if R.why.startswith('pushing') and not self.raceFrontClear(ranges, scan_msg):
+        if not R.get('push_wait_log'):
+          R.push_wait_log = True
+          self.get_logger().warn('[race] pushed a wall and not moved: no in-place retry while the corridor ahead is blocked')
         return True
       R.retries += 1
     self.raceRestart(acc, scan_msg, now)
@@ -2774,6 +2795,120 @@ class AgentNode(Node):
     except Exception as e:                # noqa: BLE001
       self.get_logger().error(f'[race] crash-place anchor: {e!r}', throttle_duration_sec=2.0)
     return out
+
+  def rwgArm(self, why):
+    W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
+    if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
+      return
+    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None)
+
+  def raceWallGuard(self, action, scan_msg, now_t, teleop_active):
+    '''(12/17 v17b, Codex r194 6.5) see race_wall_clear; action = (steering [rad], speed [policy units]) about to be published'''
+    P = lambda k: self.get_parameter(k).value      # noqa: E731
+    W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
+    wheel = abs(float(self.odom_speed or 0.0))
+    if teleop_active or self.odom_speed is None:
+      W['st0'] = None
+      return
+    if wheel < 0.3:
+      W['st0'] = W['st0'] if W.get('st0') is not None else now_t
+      if W['drove'] and not W['armed'] and now_t - W['st0'] >= float(P('race_wall_stand')):
+        self.rwgArm('standstill')
+    else:
+      W['st0'] = None
+    if wheel >= 1.0:
+      W['drove'] = True
+    if not W['armed']:
+      return
+    lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
+    if W.get('p0') is None and lvp is not None:
+      W['p0'] = lvp
+    xr, xf, hw = (float(q) for q in str(P('race_wall_body')).split(','))
+    xa, wb, look = float(P('race_wall_axle')), float(P('race_wall_wb')), float(P('race_wall_look'))
+    r = np.asarray(scan_msg.ranges, float)[::2]
+    a = (scan_msg.angle_min + np.arange(len(scan_msg.ranges)) * scan_msg.angle_increment)[::2]
+    q = np.isfinite(r) & (r > 0.05) & (r < look + 1.0)
+    px = float(P('laser_x')) + r[q] * np.cos(a[q])
+    py = r[q] * np.sin(a[q])
+    inside = (px > xr) & (px < xf) & (np.abs(py) < hw)
+    px, py = px[~inside], py[~inside]
+
+    def clear_at(bx, by, th):                     # body at base (bx, by), heading th -> clearance to the points
+      c_, s_ = np.cos(th), np.sin(th)
+      dx, dy = px - bx, py - by
+      lx, ly = c_ * dx + s_ * dy, -s_ * dx + c_ * dy
+      ex = np.maximum(np.maximum(xr - lx, lx - xf), 0.0)
+      ey = np.maximum(np.abs(ly) - hw, 0.0)
+      return float(np.min(np.hypot(ex, ey))) if len(lx) else np.inf
+
+    def sweep(delta):
+      k = np.tan(delta) / wb
+      cl = np.inf
+      for sk in np.arange(0.1, look + 1e-6, 0.1):
+        if abs(k) < 1e-6:
+          ax_, ay_, th = xa + sk, 0.0, 0.0
+        else:
+          th = k * sk
+          ax_, ay_ = xa + np.sin(th) / k, (1.0 - np.cos(th)) / k
+        bx, by = ax_ - xa * np.cos(th), ay_ - xa * np.sin(th)
+        cl = min(cl, clear_at(bx, by, th))
+      return cl
+    c0 = clear_at(0.0, 0.0, 0.0)
+    wc = float(P('race_wall_clear'))
+    # reference = the clearance when the window was armed, raised as the car gets away (no creeping 1 cm per scan toward the wall);
+    # already closer than that (slip / model error): at least not closer than now
+    W['c_ref'] = c0 if W.get('c_ref') is None else max(float(W['c_ref']), c0)
+    thr = min(wc, float(W['c_ref']) - 0.01)
+    if c0 < thr:
+      thr = c0 - 0.005
+    d0 = float(action[0])
+    near = c0 < float(P('race_wall_near'))
+    changed, blocked = False, False
+    if near and float(action[1]) > 0.0:
+      if sweep(d0) < thr:
+        ms_ = float(self.args.max_steer)
+        cands = sorted(np.linspace(-ms_, ms_, 13), key=lambda d: abs(d - d0))
+        ok_ = [d for d in cands if sweep(d) >= thr]
+        if ok_:
+          action[0] = float(ok_[0])
+          changed = True
+        else:
+          blocked = True
+    if blocked:
+      action[1] = 0.0
+      self.race_wall_hold_n = getattr(self, 'race_wall_hold_n', 0) + 1
+    elif near or changed:
+      vmax = float(self.car_to_policy_speed(float(P('race_wall_v'))))
+      if wheel < 0.3 and self.kick_cfg:
+        vmax = max(vmax, float(self.kick_cfg['speed']))
+      action[1] = min(float(action[1]), vmax)
+    if changed or blocked:
+      self.race_wall_n = getattr(self, 'race_wall_n', 0) + 1
+      if not W.get('warned'):
+        W['warned'] = True
+        self.get_logger().warn(f"[wall] guard ({W.get('why')}): body {c0:.2f} m from a return, steering {d0:+.2f} -> "
+                               + ('BLOCKED: speed 0' if blocked else f"{float(action[0]):+.2f} rad, <= {float(P('race_wall_v')):.1f} m/s"))
+    W['ok_n'] = W.get('ok_n', 0) + 1 if not near else 0
+    moved = (float(np.hypot(lvp[0] - W['p0'][0], lvp[1] - W['p0'][1])) if (lvp is not None and W.get('p0') is not None) else 0.0)
+    if moved >= float(P('race_wall_m')) and W['ok_n'] >= 5:
+      W['armed'] = False
+      self.get_logger().info(f"[wall] guard window ({W.get('why')}) ends after {moved:.1f} m")
+
+  def raceFrontClear(self, ranges, scan_msg, length=None, half=None):
+    '''(12/17 Codex r194 6.5) the car's swept corridor straight ahead is free of returns: no beam ends inside the box
+    x in (front bumper, front bumper + race_wall_front], |y| <= half body width + race_wall_side (laser frame; the laser sits
+    laser_x ahead of the base; body 0.36 m ahead / 0.15 m to the side of the base)'''
+    try:
+      L_ = float(self.get_parameter('race_wall_front').value) if length is None else float(length)
+      h_ = 0.15 + float(self.get_parameter('race_wall_side').value) if half is None else float(half)
+      r = np.asarray(ranges, float)
+      a = scan_msg.angle_min + np.arange(len(r)) * scan_msg.angle_increment
+      x0 = 0.36 - float(self.get_parameter('laser_x').value)
+      ok = np.isfinite(r) & (r > 0.05)
+      x, y = r * np.cos(a), r * np.sin(a)
+      return not bool((ok & (x > x0 - 0.02) & (x < x0 + L_) & (np.abs(y) <= h_)).any())
+    except Exception:                     # noqa: BLE001
+      return False
 
   def raceSearchNice(self):
     '''(12/16 23:20) the hold ended (restart / click) while a global search still runs: it stops at its next check (one coarse
@@ -2850,7 +2985,7 @@ class AgentNode(Node):
     R.state, R.accepted, R.t_restart = 'drive', None, now
     self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
-    R.rw_odom = R.rs_odom                 # (12/17) wall-side guard after an automatic restart (race_wall_clear)
+    self.rwgArm('restart')                # (12/17 v17b) wall guard after an automatic restart (race_wall_clear)
     gg_ = getattr(self, 'gg', None)
     if gg_ is not None and gg_.get('drove'):  # (12/17 grip guard H) an automatic restart after driving (not the `r` launch)
       gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'] = True, None, deque(), 'race restart'
@@ -4692,6 +4827,8 @@ class AgentNode(Node):
       # loop at 3.3 m/s instead of the policy's 4-5 m/s in GB, then the loop-exit wall. Released after rel_ s without TRAIL and cap
       self.tc_latch = False
       self.tc_release_n = getattr(self, 'tc_release_n', 0) + 1
+      if bool(self.get_parameter('h2h_handback_fix').value):
+        self.hbRampStart(now_)               # (12/17 v17b) the curvature ceiling's release is ramped too
     if not getattr(self, 'tc_latch', False):
       return None
     j = np.arange(int(round(5.0 / ds)) + 1)
@@ -4849,6 +4986,11 @@ class AgentNode(Node):
           applied = True
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     h.write_log(before, float(action[1]), applied)
+
+  def hbRampStart(self, now_t):
+    '''(12/17) the hand-back ramp (h2h_handback_ramp) starts from the wheel speed now'''
+    if float(self.get_parameter('h2h_handback_ramp').value or 0.0) > 0 and self.odom_speed is not None:
+      self.hb_ramp = (time.monotonic(), float(self.odom_speed))
 
   def h2hRamp(self, cmd, cut):
     '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above
@@ -5035,6 +5177,17 @@ class AgentNode(Node):
       gap_ = float(((self.h2h.res or {}).get('cap_by') or {}).get('gap', np.nan))
     except Exception:                    # noqa: BLE001
       gap_ = float('nan')
+    if bool(self.get_parameter('h2h_leave_reset').value):
+      # (12/17 v17b, Codex r194 6.7) the 'moves away' evidence belongs to ONE target: a new target id, no target (gap unknown), a
+      # reclassification (kind) or a STOP re-entry restart the closest-gap reference and the departure timer
+      try:
+        cb_r = (self.h2h.res or {}).get('cap_by') or {}
+        key_ = (cb_r.get('id'), cb_r.get('kind'), bool(getattr(self, 'h2h_stopped', False)))
+      except Exception:                  # noqa: BLE001
+        key_ = None
+      if key_ != getattr(self, 'h2h_leave_key', None) or not np.isfinite(gap_):
+        self.h2h_stand_gap0, self.h2h_leave_t0 = None, None
+        self.h2h_leave_key = key_
     if np.isfinite(gap_):                # the closest gap since we stand (the object leaving = this gap grows)
       g0_ = getattr(self, 'h2h_stand_gap0', None)
       self.h2h_stand_gap0 = gap_ if g0_ is None else min(g0_, gap_)
@@ -5088,6 +5241,13 @@ class AgentNode(Node):
     h = self.h2h
     if vc is not None and time.monotonic() - getattr(self, 'h2h_kick_ok_t', -1e9) < 1.5 \
        and float(vc) >= float(self.get_parameter('h2h_stop_below').value or 0.0):
+      kc_ = float(self.get_parameter('h2h_kick_clear').value or 0.0)
+      if kc_ > 0 and getattr(self, 'kick_scan_msg', None) is not None:
+        # (12/17 v17b, Codex r194 6.7) a TIMEOUT kick (standing hold released by time) only into a free corridor: no return in the
+        # body-wide box kc_ m ahead of the bumper (a real object stays; a tracker ghost the scan does not show lets us go)
+        if not self.raceFrontClear(self.kick_scan_msg.ranges, self.kick_scan_msg, length=kc_):
+          self.h2h_kick_block_n = getattr(self, 'h2h_kick_block_n', 0) + 1
+          return False
       return True
     if h is None or not getattr(h, 'follow_on', False) or vc is None:
       return False
