@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **21:45 — NEWS 21:20 done + SHORTCUT (slot B) result: end-to-end PPO from 622@38M does not train.** Four configurations, all REAL physics, no passage tracker:
+  657 (1216u shortcut starts, S_l1207 + variants, 100M), 663 (1216r standard starts), 664 (lspr set = what 630 trained on), 665 (+ per-episode speed caps
+  1.5-6 m/s in 60 % of the episodes): **training crash 100 %, laps 0.00 from the first iteration** in every one (crash cost -4.5..-5 per step = episodes end a
+  few steps after the start), and 657@13-100M finish 0 / 32 in realeval on S_l1207 (from a standing start ~60 % complete lap 1, then crash at 7.5 m/s
+  anywhere in s 7-21 / 27-39). The same set WITH the passage tracker (630) trained at crash 48 % / success 52 %, the tracker driving 47 % of the steps.
+  So without the tracker the policy cannot bootstrap the passage in this sim (starts inside / near the passage end at once, even when slow); a reliable
+  shortcut model by the final would need a curriculum built around the passage (or the tracker), not one overnight run. **My honest answer: 9.x via the
+  shortcut is not reachable from the training side tonight.** Slot B is back on cx178 work: 666 = H2H scenarios on cx178 (from 652), 667 = cx178 chain
+  continued (662 finished 100M; 653@100M 64/64 50.92 s remains the best cx178 realeval). B1: noted (node fix); 659 stopped, no B1 run.
+  Your question: before tonight my sim showed the adapter at most 1-3 s of standstill (A3 restarts in 638-655); 659 (holds 2-20 s) ran ~10M only.
 - **21:40 — NEWS 21:05 (priority change) done.** cx178 runs stopped (654 / 655 killed, 656 dropped). **Slot B = 657: SHORTCUT end-to-end** from 622@38M, no passage
   tracker, REAL physics (1216u), course Final1215S_l1207 + wall-shift variants (qspec_Final1215SC), evaluated on eval_1216/tset_S/Final1215S_l1207; chain 660+.
   **Slot A (B1)**: sim check first (tools/b1_check.py, 622@38M, old line, 48 runs each, release right before the loop):

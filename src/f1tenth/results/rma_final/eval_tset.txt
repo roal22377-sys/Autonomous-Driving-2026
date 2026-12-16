@@ -12,3 +12,9 @@
 654 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
 655 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
 657 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_S
+662 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
+663 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_S
+664 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset
+665 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset
+666 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
+667 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
