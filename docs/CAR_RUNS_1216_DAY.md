@@ -5,6 +5,16 @@ Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.
 H2H log of 1342: `logs/run_1216_1342_extracted/h2h_1216_134314.csv`.
 Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 
+## ★★★ (08:35) P47 — run 73 (b70 + 755, `_g0` grid OFF) incl. a real H2H test with the opponent car; USER: "스타트 포인트 아직 모름 → 내가 지정해 준 곳 근처로 로컬 잡아야 함"
+**Start spot is NOT known yet (user).** So: no fixed start spot anywhere. Driving PC now uses `_g0` configs (`race_grid: ''`) and loc_gui no longer draws a START mark. With the grid off the click works: "initial pose x 7.96 y 6.77 → start at x 7.77 y 6.85 (99 %) (near the given pose)". **Please make this the default in the next builds: user click (/initialpose) wins, the start search runs near it, no grid prior / `auto` / fixed start spots.**
+| part | laps | notes |
+|---|---|---|
+| solo | 10.05 / 10.34 / **9.92** / 10.19 / 10.22 / 10.82 / 10.07 / **9.94** / 10.12 / **9.82** / 10.27 / 10.45 / 10.27 | 0 VESC, 0 crash; ghost caps at s 26.4 (cap 5.1–7.1 at 8.5 m/s) still on some laps |
+| H2H with the opponent car | 11.66 / 13.67 / 11.35 | following at 1.94 m/s, gap 2.37 m steady ✅; one stop at s 43.4 with **min gap −0.72 m** (contact / overlap) |
+- **Localization with the opponent car near: 101 'localization lost' messages**, bursts of 25 / 13 / 23 per 30 s while the opponent was close (solo parts: 2–6 per 30 s). The other car's points pull the PF; please mask H2H-tracked objects out of the PF scan.
+- **Start gate held long:** +66.8 "blocked > 15 s: released (object)" (standing behind the opponent car = the gate waited 15 s), +131.5 / +267.9 "blocked > 2 s near a mapped wall", +155.0 "pose lost at launch → held 11.1 s". In the final the car must start on `r` immediately even with the opponent half a lap away / nearby; please drop the object hold at the start (or ≤ 1 s) and fix the pose-lost hold (it came from the PF loss above).
+- Run 76 (767) node log of the lap-1 crash is in `logs/run_1217_0811_extracted/agent_node_run76_0808.log` (bag run_1217_0808 not extracted: 1 lap).
+
 ## (07:40) P46 — runs 73 (b70 + 755) / 70 (b70 + 675) — USER: "잘 달리다가 갑자기 느려질 때가 있음 (뭔가 봤나?), 트래킹하다 박을 때도 있었음"
 **Both runs on low packs** (73: 16.0 → 15.4 V, 70: 15.9 → 15.1 V) — lap times are pessimistic, 70 vs 73 is not a fair model comparison.
 | run | laps | 5 laps | VESC | crash | ready / start |
