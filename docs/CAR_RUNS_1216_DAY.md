@@ -172,6 +172,38 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P36. (23:20) 36 (674) and 37 (675) on the car: both beat 622 (5 laps 51.49 / 51.44 vs 622 52.2–53.1), 0 faults — and USER: optimise the x ≈ 15 hairpin + S to the extreme
+| run | model | lap 1 (standing) | laps 2–5 | **5 laps from the start** | best | faults / holds |
+|---|---|---|---|---|---|---|
+| 2305 | **674** (36) | **10.75** | 10.12 / 10.22 / 10.29 / 10.11 | **51.49** | 10.11 | 0 / 0 |
+| 2312 | **675** (37) | 11.05 | 10.14 / 10.05 / 10.14 / 10.06 | **51.44** | **10.05** | 0 / 0 |
+| 622 (1709/1940/2018/2159) | 24 | ~11.2 | 10.14–10.69 | 52.2–53.1 | 10.14 | – |
+→ **both are a step up from 622; 675 has the best flying laps, 674 the better launch (10.75 vs 11.05).** Sector medians 674 / 675 / 622(2122):
+hairpin entry 1.13 / 1.17 / 1.12, hairpin exit 1.09 / 1.03 / 0.98, S1 **0.82 / 0.84** / 0.95, S2 1.27 / 1.32 / 1.24, straight 1.73 / 1.71 / 1.77, loop 1.13 / 1.17 / 1.13, loop exit **0.76 / 0.78** / 0.83.
+
+**USER (23:15): "x ≈ 15 근처 코너링 및 S자에서 랩타임 손해를 굉장히 많이 보고 있음. 속도를 너무 많이 줄이는 듯. 저기만 극한의 최적화 —
+오버피팅, 파인튜닝, BC, PPO, 룰베이스, 모든 방법을 동원해서 최적화하면 9초대 가능할 듯."**
+The data agrees — x ≥ 13 on the raceline = **s 4.8–16.9 (hairpin + S1 + S2, 12 m of 47.6 m = 25 % of the track) takes ~4.3 s = 43 % of the lap**.
+Car speed (2312 675, median per 1 m) vs the raceline speed:
+| s | x | line v | car v | policy cmd |
+|---|---|---|---|---|
+| 7 | 15.7 | 2.89 | 2.51 | 2.09 |
+| **8** | 16.0 | 2.47 | **1.98** (p10 1.60) | **1.69** |
+| **9** | 15.6 | 2.77 | **1.84** (p10 1.57) | 3.13 |
+| 11 | 14.0 | 2.60 | 2.69 | **2.02** |
+| 12 | 14.2 | 2.94 | 2.59 | 3.14 |
+| 14 | 15.2 | 2.47 | 2.23 | **2.02** |
+- The policy commands **1.7–2.0 m/s at s 8, 11 and 14** (below the line's own 2.5–2.9) and then 3.1 again in between → **brake / accelerate / brake / accelerate through the whole x ≈ 15 zone**; at the hairpin
+  apex (s 8–9) the car is 0.5–0.9 m/s under the line speed. 622 (2122) does the same (1.94 at s 9, 2.31 at s 12).
+- **Request (all methods, this zone only — overfit is OK, it is one fixed track):** fine-tune 674/675 with the reward / curriculum focused on s 4.8–16.9 (PPO), BC from the
+  best car passes + a min-time profile, a rule-based speed floor / speed table for s 4.8–16.9 blended with the policy (no brake below the floor unless the wall is close),
+  steering lead for S2 — whatever gets there. Target: **hairpin + S ≤ 3.8 s (now 4.25–4.35)** → ~9.7–9.8 s laps on the long route.
+  Measure on the car by sector; keep 0 VESC faults (no sudden decel below 4 m/s — P32).
+
+### P35. (23:05) USER: EMERGENCY — opponent now 10.6 s (10.8 an hour ago), still improving; long route ceiling ~51.2–51.6 s is no margin → shortcut (35) first tonight; `docs/HANDOFF_1216_2100.md` §00000
+
+### P34. (22:55) USER: 5-lap target is ≤ 50.0 s (not 52.0 — that is what we already do) → 9.x every lap + better launch; `docs/HANDOFF_1216_2100.md` §000
+
 ### P33. (22:30) USER: quarter-final opponent laps 10.8 s WITH the shortcut — we need a sure win; without the shortcut squeeze hairpin / S, straight, start to the limit → `docs/HANDOFF_1216_2100.md` §00
 
 ### P32. (22:15) VESC still cuts out in H2H following (2204, 21:53 build) — 5 × fault 4 in 2.5 min; plus 29 (hpa) not faster
