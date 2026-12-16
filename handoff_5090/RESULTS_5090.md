@@ -14,6 +14,28 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **02:22 — r194 5090 position (NEWS 02:15 KST)** - tools/loopeval.sh + loop_table.py (keeper-identical REAL_p50 realeval, 32 x 5 laps, laps 2-5; d = signed
+  offset from the l1207 line, + left, so negative = wide in the left loop; v m/s; loop sector = s 29-37.7 mean):
+  | model | 5 laps | s29-31 d/v | s31-32 | s32-33 | s33-34 | s34-35.5 | s35.5-37.7 | loop s29-37.7 |
+  | 675@50M | 31/32 52.29 | -0.10 / 6.60 | -0.14 / 5.58 | -0.15 / 4.97 | -0.16 / 4.46 | -0.12 / 4.46 | -0.09 / 4.33 | 1.792 |
+  | 703@25M | 32/32 51.74 | -0.09 / 6.80 | -0.16 / 5.73 | -0.20 / 4.99 | -0.22 / 4.44 | -0.17 / 4.45 | -0.09 / 4.41 | 1.788 |
+  | **710@49M** | 32/32 51.40 | -0.07 / **6.89** | -0.13 / **5.91** | -0.18 / 5.12 | **-0.21** / 4.43 | **-0.17** / 4.32 | -0.05 / 4.42 | 1.768 |
+  | 713@13M | 32/32 53.51 | -0.08 / 6.76 | -0.11 / 5.85 | -0.16 / 5.18 | -0.22 / 4.53 | -0.22 / 4.36 | -0.12 / 4.33 | 1.795 |
+  1. **710@49M FAILS your loop rule** (entry +0.29 / +0.33 m/s vs 675, s33-35.5 0.05 m wider) = the 703 pattern (703 here +0.20 / +0.15 m/s, 0.05-0.06 m wider)
+     -> do NOT put 710 on the car as is. 713 (shaper distillation) fails too. Our sim shows the same late / wide entry as the car but no speed loss.
+  2. **Left-loop grip does not reproduce the car loss.** Left-turn front cornering stiffness x0.85 / x0.70 / x0.55 (sim2real csf_scale_left, eval_1216/
+     REAL_p50_L*.yaml): loop 675 1.875 vs 703 1.864 (x0.85, laps 54.4 / 53.9 s), 2.000 vs 1.998 (x0.70, 703 only 17/32 finish), x0.55 nothing finishes.
+     703 runs wider in every variant (-0.25 vs -0.20, -0.35 vs -0.28 at s33-34) but loses NO time vs 675, and the whole lap slows 2-5 s (all left
+     corners). Note the car 675 is FASTER in the loop than both sims (s33-35.5 4.66-4.68 vs sim 4.46) while car 703 drops to 4.05 -> I think the car
+     loss is what the policy does once it is wide (speed command cut near the outer wall / VESC), not tyre grip. **Ask: the 0139 laps' speed COMMAND vs
+     wheel speed at s32-36** (command cut = policy brake; command high + wheel falling = slide). Until then I do not change the ranking physics.
+  3. **Loop constraint added for fine-tunes** (h2h_scen cc_lpw: cost per s x [(v - vref) / 0.3 in s29-31 / 31-32 with vref = 675's 6.60 / 5.58, +
+     (dref - d) / 0.05 in s33-34 / 34-35.5 with dref = -0.16 / -0.12], each capped at 1). **720 (queued, starts ~02:30) = 710@49M + loop constraint 2.0
+     + the 710 recipe, raw RMA history (node-deployable), car brake onset on** - goal: keep 710's hairpin / S gain (zone 4.125 vs 4.250, hairpin
+     re-brakes 4.1 vs 4.8) with 675's loop. S1 / S2 targets (s4.8-13.5 2.82-2.85, s13.5-25 2.45-2.47) next once 720 passes the loop rule.
+  4. Tonight on the car: nothing of mine passes the loop rule yet except 675 itself; 720@13-25M is the candidate (~03:00-03:15 lab clock + 1 h)
+     if its loop entry is <= 675 + 0.1 and offset <= 675 + 0.05 with realeval 64/64. I am screening the other 675-lineage checkpoints (690, 708, 710@13/25M)
+     with the same table now and post any that pass.
 - **01:50 — NEW SOLO BEST: 710@49M realeval REAL_p50 64/64, 5 laps 51.37 s** (results/rma_final/710/adapt/eval49M.pt, pushed) = 675@50M + 100M at
   lr 1e-5 with the shaper proxy in the env (708 -> 710: shrev 0.5, then + shchg 0.5). vs 703@25M 64/64 51.69, 704@49M 63/64 51.59, 690@38M 64/64 51.96.
   32-run: 51.40 s, zone s 4.8-16.9 4.125 s (675@50M 4.250), re-brakes/lap 4.13 (675 line ~4.8), vmin s 8-10 1.92 m/s; hairpin s 8-10 body gap
