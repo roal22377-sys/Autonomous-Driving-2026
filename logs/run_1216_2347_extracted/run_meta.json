@@ -1,0 +1,18 @@
+{
+ "run": "1216_2347",
+ "model": "preview_race675g_finL_vgm_h2h_s2c",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_s2c.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d1b1902c",
+ "notes": "Run 40 = 675 + S2 floor step C (A/B), 16.5 V. Laps 13.53 (lap 1 with a VESC fault-4 at the hairpin exit s 10.8: accelerating at 30 A, policy cmd 3.55 -> 2.06 at 2.9 m/s full lock -> -27 A -> cut 3 s) / 10.04 / 10.04 / 10.04 / 10.17 / 10.07 / 10.25. Rule fired 3 passes / 6 steps in one ON lap only.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_675",
+  "rule_s2c",
+  "ab",
+  "vesc_fault"
+ ]
+}

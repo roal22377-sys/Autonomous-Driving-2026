@@ -1,0 +1,88 @@
+[INFO] [1797432463.223210117] [agent_node]: [drive] speed limited to 8.0 m/s
+[INFO] [1797432463.283280860] [agent_node]: [drive] steering command limits from src/f1tenth_ros/f1tenth_stack/config/vesc.yaml: right -0.499, left +0.499
+[INFO] [1797432463.332823740] [agent_node]: [torch] cuda is used.
+[INFO] [1797432463.544890278] [agent_node]: [drive] max_steer 0.5 rad, command gain left 1.000 right 1.000
+[WARN] [1797432463.553398309] [agent_node]: [rule] s2_trim ON (r186 test rule)
+[WARN] [1797432463.556449113] [agent_node]: [rule] ab_pattern -ABBA ON (r186 test rule)
+[WARN] [1797432463.559499437] [agent_node]: [speed] VESC GUARD: low-speed limit on min(odom, prev cmd) False, braking onset <= 4.0 m/s^2 for 0.30 s
+[WARN] [1797432463.563775805] [agent_node]: [speed] gentle braking below 3.0 m/s: command falls at most 3.0 m/s^2
+[INFO] [1797432463.566304819] [agent_node]: [slew] speed command limited to +6.0 / -9.0 m/s per s
+[INFO] [1797432463.568709322] [agent_node]: [drive] start kick: commands < 2.0 m/s become 2.0 m/s while odom < 0.3 m/s
+[INFO] [1797432463.572283612] [agent_node]: [obs] lidar 1080 -> 88 (min pooling, zones [[20.0, 1.25], [60.0, 2.5], [100.0, 5.0], [135.0, 8.75]]), max_range 10.0 m, speed input: /odom, action history: 12, speed-limit input: on (obs_dim 132)
+[INFO] [1797432463.912424598] [agent_node]: [preview] particle filter {'method': 'pf', 'n_particles': 1000, 'yaw_scale': (0.6, 1.5), 'gate_yaw_scale': 1.0, 'stuck_yaw_scales': (1.0, 1.3, 0.7)}
+[INFO] [1797432466.749956141] [agent_node]: [preview] course src/f1tenth/installation/maps_real/Final1216L_l1207.npz, map maps/run_1216_1335 (8627 wall cells, 2.8 s); the start pose is searched at the first scan
+[WARN] [1797432467.196796791] [agent_node]: [h2h] active: ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed; log logs/h2h_1216_234746.csv (0.29 s)
+[WARN] [1797432467.730257641] [agent_node]: [race] global search on its own map maps/run_1216_1335 (8627 wall cells, same frame as map_dir)
+[WARN] [1797432468.157212126] [agent_node]: [race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself (90350 search poses, 0.9 s)
+[INFO] [1797432478.629224126] [agent_node]: [model] RMA results/rma_main1205/675/adapt/eval50M.pt: history 240 steps, z 8; TorchScript (one call per step, = eager to 0e+00; 2.95 ms vs eager 5.25 ms here); torch threads 6
+[INFO] [1797432478.632061687] [agent_node]: [model] agent load success
+[INFO] [1797432479.062890459] [agent_node]: [timing] stall watcher on; 262472 objects frozen out of the garbage collection
+[INFO] [1797432479.069848585] [agent_node]: [preview] initial pose from map: x 9.47 y 3.39 yaw -29 deg -> searching near it
+[WARN] [1797432479.074954653] [agent_node]: no /odom in the last 0.5s, not publishing drive. is vesc_to_odom_node running?
+[INFO] [1797432481.560186803] [agent_node]: [preview] localization: start at x 9.75 y 3.06 yaw -26 deg (residual 1.3 cm, 98% of the scan on the map) (near the given pose) (2.47 s, in the background)
+[INFO] [1797432481.664922106] [agent_node]: [preview] valid 100.0% of 1 scans, e_y -0.14 m, step 55.6 ms
+[INFO] [1797432481.683034446] [agent_node]: [diag] PF 0.1 steps/s, accepted 1, gate rejects 0, recovered 0, PF ms p95 55.4, det 1 in 14.7 s
+[INFO] [1797432481.747965076] [agent_node]: [timing] per-message timing log -> logs/ctl_1216_234801.csv
+[WARN] [1797432481.764440237] [agent_node]: [timing] scan - odom stamp +0.14 s
+[INFO] [1797432486.680306691] [agent_node]: [preview] valid 100.0% of 183 scans, e_y -0.17 m, step 41.2 ms
+[INFO] [1797432486.694525094] [agent_node]: [diag] PF 14.1 steps/s, accepted 71, gate rejects 0, recovered 0, PF ms p95 94.7, det 71 in 5.0 s
+[WARN] [1797432491.480929248] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432491.710927158] [agent_node]: [preview] valid 99.7% of 351 scans, e_y -0.16 m, step 114.3 ms
+[INFO] [1797432491.716731340] [agent_node]: [diag] PF 14.1 steps/s, accepted 71, gate rejects 0, recovered 0, PF ms p95 96.8, det 71 in 5.0 s
+[WARN] [1797432493.594953404] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432494.790829401] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432495.794375970] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432496.732290307] [agent_node]: [preview] valid 97.9% of 469 scans, e_y -0.07 m, step 103.2 ms
+[INFO] [1797432496.744511730] [agent_node]: [diag] PF 11.0 steps/s, accepted 55, gate rejects 0, recovered 0, PF ms p95 120.1, det 55 in 5.0 s
+[WARN] [1797432496.993691504] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432497.524170589] [agent_node]: [timing] /drive 108 ms after the previous one at 1.9 m/s (#1): 0 scan(s) without a command since, idle before this callback 27 ms, scan 25 ms old at its start; this callback 51 ms (CPU 14, waiting 37): race 1 preview 6 h2h 2 policy 40 publish 5 | PF step 151 ms, pose 30 ms old, odom 66 ms | cap stages stages-0.28 | background -
+[WARN] [1797432498.240783225] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432499.423149062] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432500.952524989] [agent_node]: [loc] standstill hold: pose 14.88 7.23 62 deg kept while the car stands
+[WARN] [1797432500.989256817] [agent_node]: [loc] standstill hold released after 0.0 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797432501.234359415] [agent_node]: [rule] s2_trim latch at s 14.10: heading error -2.7 deg -> off (window -1..+5), A/B arm -
+[WARN] [1797432501.313636860] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432501.777690920] [agent_node]: [preview] valid 95.3% of 558 scans, e_y +0.27 m, step 101.2 ms
+[INFO] [1797432501.791109209] [agent_node]: [diag] PF 8.3 steps/s, accepted 42, gate rejects 0, recovered 0, PF ms p95 140.2, det 44 in 5.0 s
+[WARN] [1797432501.837679107] [agent_node]: [timing] /drive 127 ms after the previous one at 2.2 m/s (#3): 0 scan(s) without a command since, idle before this callback 26 ms, scan 26 ms old at its start; this callback 84 ms (CPU 25, waiting 59): start 1 race 1 preview 43 h2h 6 obs 8 policy 23 | PF step 128 ms, pose 43 ms old, odom 108 ms | cap stages stages-0.62 | background -
+[WARN] [1797432501.861799719] [agent_node]: [timing] scan - odom stamp +0.13 s
+[WARN] [1797432503.046492786] [agent_node]: [ab] gate s 20.0 crossed: segment 1 -> arm A (base); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 0 steps / 0 passes, loop 0 steps
+[WARN] [1797432503.246966433] [agent_node]: [loc] pose step 0.45 m against the wheel odometry (1 so far)
+[WARN] [1797432505.587978052] [agent_node]: [timing] /drive 105 ms after the previous one at 4.8 m/s (#4): 0 scan(s) without a command since, idle before this callback 2 ms, scan 14 ms old at its start; this callback 102 ms (CPU 54, waiting 48): race 4 preview 10 obs 2 policy 80 clamp 6 publish 11 | PF step 128 ms, pose 130 ms old, odom 126 ms | cap none  | background -
+[WARN] [1797432505.696273533] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432506.790121468] [agent_node]: [preview] valid 96.1% of 736 scans, e_y -0.23 m, step 68.1 ms
+[INFO] [1797432506.794992344] [agent_node]: [diag] PF 12.2 steps/s, accepted 61, gate rejects 0, recovered 0, PF ms p95 144.2, det 60 in 5.0 s
+[WARN] [1797432507.485985413] [agent_node]: [loc] pose step 0.54 m against the wheel odometry (2 so far)
+[INFO] [1797432511.558916431] [agent_node]: [rule] s2_trim latch at s 14.10: heading error +4.1 deg -> ON (window -1..+5), A/B arm A
+[INFO] [1797432511.801026127] [agent_node]: [preview] valid 96.9% of 935 scans, e_y -0.03 m, step 59.7 ms
+[INFO] [1797432511.816321189] [agent_node]: [diag] PF 13.6 steps/s, accepted 66, gate rejects 0, recovered 0, PF ms p95 140.2, det 68 in 5.0 s
+[WARN] [1797432513.215348167] [agent_node]: [ab] gate s 20.0 crossed: segment 2 -> arm B (rule ON); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 0 steps / 0 passes, loop 0 steps
+[WARN] [1797432514.222501936] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (5 so far)
+[INFO] [1797432516.840819861] [agent_node]: [preview] valid 97.4% of 1135 scans, e_y -0.13 m, step 92.4 ms
+[INFO] [1797432516.850411377] [agent_node]: [diag] PF 13.3 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 106.0, det 67 in 5.0 s
+[INFO] [1797432521.574397118] [agent_node]: [rule] s2_trim latch at s 14.00: heading error +6.0 deg -> off (window -1..+5), A/B arm B
+[INFO] [1797432521.834845502] [agent_node]: [preview] valid 97.8% of 1335 scans, e_y -0.00 m, step 67.2 ms
+[INFO] [1797432521.842727324] [agent_node]: [diag] PF 13.8 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 93.1, det 68 in 5.0 s
+[WARN] [1797432523.246810778] [agent_node]: [ab] gate s 20.0 crossed: segment 3 -> arm B (rule ON); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 0 steps / 0 passes, loop 0 steps
+[INFO] [1797432526.866167482] [agent_node]: [preview] valid 98.1% of 1535 scans, e_y -0.18 m, step 63.3 ms
+[INFO] [1797432526.870707386] [agent_node]: [diag] PF 13.5 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 93.5, det 68 in 5.0 s
+[WARN] [1797432528.067428951] [agent_node]: [loc] pose step 0.37 m against the wheel odometry (6 so far)
+[INFO] [1797432531.661241145] [agent_node]: [rule] s2_trim latch at s 14.10: heading error +3.7 deg -> ON (window -1..+5), A/B arm B
+[INFO] [1797432531.810843689] [agent_node]: [rule] s2_trim pass 1: 4 steps so far, max +0.23 m/s; not eligible in the window: {'ey': 7, 'v': 2, 'latch': 20, 'ab': 18, 'unsafe': 1, 'age': 1, 'dt': 2}
+[INFO] [1797432531.878365200] [agent_node]: [preview] valid 98.3% of 1735 scans, e_y -0.04 m, step 86.6 ms
+[INFO] [1797432531.885758641] [agent_node]: [diag] PF 13.4 steps/s, accepted 67, gate rejects 0, recovered 0, PF ms p95 93.5, det 67 in 5.0 s
+[INFO] [1797432531.964521209] [agent_node]: [rule] s2_trim pass 2: 5 steps so far, max +0.23 m/s; not eligible in the window: {'ey': 7, 'v': 2, 'latch': 20, 'ab': 18, 'unsafe': 1, 'age': 1, 'dt': 2}
+[INFO] [1797432532.076561768] [agent_node]: [rule] s2_trim pass 3: 6 steps so far, max +0.23 m/s; not eligible in the window: {'ey': 7, 'v': 2, 'latch': 20, 'ab': 18, 'unsafe': 1, 'age': 1, 'dt': 2}
+[WARN] [1797432533.353663910] [agent_node]: [ab] gate s 20.0 crossed: segment 4 -> arm A (base); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 6 steps / 3 passes, loop 0 steps
+[INFO] [1797432536.885198422] [agent_node]: [preview] valid 98.5% of 1935 scans, e_y -0.08 m, step 57.9 ms
+[INFO] [1797432536.894289688] [agent_node]: [diag] PF 13.4 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 96.7, det 67 in 5.0 s
+[WARN] [1797432538.427825094] [agent_node]: [loc] pose step 0.53 m against the wheel odometry (9 so far)
+[INFO] [1797432541.731220043] [agent_node]: [rule] s2_trim latch at s 14.00: heading error +5.4 deg -> off (window -1..+5), A/B arm A
+[INFO] [1797432541.894225742] [agent_node]: [preview] valid 98.6% of 2135 scans, e_y +0.06 m, step 57.8 ms
+[INFO] [1797432541.903681553] [agent_node]: [diag] PF 13.6 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 96.6, det 68 in 5.0 s
+[WARN] [1797432543.442777341] [agent_node]: [ab] gate s 20.0 crossed: segment 5 -> arm A (base); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 6 steps / 3 passes, loop 0 steps
+[INFO] [1797432546.903352543] [agent_node]: [preview] valid 98.8% of 2335 scans, e_y +0.08 m, step 80.6 ms
+[INFO] [1797432546.915952006] [agent_node]: [diag] PF 13.6 steps/s, accepted 67, gate rejects 0, recovered 0, PF ms p95 96.6, det 68 in 5.0 s
+[INFO] [1797432551.916282775] [agent_node]: [preview] valid 98.9% of 2535 scans, e_y +0.09 m, step 56.9 ms
+[INFO] [1797432551.925142620] [agent_node]: [diag] PF 13.6 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 97.1, det 68 in 5.0 s
+[INFO] [1797432551.940694855] [agent_node]: [rule] s2_trim latch at s 14.10: heading error +4.3 deg ->

@@ -1,0 +1,65 @@
+[INFO] [1797432276.131157388] [agent_node]: [drive] speed limited to 8.0 m/s
+[INFO] [1797432276.185592244] [agent_node]: [drive] steering command limits from src/f1tenth_ros/f1tenth_stack/config/vesc.yaml: right -0.499, left +0.499
+[INFO] [1797432276.246453092] [agent_node]: [torch] cuda is used.
+[INFO] [1797432276.453343635] [agent_node]: [drive] max_steer 0.5 rad, command gain left 1.000 right 1.000
+[WARN] [1797432276.465338755] [agent_node]: [rule] steer_lead ON (r186 test rule)
+[WARN] [1797432276.468312087] [agent_node]: [rule] ab_pattern -ABBA ON (r186 test rule)
+[WARN] [1797432276.471340524] [agent_node]: [speed] VESC GUARD: low-speed limit on min(odom, prev cmd) False, braking onset <= 4.0 m/s^2 for 0.30 s
+[WARN] [1797432276.474226912] [agent_node]: [speed] gentle braking below 3.0 m/s: command falls at most 3.0 m/s^2
+[INFO] [1797432276.476725142] [agent_node]: [slew] speed command limited to +6.0 / -9.0 m/s per s
+[INFO] [1797432276.479092685] [agent_node]: [drive] start kick: commands < 2.0 m/s become 2.0 m/s while odom < 0.3 m/s
+[INFO] [1797432276.482990461] [agent_node]: [obs] lidar 1080 -> 88 (min pooling, zones [[20.0, 1.25], [60.0, 2.5], [100.0, 5.0], [135.0, 8.75]]), max_range 10.0 m, speed input: /odom, action history: 12, speed-limit input: on (obs_dim 132)
+[INFO] [1797432277.025277956] [agent_node]: [preview] particle filter {'method': 'pf', 'n_particles': 1000, 'yaw_scale': (0.6, 1.5), 'gate_yaw_scale': 1.0, 'stuck_yaw_scales': (1.0, 1.3, 0.7)}
+[INFO] [1797432280.576853631] [agent_node]: [preview] course src/f1tenth/installation/maps_real/Final1216L_l1207.npz, map maps/run_1216_1335 (8627 wall cells, 3.6 s); the start pose is searched at the first scan
+[WARN] [1797432281.043567126] [agent_node]: [h2h] active: ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed; log logs/h2h_1216_234440.csv (0.30 s)
+[WARN] [1797432281.603191701] [agent_node]: [race] global search on its own map maps/run_1216_1335 (8627 wall cells, same frame as map_dir)
+[WARN] [1797432282.057049259] [agent_node]: [race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself (90350 search poses, 1.0 s)
+[INFO] [1797432295.793071827] [agent_node]: [model] RMA results/rma_main1205/675/adapt/eval50M.pt: history 240 steps, z 8; TorchScript (one call per step, = eager to 0e+00; 3.12 ms vs eager 6.09 ms here); torch threads 6
+[INFO] [1797432295.796101968] [agent_node]: [model] agent load success
+[INFO] [1797432296.286931339] [agent_node]: [timing] stall watcher on; 262460 objects frozen out of the garbage collection
+[WARN] [1797432296.293791396] [agent_node]: no /odom in the last 0.5s, not publishing drive. is vesc_to_odom_node running?
+[INFO] [1797432298.837822057] [agent_node]: [preview] localization: start at x 6.29 y 6.71 yaw -169 deg (residual 1.2 cm, 100% of the scan on the map) (2.53 s, in the background)
+[INFO] [1797432299.000002862] [agent_node]: [preview] valid 100.0% of 1 scans, e_y +0.16 m, step 109.5 ms
+[INFO] [1797432299.021407643] [agent_node]: [diag] PF 0.1 steps/s, accepted 1, gate rejects 0, recovered 0, PF ms p95 109.4, det 1 in 18.3 s
+[INFO] [1797432299.141977103] [agent_node]: [timing] per-message timing log -> logs/ctl_1216_234459.csv
+[WARN] [1797432299.151331686] [agent_node]: [timing] scan - odom stamp +0.16 s
+[INFO] [1797432300.093106176] [agent_node]: [preview] initial pose from map: x 5.36 y 6.64 yaw -170 deg -> searching near it
+[INFO] [1797432302.680965181] [agent_node]: [preview] localization: start at x 6.33 y 6.72 yaw -169 deg (residual 1.3 cm, 99% of the scan on the map) (near the given pose) (2.58 s, in the background)
+[INFO] [1797432303.997287839] [agent_node]: [preview] valid 100.0% of 82 scans, e_y +0.16 m, step 72.1 ms
+[INFO] [1797432304.011434550] [agent_node]: [diag] PF 7.0 steps/s, accepted 35, gate rejects 0, recovered 0, PF ms p95 99.3, det 35 in 5.0 s
+[INFO] [1797432309.015348049] [agent_node]: [preview] valid 100.0% of 281 scans, e_y -0.20 m, step 92.4 ms
+[INFO] [1797432309.033755305] [agent_node]: [diag] PF 14.0 steps/s, accepted 70, gate rejects 0, recovered 0, PF ms p95 97.1, det 70 in 5.0 s
+[WARN] [1797432310.249445298] [agent_node]: [loc] pose step 0.42 m against the wheel odometry (1 so far)
+[WARN] [1797432310.663378421] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432313.318997735] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797432314.037881529] [agent_node]: [preview] valid 98.7% of 447 scans, e_y -0.18 m, step 88.7 ms
+[INFO] [1797432314.055629184] [agent_node]: [diag] PF 10.7 steps/s, accepted 54, gate rejects 0, recovered 0, PF ms p95 123.1, det 53 in 5.0 s
+[WARN] [1797432314.838291454] [agent_node]: [loc] pose step 0.33 m against the wheel odometry (6 so far)
+[WARN] [1797432315.545313560] [agent_node]: [ab] gate s 20.0 crossed: segment 1 -> arm A (base); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 0 steps / 0 passes, loop 0 steps
+[WARN] [1797432315.773615079] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432316.287699023] [agent_node]: [loc] pose step 0.30 m against the wheel odometry (10 so far)
+[WARN] [1797432316.775427282] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432317.303104747] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (14 so far)
+[WARN] [1797432317.806890347] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432318.742622133] [agent_node]: [loc] pose step 0.34 m against the wheel odometry (15 so far)
+[INFO] [1797432319.051942007] [agent_node]: [preview] valid 96.5% of 545 scans, e_y -0.29 m, step 101.6 ms
+[INFO] [1797432319.055586659] [agent_node]: [diag] PF 9.2 steps/s, accepted 45, gate rejects 0, recovered 0, PF ms p95 126.4, det 46 in 5.0 s
+[WARN] [1797432319.720633539] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797432320.928628030] [agent_node]: [loc] pose step 0.30 m against the wheel odometry (16 so far)
+[INFO] [1797432324.054691846] [agent_node]: [preview] valid 97.1% of 733 scans, e_y -0.02 m, step 78.6 ms
+[INFO] [1797432324.064212820] [agent_node]: [diag] PF 12.4 steps/s, accepted 61, gate rejects 0, recovered 0, PF ms p95 130.1, det 62 in 5.0 s
+[WARN] [1797432326.094489380] [agent_node]: [ab] gate s 20.0 crossed: segment 2 -> arm B (rule ON); last segment: lead 0 steps / 0 passes max +0.000 rad, s2 0 steps / 0 passes, loop 0 steps
+[WARN] [1797432327.188586887] [agent_node]: [loc] pose step 0.31 m against the wheel odometry (20 so far)
+[INFO] [1797432329.063014205] [agent_node]: [preview] valid 97.7% of 933 scans, e_y +0.14 m, step 88.4 ms
+[INFO] [1797432329.072448981] [agent_node]: [diag] PF 13.6 steps/s, accepted 68, gate rejects 0, recovered 0, PF ms p95 125.3, det 68 in 5.0 s
+[WARN] [1797432330.492435256] [agent_node]: [loc] pose step 0.37 m against the wheel odometry (22 so far)
+[INFO] [1797432334.073431533] [agent_node]: [preview] valid 98.1% of 1133 scans, e_y +0.02 m, step 80.3 ms
+[INFO] [1797432334.086109761] [agent_node]: [diag] PF 14.0 steps/s, accepted 70, gate rejects 0, recovered 0, PF ms p95 100.1, det 70 in 5.0 s
+[INFO] [1797432334.157923263] [agent_node]: [rule] steer_lead pass 1: 8 steps so far, max +0.084 rad
+[WARN] [1797432336.122093386] [agent_node]: [loc] pose step 0.34 m against the wheel odometry (25 so far)
+[WARN] [1797432336.134739669] [agent_node]: [ab] gate s 20.0 crossed: segment 3 -> arm B (rule ON); last segment: lead 8 steps / 1 passes max +0.084 rad, s2 0 steps / 0 passes, loop 0 steps
+[INFO] [1797432339.086462651] [agent_node]: [preview] valid 98.4% of 1332 scans, e_y +0.13 m, step 68.2 ms
+[INFO] [1797432339.096580283] [agent_node]: [diag] PF 14.2 steps/s, accepted 71, gate rejects 0, recovered 0, PF ms p95 93.0, det 71 in 5.0 s
+[WARN] [1797432341.208034022] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (26 so far)
+[INFO] [1797432344.092559614] [agent_node]: [preview] valid 98.6% of 1532 scans, e_y +0.00 m, step 102.5 ms
+[INFO] [1797432344
