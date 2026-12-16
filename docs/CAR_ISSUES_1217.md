@@ -2,6 +2,13 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★★ URGENT (05:55, user, 2nd time): "노드 켜고 50초는 너무 많다. 고치라고 했는데 왜 안 고쳤냐" — ready ≤ 10 s after node start is a MUST before the race
+- Requested at 05:15 (74179fa7). Build 66 added `[ready] NOT OK <- reason` + `[diag]` but the start-up stall is still there:
+  0534: +33…38 s after node start PF 6–9 Hz, cmd 8–15 Hz, invalid poses → `r` at +39 s → start gate held 4.5 s (wheels +4.1 s). 0537: `r` at +34.8 s → +0.55 s.
+- `[diag]` culprits at the stall: agent_node ~100 %, **live_status.py (tab 4) 29–42 % (now closed by the driving PC at launch)**, drive_watchdog 28–38 %; plus the course-wide grid search while standing (×6 in 0534).
+- Needed, in order: (1) find what agent_node does at +30…45 s (TorchScript re-optimisation after N calls? PF re-init every 60 s standing? grid prior course-wide search?) and move it before the first command or remove it; (2) `torch_threads` 2–3 (now 0 = all 6 cores); (3) start gate: if the car has not moved since the last good pose, use it (no hold); (4) `ready_min_s` 30 → ≤ 5 once (1)–(3) hold.
+- Acceptance: bench start ×5 on the car, node start → `[ready] OK` ≤ 10 s, `r` → wheels ≤ 0.2 s at any time after that, lap-1 hairpin PF ≥ 12 Hz. Ship as [빌드] with those numbers.
+
 ## (06:00) USER: "H2H 아직 별로 — 앞에 물체 봐도 속도를 잘 못 줄이고, 박으려 하고, 트래킹도 잘하는지 모르겠음" → measured on 1217_0537 (66, v18 box tests, `h2h_*.csv`, script logic: object episodes = rows with a gap < 8 m)
 15 episodes ≥ 0.5 s. **In 10 of 15 the gap went below 0** (the car reached / overlapped the box).
 | problem | episodes (t) | numbers |
