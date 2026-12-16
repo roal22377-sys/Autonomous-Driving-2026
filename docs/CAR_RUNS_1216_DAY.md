@@ -172,6 +172,17 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P31. (21:50) USER: "출발에서 더 가속 빠르게 주면서 갈 수 있을까? 출발에서 버리는 랩타임도 많은 것 같음" — standing start
+Measured (2122 / 2127 / 2018 / 1940, from the first wheel motion):
+- `r` → wheels turn: 0.03–0.05 s (no software delay). The command is already 7.3–8.0 m/s from the first sample (the 6 m/s² slew is not limiting).
+- Wheel speed: 2 m/s @ 0.47–0.60 s, 4 m/s @ 1.17–1.35 s → **~3 m/s² launch**. 6–7.5 m/s only after the first corner (5–7 s).
+- **VESC motor current during the launch is flat at ~30 A (26–34 A) for the whole first 1.6 s, duty 0.06 → 0.30** → the launch is limited by the motor current limit, not by our code.
+  ⚠️ User rule: do NOT raise / disable VESC protection or current limits — so the answer cannot be "more current".
+- First lap 10.9–11.3 s vs flying 10.1–10.3 → **~0.9–1.1 s lost once per race** (not per lap).
+Ask (lab PC / 5090): anything that gains at the start WITHOUT touching the VESC limits — e.g. (a) where we place the car / which line the first 10 m take
+(straightest path, no steering while current-limited), (b) traction: no wheel spin at 30 A? (check erpm vs odom in the first 0.5 s), (c) the first corner entry speed
+on lap 1 (policy brakes as if at full speed?), (d) the start kick / start gate / race-mode start logic adding any delay. Report the expected gain in seconds.
+
 ### P30. (21:40) candidate runs on the 21:15 build: 622 2122 / 228 2127 / 651 2130 — no candidate beats 622 on the car
 | run | model / line | laps | hairpin entry / exit / S1 / S2 (median) | sum |
 |---|---|---|---|---|
