@@ -422,3 +422,11 @@
 674_eval13M 12-16 22:19:26 finished 32/32 5-lap total 52.52  | C0 drop med 0.00 p90 0.43 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.80 m/s (p90 4.97), +0.00 m before C0 start
 674_eval25M 12-16 22:21:22 finished 32/32 5-lap total 52.50  | C0 drop med 0.00 p90 0.46 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.75 m/s (p90 4.97), +0.00 m before C0 start
 666_eval100M 12-16 22:23:20 finished 32/32 5-lap total 51.75  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 5.69 m/s (p90 5.96), +0.70 m before C0 start
+674_eval38M 12-16 22:25:23 finished 31/32 5-lap total 52.35  | C0 drop med 0.39 p90 0.58 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.69 m/s (p90 4.94), +0.00 m before C0 start
+674_eval50M 12-16 22:27:18 finished 32/32 5-lap total 52.42  | C0 drop med 0.00 p90 0.57 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.60 m/s (p90 4.87), -0.10 m before C0 start
+675_eval38M 12-16 22:29:15 finished 32/32 5-lap total 52.40  | C0 drop med 0.00 p90 0.50 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.87 m/s (p90 5.08), +0.00 m before C0 start
+674_eval63M 12-16 22:31:15 finished 32/32 5-lap total 52.44  | C0 drop med 0.00 p90 0.57 m/s, >1.0 0 % >1.5 0 % (n 126) | C0 full lock at v 4.63 m/s (p90 4.87), -0.10 m before C0 start
+674_eval75M 12-16 22:33:13 finished 32/32 5-lap total 52.31  | C0 drop med 0.39 p90 0.59 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.61 m/s (p90 4.88), -0.05 m before C0 start
+675_eval63M 12-16 22:35:13 finished 31/32 5-lap total 52.26  | C0 drop med 0.00 p90 0.46 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.87 m/s (p90 5.10), +0.00 m before C0 start
+675_eval75M 12-16 22:37:04 finished 31/32 5-lap total 52.35  | C0 drop med 0.00 p90 0.46 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.85 m/s (p90 5.11), +0.00 m before C0 start
+675_eval100M 12-16 22:42:52 finished 31/32 5-lap total 52.35  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.95 m/s (p90 5.22), +0.00 m before C0 start
