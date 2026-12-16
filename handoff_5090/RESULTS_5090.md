@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **03:26 — NEW SAFE PICK: 731@25M** (results/rma_final/731/adapt/eval25M.pt, pushed) = 729@49M + S1 inside-wall cost (cc_s1w 2.0) + loop constraint
+  with inside bound, lr 1e-5 (chain 675@50M -> 721@25M -> 723 -> 725 -> 727 -> 729 -> 731): **realeval 63/64 51.10 s** (-1.15 s vs 675; 727@38M
+  62/64 51.34); loop entry 6.54 / 5.52 (675 6.60 / 5.58), s33-34 / 34-35.5 -0.11 / -0.07; **hairpin p10 10.6 cm**; s4-17.3 4.27 s, re-brakes 4.1/lap.
+  Its one lost run is s 11.8 at 4.0 s - the same seed / start that 727, 729 and 730 also lose at s 11.9-12.2 / 4.0-4.1 s (an early S1 start in the
+  eval set, not a model-specific failure). **Car order: 731@25M (safe, hairpin 10.6 cm), 730@49M (fast, 63/64 50.66, hairpin 6.5 cm).**
 - **03:20 — BETTER FAST CANDIDATE: 730@49M** (results/rma_final/730/adapt/eval49M.pt, pushed) = 726 lineage + loop inside bound (cc_lpi 0.10), lr 1e-5:
   **realeval 63/64 50.66 s** (-1.59 s vs 675 = -0.32 s/lap; 726@38M was 62/64 50.87); loop entry 6.64 / 5.63 (+0.04 / +0.05 vs 675), s33-34 / 34-35.5
   -0.11 / -0.07 (inside 675's), loop 1.732 s; the one lost run: s 12.2 at 4.1 s (S1, 2.2 m/s); hairpin p10 6.5 cm (tight, same as 726 / 710);
