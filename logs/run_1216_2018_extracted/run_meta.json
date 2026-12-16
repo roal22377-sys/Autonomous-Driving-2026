@@ -1,0 +1,10 @@
+{
+ "run": "1216_2018",
+ "model": "preview_race622g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "f8800983",
+ "notes": "Run 24 (622 H2H race) on the 19:40 build, no box. Laps 11.32 (standing) / 10.26 / 10.27 / 10.15 / 10.29 / 10.26 / 11.92. VESC fault 4 at t 123.9 (s 40.3, 4.8 m/s, 15.7 V). Battery 16.0 at start, min 13.7 V. A person walked on the straight: H2H trailed / stopped correctly (t 139-143), restarted once (t 140.5), stopped again at t 143 (s 27.4); from t 145 the H2H stage passes 2.8-6.5 m/s (GB from t 151, act_v_after 6.5) but the agent's published speed stays 0 until the user ended the run at t 173.6 (30 s). Front cone returns at 0.81 m are on mapped walls (<= 0.10 m). Agent log ends at t ~163 with no message. P27.",
+ "labels": ["final_map","h2h_active","race_mode","model_622","no_restart","vesc_fault","low_battery","person_on_track"]
+}
