@@ -526,6 +526,10 @@ class AgentNode(Node):
     self.declare_parameter('ready_pf', 12.0)
     self.declare_parameter('ready_cmd', 35.0)
     self.declare_parameter('ready_gap', 0.060)
+    self.declare_parameter('ready_min_s', 30.0)
+    # (12/17 Codex r190 C) torch intra-op threads for the policy (0 = torch default = all cores; the start-up window 10-24 s after the
+    # first /drive is a whole-computer CPU shortage: the H2H detection process and the mux slow down too). Not set in any config yet
+    self.declare_parameter('torch_threads', 0)      # no 'OK' before this long after the first /drive (start-up window +10..24 s)
     self.declare_parameter('hp_out_rate', 0.30)      # [m/s] outward drift: e_y falling faster than this over ~0.1 s -> no raise
     self.declare_parameter('hp_age', 0.06)           # [s] max scan age (car clock) and control step for a raise
     self.declare_parameter('hp_taper', 1.5)          # [m/s^2] fade of the correction when the gate closes
@@ -1054,6 +1058,9 @@ class AgentNode(Node):
       self.obs_rms = RunningMeanStd('agent_obs', self.obs_dim)
       self.obs_rms.load(save_dir, required=True)
       rma_ckpt = self.get_parameter('rma_ckpt').value
+      tn_ = int(self.get_parameter('torch_threads').value or 0)
+      if tn_ > 0:                         # (12/17 Codex r190 C) start-up CPU shortage: fewer torch intra-op threads (0 = unchanged)
+        torch.set_num_threads(tn_)
       if rma_ckpt:
         self.actor = RmaPolicy(os.path.join(sim_path, rma_ckpt), self.obs_dim, self.device,
                                jit=bool(self.get_parameter('policy_jit').value))
@@ -3778,6 +3785,8 @@ class AgentNode(Node):
     R = self.rdy
     if R['done'] or int(self.get_parameter('ready_n').value or 0) <= 0:
       return
+    if R.get('t_first') is None:
+      R['t_first'] = time.monotonic()              # the first /drive: the start-up disturbance comes 10-24 s after it
     if self.teleop_time is None:
       return                                       # never held by the keyboard yet
     if not self.teleopActive():
@@ -3800,8 +3809,13 @@ class AgentNode(Node):
       and R['inval'] == 0 and R['gap'] == 0
     R['ok'] = R['ok'] + 1 if good else 0
     need = int(self.get_parameter('ready_n').value)
+    since_ = now - R['t_first']
+    young = since_ < float(self.get_parameter('ready_min_s').value)
+    if young:
+      R['ok'] = min(R['ok'], need - 1)            # never 'OK' inside the start-up window (2344 / 2347 were fast at +3..13 s, slow after)
     self.get_logger().info(f"[ready] PF {pf_hz:.1f} Hz, cmd {cmd_hz:.1f} Hz, invalid {R['inval']}, gaps {R['gap']}"
-                           + ('' if started else ', no pose yet') + f" ({R['ok']}/{need} good s)")
+                           + ('' if started else ', no pose yet') + f" ({R['ok']}/{need} good s, {since_:.0f} s since the first command"
+                           + (f", wait until {float(self.get_parameter('ready_min_s').value):.0f} s)" if young else ')'))
     if R['ok'] >= need and not R['said']:
       R['said'] = True
       self.get_logger().warn(f'[ready] OK to release ({need} s in a row: PF >= {float(self.get_parameter("ready_pf").value):.0f} Hz, '
@@ -4018,9 +4032,26 @@ class AgentNode(Node):
         gr = pf_.get('gate_reject', 0) - prev.get('gate_reject', 0)
         ms_ = pf_.get('ms') or []
         dn = getattr(self.h2h, 'n_detect', None) if self.h2h is not None else None
+        sysd_ = ''
+        try:                                 # (12/17 Codex r190 C) who takes the CPU in the start-up window: this process's CPU share,
+          import resource                    # load, involuntary context switches, free memory (memory pressure / kswapd)
+          ru_, pt_ = resource.getrusage(resource.RUSAGE_SELF), time.process_time()
+          sp_ = getattr(self, 'sys_prev', None)
+          if sp_ is not None:
+            mem_ = ''
+            with open('/proc/meminfo') as f_m:
+              for ln_ in f_m:
+                if ln_.startswith('MemAvailable'):
+                  mem_ = f', mem free {int(ln_.split()[1]) / 1048576:.2f} GB'
+                  break
+            sysd_ = (f' | process CPU {(pt_ - sp_[0]) / max(dt_r, 1e-3) * 100:.0f} %, load {os.getloadavg()[0]:.1f}, '
+                     f'invol. switches {ru_.ru_nivcsw - sp_[1]}{mem_}')
+          self.sys_prev = (pt_, ru_.ru_nivcsw)
+        except Exception:                    # noqa: BLE001
+          pass
         self.get_logger().info(f"[diag] PF {d_['steps'] / max(dt_r, 1e-3):.1f} steps/s, accepted {d_['accepted']}, gate rejects {gr}, "
                                f"recovered {d_['recovered']}, PF ms p95 {np.percentile(ms_[-200:], 95) if len(ms_) else float('nan'):.1f}, "
-                               f"det {getattr(self, 'det_n', 0) - getattr(self, 'det_n_prev', 0)} in {dt_r:.1f} s")
+                               f"det {getattr(self, 'det_n', 0) - getattr(self, 'det_n_prev', 0)} in {dt_r:.1f} s" + sysd_)
         self.diag_prev = dict(st_, gate_reject=pf_.get('gate_reject', 0)); self.det_n_prev = getattr(self, 'det_n', 0)
       except Exception as e:                 # noqa: BLE001
         self.get_logger().error(f'[diag] failed: {e!r}', throttle_duration_sec=10.0)
