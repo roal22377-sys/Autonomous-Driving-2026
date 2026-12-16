@@ -30,6 +30,8 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
+                in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
   cc_cw=w       (04:40, needs cc=1) SECTOR wall clearance: cost w per s x min(1, (thr - centre wall distance) / 0.05) in cc_cwin triplets (lo, hi, thr)
   pfz=r         (04:40) stale-preview bursts: rate r per s in the first 6 s (x pfz_late after), length pfz_len s, pose jumps back pfz_back m on recovery
   cc_hpw=w      (03:30, needs cc=1) hairpin wall margin: cost w per s x min(1, (cc_hp[2] - centre wall distance) / 0.05) in race-line s cc_hp[0:2]
@@ -72,7 +74,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
-         cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25))
+         cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
+         hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -625,7 +628,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         args = args[1:]
         sys.stdout.reconfigure(line_buffering=True)
     sys.argv = args
-    if os.path.basename(args[0]) == 'train_rma_gpu.py' and (S['freeze'] > 0 or (0 < S['shape'] < 2 and (S['shhist'] > 0 or S['shbc'] > 0))):
+    if os.path.basename(args[0]) == 'train_rma_gpu.py' and (S['freeze'] > 0 or (0 < S['shape'] < 2 and (S['shhist'] > 0 or S['shbc'] > 0)) or S['hyb'] > 0):
         # (22:20) rma_hold_freeze: steps the scenario patch held at v 0 do not enter the RMA adaptation history (as the car node now does)
         src = open(args[0]).read()
         a_ = "                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), torch.clamp(a, -1, 1)], 1)[:, None]], 1)\n"
@@ -668,7 +671,41 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
                             + "                    ((pg + bc_w * bc + _SHBC_W * _shl) * w_).backward()\n")):
                 assert src.count(a_) == 1, 'h2h_scen shbc: trainer line changed: ' + a_[:50]
                 src = src.replace(a_, b_)
-        g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc'])}
+        _hyb = {}
+        if S['hyb'] > 0:
+            # (05:35, NEWS 05:22) HYBRID DISTILLATION: BC toward the teacher's (results/rma_final/<hybrun>/adapt/eval<hybck>M.pt) actions inside race-line
+            # s [hyblo, hybhi) (738's hairpin / S) and toward the frozen START policy (bc_ref start, e.g. 675) elsewhere (weight hyb x hyba); the teacher
+            # base gets the current policy's adaptation latent (738's base on 675's latent drives 32/32 50.39 s = 738's own lap, checked 05:28)
+            _tp = 'results/rma_final/%d/adapt/eval%dM.pt' % (int(S['hybrun']), int(S['hybck']))
+            _hyb['net'] = torch.load(_tp, map_location='cpu', weights_only=False)['base_module'].eval()
+            for _p in _hyb['net'].parameters():
+                _p.requires_grad_(False)
+            a_ = "            nobs, npriv, rew, term, trunc, info = env.step(torch.clamp(a, -1, 1))\n"
+            assert src.count(a_) == 1; src = src.replace(a_, "            _HYS.append(_HYLS(env).float())\n" + a_)
+            a_ = "        rows, dmom = [], torch.empty(T, 2, dtype=F64, device=dev)\n"
+            assert src.count(a_) == 1; src = src.replace(a_, a_ + "        _HYS.clear()\n")
+            a_ = "        ZB = B['z'].reshape(M, Z_DIM) if phi is not None else None\n"
+            assert src.count(a_) == 1
+            src = src.replace(a_, a_ + "        if len(_HYS) == T:\n"
+                              "            _hs = torch.stack(_HYS).reshape(M)\n"
+                              "            HYM = ((_hs >= _HYB_LO) & (_hs < _HYB_HI)).float()\n"
+                              "            _HYB['net'] = _HYB['net'].to(S.device)\n"
+                              "            with torch.no_grad():\n"
+                              "                HYT = torch.cat([_HYB['net'](torch.cat([S[i:i + 262144], ZB[i:i + 262144]], -1)).mean for i in range(0, M, 262144)])\n"
+                              "            if it % 5 == 0:\n"
+                              "                print(f'[hyb] teacher window share {100 * float(HYM.mean()):.1f} % of the rollout steps', flush=True)\n"
+                              "        else:\n"
+                              "            HYM = HYT = None\n")
+            import re as _re
+            m_ = _re.search(r"\n( +)(\(\(pg \+ bc_w \* bc[^\n]*\* w_\)\.backward\(\)\n)", src)
+            assert m_ is not None, 'h2h_scen hyb: loss line not found'
+            ind_, line_ = m_.group(1), m_.group(2)
+            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - HYT[idx]) ** 2).sum(-1) * HYM[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
+                    + ind_ + line_.replace("(pg + bc_w * bc", "(pg + bc_w * bc + _hyl", 1))
+            src = src.replace(ind_ + line_, new_, 1)
+        g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc']),
+             '_HYS': [], '_HYB': _hyb, '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']),
+             '_HYLS': _line_s}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
     elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and 0 < S['shape'] < 2 and S['shhist'] > 0:
