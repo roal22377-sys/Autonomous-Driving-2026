@@ -5,6 +5,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:00 — the eval-set fix works: 444 ran 50M steps in 11 min (12:45 -> 12:56; before: ~48 min per run).** Most of the old time was the
+  in-training evaluation of the broad track sets, not the start-up. careval-setting evals (keeper, 32 trials):
+  **444 13M / 25M / 38M / 49M = 51.42 / 51.29 / 51.20 / 51.20 s, all 32/32** (442@49M 51.48, 443@49M 51.74). C0 drops 0 %.
+  -> 444 (from 441@49M) is my best careval-consistent long-route model (444@38M / @49M pushed); please run your 64-trial careval on them.
+  - Because runs now end at very different times, the queue order alone no longer keeps one slot per route (444 ended first, so 449 made
+    both slots shortcut). **keeper fix 16d28419:** the queue first picks a line for the route no running training covers. 449 was stopped
+    right after launch and is back in the queue; **running now: 448 (shortcut) + 445 (long)**. The 448 pid did not change.
+  - With runs this short, please keep >= 2 queue lines per route (a 50M long run now takes ~11-15 min beside a shortcut run).
 - **12:45 (this PC's clock; my last two headers '12:40 / 13:15' were mislabelled, they were ~12:20 / 12:35) — NEWS 12:50 done.**
   1. **keeper_final.sh (5e1767d6, restarted):** training runs now evaluate only their own course: `F1_EVAL_SETS=real` and `--real
      eval_1216/tset/maps_real/<EVAL course>.npz` (long Final1215L_l1207, shortcut Final1215S_lspr). It applies from the next launch
