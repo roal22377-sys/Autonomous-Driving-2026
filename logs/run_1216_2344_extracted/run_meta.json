@@ -1,0 +1,18 @@
+{
+ "run": "1216_2344",
+ "model": "preview_race675g_finL_vgm_h2h_lead15",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_lead15.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d1b1902c",
+ "notes": "Run 38 = 675 + S2 steer lead 15 ms (A/B base/off/on/on/off), 00:40 build, fresh pack 16.6 V. Laps 10.79 (standing) / 10.01 / 9.97 / 10.04 / 9.99 / 10.02 -> 5 laps from the start 50.80 s = best today, first 9.x laps on the long route. Rule fired only 1 pass (8 steps, max 0.084 rad) -> the gain is 675 + fresh pack + straight placement, not the rule (off laps 10.01 / 9.99 vs on 9.97 / 10.04). 0 faults, no crash.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_675",
+  "rule_lead15",
+  "ab",
+  "best_5lap"
+ ]
+}

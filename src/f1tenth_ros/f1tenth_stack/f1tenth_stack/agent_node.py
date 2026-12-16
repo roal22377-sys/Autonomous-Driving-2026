@@ -420,6 +420,19 @@ class AgentNode(Node):
                                                      # Codex r187 5: the hpa exit table restricting the recovery was one of its 3 faults)
     self.declare_parameter('hp_v_ey', 0.15)          # [m] |e_y| at most (V)
     self.declare_parameter('hp_v_epsi', 25.0)        # [deg] |e_psi| at most (V)
+    # (12/17 01:20, user / coordinator) ZONE FLOOR Z (runs 49 / 50), off by default (hp_z 0): over the whole hairpin + S zone the speed
+    # command u = u_pol + w(s) min(hp_z_dmax, max(0, hp_z x raceline_v(s) - u_pol)) (raceline_v of the course npz; only raises, the policy
+    # steers), w = 0 -> 1 -> 1 -> 0 over hp_z_win. Released at once (back to the policy, the guards shape the fall) when the car is
+    # >= hp_z_out OUTSIDE the line (outside = away from the line's turn centre 0.5 m ahead; both sides on the straight bits), |e_psi| >
+    # hp_z_epsi, the nearest LiDAR return in the forward-side sectors (hp_z_sector |angle| [deg]) < hp_z_wall, stale pose / scan / step
+    # (hp_age), or anything else intervenes (H2H cap / trail, restart, race hold, start / stop: hpClear)
+    self.declare_parameter('hp_z', 0.0)              # floor factor f (0.85 run 49, 0.75 run 50); 0 = off
+    self.declare_parameter('hp_z_win', '6.5:7.0:16.0:16.5')   # [m] course race-line s
+    self.declare_parameter('hp_z_dmax', 0.40)        # [m/s] largest raise
+    self.declare_parameter('hp_z_out', 0.10)         # [m] release when this far outside the line
+    self.declare_parameter('hp_z_epsi', 15.0)        # [deg] release when |e_psi| above
+    self.declare_parameter('hp_z_wall', 0.20)        # [m] release when a LiDAR return in the forward-side sectors is nearer
+    self.declare_parameter('hp_z_sector', '15:110')  # [deg] |beam angle| range of the forward-side sectors
     self.declare_parameter('hp_out_rate', 0.30)      # [m/s] outward drift: e_y falling faster than this over ~0.1 s -> no raise
     self.declare_parameter('hp_age', 0.06)           # [s] max scan age (car clock) and control step for a raise
     self.declare_parameter('hp_taper', 1.5)          # [m/s^2] fade of the correction when the gate closes
@@ -2912,15 +2925,24 @@ class AgentNode(Node):
   def hpInit(self):
     '''parse the hp_* parameters once; self.hp = None when both rules are off'''
     P = lambda k: self.get_parameter(k).value      # noqa: E731
-    on_h, on_v = bool(P('hp_h')), bool(P('hp_v'))
+    on_h, on_v, on_z = bool(P('hp_h')), bool(P('hp_v')), float(P('hp_z') or 0.0) > 0.0
     self.hp, self.hp_now, self.hp_row, self.hp_hits, self.hp_n = None, False, None, 0, 0
-    if not (on_h or on_v):
+    if not (on_h or on_v or on_z):
       return
-    if on_h and on_v:
-      self.get_logger().error('[rule] hp_h and hp_v both on: only V acts')
-    H = dict(mode='V' if on_v else 'H', d=0.0, t=None, eyh=deque(maxlen=12), on=False, n=0, steps=0, dmin=0.0, dmax=0.0, blk={},
-             ab_seg=0, ab_prev=None, ab_arm='-', f=None, log=str(P('hp_log') or '').strip(), why='')
-    if on_v:
+    if int(on_h) + int(on_v) + int(on_z) > 1:
+      self.get_logger().error('[rule] more than one of hp_h / hp_v / hp_z on: only one acts (Z, then V, then H)')
+    H = dict(mode='Z' if on_z else ('V' if on_v else 'H'), d=0.0, t=None, eyh=deque(maxlen=12), on=False, n=0, steps=0, dmin=0.0,
+             dmax=0.0, blk={}, bins={}, ab_seg=0, ab_prev=None, ab_arm='-', f=None, log=str(P('hp_log') or '').strip(), why='')
+    if on_z:
+      z_ = np.load(str(P('course')))
+      xy_ = np.asarray(z_['raceline'], float)
+      d_ = np.hypot(*np.diff(np.vstack([xy_, xy_[:1]]), axis=0).T)
+      tab = np.stack([np.concatenate([[0.0], np.cumsum(d_)[:-1]]), float(P('hp_z')) * np.asarray(z_['raceline_v'], float)], 1)
+      H.update(tab=tab, blend=[float(q) for q in str(P('hp_z_win')).split(':')], f_z=float(P('hp_z')))
+      H['win'] = (H['blend'][0], H['blend'][3])
+      sec_ = [np.radians(float(q)) for q in str(P('hp_z_sector')).split(':')]
+      H['sec'] = (min(sec_), max(sec_))
+    elif on_v:
       tab = self._hpTab(P('hp_v_table'))
       k = int(np.argmin(tab[:, 1]))
       rel = float(P('hp_v_release'))
@@ -2935,8 +2957,10 @@ class AgentNode(Node):
       tab = self._hpTab(P('hp_h_table'))
       H.update(tab=tab, vref=self._hpTab(P('hp_h_vref')), win=(float(tab[0, 0]), float(tab[-1, 0])))
     self.hp = H
-    self.get_logger().warn(f"[rule] hairpin {H['mode']} ON (r187 test rule): s {H['win'][0]:.2f}-{H['win'][1]:.2f}, table "
-                           + ' '.join(f'{a:.2f}:{b:+.2f}' if H['mode'] == 'H' else f'{a:.2f}:{b:.2f}' for a, b in H['tab'])
+    tab_ = H['tab'][(H['tab'][:, 0] >= H['win'][0]) & (H['tab'][:, 0] <= H['win'][1])][::(10 if H['mode'] == 'Z' else 1)]
+    self.get_logger().warn(f"[rule] hairpin {H['mode']} ON (r187 test rule): s {H['win'][0]:.2f}-{H['win'][1]:.2f}, "
+                           + ('floor ' if H['mode'] == 'Z' else 'table ')
+                           + ' '.join(f'{a:.2f}:{b:+.2f}' if H['mode'] == 'H' else f'{a:.2f}:{b:.2f}' for a, b in tab_)
                            + (f", A/B '{P('ab_pattern')}' gate s {float(P('ab_gate')):.1f}" if P('ab_pattern') else ', no A/B'))
 
   def hpAbOn(self, lost_for):
@@ -3018,8 +3042,9 @@ class AgentNode(Node):
       if H['on']:                                  # pass over: one summary line
         H['on'] = False
         self.get_logger().info(f"[rule] hairpin {H['mode']} pass (arm {'B' if ab_on else 'A'}): {H['steps']} steps changed, "
-                               f"{H['dmin']:+.2f}..{H['dmax']:+.2f} m/s; gate closed (steps): {H['blk']}")
-        H['steps'], H['dmin'], H['dmax'], H['blk'] = 0, 0.0, 0.0, {}
+                               f"{H['dmin']:+.2f}..{H['dmax']:+.2f} m/s, per 1 m of s {dict(sorted(H['bins'].items()))}; "
+                               f"gate closed / released (steps): {H['blk']}")
+        H['steps'], H['dmin'], H['dmax'], H['blk'], H['bins'] = 0, 0.0, 0.0, {}, {}
       return
     H['on'] = True
     # freshness (raise) and outward drift
@@ -3051,6 +3076,22 @@ class AgentNode(Node):
             why.append(k_)
         if not why:
           d_t = max(du, 0.0)
+      elif H['mode'] == 'Z':
+        b_ = H['blend']
+        w = float(np.interp(s_c, b_, [0.0, 1.0, 1.0, 0.0]))
+        u_fl = float(self.car_to_policy_speed(float(np.interp(s_c, H['tab'][:, 0], H['tab'][:, 1], period=float(self.carpv.tp.L)))))
+        tp_ = self.carpv.tp
+        k_a = float(np.mean(np.asarray(tp_.k)[(int(self.carpv.hint) + np.arange(6)) % int(tp_.n)]))   # line curvature 0.5 m ahead
+        out_ = -ey if k_a > 0.15 else (ey if k_a < -0.15 else abs(ey))                              # + = outside of the turn
+        r_ = np.asarray(scan_msg.ranges, float)
+        a_ = scan_msg.angle_min + np.arange(len(r_)) * scan_msg.angle_increment
+        m_ = np.isfinite(r_) & (r_ > 0.05) & (np.abs(a_) >= H['sec'][0]) & (np.abs(a_) <= H['sec'][1])
+        wall_ = float(r_[m_].min()) if m_.any() else 1e9
+        for k_, ok_ in (('outside', out_ < float(P('hp_z_out'))), ('epsi', abs(ep) <= np.radians(float(P('hp_z_epsi')))),
+                        ('wall', wall_ >= float(P('hp_z_wall'))), ('stale', fresh), ('v', vo >= 0.5)):
+          if not ok_:
+            why.append(k_)
+        d_t = w * min(float(P('hp_z_dmax')), max(0.0, u_fl - u_pol)) if not why else 0.0   # released: back to the policy at once
       else:
         b_ = H['blend']
         w = float(np.interp(s_c, b_, [0.0, 1.0, 1.0, 0.0]))
@@ -3076,7 +3117,7 @@ class AgentNode(Node):
       d = float(np.clip(0.0, H['d'] - tp_, H['d'] + tp_))
     else:                                          # something else intervenes / lost: that stage shapes the command
       d = 0.0
-    if s_c is not None and in_win:
+    if s_c is not None and a0_ <= s_c <= a1_:
       for k_ in why:
         H['blk'][k_] = H['blk'].get(k_, 0) + 1
     H['d'] = d
@@ -3090,6 +3131,8 @@ class AgentNode(Node):
         self.hp_n += 1
       H['steps'] += 1
       H['dmin'], H['dmax'] = min(H['dmin'], u - u_pol), max(H['dmax'], u - u_pol)
+      if s_c is not None:
+        H['bins'][int(s_c)] = H['bins'].get(int(s_c), 0) + 1
     H['why'] = '|'.join(why)
     if s_c is not None and a0_ - 0.5 <= s_c <= a1_ + 0.8:
       self.hp_row = (now_t, int(getattr(self, 'ab_seg', H['ab_seg'])), 'B' if ab_on else 'A', H['mode'] if self.hp_now else '-', s_c,
@@ -3103,8 +3146,8 @@ class AgentNode(Node):
       if self.hp_now and not fb_now and not teleop_active and bool(self.get_parameter('hp_hist').value) \
          and hasattr(pol.actor, 'override_last') and getattr(pol.actor, 'prev_hist', None) is not None:
         a_h = pol.actor.hist[0, -1, pol.actor.obs_dim:].cpu().numpy().copy()
-        a_h[1] = float(normalize_speed(float(action[1]), pol.args.min_speed, pol.args.max_speed))
-        pol.actor.override_last(a_h)
+        a_h[1] = float(normalize_speed(float(self.car_to_policy_speed(v_sent)), pol.args.min_speed, pol.args.max_speed))   # as sent
+        pol.actor.override_last(a_h)                 # (after the VESC brake shaper, which shapes the message in place)
     except Exception as e:                         # noqa: BLE001
       self.get_logger().error(f'[rule] hairpin history failed: {e!r}', throttle_duration_sec=5.0)
     H, row = self.hp, self.hp_row

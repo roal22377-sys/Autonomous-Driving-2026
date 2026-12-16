@@ -1,0 +1,19 @@
+{
+ "run": "1216_2350",
+ "model": "preview_race675g_finL_vgm_h2h_lead25",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_lead25.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d1b1902c",
+ "notes": "Run 39 = 675 + S2 steer lead 25 ms (A/B), 16.3 V. 3 wall hits: (1) lap 1 loop exit s 38.9 after localization invalid through the loop (s 34-37.7), slid out d -0.78 at full lock 2.4 -> 1.0 m/s; (2) right after RESTART 1, last corner s 42.4: accelerating to 3.9 m/s at full left lock, slid out d -0.89 to the wall; (3) END: hairpin exit -> S1 s 10.5-12.4 in a rule-OFF lap: 3.4-3.5 m/s at full right lock (line 2.9), slid out d -0.2 -> -0.47, wall at s 12.4. Self-restart 6.5 s / 8.1 s. Laps 10.12-10.37. Rule fired 2 passes / 14 steps.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_675",
+  "rule_lead25",
+  "ab",
+  "crash",
+  "self_restart_ok"
+ ]
+}

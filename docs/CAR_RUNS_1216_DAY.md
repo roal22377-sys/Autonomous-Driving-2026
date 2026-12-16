@@ -172,6 +172,24 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P37. (00:00) 38 / 40 / 39 on the 00:40 build (675 + one rule, A/B in-run): **38 gave the first 9.x long-route laps (5 laps 50.80 s)**; 39 ended in the wall (3 hits); the rules almost never fire
+| run | # | rule | pack | laps (lap 1 standing) | 5 laps from start | faults | crashes |
+|---|---|---|---|---|---|---|---|
+| 2344 | 38 | S2 steer lead 15 ms | 16.6 | 10.79 / **10.01 / 9.97 / 10.04 / 9.99** / 10.02 | **50.80** (best today) | 0 | 0 |
+| 2347 | 40 | S2 floor step C | 16.5 | 13.53 (VESC cut) / 10.04 / 10.04 / 10.04 / 10.17 / 10.07 | (53.8) | 1 | 0 |
+| 2350 | 39 | S2 steer lead 25 ms | 16.3 | 10.12–10.37 (+ 2 restarts) | – | 0 | **3** |
+- **The rules hardly fired:** 38 lead = 1 pass / 8 steps in 2 ON laps; 40 s2 floor = 3 passes / 6 steps in 1 of 2 ON laps; 39 lead = 2 passes / 14 steps. In 38 the OFF laps (10.01 / 9.99) = ON laps
+  (9.97 / 10.04) → **the 9.x laps are 675 itself on a fresh pack + straight placement, not the rule.** The gates (|ey| ≤ 0.10–0.12, |epsi|, wheel window) are too strict to test anything → please widen
+  them or move to the zone floor (49/50) / whole-zone controller (47/48), and report how often each rule fires in the car-replay sim BEFORE the car run.
+- **User (00:00): "이번에도 박으면서 끝났음."** 39 (2350) hit the wall 3 times — **all three = sliding OUTWARD at full steering lock while too fast for the grip** (understeer):
+  1. lap 1, loop exit s 38.9: localization invalid through the loop (s 34–37.7, "driving on LiDAR only"), re-acquired at 37.7, then full lock at 4.3 → 2.4 m/s, d −0.57 → −0.78, wall.
+  2. right after RESTART 1, last corner s 42.4: accelerating to 3.9 m/s at full left lock (0.49), d −0.79 → −0.89, wall (same spot as 651's 2 hits).
+  3. END, a rule-OFF lap: hairpin exit → S1, s 10.5–10.9 at **3.4–3.5 m/s with full right lock** (line speed 2.9), d −0.20 → −0.47, wall at s 12.4. → the policy accelerates out of the hairpin
+     faster than the tyres hold. Same car / pack in 38 had no hit → grip margin is thin; the x≈15 optimisation must keep a lateral-grip limit (speed vs lock) — faster AND inside the grip.
+- 40 (2347) VESC fault-4 in lap 1 at the hairpin exit s 10.8: accelerating at 30 A, then policy cmd 3.55 → 2.06 at 2.9 m/s full lock → −27 A → cut 3 s (= P32 pattern, still unfixed; lap 13.53).
+- Localization lost 6 / 9 / 8 times per run ("driving on LiDAR only"), mostly in the loop.
+- Next per plan: 41 ↔ 37 starts, 32. **Suggest 675 (37) itself on a fresh pack as the current race choice: 50.80 s.**
+
 ### P36. (23:20) 36 (674) and 37 (675) on the car: both beat 622 (5 laps 51.49 / 51.44 vs 622 52.2–53.1), 0 faults — and USER: optimise the x ≈ 15 hairpin + S to the extreme
 | run | model | lap 1 (standing) | laps 2–5 | **5 laps from the start** | best | faults / holds |
 |---|---|---|---|---|---|---|
