@@ -186,6 +186,8 @@ def main():
                'sensor_msgs.msg', 'geometry_msgs', 'geometry_msgs.msg']:
         sys.modules.setdefault(m_, types.ModuleType(m_))
     sys.modules['rclpy.node'].Node = object
+    sys.modules.setdefault('rclpy.serialization', types.ModuleType('rclpy.serialization'))
+    sys.modules['rclpy.serialization'].deserialize_message = lambda m, t: None
     for mod, n_ in (('ackermann_msgs.msg', 'AckermannDriveStamped'), ('nav_msgs.msg', 'Odometry'), ('sensor_msgs.msg', 'LaserScan'),
                     ('geometry_msgs.msg', 'PoseStamped')):
         setattr(sys.modules[mod], n_, object)
@@ -203,11 +205,26 @@ def main():
     right = (line[i, 0] + 0.33 * np.sin(h), line[i, 1] - 0.33 * np.cos(h), h - np.radians(8))
     t_ = LS.place_text(line, right, td=-0.33, tyaw=-8)
     check('the 12/17 offset start with --target_d -0.33 --target_yaw -8: OK', ' OK ' in t_[:9], t_)
+    # (P44) windowed nearest search: same answer as the full search, across the lap wrap and after a carry to the far side
+    Ln = LS.Line(line)
+    ok_ = True
+    for j in list(range(len(line) - 6, len(line))) + list(range(0, 6)) + [len(line) // 2, 3]:
+        hj = np.arctan2(seg[j, 1], seg[j, 0])
+        pj = (line[j, 0] + 0.1 * np.sin(hj), line[j, 1] - 0.1 * np.cos(hj), hj)
+        a_, b_ = LS.place_text(Ln, pj), LS.place_text(line, pj)
+        ok_ = ok_ and a_ == b_
+    check('PLACE windowed search = full search (lap wrap s 47.7 -> 0, carry to the far side and back)', ok_, f'{a_} | {b_}')
+    check('live_status: PLACE only with --config (no env default), --place_only / --scan options',
+          "default=''" in open(os.path.join(REPO, 'tools/live_status.py')).read().split("'--config'")[1][:40]
+          and '--place_only' in open(os.path.join(REPO, 'tools/live_status.py')).read(), '')
+    sess = open(os.path.join(REPO, 'tools/drive_session.sh')).read()
+    check('drive_session status tab: no PLACE / --config by default (STATUS_ARGS empty)',
+          "live_status.py '\"$STATUS_ARGS" in sess and 'STATUS_ARGS=${STATUS_ARGS:-}' in sess and 'PLACE_ARGS' not in sess, '')
 
     print('6. node defaults and the _rs config')
     src = open(NODE).read()
     for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0'),
-                 ('race_grid', "''"), ('race_grid_fallback', '1.0')):
+                 ('race_grid', "''"), ('race_grid_fallback', '1.0'), ('race_start_gate_still', 'False'), ('loc_still_m', '0.0')):
         m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
         check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
 
@@ -222,7 +239,7 @@ def main():
     a = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel.yaml'))
     b = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_rs.yaml'))
     allowed = {'race_reloc', 'race_stuck', 'race_wall_clear', 'race_restart_clear', 'race_restart_mmax', 'race_weak_cap',
-               'race_retry_clear_s', 'race_lock_dir', 'race_wall_block_t', 'race_grid'}
+               'race_retry_clear_s', 'race_lock_dir', 'race_wall_block_t', 'race_grid', 'loc_still_m', 'race_start_gate_still'}
     diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
     check('_rs = 53 + only the restart keys', diff <= allowed, str(sorted(diff - allowed)))
     check('_rs race_reloc = the replayed rs string + weak start', b.get('race_reloc', '').strip("'\"") == RS + ',pt_weak_s=2.5',
@@ -232,6 +249,18 @@ def main():
     diff2 = {k for k in set(c) | set(d) if c.get(k) != d.get(k)}
     check('_sg_rs = 65 (sg) + only the restart keys', diff2 <= allowed, str(sorted(diff2 - allowed)))
     check('_sg_rs restart keys = _rs restart keys', all(d.get(k) == b.get(k) for k in allowed), '')
+    check('_rs / _sg_rs: standing age exception on and honoured by the start gate (P44)',
+          b.get('loc_still_m') == '0.03' and d.get('loc_still_m') == '0.03' and b.get('race_start_gate_still') == 'true'
+          and d.get('race_start_gate_still') == 'true', f"{b.get('loc_still_m')} {d.get('race_start_gate_still')}")
+    # locFresh: 'age_still' passes the gate's age check only with race_start_gate_still
+    m_ = re.search(r"def locFresh\(self.*?return True, ''", src, re.S)
+    check("locFresh: the 'age_still' exception is behind race_start_gate_still",
+          m_ is not None and "ld_[5] == 'age_still'" in m_.group(0) and 'self.sgStill()' in m_.group(0)
+          and "get_parameter('race_start_gate_still')" in src, '')
+    g_ = re.search(r"def raceGridStep\(self.*?def raceGridSearch", src, re.S).group(0)
+    check('grid prior: need / fallback / confirm use lost_ (not lost while the PF holds a good match standing)',
+          'need = (not self.carpv.started) or lost_ or G.carried' in g_ and '(lost_ or not self.carpv.started)' in g_
+          and 'not lost_ and lvp is not None' in g_, '')
     print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASS')
     return 1 if fails else 0
 

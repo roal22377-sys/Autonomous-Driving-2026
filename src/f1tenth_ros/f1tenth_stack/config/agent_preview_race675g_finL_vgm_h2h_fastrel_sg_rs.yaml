@@ -171,3 +171,9 @@ agent_node:
     race_lock_dir: true
     race_wall_block_t: 2.0
     race_grid: '0.6,0.1;27.5,-0.15;auto'   # (12/17 grid prior; auto = where the car stood localized) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
+    # (12/17 P44, 0534: r in a CPU stall, PF results 250-380 ms old while the car stood still with a 1 cm match -> 'pose lost' ->
+    # start gate 0.2 + 3.4 + 1.1 s, wheels +4.1 s; the grid prior re-searched / reset the PF 5x) standing exception to the 0.25 s age gate
+    # (wheels <= 3 cm / 3 deg and <= 12 % of the beams changed since that PF scan, explained >= 0.75 -> a carried car is refused), and
+    # the start gate honours it. tools/start_gate_replay.py: 0534 hold 5.1 -> 0.06 s, 0537 0.45 -> 0.0 s, 0130 / 0236 / 0454 unchanged
+    loc_still_m: 0.03
+    race_start_gate_still: true

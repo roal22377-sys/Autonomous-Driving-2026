@@ -995,6 +995,12 @@ class AgentNode(Node):
     # GlobalSearch overrides of the grid passes (12/17 grid replay 0130: 8 ICP seeds x 6 iterations took a place 0.6 m along the start
     # straight; 16 x 10: 0.05-0.26 m from the PF / course-wide start pose in 0130 / 0236 / 0442 / 0454 / 0458)
     self.declare_parameter('race_grid_gs', 'win_top=16,win_iters=10')
+    # (12/17 P44, 0534: r inside a CPU stall, PF results 250-380 ms old while the car stood still with a 1 cm match -> the start gate held
+    # 0.2 + 3.4 + 1.1 s, wheels +4.1 s) True: the start gate's age check (race_start_gate_age) accepts a pose the standing exception
+    # (loc_still_m > 0: wheels <= loc_still_m / 3 deg and the scan unchanged since that PF scan, explained >= loc_still_expl) kept valid
+    # = the last good pose is held while the car has not moved. Replay (tools/start_gate_replay.py, gate 1.0 s): 0534 hold 5.1 -> 0.06 s,
+    # 0537 0.45 -> 0.0 s, 0130 / 0236 / 0454 unchanged. False = old (needs loc_still_m > 0 to do anything)
+    self.declare_parameter('race_start_gate_still', False)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
     self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
     # (12/17 h2h-verify, car 0139 run 56) 'pushing a wall' test (race_stuck push_gap > 0): a return within race_push_r [m] in the front
@@ -2996,7 +3002,13 @@ class AgentNode(Node):
       if was is not None and G.rel.still_since is None and abs(v) < 0.3:
         G.carried = True                  # the scan changed with the wheels still: lifted / carried
         G.acc = None
-    need = (not self.carpv.started) or self.lost_since is not None or G.carried
+    # (12/17 P44) 'lost' only by the result age (CPU stall) while the PF itself holds a good match and the car stands with the scan
+    # unchanged (relocator still()) is not lost: 0534 re-ran the grid passes + reset the PF 5 times while standing at s 0.0
+    ld_ = getattr(self, 'loc_diag', None)
+    pf_good = bool(ld_ is not None and int(ld_[1]) == 1 and float(ld_[4]) >= float(self.loc_still_expl if hasattr(self, 'loc_still_expl') else 0.75)
+                   and float(ld_[0]) <= 1.0 and G.rel.still_since is not None and not G.carried)
+    lost_ = self.lost_since is not None and not pf_good
+    need = (not self.carpv.started) or lost_ or G.carried
     lvp = getattr(self, 'last_valid_pose', None)
     if not need and G.auto and st >= 1.0 and lvp is not None and \
        (G.dyn is None or float(np.hypot(G.dyn[0] - lvp[0], G.dyn[1] - lvp[1])) > 0.2):
@@ -3008,24 +3020,26 @@ class AgentNode(Node):
     if not need or st <= 0.0:
       return
     fb_ = float(self.get_parameter('race_grid_fallback').value or 0.0)
-    if fb_ > 0 and st >= fb_ and G.acc is None and G.fb_since != G.rel.still_since and \
-       (self.lost_since is not None or not self.carpv.started):
-      G.fb_since = G.rel.still_since
+    if fb_ > 0 and st >= fb_ and G.acc is None and G.fb_since != G.rel.still_since and (lost_ or not self.carpv.started):
+      G.fb_since = G.rel.still_since      # at most once per standing period, never while the PF holds a good pose (lost_)
       if self.carpv.started:              # (not started: the course-wide start search runs already, trackPreview)
         th_ = getattr(self, 'start_thread', None)
         if th_ is None or not th_.is_alive():
           self.start_gen = getattr(self, 'start_gen', 0) + 1
           self.carpv.started = False
           self.start_try = -1e9
-      self.get_logger().warn(f'[race] grid prior: no start spot fits after {st:.1f} s standing -> course-wide start search '
-                             '(counter-clockwise candidates first)')
+        self.get_logger().warn(f'[race] grid prior: no start spot fits after {st:.1f} s standing with the pose lost -> course-wide '
+                               'start search (counter-clockwise candidates first)')
+      else:
+        self.get_logger().info(f'[race] grid prior: no start spot confirmed after {st:.1f} s standing; the course-wide start search '
+                               '(node start) runs in parallel, the first result wins')
     if not G.rel.grid:
       return                              # 'auto' only and no spot yet: the course-wide start search alone
     if G.acc is not None and G.rel.still_since is not None and G.acc_t >= G.rel.still_since:
       pose = G.acc
       G.acc = None
       lvp = getattr(self, 'last_valid_pose', None)
-      if self.carpv.started and self.lost_since is None and lvp is not None and \
+      if self.carpv.started and not lost_ and lvp is not None and \
          float(np.hypot(lvp[0] - pose[0], lvp[1] - pose[1])) < 0.3 and abs(float(np.arctan2(np.sin(lvp[2] - pose[2]), np.cos(lvp[2] - pose[2])))) < 0.2:
         G.carried = False
         self.get_logger().info(f'[race] grid prior: the PF pose is confirmed (x {pose[0]:.2f} y {pose[1]:.2f})')
@@ -3636,9 +3650,17 @@ class AgentNode(Node):
     if preview is None or lost_for > 0.0 or self.lost_since is not None:
       return False, 'pose lost'
     ld_ = getattr(self, 'loc_diag', None)
-    if age_lim > 0 and getattr(self, 'loc_async', False) and ld_ is not None and float(ld_[0]) > age_lim:
+    if age_lim > 0 and getattr(self, 'loc_async', False) and ld_ is not None and float(ld_[0]) > age_lim and \
+       not (len(ld_) > 5 and ld_[5] == 'age_still' and self.sgStill()):
       return False, f'pose {float(ld_[0]) * 1e3:.0f} ms old'
     return True, ''
+
+  def sgStill(self):
+    '''(12/17 P44) race_start_gate_still (False when not declared)'''
+    try:
+      return bool(self.get_parameter('race_start_gate_still').value)
+    except Exception:                    # noqa: BLE001
+      return False
 
   def sgNew(self):
     return dict(armed=True, why='launch', h0=None, t_last=None, tripped=False, hold_t0=None, n=0, bad='', holds=[])

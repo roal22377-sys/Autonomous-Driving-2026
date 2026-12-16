@@ -170,9 +170,11 @@ mktab teleop   "sleep 4"          'ros2 run key_teleop key_teleop'
 # (12/17 r191 F) + the release / ack topics (fast release, watchdog handoff) so a handover can be checked from the bag
 BAG_TOPICS=${BAG_TOPICS:-/scan /odom /drive /teleop /ackermann_cmd /sensors/core /loc_pose /watchdog /teleop_release /teleop_release_mux /teleop_release_ack /watchdog_release}
 mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) && { [ ! -e ~/bags/$N ] || N=${N}_$(date +%S); } && ros2 bag record -o ~/bags/$N '"$BAG_TOPICS"
-# (12/17 placement helper) PLACE_ARGS: wanted start pose against the race line, e.g. '--target 0.9' (s); default = the 12/17 fast starts' offset
-PLACE_ARGS=${PLACE_ARGS:---target_d -0.33 --target_yaw -8}
-mktab status   "sleep 6"          'python3 tools/live_status.py --config '"$AGENT_YAML $PLACE_ARGS"
+# (12/17 P44) light status tab (raw subscriptions, 4 Hz decode, no /scan, no PLACE: the PLACE helper cost 29-42 % car CPU at the start;
+# user 05:55: no placement helper, the race line is drawn in loc_gui). STATUS_ARGS adds options, e.g. '--scan' (front/left/right)
+# or '--config <agent yaml> --place_only' (PLACE line until the car drives, then the tool exits)
+STATUS_ARGS=${STATUS_ARGS:-}
+mktab status   "sleep 6"          'python3 tools/live_status.py '"$STATUS_ARGS"
 mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
 if [ $STRAIGHT = 1 ]; then
   LAST="6 STRAIGHT test"
