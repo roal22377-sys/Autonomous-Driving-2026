@@ -46,6 +46,8 @@ M[59]=race722g_finL_vgm_h2h_fastrel
 N[60]="53 + 헤어핀 정점 '일찍·부드럽게 가속' (정점 s 8.2~9.6 명령 >= 1.6 m/s, s 8.8~11.2 보내는 명령 오름 <= 5 m/s^2) - 혼자 주행(H2H 제한·재출발·정지 2초 안 아닐 때)만. 로그 [rule] apex floor. 53과 A/B"; M[60]=race675g_finL_vgm_h2h_fastrel_apex
 N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(see 3번), 놓친 앞차 1.5초 기억, 직선 조향 고정, 서 있는 상자 앞 출발 킥 없음, 위치 끊김 때 cap 유지, 재출발 위치 4초/8초 완화. 혼자 랩은 53과 같음(시뮬 짝 비교 +0.001초/랩). 상자 시험 → 5랩 레이스"
 M[61]=race675g_finL_vgm_h2h_fastrel_v17a
+N[63]="5090 새 모델 730@49M (722 계열 + 루프 안쪽 제한) + 53과 같은 설정. 이 PC 실제 노드 8/8, 랩 9.96 (675 10.32), 헤어핀~S 3.975 (675 4.300), 루프 675와 같음. 5090 시뮬 63/64, 5랩 50.66 (675 52.29)"
+M[63]=race730g_finL_vgm_h2h_fastrel
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
