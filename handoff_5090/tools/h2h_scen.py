@@ -29,6 +29,11 @@
                 hairpin (window s 9.3-10.6) at s 9.90-10.00; cc_vex=4.0: S2 exit speed - cost cc_w x min(1, (cc_vex - v) / 1 m/s) when passing cc_vex_s (16.9)
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
+  shape=1       (01:20, NEWS 01:25 / 01:35) the car node's VESC fault-4 SHAPER on the speed command after the policy (GpuF1Env.step, so training AND
+                evaluation): below 4.5 m/s wheel (= true speed here) a brake starts when cmd < wheel - 0.05 (re-armed if cmd rises 0.15); for 0.3 s cmd >=
+                wheel - 0.7 and falls <= 0.3 m/s per step; then decel <= 9 / 3 (< 3 m/s) / 2 (< 1 m/s) m/s^2; any cmd above wheel + 0.1 passes at once. The
+                SHAPED action enters the RMA history (train_rma_gpu patched). Counters sh_low (steps < 4.5 m/s) / sh_chg (changed by > 0.02 m/s).
+  shrev=0.5     cost per DRIVE -> BRAKE reversal below 4 m/s: a command > wheel + 0.1 followed within 0.3 s by a command > 0.7 m/s below the wheel
   cc_dip=0.5    (00:20, NEWS 00:05) cost per COMMAND DIP in cc_dipwin (s 4.8-16.9): the speed command falls >= 0.5 m/s below its recent peak and rises
                 >= 0.5 m/s again within 1.5 m of travel (brake-then-accelerate)
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
@@ -54,13 +59,15 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
-         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12))
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
     S[k] = tuple(float(q) for q in v.split(':')) if ':' in v else float(v)
-CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, rp=0, steps=0)
+CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, rp=0, steps=0, sh_low=0, sh_chg=0, sh_rev=0)
 print(f'[scen] H2H scenarios (run-time patch): {S}', flush=True)
+import atexit                                                    # noqa: E402
+atexit.register(lambda: print('[scen] final ' + ' '.join(f'{k} {v}' for k, v in CNT.items()) + (f' | shaper changed {100.0 * CNT["sh_chg"] / max(CNT["sh_low"], 1):.1f} % of the steps < 4.5 m/s' if S['shape'] > 0 else ''), flush=True))
 
 _init, _spawn, _adv, _reset, _step, _rew, _pose = E.__init__, E._spawn, E._opp_advance, E.reset, E.step, E._reward, E._opp_pose_update
 
@@ -428,6 +435,64 @@ def _reward_p(self, idx, cmd, lap_done):
     return rew, comps
 
 
+from utils.gpu_sim import GpuF1Env as _F                       # noqa: E402
+_fstep, _frew = _F.step, _F._reward
+
+
+def _shape(self, action):
+    """(01:20) node VESC shaper on the speed command; returns the shaped action, keeps self.s_act_hist for the RMA history"""
+    N, dev, dt = self.N, self.device, self.dt
+    if getattr(self, 'sh_on', None) is None:
+        z = lambda: torch.zeros(N, dtype=F64, device=dev)          # noqa: E731
+        self.sh_on = torch.zeros(N, dtype=torch.bool, device=dev); self.sh_t, self.sh_prev, self.sh_drv = z(), z(), z() + 9.0
+        self.sh_rev = z()
+    mid = (float(self.max_speed) + float(self.min_speed)) / 2.0; half = (float(self.max_speed) - float(self.min_speed)) / 2.0
+    a = action.clone(); a1 = a[:, 1].clamp(-1.0, 1.0).to(F64)
+    cmd = mid + half * a1
+    w = self.state[:, 3].to(F64)
+    new = ~(self.elapsed > 0)
+    self.sh_on = self.sh_on & ~new; self.sh_prev = torch.where(new, w, self.sh_prev)
+    low = w < 4.5
+    rearm = self.sh_on & (cmd > self.sh_prev + 0.15)
+    on = self.sh_on & ~rearm & low
+    start = low & ~on & (cmd < w - 0.05)
+    on = on | start
+    t = torch.where(start, torch.zeros_like(w), self.sh_t + dt)
+    sh = cmd.clone()
+    first = on & (t < 0.3)
+    sh = torch.where(first, torch.maximum(sh, torch.maximum(w - 0.7, self.sh_prev - 0.3)), sh)
+    rate = torch.where(w >= 3.0, torch.full_like(w, 9.0), torch.where(w >= 1.0, torch.full_like(w, 3.0), torch.full_like(w, 2.0)))
+    later = on & (t >= 0.3)
+    sh = torch.where(later, torch.maximum(sh, self.sh_prev - rate * dt), sh)
+    up = cmd > w + 0.1
+    sh = torch.where(up, cmd, sh); on = on & ~up
+    sh = torch.where(low, sh, cmd); on = on & low
+    # drive -> brake reversal below 4 m/s (cost added in _reward)
+    drv = torch.where(up & (w < 4.0), torch.zeros_like(w), self.sh_drv + dt)
+    self.sh_rev = ((drv < 0.3) & (cmd < w - 0.7) & (w < 4.0)).to(F64)
+    self.sh_drv = drv
+    CNT['sh_low'] += int(low.sum()); CNT['sh_chg'] += int((low & ((sh - cmd).abs() > 0.02)).sum()); CNT['sh_rev'] += int(self.sh_rev.sum())
+    self.sh_on, self.sh_t, self.sh_prev = on, t, sh
+    a[:, 1] = ((sh - mid) / half).clamp(-1.0, 1.0).to(a.dtype)
+    self.s_act_hist = a.clamp(-1.0, 1.0)
+    return a
+
+
+def _fstep_p(self, action):
+    if S['shape'] > 0:
+        action = _shape(self, action)
+    return _fstep(self, action)
+
+
+def _frew_p(self, idx, cmd, lap_done):
+    rew, comps = _frew(self, idx, cmd, lap_done)
+    if S['shrev'] > 0 and getattr(self, 'sh_rev', None) is not None:
+        rew = rew - float(S['shrev']) * self.sh_rev[idx]
+    return rew, comps
+
+
+_F.step, _F._reward = _fstep_p, _frew_p
+
 E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
     __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
 
@@ -437,7 +502,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         args = args[1:]
         sys.stdout.reconfigure(line_buffering=True)
     sys.argv = args
-    if os.path.basename(args[0]) == 'train_rma_gpu.py' and S['freeze'] > 0:
+    if os.path.basename(args[0]) == 'train_rma_gpu.py' and (S['freeze'] > 0 or S['shape'] > 0):
         # (22:20) rma_hold_freeze: steps the scenario patch held at v 0 do not enter the RMA adaptation history (as the car node now does)
         src = open(args[0]).read()
         a_ = "                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), torch.clamp(a, -1, 1)], 1)[:, None]], 1)\n"
