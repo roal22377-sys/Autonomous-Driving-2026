@@ -71,6 +71,11 @@
 
 ## 변경 기록 (새로운 것이 위)
 `tools/today.sh 번호`를 실행하면 최신 계획을 받아 오고 이 목록을 먼저 보여 줌. **[빌드]** 표시가 있으면 `tools/today.sh setup`을 한 번 더.
+- **01:30(12/17) [빌드 없음, 아침 재맵용] `tools/race_day.py` 설정 단계 고침 (Codex r191 #4).** 주행 코드는 안 바뀜.
+  - **고친 것:** 새 설정이 `course`·`map_dir`만 바꾸고 **`race_map_dir`(박은 뒤 재위치 찾기)은 어제 맵 그대로** 두던 것 → 이제 같은 새 맵. 레이스라인 구간 번호(`h2h_trail_*_sec` `0:19,24:48` 등, 헤어핀·A/B 규칙 구간, H2H `ot_sectors`)를 옛 라인 → 같은 (x, y) → 새 라인으로 옮김 (시작점이 바뀌어도 같은 코너). 방향 반대·다른 좌표계·경로 없음·맵 불일치면 **설정을 안 씀**, 0.5 m 넘게 어긋나면 PROBLEM 줄. 확인 표: 맵 경로·원점·해상도, 라인 방향, 구간 끝점 s → (x, y) → 새 s.
+  - **시험:** 어제 맵(run_1216_1335)으로 돌려 보면 지금 37번 설정과 주석 빼고 **완전히 같음**. 시작점 100점 돌린 라인 → 같은 위치로 이동, 반대 라인 → 거부. `tools/test_race_day_config.py`.
+  - **아침 사용:** `~/venv/f1tenth/bin/python tools/race_day.py NAME --map maps/run_MMDD_HHMM --base preview_race675g_finL_vgm_h2h` → report.md의 확인 표 → `MODEL=preview_race`. (자세한 순서: docs/RACE_DAY_1217.md, 곧 올림)
+  - **되돌리기:** 예전 race_day.py (이 커밋 이전) — 단, 그러면 race_map_dir을 손으로 바꿔야 함.
 - **01:10(12/17) [빌드] 와치독이 레이스 설정을 읽음 + 와치독→에이전트 넘김 0.2초 → 0.01초 + 배포 안전장치 (Codex r191 #3, 4F) — 모든 번호에 적용.** `git pull` → `tools/today.sh setup` (**ackermann_mux 다시 빌드**, 이제 빌드 실패하면 오류로 멈춤).
   - **고친 것:** ① 지금까지 와치독은 bringup 기본 `agent.yaml`을 읽어 **레이스 모드가 꺼져 있었음** → 10초 안에 명령이 두 번 끊기면 영구 정지(=결선 DNF). 이제 `drive_session.sh`가 고른 설정 파일을 bringup에 넘김. ② 와치독이 손을 뗄 때 먹스에 '놓음'을 알려 에이전트 명령이 바로 통과 (예전엔 0.2초 동안 에이전트의 새 정지·조향 명령이 막혔음). ③ `H2H=active`만 주면 추월 허용 `h2h_safe.yaml`이 들어가던 것 제거 (설정 파일의 trail 그대로). ④ 먹스 빌드 실패 = 오류. ⑤ `today.sh freeze` = 결선 코드 고정 (이후 pull/push 안 함), `unfreeze`로 풀기. ⑥ 기본 bag에 release/ack 토픽 추가.
   - **시험 (이 PC, ROS 2 Foxy, 실제 먹스+실제 와치독 노드):** 넘김 뒤 에이전트 통과 205 ms → 10 ms; 레이스 설정 = 두 번 끊겨도 영구 정지 없음, 예전 agent.yaml = 영구 정지 재현; 빠른 출발 먹스 시험 전부 통과. `tools/test_watchdog_race.py`, `tools/test_mux_watchdog.py`.
