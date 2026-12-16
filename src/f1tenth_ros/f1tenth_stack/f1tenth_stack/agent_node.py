@@ -1102,6 +1102,11 @@ class AgentNode(Node):
     # race_grid_fallback [s]: standing this long with the pose lost and no start spot fitting -> the course-wide start search
     # (CarPreview.start, counter-clockwise candidates first; car 2.1-2.6 s) is started. 0 = off
     self.declare_parameter('race_grid_fallback', 1.0)
+    # (12/17 08:03 run 76 bug, grid fix) a click always wins over the grid prior; a grid pose replaces the course-wide start search's
+    # pose only with a share >= race_grid_share_margin higher; 'auto' learns a start spot only from a click / start search fix or a
+    # grid pose with share >= race_grid_auto_share, after the car stood there >= 1 s
+    self.declare_parameter('race_grid_share_margin', 0.03)
+    self.declare_parameter('race_grid_auto_share', 0.95)
     # GlobalSearch overrides of the grid passes (12/17 grid replay 0130: 8 ICP seeds x 6 iterations took a place 0.6 m along the start
     # straight; 16 x 10: 0.05-0.26 m from the PF / course-wide start pose in 0130 / 0236 / 0442 / 0454 / 0458)
     self.declare_parameter('race_grid_gs', 'win_top=16,win_iters=10')
@@ -3161,6 +3166,10 @@ class AgentNode(Node):
       h = float(gs.cl_h[i])
       spots.append((float(gs.cl[i, 0] - d_ * np.sin(h)), float(gs.cl[i, 1] + d_ * np.cos(h)), s_))
     ov = dict(R.rel.c)
+    # (12/17 08:03 run 76 bug) NO weak tier for the grid prior: race_reloc's pt_weak_s (restart: take the best crash-place pose
+    # without the lead test) took the HALF-LAP start spot (share 0.90, lead ~0: the two start corridors look alike) while the car
+    # stood at our start (start search 97 %). Only race_grid_reloc may switch it on again
+    ov['pt_weak_s'] = 0.0
     ov.update(self._kv(self.get_parameter('race_grid_reloc').value))
     ov['every'] = float(self.get_parameter('race_grid_every').value)
     rel = Relocator(gs, **ov)
@@ -3196,7 +3205,36 @@ class AgentNode(Node):
     lost_ = self.lost_since is not None and not pf_good
     need = (not self.carpv.started) or lost_ or G.carried
     lvp = getattr(self, 'last_valid_pose', None)
-    if not need and G.auto and st >= 1.0 and lvp is not None and \
+    # (12/17 08:03 run 76 bug: the user's click AND the 97 % start search were 'superseded -> discarded' by the grid prior's
+    # pose at the other start spot) (1) a CLICK (loc_gui /initialpose) wins: while its search near the click runs / retries
+    # the grid prior neither applies a pose nor searches
+    if getattr(self, 'click_pending', None) is not None:
+      G.acc = None
+      if not G.get('click_log'):
+        G.click_log = True
+        self.get_logger().info('[race] grid prior paused: searching near the clicked pose (the click wins)')
+      return
+    G.click_log = False
+    fx_ = getattr(self, 'loc_fix', None)
+    # (3) 'auto' learns a start spot only from a CONFIRMED pose (a click, the course-wide start search, or a grid pose with
+    #   share >= race_grid_auto_share) the car has stood at for >= 1 s since that fix (not moved: within 0.3 m of it)
+    fx_ok = (fx_ is not None and lvp is not None and G.rel.still_since is not None
+             and (fx_['src'] in ('click', 'start') or fx_['share'] >= float(self.get_parameter('race_grid_auto_share').value))
+             and now - max(fx_['t'], G.rel.still_since) >= 1.0
+             and float(np.hypot(fx_['pose'][0] - lvp[0], fx_['pose'][1] - lvp[1])) < 0.3)
+    # (2) a grid pose found while the course-wide start search ran is compared with that search's result: the grid pose
+    #   replaces it only with a share >= race_grid_share_margin higher (else kept out); a pose that agrees just confirms
+    if not need and G.acc is not None and fx_ is not None and fx_['src'] in ('click', 'start') and fx_['t'] >= (G.acc_t or 0.0) - 10.0:
+      pose_, sh_ = G.acc, float(G.get('acc_share') or 0.0)
+      G.acc = None
+      if lvp is not None and (float(np.hypot(lvp[0] - pose_[0], lvp[1] - pose_[1])) >= 0.3 or
+                              abs(float(np.arctan2(np.sin(lvp[2] - pose_[2]), np.cos(lvp[2] - pose_[2])))) >= 0.2):
+        if sh_ >= fx_['share'] + float(self.get_parameter('race_grid_share_margin').value):
+          need, G.force = True, (pose_, sh_)
+        else:
+          self.get_logger().warn(f"[race] grid prior: its pose x {pose_[0]:.2f} y {pose_[1]:.2f} (s {G.rel.gs.course_s(pose_):.1f}, share "
+                                 f"{sh_:.2f}) disagrees with the {fx_['src']} pose (share {fx_['share']:.2f}) -> kept the {fx_['src']} pose")
+    if not need and G.auto and st >= 1.0 and lvp is not None and fx_ok and \
        (G.dyn is None or float(np.hypot(G.dyn[0] - lvp[0], G.dyn[1] - lvp[1])) > 0.2):
       G.dyn = (float(lvp[0]), float(lvp[1]))            # 'auto': where the car stands localized is a start spot
       with G.lock:
@@ -3221,7 +3259,13 @@ class AgentNode(Node):
                                '(node start) runs in parallel, the first result wins')
     if not G.rel.grid:
       return                              # 'auto' only and no spot yet: the course-wide start search alone
+    if G.get('force') is not None:        # (2) a grid pose with a clearly higher share than the start search's
+      G.acc, G.acc_t, G.acc_share = G.force[0], now, G.force[1]
+      G.force = None
     if G.acc is not None and G.rel.still_since is not None and G.acc_t >= G.rel.still_since:
+      th_ = getattr(self, 'start_thread', None)
+      if th_ is not None and th_.is_alive():
+        return                            # (2) a course-wide start search runs: its result first (compared above when it is in)
       pose = G.acc
       G.acc = None
       lvp = getattr(self, 'last_valid_pose', None)
@@ -3251,6 +3295,7 @@ class AgentNode(Node):
       G.n_acc += 1
       lv = G.rel.last or {}
       b = lv.get('best') or {}
+      self.loc_fix = dict(t=now, src='grid', share=float(b.get('share', 0.0) or 0.0), pose=tuple(float(q) for q in pose))
       self.get_logger().warn(f"[race] GRID: pose x {pose[0]:.2f} y {pose[1]:.2f} yaw {np.degrees(pose[2]):.0f} deg "
                              f"(s {G.rel.gs.course_s(pose):.1f}), share {b.get('share', float('nan')):.2f}, {lv.get('tier', '-')} tier, "
                              f"{G.rel.n_search} searches, standing {st:.1f} s" + (f'; {note}' if note else ''))
@@ -3273,6 +3318,7 @@ class AgentNode(Node):
         pose = G.rel.add(time.monotonic(), hyps, t_scan, open_share=op, local=win is not None, ms=1e3 * (time.monotonic() - t0))
         if pose is not None and G.rel.still_since is not None and t_scan >= G.rel.still_since:
           G.acc, G.acc_t = np.asarray(pose, float), t_scan
+          G.acc_share = float(((G.rel.last or {}).get('best') or {}).get('share', 0.0) or 0.0)
     except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
       self.get_logger().error(f'[race] grid search failed: {e!r}', throttle_duration_sec=2.0)
 
@@ -5169,6 +5215,7 @@ class AgentNode(Node):
     '''a pose given by hand (map frame): forget the current pose and search the start again around it'''
     q = m.pose.pose.orientation
     self.pose_hint = (float(m.pose.pose.position.x), float(m.pose.pose.position.y), float(2 * np.arctan2(q.z, q.w)))
+    self.click_pending = self.pose_hint     # (12/17 grid fix) the grid prior stays out until the search near this click succeeds
     self.pose_hint_odom = self.odom_pose    # the car keeps moving after the click: the hint follows odom (hintNow)
     self.start_gen = getattr(self, 'start_gen', 0) + 1     # (12/16 r174 D5) a search still running from before is discarded
     self.carpv.started = False
@@ -5253,6 +5300,21 @@ class AgentNode(Node):
       self.pose_hint = None if ok else self.pose_hint
       if ok:
         msg += ' (near the given pose)'
+    if ok:
+      # (12/17 grid fix) where the pose came from (the grid prior compares its own pose with it; 'auto' learns only from such fixes)
+      user_ = click is not None and getattr(self, 'click_pending', None) is click
+      try:
+        p_ = tuple(float(q) for q in self.carpv.loc.pose)
+      except Exception:                   # noqa: BLE001
+        p_ = None
+      if p_ is not None:
+        self.loc_fix = dict(t=time.monotonic(), src='click' if user_ else 'start',
+                            share=float(getattr(self.carpv, 'start_share', 0.0) or 0.0), pose=p_)
+      if user_:
+        self.click_pending = None
+      G_ = getattr(self, 'race', None) and self.race.get('grid')
+      if G_ is not None:
+        G_.carried = False                # a fresh pose: the carry that made the grid prior search is over
     # one call site per severity: rclpy (Foxy) raises if the same line logs at another severity (11/25 review)
     if ok:
       self.get_logger().info(f'[preview] {msg} ({dt:.2f} s, in the background)')

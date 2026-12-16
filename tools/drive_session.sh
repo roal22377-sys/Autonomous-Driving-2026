@@ -33,6 +33,17 @@ H2H_ARGS="${H2H:+ -p h2h_mode:=$H2H}"      # (12/10) '' = off (as before)
 # h2h_cfg is used (race configs: h2h_final_L_trail.yaml, TRAIL only). An explicit H2H_CFG=... still overrides it.
 H2H_ARGS="$H2H_ARGS${H2H_CFG:+ -p h2h_cfg:=$H2H_CFG}"
 H2H_ARGS="$H2H_ARGS${H2H_ENC:+ -p h2h_encounter:=$H2H_ENC}"   # (12/12) encounter controller checkpoint (drives only while TRAIL / OT, active mode)
+# (12/17 08:10 grid fix) START SPOT per race: GRID=ours (s 0.6, our start) / half (s 27.5, the half-lap start) / both (either,
+# no auto) overrides the yaml's race_grid; RACE_GRID='...' = any race_grid string; neither = the yaml's own race_grid (as before)
+case "${GRID:-}" in
+  ours) RACE_GRID=${RACE_GRID:-0.6,0.1} ;;
+  half) RACE_GRID=${RACE_GRID:-27.5,-0.15} ;;
+  both) RACE_GRID=${RACE_GRID:-0.6,0.1;27.5,-0.15} ;;
+  '') ;;
+  *) echo "[error] GRID=$GRID: use ours / half / both (or RACE_GRID='s,d;s,d')"; exit 1 ;;
+esac
+H2H_ARGS="$H2H_ARGS${RACE_GRID:+ -p race_grid:=\"$RACE_GRID\"}"
+[ -n "${RACE_GRID:-}" ] && echo "[grid] race_grid = '$RACE_GRID' (start spot override; the yaml's own race_grid is not used)"
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
