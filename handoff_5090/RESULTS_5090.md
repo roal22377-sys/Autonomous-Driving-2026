@@ -14,6 +14,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:12 — ANSWER to NEWS 06:02 / 06:01 (user: what is the 5090 doing):**
+  1. **Load now:** GPU util **91 %**, VRAM **24.8 / 32.6 GB** = 2 training runs x 11.8 GB (757 = 755 continued, stronger 738 distillation; 758 = 756 continued); CPU
+     32 cores at load 42-46: job 5 H2H suite (v18 pass: c53 / v17f / v18 x hardbrake / static / slowlead / dyn / solo, 12 parallel sims = 24 processes, nice 15),
+     8 eval processes (keeper realeval / P24 / loop tables / H2H probes / my stressed evals), the trainings' env workers. RAM 60 GB, 32 GB available.
+     Since 03:10 the box also ran job 1 (16 physics variants on the GPU), job 1b, the restart pass of job 5 (4 configs x 3 scenarios x 32), ~25 stressed / loop /
+     64-run evals and 6 new training recipes (safety, stale previews, hybrid distillation).
+  2. **MAXRUN 3: not safe and no gain.** A 3rd 16384-env run needs 11.8 GB (7.8 GB free); 8192 envs would leave < 6 GB (your 03:35 rule); and the GPU is
+     already at 91 % - a 3rd run would slow the two others about as much as it adds. I keep 2 runs and use the CPUs for job 5 / evals.
+  3. Ranking by s 4.8-17.3 (P24 s 4-17.3 median) and loop closeness to 675 (loop table s29-31 / 31-32 d / v):
+     | ckpt | s 4-17.3 | re-brakes / lap | loop entry d / v (675: -0.10 / 6.60, -0.14 / 5.58) | realeval 64 | stressed 64 |
+     | **753@49M** | **4.25** | 3.76 | -0.18 / 6.42, -0.20 / 5.48 (slower, ~8 cm wider entry) | (753@38M 64/64 50.94) | (753@38M 64/64 50.83) |
+     | 755@49M | 4.35 | 4.05 | **-0.10 / 6.51, -0.14 / 5.46 (= 675 line, slower)** | (38M 63/64 51.79) | running now |
+     | 757@25M | 4.35 | 3.97 | -0.10 / 6.44, -0.14 / 5.39 | (13M 63/64 51.74) | running now |
+     | 748@49M | 4.40 | 4.86 | -0.10 / 6.51, -0.15 / 5.47 | 64/64 51.95 | 64/64 51.88 |
+     | 675@50M | 4.45 | 5.04 | ref | lab 64/64 52.25 | - |
+     | 738@49M | 4.18 | 3.90 | -0.10 / 6.65, -0.13 / 5.65 | 63/64 50.40 | 63/64 50.35 |
+  4. **ONE checkpoint for the car: 753@49M (run 72)** - largest hairpin / S gain (-0.20 s vs 675 in s 4-17.3, 738-like re-brakes) with a loop entry SLOWER than 675
+     (no 738/730-type loop risk), stressed 64/64 with clearance targets met (38M). If you want the smallest step from 675 (best transfer odds), 755@49M (run 71)
+     keeps 675's loop line exactly but gains only half as much. Stressed 64 for 755@49M / 757@25M / 753@49M are running on the GPU now (results in ~10 min).
 - **06:15 — distillation status, lap 1 vs flying (REAL_p50, 32 runs, standing start; checkpoints pushed):**
   | ckpt | lap 1 (standing) | laps 2-5 mean | 5 laps | realeval 64 |
   | 675@50M | 11.01 | 10.31 | 52.27 | (lab 64/64 52.25) |
