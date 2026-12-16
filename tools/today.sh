@@ -2,7 +2,7 @@
 # 12/16 (Wed) car test, run on the driving PC. See docs/RUN_TODAY_1216.md
 #   tools/today.sh            list of the steps
 #   tools/today.sh setup      once: git pull + deploy + build on the car
-#   tools/today.sh 1 ... 31   start that run (tools/drive_session.sh with the right config)
+#   tools/today.sh 1 ... 59   start that run (tools/drive_session.sh with the right config)
 #   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
 #   tools/today.sh upload     push all of today's logs to GitHub
 set -e
@@ -16,24 +16,36 @@ M=(x race407g_finL_vg race437g_finL_vg race407g_finL_vg race437g_finL_vg race437
 N[32]="675 + S2 보정 5랩 (S2 바닥 s14.15~14.75에서만 속도 명령 최대 +0.15 m/s, 1.75까지; 37번 기록과 비교)"; M[32]=race675g_finL_vgm_h2h_s2trim
 N[33]="675 + 루프 진입 감속 5랩 (s27.6~30.5 속도 요청 최대 -0.15 m/s, 조향 그대로; 루프 바깥 벽 간격용)"; M[33]=race675g_finL_vgm_h2h_looptrim
 N[34]="675 + 출발 헛돎 시험 (첫 출발만 0.2초 2.0 m/s 뒤 +6 m/s^2; 37번과 번갈아 출발 3번 이상)"; M[34]=race675g_finL_vgm_h2h_launch
+N[38]="675 + S2 조향 미리 넣기 15 ms, 한 주행 안에서 기준/끔/켬/켬/끔 (s20 직선에서 바뀜; 다음 세트는 44번)"; M[38]=race675g_finL_vgm_h2h_lead15
+N[39]="675 + S2 조향 미리 넣기 25 ms, 기준/끔/켬/켬/끔 (다음 세트는 45번)"; M[39]=race675g_finL_vgm_h2h_lead25
+N[40]="675 + S2 바닥 속도 단계 상승 C (s14.15~15.05 최대 +0.25 m/s, s14 방향 좋을 때만), 기준/끔/켬/켬/끔 (다음 세트는 46번)"; M[40]=race675g_finL_vgm_h2h_s2c
+N[41]="675 + 출발 슬립 제한 B (첫 출발만, 34번보다 강함; 37번과 번갈아 출발 3번씩)"; M[41]=race675g_finL_vgm_h2h_launchb
+N[44]="38번 순서 반대 (기준/켬/끔/끔/켬)"; M[44]=race675g_finL_vgm_h2h_lead15_baab
+N[45]="39번 순서 반대 (기준/켬/끔/끔/켬)"; M[45]=race675g_finL_vgm_h2h_lead25_baab
+N[46]="40번 순서 반대 (기준/켬/끔/끔/켬)"; M[46]=race675g_finL_vgm_h2h_s2c_baab
 N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시뮬 5랩 52.33 = 622 수준)"; M[36]=race674g_finL_vgm_h2h
 N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
+N[42]="675 + 헤어핀 H 5랩, 한 주행 안 A/B -ABBA (1랩 기준, 2~5랩 끔/켬/켬/끔; 켬: s7.15~9.15 속도 명령에 최대 +0.20 m/s 더함, 조향은 정책 그대로)"; M[42]=race675g_finL_vgm_h2h_hph
+N[43]="675 + 헤어핀 V 5랩, -ABBA (켬: s6.2~9.85 속도 명령을 V 표 쪽으로 최대 +-0.25 m/s, 최저점 s8.95, 탈출은 올리기만; 조향 그대로)"; M[43]=race675g_finL_vgm_h2h_hpv
 case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
   upload)
     tools/drive_session.sh --fetch-all run_1216_1 || echo "[warn] 차에서 못 가져온 로그가 있음 - 이미 받은 것만 올림"
     scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_*1216*.csv" logs/ 2>/dev/null || echo "[warn] H2H csv 없음 (H2H 주행을 안 했으면 정상)"
+    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/ctl_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] ctl csv 없음 (00:40 빌드 전 주행이면 정상)"
+    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/vesc_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] vesc csv 없음 (01:20 빌드 전 주행이면 정상)"
+    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_hp_*.csv" logs/ 2>/dev/null && git add -f logs/h2h_hp_*.csv || true   # (12/17) 42/43 헤어핀 규칙 기록
     ls -d logs/run_1216_1*_extracted >/dev/null
-    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
+    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; git add -f logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
-  [1-9]|[1-3][0-9])
+  [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"; [ "$DRY" = 1 ] && exit 0
     git pull --no-rebase --no-edit
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
-  *) sed -n 2,8p "$0"; for i in $(seq 39); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
+  *) sed -n 2,8p "$0"; for i in $(seq 99); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
 esac

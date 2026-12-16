@@ -70,6 +70,7 @@ class H2H:
         self.v_cap = None
         self.f_state = None                  # (12/16) follow law: (smoothed cap, time, last direction)
         self.f_hist, self.f_vs, self.f_moving, self.follow_on = deque(maxlen=64), None, False, False   # (12/16 20:20)
+        self.vs_ema = {}   # (12/16 22:50) low-passed track speeds (sm.vs_tau)
         self.res = None
         self.row = None
         self.stats = dict(steps=0, det=0, det_ms=deque(maxlen=20000), step_ms=deque(maxlen=20000), modes={GB: 0},
@@ -141,6 +142,7 @@ class H2H:
         self.v_cap = None
         self.f_state = None
         self.f_hist.clear()
+        self.vs_ema = {}
         self.f_vs, self.f_moving, self.follow_on = None, False, False
 
     def follow(self, res, t, v_e):
@@ -322,6 +324,15 @@ class H2H:
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
                 self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
                 continue                     # (12/12) never moved and off the line: a wall piece, not a car
+            tau_ = float(self.sm.cfg.get('vs_tau', 0.0) or 0.0)
+            if tau_ > 0:                     # (12/16 22:50, car 2204 P32) opp_vs 1.8 -> -0.1 in one frame made the RSS cap jump 2.7 -> 1.36
+                e_ = self.vs_ema.get(tr.id)
+                if e_ is not None and 0.0 <= t - e_[0] < 1.0:
+                    a_ = min(max(t - e_[0], 0.0) / (tau_ + max(t - e_[0], 1e-3)), 1.0)
+                    vs = e_[1] + a_ * (float(vs) - e_[1])
+                self.vs_ema[tr.id] = (t, float(vs))
+                if len(self.vs_ema) > 200:
+                    self.vs_ema = {k: e for k, e in self.vs_ema.items() if t - e[0] < 2.0}
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             gap=float(lf.gap(s, s_e))))
         prev = self.sm.mode
