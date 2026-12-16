@@ -1,0 +1,16 @@
+{
+ "run": "1216_1626",
+ "model": "preview_race601g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race601g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/601/adapt/eval100M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "9764ce44",
+ "notes": "Run 15: 601 long route cap 8. 7 full laps 10.47/10.42/10.37/10.37/10.39/10.44/10.51 s (CAR BEST 10.37), loc 38 Hz valid 100 % on full laps, 0 faults, loop line within +-0.2 m. First lap: loc jump at s 32.8 then stuck at the loop exit s 36.5 (wall), re-placed and restarted. Lap-time loss analysis in docs/CAR_RUNS_1216_DAY.md P13: hairpin+S (s 4-17.3) 44 % of lap time, full-lock brake/throttle oscillation, near-stop at s 9, S-exit acceleration traction-limited.",
+ "labels": [
+  "final_map",
+  "clean_laps",
+  "model_601",
+  "wall_contact",
+  "loc_loss"
+ ]
+}

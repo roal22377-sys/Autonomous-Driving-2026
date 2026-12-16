@@ -1,4 +1,4 @@
-# 12/16 13:20–15:25 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–16:35 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -20,6 +20,8 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 5 | 1501 437_vgm_h2h (14:40 detect process + 14:50 odom_yaw_fit) | **8 laps 11.52–11.87, PASSED** | none (user stopped) | 0 | 15.8 |
 | — | 1516 502 | no driving (agent never published) | — | — | 15.8 |
 | 14 | 1518 502 + odom_yaw_fit | **10.75 / 10.78 / 10.74 / 10.52 (car BEST)** | lap 5: **VESC fault 4 in the S** (3 s cut-out, coasted to a stop) | **151 rows code 4** | 15.6 → 15.1 |
+| **15** | **1626 601_vg (long route)** | **7 laps 10.37–10.51 s (CAR BEST 10.37)** | 1st lap: stuck at the loop exit s 36.5 after a loc jump at s 32.8, re-placed, then clean | 0 | 16.5 → 16.0 |
+| 16 | 1631 601_vgm_h2h, no opponent | 10.37 / 10.87 / 10.59 / 10.72 / 10.85 (+ 11.44 standing start) | none (user stopped); H2H mode GB 720/720 = 0 false detections | 0 | 16.3 → 15.6 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -89,6 +91,34 @@ User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was t
 - Config from the Codex terminal (`agent_preview_codex_a46_cap8.yaml`, model `codex_finals_a/46/adapt/eval000262144.pt`, sha256 checked on the car; not in git). Built on the 437 shortcut config, without odom_yaw_fit.
 - First lap only: start ok (7.0–7.8 m/s commanded), hairpin s 7.5–9.2 at 2.2–2.8 m/s, then in the **S complex s ≈ 11.0–11.3** speed went 1.4 → 1.0 → **0** with cmd 2.8–3.6 (contact / stuck, lat −0.22), loc invalid from t 50.4, the car crawled out to lat +1.6 and stood (cmd 0). It never reached the shortcut passage. 0 faults. User: "did not work".
 - So A-46 fails on the part shared with the long route (S), not in the passage. Codex sim physics ≠ car (the lab PC's car-fit sim found 3–4× yaw inertia, slippery floor).
+
+### P13. WHERE THE LAP TIME GOES (601, 1626/1631, vs 502 1518) — user: "loss after the S acceleration and in the corners is too big, sometimes nearly stops"
+Tool: `tools/lap_sector_loss.py` (run on the car). Sector medians, 1626 (7 laps):
+
+| sector (s, m) | median s | best–worst | v min / max (median) | note |
+|---|---|---|---|---|
+| start straight 0–4 | 0.52 | 0.45–0.74 | 6.2 / 7.8 | |
+| hairpin entry 4–8.6 | 1.08 | 1.01–1.16 | 2.2 / 6.1 | brake 6 → 2 m/s |
+| **hairpin exit 8.6–11** | **1.13** | **0.94–1.38** | **1.5** / 3.3 | biggest lap-to-lap spread; near-stop at s 9 |
+| S 1 (right) 11–13.5 | 0.98 | 0.83–1.02 | 2.1 / 3.2 | |
+| **S 2 (left) / exit 13.5–17.3** | **1.43** | 1.32–1.57 | 1.8 / 5.0 | slow exit, acceleration lags |
+| long straight 17.3–29 | 1.66 | 1.60–1.79 | 4.7 / 8.4 | at cap 8 |
+| loop entry brake 29–33 | 0.69 | 0.54–0.73 | 4.4 / 6.5 | |
+| left loop 33–37.9 | 1.09 | 1.00–1.26 | 4.5 / 5.3 | faster than raceline_v (4.2–4.4) |
+| loop exit 37.9–41.6 | 0.82 | 0.74–0.88 | 4.9 / 6.5 | |
+| last corner 41.6–47.6 | 0.97 | 0.90–1.00 | 5.4 / 7.6 | |
+
+1. **Hairpin + S complex (s 4–17.3) = 13.3 m (28 % of the lap) but 4.6 s (44 % of the lap), mean 2.9 m/s.** Same in 1518 (502) and 1631, so it is not model-specific.
+2. **Steering is at full lock (|steer| = 0.50) for most of s 7–15** (s 7, 8, 10, 11, 13, 14). The car cannot turn tighter, so speed is the only thing left. The command oscillates **brake → accelerate every ~2 m**: cmd s 8 1.8 → s 9 2.8 → s 11 2.0 → s 12 2.8 → s 14 1.8 → s 15 3.5 (stop-and-go, which is the "slow after accelerating in the S" the user sees).
+3. **Near-stop at s 9 (hairpin exit):** odom 1.1–1.3 m/s with cmd 1.0–1.8 at full lock, 0.2–0.3 s (1626 1 of 7 laps, 1631 3 of 6, 1518 1 of 4). Median v at s 9 is 1.9 vs raceline_v 2.8 and cmd 2.8 → the car does not follow the acceleration at full lock (tyre scrub/slip on the slippery floor). This sector alone has 0.44 s spread.
+4. **S exit (s 15–17):** cmd 3.5 → 5.7 → 7.0 but v 2.7 → 4.6 → 4.7 (2.3 m/s short at s 17). Acceleration out of the S is traction-limited; s 16–17 barely gains speed.
+5. Car below raceline_v only at s 9, 12, 14, 15, 17 (all in the hairpin/S). Everywhere else it is at or above raceline_v (loop + 0.3–0.6 m/s).
+6. **Sum of best sectors 9.33 s vs best lap 10.37 s** → about 1 s from inconsistency, mostly hairpin exit (0.44), start straight (0.29; depends on the previous lap's last corner), loop (0.26), S 2 (0.25).
+- Ask (lab PC / 5090): in the hairpin + S, a smoother speed plan (hold ~2.5–3 m/s instead of brake/throttle every 2 m), less time at full lock (line with a larger radius through s 7–15, if the walls allow), and train/evaluate with the low-grip acceleration at full lock seen here. No change to VESC limits.
+
+### P14. 601 H2H re-test (1631): detection clean, laps 0.3 s slower than 1626
+- H2H mode GB in all 720 rows, no v_cap, cmd < agent only 2 rows (start/stop) → **0 false detections** (walls not taken as cars). loc 37.7 Hz, valid 100 %, 0 faults.
+- Flying laps 10.37 / 10.87 / 10.59 / 10.72 / 10.85 (median 10.72 vs 1626 10.42) → the "within 0.1 s" condition is NOT met. Loss is spread over sectors (+0.1 hairpin exit, +0.12 S 2, +0.09 start), and the near-stop at s 9 happened in 3 of 6 laps (1626: 1 of 7). Not from H2H braking; maybe the `vgm` config differences or CPU load from detection — to check on the lab PC.
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):

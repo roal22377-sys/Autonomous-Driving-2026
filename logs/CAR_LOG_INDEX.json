@@ -1778,6 +1778,75 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1518_extracted"
+  },
+  {
+   "run": "1216_1626",
+   "model": "preview_race601g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race601g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/601/adapt/eval100M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "9764ce44",
+   "notes": "Run 15: 601 long route cap 8. 7 full laps 10.47/10.42/10.37/10.37/10.39/10.44/10.51 s (CAR BEST 10.37), loc 38 Hz valid 100 % on full laps, 0 faults, loop line within +-0.2 m. First lap: loc jump at s 32.8 then stuck at the loop exit s 36.5 (wall), re-placed and restarted. Lap-time loss analysis in docs/CAR_RUNS_1216_DAY.md P13: hairpin+S (s 4-17.3) 44 % of lap time, full-lock brake/throttle oscillation, near-stop at s 9, S-exit acceleration traction-limited.",
+   "labels": [
+    "final_map",
+    "clean_laps",
+    "model_601",
+    "wall_contact",
+    "loc_loss"
+   ],
+   "laps": [
+    10.49,
+    10.44,
+    10.39,
+    10.39,
+    10.42,
+    10.47,
+    10.54
+   ],
+   "sum5": 52.13,
+   "fault_t": [],
+   "auto_s": 106.3,
+   "battery_v": [
+    16.4,
+    16.2
+   ],
+   "loc_valid_pct": 93.3,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1626_extracted"
+  },
+  {
+   "run": "1216_1631",
+   "model": "preview_race601g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race601g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/601/adapt/eval100M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "9764ce44",
+   "notes": "Run 16: 601 H2H on, no opponent. 0 false detections (mode GB 720/720), loc 37.7 Hz valid 100 %, 0 faults. Laps 11.44 (standing start) / 10.37 / 10.87 / 10.59 / 10.72 / 10.85: median 0.3 s slower than 1626, near-stop at s 9 in 3 of 6 laps. User stopped at s 16.5. h2h_1216_163212.csv in the folder.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "clean_laps",
+    "model_601"
+   ],
+   "laps": [
+    10.39,
+    10.89,
+    10.62,
+    10.74,
+    10.87
+   ],
+   "sum5": 53.51,
+   "fault_t": [],
+   "auto_s": 70.2,
+   "battery_v": [
+    16.2,
+    16.0
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1631_extracted"
   }
  ]
 }
