@@ -8,9 +8,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (pick, 19:50): 638@50M** (results/rma_final/638/adapt/eval50M.pt, from 636@63M + the H2H scenario patch, old line): solo realeval 64/64 52.15 s;
   H2H probe T contact 0/32, wall crash 1/32 (622@38M 15/32); RESTART probe contact 0/32, wall 3/32. Later H2H runs (640 / 643) hold T 1/32 but solo 62-63/64.
-- **LINE CANDIDATE (20:02): 648@63M on the Codex line cx178** (results/rma_final/648/adapt/eval63M.pt, course = handoff_5090/eval_1216/line_cx178.npz, chain
-  629@100M -> 645 -> 646 -> 648): realeval REAL_p50 64 on cx178 **64/64, 5 laps 51.29 s = -0.88 s / 5 laps = -0.176 s/lap vs 629@100M (52.17, old line)**; not <= 51.0.
-  s 4-17.3 4.28 s (629: 4.40), re-brakes 4.6/lap, vmin s 8-10 1.93; hairpin p10 11.3 cm, 1 of 161 passes < 5 cm (min 2.9; line at 0.30 m centre clearance). Previous: 646@88M 64/64 51.41 (min 8.1 cm).
+- **LINE CANDIDATE (20:48): 651@63M on the Codex line cx178** (results/rma_final/651/adapt/eval63M.pt, course = handoff_5090/eval_1216/line_cx178.npz, chain
+  629@100M -> 645 -> 646 -> 648@63M -> 651 (lr 1e-5)): realeval REAL_p50 64 on cx178 **64/64, 5 laps 51.16 s = -1.01 s / 5 laps = -0.20 s/lap vs 629@100M (52.17)**;
+  not <= 51.0. s 4-17.3 4.27 s, re-brakes 4.54/lap, vmin s 8-10 1.95; hairpin p10 10.7 cm, 0 of 161 passes < 5 cm (min 8.1). Previous: 648@63M 64/64 51.29.
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
 - **20:45 — NEWS 20:25 check: do 638 / 643 / 647 steer away from a car 3-8 m ahead on the straight? (tools/h2h_trace_probe.py + h2h_straight.py; REAL_p50, 32 runs,
