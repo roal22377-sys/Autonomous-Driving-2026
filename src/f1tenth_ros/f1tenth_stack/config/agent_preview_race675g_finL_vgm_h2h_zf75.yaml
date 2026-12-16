@@ -148,3 +148,8 @@ agent_node:
     hp_hist: true
     ab_pattern: '-ABBA'
     ab_gate: 20.0
+    # (12/17 02:00 Z veto, Codex r190 E1) the floor is released at |steer| >= 0.40 rad or an inside body gap <= 0.30 m (replay: this
+    # releases 98-100 % of Z's raise steps on the car logs, they are all at full lock -> Z barely acts; hp_z_veto false = the old Z)
+    hp_z_veto: true
+    hp_z_vsteer: 0.40
+    hp_z_vgap: 0.30

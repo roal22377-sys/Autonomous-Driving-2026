@@ -135,3 +135,6 @@ agent_node:
     zone_margin: 1.5
     # (12/17) fast release, see the header; the only line that differs from agent_preview_race675g_finL_vgm_h2h.yaml
     fast_release: true
+    # (12/17 02:00 grip guard, Codex r190 B6) SHADOW: computed + logged ('[grip] shadow' lines, ctl csv gg_* columns), the command is NOT
+    # changed. Run 55 = the same with grip_guard 2 (on). Off: grip_guard 0
+    grip_guard: 1

@@ -107,6 +107,19 @@ void AckermannMux::init()
       release_topic.c_str(), release_min_priority_, release_grace_, release_ack_topic.c_str());
   }
 
+  /// (12/17 r191 #3) handoff release of a lower-priority input (drive_watchdog going silent); off when empty / not set
+  std::string handoff_topic;
+  this->get_parameter_or<std::string>("handoff_release_topic", handoff_topic, std::string(""));
+  this->get_parameter_or<double>("handoff_release_grace", handoff_grace_, handoff_grace_);
+  if (!handoff_topic.empty()) {
+    handoff_sub_ = this->create_subscription<std_msgs::msg::Header>(
+      handoff_topic, rclcpp::QoS(rclcpp::KeepLast(5)).reliable(),
+      std::bind(&AckermannMux::handoffCallback, this, std::placeholders::_1));
+    RCLCPP_INFO(
+      get_logger(), "Handoff release on '%s': the named input (priority < %d) released at once (grace %.3f s).",
+      handoff_topic.c_str(), release_min_priority_, handoff_grace_);
+  }
+
   /// Diagnostics:
   diagnostics_ = std::make_shared<diagnostics_type>(this);
   status_ = std::make_shared<status_type>();
@@ -200,6 +213,21 @@ void AckermannMux::releaseCallback(const std_msgs::msg::Header::ConstSharedPtr m
     ack.frame_id = msg->frame_id;
     release_ack_pub_->publish(ack);
   }
+}
+
+void AckermannMux::handoffCallback(const std_msgs::msg::Header::ConstSharedPtr msg)
+{
+  const auto t = this->now();
+  int n = 0;
+  for (auto & velocity_h : *velocity_hs_) {
+    const bool named = velocity_h.getName() == msg->frame_id || velocity_h.getName() == "topics." + msg->frame_id ||
+      velocity_h.getTopic() == msg->frame_id;            // handle names are 'topics.<key>'; the watchdog sends its topic
+    if (named && velocity_h.getPriority() < release_min_priority_) {
+      velocity_h.release(t, handoff_grace_);
+      ++n;
+    }
+  }
+  RCLCPP_DEBUG(get_logger(), "[handoff] '%s': %d input(s) released", msg->frame_id.c_str(), n);
 }
 
 bool AckermannMux::hasPriority(const VelocityTopicHandle & ackermann)
