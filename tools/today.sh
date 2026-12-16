@@ -39,14 +39,17 @@ case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
   upload)
-    tools/drive_session.sh --fetch-all run_1216_1 || echo "[warn] 차에서 못 가져온 로그가 있음 - 이미 받은 것만 올림"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_*1216*.csv" logs/ 2>/dev/null || echo "[warn] H2H csv 없음 (H2H 주행을 안 했으면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/ctl_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] ctl csv 없음 (00:40 빌드 전 주행이면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/vesc_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] vesc csv 없음 (01:20 빌드 전 주행이면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_hp_*.csv" logs/ 2>/dev/null && git add -f logs/h2h_hp_*.csv || true   # (12/17) 42/43 헤어핀 규칙 기록
-    ls -d logs/run_1216_1*_extracted >/dev/null
-    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; git add -f logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
-    git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
+    # (12/17 00:55) 12/17 runs were missed (patterns were 12/16 only): fetch 12/16 evening + every 12/17 bag
+    tools/drive_session.sh --fetch-all run_1216_2 || echo "[warn] 12/16 저녁 로그 중 못 가져온 것 있음"
+    tools/drive_session.sh --fetch-all run_1217 || echo "[warn] 12/17 로그 중 못 가져온 것 있음 (아직 주행 없으면 정상)"
+    for p in "h2h_*121[67]*.csv" "ctl_*121[67]*.csv" "vesc_*121[67]*.csv" "h2h_hp_*.csv"; do
+      scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/$p" logs/ 2>/dev/null || echo "[warn] $p 없음 (그 기능 안 쓴 주행이면 정상)"
+    done
+    git add -f logs/run_1216_2*_extracted logs/run_1217_*_extracted 2>/dev/null || true
+    git add -f logs/h2h_*121[67]*.csv logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv logs/h2h_hp_*.csv 2>/dev/null || true
+    [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
+    echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
+    git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
