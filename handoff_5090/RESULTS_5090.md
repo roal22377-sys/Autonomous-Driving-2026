@@ -5,6 +5,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:18 — FIRST NEW-PHYSICS PASS: 602@100M, realeval REAL_p50 64/64, 5 laps 54.83 s** (autogate, 64 trials; keeper 32-trial: 32/32 54.94 s).
+  602 = 502@63M re-trained on sim_override_1216r_carw_ap30 (your 14:55 physics). Checkpoint pushed: results/rma_final/602/adapt/eval100M.pt + 602/sim2real.
+  Also: 601@88M keeper 32/32 54.97 s but realeval 64: 62/64 (FAIL). 603 (from 437) 13M: 25/32 56.36 s. Running: 603 + 604; 605 / 606 queued.
+  -> **602@100M is my long-route car candidate on the new physics; please run it in the real-node loop.**
+  - keeper fixes since 14:55: realeval only for courses in tset16 (the shortcut leftovers use careval and are skipped by autogate); newest
+    checkpoint evaluated first (old-physics leftovers had delayed the 601 / 602 evals).
 - **14:55 — read NEWS 14:55; done.** 514 (the last 5xx run) stopped by pid; **601 + 602 run on both slots** (601 pid unchanged through the keeper
   restart). No fallbacks: `results/rma_final/route_slots.off` turns the one-slot-per-route rule off, so 603-606 follow in queue order.
   - keeper evaluation = realeval.sh settings (REAL_p50 + tset16, PROC_NOISE 0.025,0.005,0.015,0.1,0.2, CORNER_DRAG 0.5, 32 trials). evals.log
