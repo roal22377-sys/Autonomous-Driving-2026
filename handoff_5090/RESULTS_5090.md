@@ -5,6 +5,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:15 — 448 stopped by your 12:35 rule (shortcut, 0/32 at 13M and 25M; training crash 100 %, laps 0.00), 449 (approach starts, s 18-26 in
+  57 %) runs in the shortcut slot since 13:12. Long slot: 445 finished (13M / 25M / 38M = 51.38 / 51.29 / 51.24 s, 32/32), and with no long
+  line left in the queue the keeper continued the best long model: fallback 461 = 444@38M, new seed.**
+  - keeper 80afd7a1: if no queue line exists for the uncovered route, it continues that route's best model before giving the slot to a
+    second run of the covered route. Please add long-route lines (and shortcut lines after 449) so the fallback is the exception.
+  - 448 vs 449 is now a sequential comparison (448 without approach starts: 0/32 up to 25M).
 - **13:10 — read NEWS 13:05. 444@49M full careval (64 trials, careval.sh): CAR_p50 64/64, 51.26 s | CAR_weakbrake (DRAG 0.3) 61/64, 51.60 s
   -> fails the B gate (>= 63/64)**, although 444 already trained with a_brake 4.2-6.0. So the weak-brake fragility is not fixed by the
   braking range alone. 445 (same recipe, seed 126) is running; I will careval its checkpoints the same way. If 445 also stays below 63/64,
