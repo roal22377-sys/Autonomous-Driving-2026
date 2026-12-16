@@ -756,6 +756,12 @@ class AgentNode(Node):
     # car's lateral offset when the overlap began (curvature tracking at the current d: no recentring into the opponent, no steering
     # freeze); the offset returns to 0 at 0.5 m/s once the latch ends. False = old (Stanley only in TRAIL, always to d = 0)
     self.declare_parameter('h2h_side_pp', False)
+    # (12/17 P46 prototype, coordinator: 'drive our own race') OPPONENT MASKING for the POLICY INPUT only: the beams that hit a tracked
+    # moving car beside / behind us (gap -2.0..+0.5 m from our reference) or ahead but off our corridor (|d - d_ego| > 0.6 m, gap
+    # <= 6 m) are replaced by the map's expected range at the localization pose, so the policy sees the empty track (overtaken sim:
+    # steer 0.36-0.95 off the no-opponent run). Never a car ahead in our corridor, never without a valid pose; H2H / PF keep the
+    # raw scan. False = old
+    self.declare_parameter('h2h_mask_side', False)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
@@ -1064,6 +1070,7 @@ class AgentNode(Node):
         lo_, hi_, rm_ = (float(q) for q in part.split(':'))
         self.self_mask.append((np.radians(lo_), np.radians(hi_), rm_))
     self.self_mask_hits = 0
+    self.mask_side_on = bool(self.get_parameter('h2h_mask_side').value)    # (P46) policy-input opponent masking
     if self.self_mask:
       self.get_logger().warn(f'[scan] SELF-MASK {self.get_parameter("self_mask").value}: own-box returns ignored')
     self.lock_cmd = float(self.get_parameter('lock_cmd').value)
@@ -1824,7 +1831,14 @@ class AgentNode(Node):
       obs = make_observation(raw_scan, speed, pol.obs_cfg, pol.history, cap if cap > 0 else None, None)
     else:
       self.cb_sec = 'obs'
-      obs = self.getObs(raw_scan, self.odom_speed, preview)
+      pol_scan = raw_scan
+      if self.mask_side_on:
+        try:
+          pol_scan = self.maskSide(raw_scan, scan_msg)
+        except Exception as e:      # noqa: BLE001 (the raw scan then)
+          pol_scan = raw_scan
+          self.get_logger().error(f'[mask] {e!r}', throttle_duration_sec=5.0)
+      obs = self.getObs(pol_scan, self.odom_speed, preview)
 
     # model inference
     self.cb_sec = 'policy'
@@ -4593,6 +4607,7 @@ class AgentNode(Node):
     if self.h2h is not None:
       if not getattr(self, 'loc_async', False) and valid and pose is not None:
         self.h2hDetect(ranges, angles, pose, stamp)     # sync: this scan with its own pose
+      self.mask_pose = (np.array(pose[:3], float) if pose is not None else None, bool(valid), time.monotonic())   # (P46 h2h_mask_side)
       self.cb_sec = 'h2h step'
       feat = self.h2hStep(feat, pose, valid, info, stamp)
     return feat
@@ -4859,6 +4874,64 @@ class AgentNode(Node):
       self.get_logger().info(f'[loc] standstill hold: pose {pose[0]:.2f} {pose[1]:.2f} {np.degrees(pose[2]):.0f} deg kept while the car stands')
       return pose.copy(), True, {'frozen': True, 'res': float('nan')}
     return None
+
+  def maskSide(self, raw_scan, scan_msg):
+    '''(12/17 P46, h2h_mask_side) -> the policy's copy of the scan with the beams on a masked car replaced by the map's expected range
+    (see the parameter). Uses the planner's last object list (planner.obs_last) predicted to this scan and this scan's pose'''
+    h = self.h2h
+    mp = getattr(self, 'mask_pose', None)
+    src = getattr(h, 'obs_last', None) if h is not None else None
+    loc = getattr(getattr(self, 'carpv', None), 'loc', None)
+    if mp is None or mp[0] is None or not mp[1] or time.monotonic() - mp[2] > 0.2 or src is None or loc is None \
+       or not hasattr(loc, '_expected'):
+      return raw_scan
+    t_o, obs, s_e, d_e, lf = src
+    dt = float(self.scan_now_t) - float(t_o)
+    if not -0.05 < dt < 0.3:
+      return raw_scan
+    v = float(self.odom_speed or 0.0)
+    pose = mp[0]
+    lxw = float(self.get_parameter('laser_x').value)
+    lx, ly = pose[0] + lxw * np.cos(pose[2]), pose[1] + lxw * np.sin(pose[2])
+    n = len(raw_scan)
+    ang = float(scan_msg.angle_min) + np.arange(n) * float(scan_msg.angle_increment)
+    out = None
+    for o in obs:
+      if not o.get('dyn') or o.get('kind') == 'static':
+        continue
+      g = float(o['gap']) + (float(o['vs']) - v) * dt
+      dd = abs(float(o['d']) - float(d_e))
+      if not (-2.0 <= g <= 0.5 or (0.5 < g <= 6.0 and dd > 0.6)):
+        continue                         # a car ahead in our corridor stays (H2H handles it)
+      x, y = lf.xy_at(float(o['s']) + float(o['vs']) * dt, float(o['d']))
+      x, y = float(x), float(y)
+      D = float(np.hypot(x - lx, y - ly))
+      if D < 0.15 or D > 8.0:
+        continue
+      sz = max(float(o.get('size', 0.5) or 0.5), 0.5)
+      b = (np.arctan2(y - ly, x - lx) - pose[2] + np.pi) % (2 * np.pi) - np.pi
+      half = np.arctan2(0.5 * sz + 0.15, D)
+      w = np.abs((ang - b + np.pi) % (2 * np.pi) - np.pi) <= half
+      r = raw_scan if out is None else out
+      w &= np.isfinite(r) & (np.abs(r - D) <= 0.5 * sz + 0.35)
+      if not w.any():
+        continue
+      idx = np.nonzero(w)[0]
+      e, ok = loc._expected(np.asarray(pose, float)[None], ang[idx])
+      if not ok[0]:
+        continue
+      exp = e[0].astype(float) * float(loc.gres)
+      rep = exp > r[idx] + 0.15                 # only returns IN FRONT of the map (the car), never a wall
+      if not rep.any():
+        continue
+      if out is None:
+        out = np.array(raw_scan, float, copy=True)
+      out[idx[rep]] = exp[rep]
+      self.mask_beams = getattr(self, 'mask_beams', 0) + int(rep.sum())
+    if out is not None:
+      self.mask_n = getattr(self, 'mask_n', 0) + 1
+      return out
+    return raw_scan
 
   def objectBeams(self, angles, pose, margin=0.25):
     '''(12/16 21:00, P26 / problem 4) beams (bool per angle) pointing at an object the H2H stack sees (tracks within 3 m and the

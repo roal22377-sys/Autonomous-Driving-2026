@@ -254,6 +254,8 @@ def main():
           f'p99 {np.percentile(T, 99)*1e3:.1f} ms, max {T.max()*1e3:.0f} ms (this PC; first scan includes the start search)')
     if drv and os.environ.get('REPLAY_DRV_OUT'):
         np.save(os.environ['REPLAY_DRV_OUT'], np.array([(m.header.stamp, m.drive.steering_angle, m.drive.speed) for m in drv], float))
+    if getattr(node, 'mask_side_on', False):         # (12/17 P46) policy-input masking counters
+        print(f"[replay] mask: scans {getattr(node, 'mask_n', 0)}, beams {getattr(node, 'mask_beams', 0)}")
     if os.environ.get('REPLAY_PP_OUT'):
         np.save(os.environ['REPLAY_PP_OUT'], np.array(getattr(node, 'pp_rows', []), float).reshape(-1, 7))
     if drv:

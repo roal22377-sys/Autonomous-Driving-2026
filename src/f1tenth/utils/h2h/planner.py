@@ -765,6 +765,7 @@ class H2H:
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
                             gap=float(lf.gap(s, s_e))))
+        self.obs_last = (t, obs, float(s_e), float(d_e), lf)     # (12/17 P46) for the node's policy-input masking (h2h_mask_side)
         nr_ = float(self.sm.cfg.get('new_inherit_r') or 0.0)
         if nr_ > 0:
             # (12/17 P41, sm.new_inherit_r) new/dynamic hysteresis: a NEW track (not yet voted, KF speed from 0: vs -0.4..-1.0 for a
