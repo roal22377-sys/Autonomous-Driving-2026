@@ -12,6 +12,9 @@ N=(x "407 긴 길 5랩" "437 긴 길 5랩" "407 긴 길 5랩 (반복)" "437 긴 
    "지름길 0.6배, 통로 3회" "지름길 0.8배, 통로 3회" "지름길 1.0배, 통로 3회 이상" "예비: 198 긴 길" "선택: 445 긴 길 5랩 (4번까지 깨끗할 때만)" "502 긴 길 5랩 (낮은 접지력에 강한 새 모델)" "601 긴 길 5랩 (오늘 오후 주행에 맞춘 새 물리로 학습, 추천)" "601 H2H 켜고 앞차 없이 5랩" "레이스 모드 손 시험 (601 H2H 3 m/s, 바퀴 띄우고 -> 직선)" "622 H2H 5 m/s, 세운 상자 -> 끄는 상자" "622 H2H 8 m/s, 끄는 상자" "622 결선 리허설 10랩 + 재배치" "615 긴 길 5랩 (601보다 시뮬에서 한 바퀴 0.25초 빠름)" "615 H2H 켜고 앞차 없이 5랩" "622 긴 길 5랩 (가장 새 모델 38M, 실차 코드 시험 0/8 10.35초)" "622 H2H 켜고 앞차 없이 5랩 (레이스 모드)" "638 H2H 결선 연습 10랩 (5090 H2H 강화 모델, RUN_TODAY에 시뮬 통과 표시가 있을 때만)" "(선택, A/B) 622 H2H 제동 보호 끔 10랩 — 24번과 같은 배터리 상태에서 비교" "645 새 라인(cx178) 10랩 장애물 없이 — 랩타임 후보, 24번(622)과 번갈아" "후보 228 (622 + 헤어핀 꼭짓점 속도 보상) 5랩 장애물 없이 — 24번과 번갈아, 구간 비교" "후보 hpa: 622 + 헤어핀 하드코딩 꼭짓점 2.15 m/s 5랩 — 24번 3랩 뒤" "후보 hpb: 622 + 헤어핀 하드코딩 꼭짓점 2.30 m/s 5랩 — hpa가 깨끗하고 빨라질 때만" "후보 651 (5090, 새 라인 cx178 계속 학습) 5랩 장애물 없이 — 24번과 번갈아")
 M=(x race407g_finL_vg race437g_finL_vg race407g_finL_vg race437g_finL_vg race437g_finL_vgm_h2h race437g_finL_vgm_h2h_cap5 race437g_finL_vgm_h2h race437g_finL_vgm_h2h
    race437g_finS_ptkcar race437g_finS_ptkcar_vs08 race437g_finS_ptkcar_vs10 race198g_finL_vg race445g_finL_vg race502g_finL_vg race601g_finL_vg race601g_finL_vgm_h2h race601g_finL_vgm_h2h_racetest race622g_finL_vgm_h2h_cap5 race622g_finL_vgm_h2h race622g_finL_vgm_h2h race615g_finL_vg race615g_finL_vgm_h2h race622g_finL_vg race622g_finL_vgm_h2h race638g_finL_vgm_h2h race622g_finL_vgm_h2h_g0 race645g_cx178_vgm_h2h race7228g_finL_vgm_h2h race622g_finL_vgm_h2h_hpa race622g_finL_vgm_h2h_hpb race651g_cx178_vgm_h2h)
+# (12/16 23:30) runs 32+ : one line each (N[i] / M[i]) so parallel additions do not conflict. 32-34 S2/loop/launch rules, 35 shortcut (agents add their own lines).
+N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시뮬 5랩 52.33 = 622 수준)"; M[36]=race674g_finL_vgm_h2h
+N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
 case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
@@ -22,12 +25,12 @@ case "${1:-}" in
     git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
-  [1-9]|1[0-9]|2[0-9]|3[01])
-    f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
+  [1-9]|[1-3][0-9])
+    [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"; [ "$DRY" = 1 ] && exit 0
     git pull --no-rebase --no-edit
-    echo; echo "== 변경 기록 (docs/RUN_TODAY_1216.md)"; sed -n '/^## 변경 기록/,/^## 0/p' docs/RUN_TODAY_1216.md | grep '^- ' | head -5
+    echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
-  *) sed -n 2,8p "$0"; for i in $(seq 31); do echo "  $i  ${N[$i]}"; done ;;
+  *) sed -n 2,8p "$0"; for i in $(seq 39); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
 esac
