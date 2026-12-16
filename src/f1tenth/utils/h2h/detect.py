@@ -56,6 +56,9 @@ DETECT_DEFAULT = dict(
     proc_hz=20.0,          # ... at most this often [Hz]
     proc_nice=5,           # ... with this niceness (the localization and the policy go first)
     align_max=(0.30, 0.15),  # [m, rad] corrections above this are not used (flagged in the log)
+    need_align=False,      # (12/16 race mode) the scan did not align onto the map walls (pose off by > align_max): no obstacles
+                           # at all (with a wrong pose every wall is an 'obstacle'; 1342: 98 % of the scans align)
+    wall_touch=0.0,        # (12/16 race mode) [m] a cluster with any point this close to a mapped wall is never an obstacle (0 = off)
 )
 
 
@@ -231,6 +234,14 @@ class Detector:
                 lx, ly, yaw = lx + T[0], ly + T[1], yaw + T[2]
                 out['laser'] = (lx, ly, yaw)
         cs, sn = np.cos(yaw), np.sin(yaw)
+        if c['need_align'] and c['align'] and not out['align_ok']:
+            drop(reason == '', 'noalign')
+        if c['wall_touch'] > 0:
+            k_ = np.flatnonzero(reason == '')
+            if len(k_):
+                ew = self.cmap.dist(lx + cs * x - sn * y, ly + sn * x + cs * y)
+                mn = np.minimum.reduceat(ew, start)          # labels are consecutive runs: per-cluster minimum
+                drop(mn < c['wall_touch'], 'touch')
         # 3. on the track: centroid EDT >= range-adaptive inflation, inside the corridor, not in an ignore zone
         k_ = np.flatnonzero(reason == '')
         if not len(k_):

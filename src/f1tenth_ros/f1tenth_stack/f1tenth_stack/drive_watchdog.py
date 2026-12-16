@@ -13,6 +13,8 @@ This node publishes on `watchdog` (mux priority 50: above navigation 10, below t
   teleop not active. Handover is rate-limited from the watchdog's own output at SLEW_UP (6 m/s^2) until it reaches the agent
   command, then the watchdog goes silent (the mux returns to navigation).
 - a second trip within LATCH_S (10 s) of a resume -> latched at 0 until a teleop command is seen (press s, then r).
+  (12/16) NOT in race mode (agent yaml race_mode: true): after the start nobody may press a key, so a second trip is handled
+  like the first (ramp to 0, automatic resume only under ALL the resume conditions above). Every other condition is unchanged.
 Teleop (s) always overrides (priority 100). The pure logic (WatchdogLogic) has no ROS dependency (offline replay tests).'''
 import math
 
@@ -22,8 +24,9 @@ V_RESUME, HEAD_MAX_DEG, TELEOP_S = 1.0, 60.0, 0.25
 
 
 class WatchdogLogic:
-  def __init__(self, line_xy=None):
+  def __init__(self, line_xy=None, latch=True):
     self.line = line_xy                  # race line (N, 2) for the forward check, None = skip the heading test
+    self.latch = bool(latch)             # (12/16) False in race mode: no latch after a second trip
     self.last_drive_t = None             # last /drive (agent) message time
     self.drive_cmd = (0.0, 0.0)          # last agent command (speed, steer)
     self.applied = (0.0, 0.0)            # last mux output (what the VESC got)
@@ -89,7 +92,7 @@ class WatchdogLogic:
       if fresh:
         return None
       self.trips += 1
-      latch = self.resumed_t is not None and t - self.resumed_t < LATCH_S     # second trip soon after a resume
+      latch = self.latch and self.resumed_t is not None and t - self.resumed_t < LATCH_S     # second trip soon after a resume
       self.state = 'latched' if latch else 'tripped'
       self.out = self.applied
     if self.state == 'latched':
@@ -140,6 +143,11 @@ def main(args=None):
       cfg = self.declare_parameter('agent_config', '').value
       course = self.declare_parameter('course', '').value
       line = None
+      race = False
+      try:
+        race = bool(yaml.safe_load(open(cfg))['agent_node']['ros__parameters'].get('race_mode', False)) if cfg else False
+      except Exception as e:             # noqa: BLE001
+        self.get_logger().warn(f'[watchdog] race_mode not read from {cfg!r}: {e}')
       try:
         if not course and cfg:
           course = yaml.safe_load(open(cfg))['agent_node']['ros__parameters'].get('course', '')
@@ -152,7 +160,9 @@ def main(args=None):
         self.get_logger().info(f'[watchdog] race line {p} ({len(line)} points)')
       except Exception as e:             # no line: heading test off (resume still needs a valid localization)
         self.get_logger().warn(f'[watchdog] no race line for the heading check ({course!r}: {e})')
-      self.L = WatchdogLogic(line)
+      self.L = WatchdogLogic(line, latch=not race)
+      if race:
+        self.get_logger().warn('[watchdog] RACE MODE: no latch after a second trip (all resume conditions unchanged)')
       self.pub = self.create_publisher(AckermannDriveStamped, 'watchdog', 10)
       now = lambda: self.get_clock().now().nanoseconds * 1e-9
       self.now = now

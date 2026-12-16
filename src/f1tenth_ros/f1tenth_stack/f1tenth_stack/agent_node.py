@@ -331,10 +331,26 @@ class AgentNode(Node):
     self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
     self.declare_parameter('start_clear_max', 15.0)    # ... at most this long in one block [s]
     self.declare_parameter('start_clear_deg', 20.0)    # ... in this +- cone around straight ahead (H2H detections; raw LiDAR without H2H)
+    self.declare_parameter('start_clear_go', 0.0)      # (12/16 race mode) ... and only after the cone was clear this long [s] (a person
+                                                       # walking away clears it beam by beam; 0 = at once, as before)
     self.declare_parameter('relocate_search', 0.0)     # (12/16) lost for this long while standing -> search near the last valid pose (0 = off)
     self.declare_parameter('relocate_yaws', '0.0,0.6,-0.6')   # heading offsets [rad] from the course direction, cycled per try
     self.declare_parameter('restart_pp_below', 0.0)    # (12/16) Stanley steering below this speed after a standstill (0 = off)
     self.declare_parameter('restart_pp_dist', 3.0)     # ... for this many metres after the car stood still
+    # (12/16 race rule: after the start only one `r`; after a crash the marshals put the car back and it must restart by itself)
+    # RACE MODE (utils/race_mode.py, utils/relocalize.py): stuck (wheels turn, scan frozen) or localization lost while standing
+    # -> HOLD (speed ramped to 0, steering 0, /drive keeps coming so the watchdog stays quiet) -> global relocalization on every
+    # standing scan without any previous pose -> accepted (still, agreeing searches, limits) -> everything with a history reset
+    # (PF, H2H tracks, policy history, slews, start gate) -> normal standing start. Teleop (s) always wins (mux priority).
+    self.declare_parameter('race_mode', False)
+    self.declare_parameter('race_lost_hold', 1.0)      # standing (< 0.3 m/s) with the localization lost this long -> HOLD [s] (0 = off)
+    self.declare_parameter('race_min_hold', 2.0)       # a HOLD lasts at least this long [s]
+    self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
+    self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
+    self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
+    self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
+    self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
+                                                       # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
 
     self.scan_topic = self.get_parameter('scan_topic').value
@@ -573,6 +589,9 @@ class AgentNode(Node):
       self.lost_cap_after = float(self.get_parameter('lost_cap_after').value)
       if self.get_parameter('h2h_mode').value:
         self.initH2H(course)
+      self.race = None
+      if bool(self.get_parameter('race_mode').value):
+        self.initRace(course)
     elif self.get_parameter('h2h_mode').value:
       raise RuntimeError('h2h_mode needs a model with the track preview (the course race line and a localized pose)')
 
@@ -718,6 +737,8 @@ class AgentNode(Node):
     teleop_active = self.teleop_time is not None and time.monotonic() - self.teleop_time < TELEOP_HOLD
     if teleop_active:
       self.resetHistories()
+    if getattr(self, 'race', None) is not None and self.raceStep(scan_msg, teleop_active):
+      return                      # (12/16) race mode HOLD: a zero command was published, the car waits for its pose
     if self.ramp is not None:
       now = time.monotonic()
       if self.ramp['last'] is not None and not teleop_active and (self.odom_speed or 0.0) > 0.3:
@@ -739,6 +760,8 @@ class AgentNode(Node):
     preview = None
     if self.carpv is not None:
       rs_t = float(self.get_parameter('relocate_search').value or 0.0)
+      if getattr(self, 'race', None) is not None:
+        rs_t = 0.0                # race mode relocalizes globally while held (raceStep)
       if rs_t > 0 and (self.carpv.started or getattr(self, 'reloc_active', False)) and self.lost_since is not None \
          and getattr(self, 'last_valid_pose', None) is not None and int(getattr(self, 'reloc_k', 0)) < 12 \
          and time.monotonic() - self.lost_since > rs_t and (self.odom_speed or 0.0) < 0.15 \
@@ -1167,7 +1190,16 @@ class AgentNode(Node):
           self.start_block_t0 = None
         elif getattr(self, 'start_block_t0', None) is None:
           self.start_block_t0 = now_g
-        if blocked and now_g - self.start_block_t0 < float(self.get_parameter('start_clear_max').value):
+        go_ = float(self.get_parameter('start_clear_go').value or 0.0)
+        if blocked:
+          self.start_last_block = now_g
+          if getattr(self, 'start_block_first', None) is None:
+            self.start_block_first = now_g
+        if not blocked and go_ > 0 and now_g - getattr(self, 'start_last_block', -1e9) < go_ \
+           and now_g - (getattr(self, 'start_block_first', None) or now_g) < float(self.get_parameter('start_clear_max').value):
+          action[1] = 0.0                              # (12/16) cleared only just now: wait start_clear_go
+          self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
+        elif blocked and now_g - self.start_block_t0 < float(self.get_parameter('start_clear_max').value):
           # (bounded: a moved wall board > 0.15 m off the map must not keep the car standing forever; the H2H cap still
           # holds the car behind a confirmed car after this)
           action[1] = 0.0
@@ -1179,6 +1211,7 @@ class AgentNode(Node):
         self.get_logger().error(f'[speed] start clearance check failed: {e!r}', throttle_duration_sec=2.0)
     elif scm > 0:
       self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
+      self.start_block_first = None
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -1198,6 +1231,8 @@ class AgentNode(Node):
     msg.drive.steering_angle = float(action[0])
     msg.drive.speed = float(self.policy_to_car_speed(action[1]))
     self.drive_pub.publish(msg)
+    if getattr(self, 'race', None) is not None:
+      self.race.last_cmd, self.race.last_steer = float(msg.drive.speed), float(msg.drive.steering_angle)
     if self.ptk is not None:
       g_ = self.prim.cmd_gain[0] if steer_unmapped > 0 else self.prim.cmd_gain[1]
       self.ptk_sent = (0.0, 0.0) if teleop_active else (steer_unmapped / side_gain / (self.prim.args.max_steer * g_), float(action[1]))
@@ -1222,6 +1257,175 @@ class AgentNode(Node):
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
     self.pushHistories(steer_unmapped / side_gain, action[1])
+
+  # ------------------------------------------------------------------ (12/16) race mode (see the race_* parameters)
+  @staticmethod
+  def _kv(txt):
+    out = {}
+    for kv in str(txt or '').split(','):
+      if '=' in kv:
+        k, v = kv.split('=', 1)
+        out[k.strip()] = float(v)
+    return out
+
+  def initRace(self, course):
+    from utils.relocalize import GlobalSearch, Relocator
+    from utils.race_mode import StuckDetector
+    t0 = time.monotonic()
+    loc = self.carpv.loc
+    if not hasattr(loc, '_expected'):
+      raise RuntimeError('race_mode needs loc_method pf (the global search uses its range table)')
+    ov = self._kv(self.get_parameter('race_reloc').value)
+    md = str(self.get_parameter('race_map_dir').value or '')
+    if md and os.path.isdir(md):
+      from utils.localizer_pf import ParticleLocalizer
+      loc = ParticleLocalizer(md, laser_x=float(self.get_parameter('laser_x').value))
+      self.get_logger().warn(f'[race] global search on its own map {md} ({len(loc.pts)} wall cells, same frame as map_dir)')
+    elif md:
+      self.get_logger().error(f'[race] race_map_dir {md} not found: the global search uses map_dir')
+    gs = GlobalSearch(loc, np.load(course)['centerline'], **ov)
+    self.race = EasyDict(state='drive', armed=False, det=StuckDetector(**self._kv(self.get_parameter('race_stuck').value)),
+                         rel=Relocator(gs, **ov), lock=threading.Lock(), thread=None, accepted=None, why='', t0=0.0,
+                         carried=False, crash_scan=None, retries=0, n_hold=0, n_restart=0, t_restart=-1e9, last_cmd=0.0,
+                         last_steer=0.0, out=0.0, last_t=None, searches=0, log_t=0.0)
+    self.get_logger().warn(f'[race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself '
+                           f'({len(gs.grid)} search poses, {time.monotonic() - t0:.1f} s)')
+
+  def raceStep(self, scan_msg, teleop_active):
+    '''race mode, every scan before the policy: True = holding (a zero command was published; skip the policy)'''
+    R = self.race
+    now = time.monotonic()
+    ranges = np.asarray(scan_msg.ranges, np.float64)
+    v = float(self.odom_speed or 0.0)
+    if R.state == 'drive':
+      if self.carpv.started:
+        R.armed = True                # the first start pose was found (by the normal start search)
+      if teleop_active or not R.armed:
+        R.det.reset()
+        return False
+      why = R.det.update(now, ranges, v, R.last_cmd)
+      if self.lost_since is None and self.carpv.started:
+        R.dsv, R.dsv_t = 0.0, now     # metres driven since the last valid pose (the prior radius grows by it)
+      else:
+        R.dsv = R.get('dsv', 0.0) + abs(v) * min(max(now - (R.get('dsv_t') or now), 0.0), 0.1)
+        R.dsv_t = now
+      lh = float(self.get_parameter('race_lost_hold').value or 0.0)
+      if why is None and lh > 0:
+        lost = self.lost_since is not None or not self.carpv.started
+        if lost and abs(v) < 0.3:
+          R.lost_t0 = R.get('lost_t0') or now
+          if now - R.lost_t0 > lh:
+            why = f'localization lost while standing ({lh:.1f} s)'
+        else:
+          R.lost_t0 = None
+      if why is None:
+        if R.retries and now - R.t_restart > 10.0:
+          R.retries = 0               # drove 10 s after an in-place restart: the next crash may retry again
+        return False
+      R.state, R.why, R.t0, R.carried, R.crash_scan, R.accepted, R.lost_t0 = 'hold', why, now, False, ranges.copy(), None, None
+      R.n_hold += 1
+      R.out, R.last_t = min(float(R.last_cmd), max(v, 0.0)), now   # ramp down from the wheel speed (stuck: ~1 m/s, not the 4 m/s
+                                                                  # the policy asked for: no more pushing into the wall)
+      lvp = getattr(self, 'last_valid_pose', None)
+      with R.lock:
+        R.rel.reset(prior=lvp, prior_extra=R.get('dsv', 0.0))   # marshals put the car back near the crash: far poses need a bigger lead
+      self.get_logger().warn(f'[race] HOLD {R.n_hold}: {why} -> speed 0, searching the pose while the car stands')
+    # ---- HOLD: speed ramped to 0 (4 m/s^2 from the wheel speed, as the watchdog), steering 0, published every scan (the watchdog stays armed)
+    dt = min(max(now - (R.last_t or now), 0.0), 0.1)
+    R.last_t = now
+    R.out = max(0.0, R.out - 4.0 * dt)
+    msg = AckermannDriveStamped()
+    msg.header.stamp = scan_msg.header.stamp
+    msg.drive.speed, msg.drive.steering_angle = float(R.out), 0.0
+    self.drive_pub.publish(msg)
+    R.last_cmd = float(R.out)
+    self.resetHistories()
+    from utils.race_mode import scan_moved
+    if not R.carried and scan_moved(R.crash_scan, ranges) > 0.5:
+      R.carried = True
+      with R.lock:                    # a pose accepted before the car was moved belongs to the old place
+        R.rel.reset(prior=R.rel.prior, prior_extra=R.rel.prior_rad - R.rel.c['prior_r'])
+        R.accepted = None
+      self.get_logger().warn('[race] the car was moved (scan changed): waiting until it stands')
+    angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
+    with R.lock:
+      standing = R.rel.still(now, ranges, v)
+      if standing <= 0.0:
+        R.accepted = None
+      due = R.rel.due(now) and (R.thread is None or not R.thread.is_alive())
+    if due:
+      R.thread = threading.Thread(target=self.raceSearch, args=(ranges.copy(), angles, now), daemon=True)
+      R.thread.start()
+    if now - R.log_t > 1.0:
+      R.log_t = now
+      lv = R.rel.last or {}
+      self.get_logger().info(f"[race] holding {now - R.t0:.1f} s, standing {standing:.1f} s, moved {int(R.carried)}, "
+                             f"searches {R.rel.n_search}, last: {lv.get('why', '-')}")
+    acc = R.accepted
+    if acc is not None and scan_moved(R.acc_scan, ranges) >= R.rel.c['still_frac']:
+      R.accepted = acc = None         # the scene changed since the accepted scan: search again
+    if acc is None or teleop_active or now - R.t0 < float(self.get_parameter('race_min_hold').value):
+      return True
+    in_place = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving'))
+    if in_place:
+      if now - R.t0 < float(self.get_parameter('race_retry_s').value) or R.retries >= int(self.get_parameter('race_retries').value):
+        return True
+      R.retries += 1
+    self.raceRestart(acc, scan_msg, now)
+    return True
+
+  def raceSearch(self, ranges, angles, t_scan):
+    '''background: one global search; an accepted pose is stored for raceStep'''
+    try:
+      op = self.race.rel.open_share(ranges)
+      hyps = self.race.rel.gs.search(ranges, angles) if op >= self.race.rel.c['open_min'] else []
+      with self.race.lock:
+        pose = self.race.rel.add(time.monotonic(), hyps, t_scan, open_share=op)
+        if pose is not None and self.race.rel.still_since is not None and t_scan >= self.race.rel.still_since:
+          self.race.accepted, self.race.acc_scan = np.asarray(pose, float), ranges
+    except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
+      self.get_logger().error(f'[race] search failed: {e!r}', throttle_duration_sec=2.0)
+
+  def raceRestart(self, pose, scan_msg, now):
+    '''accepted pose: the localization restarts there; everything that carries history is reset'''
+    R = self.race
+    b = (R.rel.last or {}).get('best') or {}
+    with self.loc_lock:
+      loc = self.carpv.loc
+      loc.reset(np.asarray(pose, float), self.odom_pose)
+      for k_, v_ in (('ms_hist', []), ('ms_path', 0.0), ('ms_bad', 0), ('ms_n', 0), ('rec', None), ('track', [])):
+        if hasattr(loc, k_):
+          setattr(loc, k_, v_)
+      loc.valid = True
+      self.carpv.hyps = None
+      note = self.carpv.orient(self.carpv.ref_pose(pose))
+      self.carpv.started, self.carpv.was_valid = True, True
+      with self.loc_cv:
+        self.loc_job, self.loc_result = None, None
+    self.resetHistories()
+    self.lost_since, self.pose_hint = None, None
+    self.last_valid_pose = (float(pose[0]), float(pose[1]), float(pose[2]))
+    self.reloc_k, self.reloc_active = 0, False
+    self.prev_speed_cmd, self.prev_cmd_time, self.prev_speed_rate = None, None, 0.0
+    self.braking, self.brake_since = False, -1e9
+    self.start_block_t0, self.start_block_warned, self.start_block_first, self.start_last_block = None, False, None, -1e9
+    self.rs_dist, self.tc_latch, self.pps_latch = 0.0, False, False
+    self.h2h_stopped, self.h2h_go_since, self.h2h_stop_lost_t0 = False, None, None
+    self.h2h_vc_prev, self.h2h_vc, self.tc_vc, self.h2h_mode_prev = None, None, None, None
+    self.h2h_pose, self.pc_pose, self.enc_t = None, None, -1e9
+    if self.h2h is not None:
+      st_ = scan_msg.header.stamp
+      self.h2h.reset()
+      self.h2h.last_det, self.h2h.det_used = None, None
+      self.h2h.det_floor = float(st_) if isinstance(st_, (int, float)) else st_.sec + 1e-9 * st_.nanosec
+    if self.ptk is not None and hasattr(self.ptk, 'reset'):
+      self.ptk.reset()
+    R.det.reset()
+    R.state, R.accepted, R.t_restart = 'drive', None, now
+    R.n_restart += 1
+    self.get_logger().warn(f"[race] RESTART {R.n_restart} after {now - R.t0:.1f} s ({R.why}; moved {int(R.carried)}): pose x {pose[0]:.2f} "
+                           f"y {pose[1]:.2f} yaw {np.degrees(pose[2]):.0f} deg, share {b.get('share', float('nan')):.2f}, "
+                           f"lead {b.get('lead', float('nan')):.2f}, {R.rel.n_search} searches" + (f'; {note}' if note else ''))
 
   def resetHistories(self):
     self.history.reset()
@@ -1265,6 +1469,11 @@ class AgentNode(Node):
     self.pose_hint_odom = self.odom_pose    # the car keeps moving after the click: the hint follows odom (hintNow)
     self.carpv.started = False
     self.start_try = -1e9
+    R = getattr(self, 'race', None)
+    if R is not None and R.state == 'hold':  # (12/16 race mode) a hand-given pose ends the hold: the normal start (s / click / r)
+      R.state, R.armed, R.accepted = 'drive', False, None
+      R.det.reset()
+      self.get_logger().warn('[race] hold ended by a hand-given pose (loc_gui): normal start')
     self.get_logger().info(f'[preview] initial pose from {m.header.frame_id or "?"}: x {self.pose_hint[0]:.2f} '
                            f'y {self.pose_hint[1]:.2f} yaw {np.degrees(self.pose_hint[2]):.0f} deg -> searching near it')
 

@@ -169,6 +169,8 @@ class H2H:
             self.lf = lf
         self.poll()
         det = self.last_det
+        if det is not None and det['stamp'] < getattr(self, 'det_floor', -1e18):
+            det = None                           # (12/16 race mode) a detection from before the restart (old pose)
         # (12/16) ALONE on the track: the last full step was plain GB without any track and nothing new was detected -> the same result, no work
         # and no log row (the full step costs the node ~10 % of its time per scan on the car). Every 4th step runs in full (log ~10 Hz).
         if det is not None and det['stamp'] != self.det_used and not len(det['obs']) and not self.trk.tracks and self.idle:

@@ -90,6 +90,15 @@ agent_node:
     start_clear_match: 0.6   # (12/16) the start gate needs a pose that explains 60 % of the scan (a turned relocation stood 15 s at the gate)
     relocate_search: 0.5     # (12/16) standing + localization lost > 0.5 s -> search near the last valid pose, heading +-35 deg
     h2h_stop_lost_max: 3.0   # (12/16) an H2H STOP is released after 3 s without localization (it stood for the rest of the run)
+    # (12/16 race rule: only one `r` at the start; after a crash the marshals put the car back) RACE MODE: stuck (wheels turn, scan
+    # frozen 0.5 s) or localization lost while standing 1 s -> speed 0 + global relocalization while standing -> restart by itself.
+    # Watchdog: no latch (read from this file). docs/RACE_MODE_1216.md, utils/race_mode.py, utils/relocalize.py
+    race_mode: true
+    race_lost_hold: 1.0
+    race_map_dir: maps/run_1216_1335   # (12/16) the global search on a map of TODAY's walls (the PF keeps map_dir). On the 12/15 map
+                             # the long straight (s 21-25) is ambiguous and a moved wall gave one 2.6 m wrong pose in ~45 restarts;
+                             # with this map 0 wrong. Race day: the map of the morning lap. Missing dir -> ERROR + map_dir
+    start_clear_go: 0.3      # (12/16 race mode) the start gate opens 0.3 s after the cone ahead is clear (a person walking away)
     self_mask: ''   # (12/16 14:30) off in the node (cost 1-2 ms per scan on the car; the solo config has none): the detection ignores our box itself (own_box in h2h_cfg)
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)

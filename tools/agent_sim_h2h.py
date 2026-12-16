@@ -62,8 +62,9 @@ SCENARIOS = {
     'passby': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(1.2, 1.4),
                    fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
     'grid': dict(prob=0.0),                        # race start: standing on the grid (s ~0 or ~L/2), keyboard hold 2 s, release, 2 laps
+    'racecrash': dict(prob=0.0),                   # (12/16 race mode) crash -> stuck -> carried 3-15 s -> put down -> must restart by itself
 }
-SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid')
+SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash')
 
 
 # ====================================================================== simulator process
@@ -470,7 +471,7 @@ def run_sit(a):
             c, s_ = math.cos(oth), math.sin(oth)
             return ox + c * bx - s_ * by, oy + s_ * bx + c * by, st['yaw'] + oth
 
-        def feed(st, t):
+        def feed(st, t, mod=None):
             clock.now, clock.t_call = float(t), time.perf_counter()
             o = Odom()
             x_, y_, yw_ = odom_pose(st)
@@ -481,6 +482,8 @@ def run_sit(a):
             sim_ang = st['beam0'] + np.arange(len(st['scan'])) * st['inc']
             j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
             rr = st['scan'][j].astype(float) + rng.normal(0.0, 0.01, CAR_N)
+            if mod is not None:
+                rr = mod(rr, st)                  # (racecrash) people / occlusion / a lifted LiDAR
             rr[rr > 10.0] = np.inf
             rr[rng.random(CAR_N) < 0.003] = np.inf
             sc = Scan()
@@ -552,6 +555,17 @@ def run_sit(a):
             continue
         pa.send(dict(cmd='go'))
         pa.recv()
+        if sc_ == 'racecrash':
+            res = race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st, t, vmid, vhalf, LXO, car_ang)
+            res['t_valid_start'] = None if t_valid0 is None else round(t_valid0, 2)
+            results.append(res)
+            print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
+            try:
+                if ctx_['node'].h2h is not None:
+                    ctx_['node'].h2h.close()
+            except Exception:      # noqa: BLE001
+                pass
+            continue
         ev_t = {'reloc': float(rng.uniform(5.0, 12.0)), 'reloc_fresh': float(rng.uniform(5.0, 12.0))}.get(sc_, None)
         leave_t = (2.0 if r % 2 == 0 else 10.0) if sc_ == 'rearstart' else None
         reloc_info = {}
@@ -719,6 +733,233 @@ def run_sit(a):
     json.dump(results, open(base + '.json', 'w'), indent=1, default=float)
     print(f'-> {base}.json')
     return results
+
+
+def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st, t, vmid, vhalf, LXO, car_ang):
+    '''(12/16 race mode) one run: drive 3-10 s -> CRASH (the car stops where it is; its wheels spin at up to 1.2 m/s while the node
+    commands > 0.3 m/s, the scan is frozen) -> marshal 1-4 s after the node holds -> carried 3-15 s (intermediate poses every 0.3 s,
+    a person occluding 60-120 deg at 0.15-0.5 m, 30 % of the scans "lifted": 20 % of the beams 1-3x longer) -> put down (run % 4:
+    near = 3 m behind to 1 m ahead of the crash place, near_behind = near + 1-2 m behind a stopped car that leaves after 2-6 s,
+    anywhere on the track, near_wall = near with 10-16 cm to a wall; RC_PLACE forces one; +-40 deg), the marshal's legs
+    beside the car for 0.5-3 s -> the node must restart by itself (no teleop, no click); then 15 s of driving.
+    Odometry stays continuous (carried: the wheels do not turn).'''
+    import math as m_
+    node = ctx_['node']
+    R = node.race
+    if R is None:
+        raise SystemExit('racecrash needs race_mode (--set race_mode=true or a race config)')
+    from utils.h2h.detect import CourseMap
+    cm = getattr(race_crash_episode, 'cm', None)
+    if cm is None:
+        cm = race_crash_episode.cm = CourseMap(TRACK)          # the SIMULATOR's walls (today's)
+    res = dict(run=r, scenario='racecrash', seed=a.seed)
+    t0, wall0 = t, time.perf_counter()
+
+    def pace(t):
+        lag = (t - t0) - (time.perf_counter() - wall0)
+        if lag > 0:
+            time.sleep(lag)
+
+    def act(d, keep):
+        if d is None:
+            return keep
+        sc, sp = float(d.drive.steering_angle), float(d.drive.speed)
+        return sc, sp
+
+    def to_sim(cmd):
+        sc, sp = cmd
+        g = node.prim.cmd_gain[0] if sc > 0 else node.prim.cmd_gain[1]
+        sg = node.gain_left if sc > 0 else node.gain_right
+        x = float(np.clip(sc / (node.prim.args.max_steer * g * sg), -1.0, 1.0))
+        vp = float(node.car_to_policy_speed(sp))
+        return [x, float(np.clip((vp - vmid) / vhalf, -1.0, 1.0))]
+
+    def base(st):
+        return st['x'] + LXO * m_.cos(st['yaw']), st['y'] + LXO * m_.sin(st['yaw']), st['yaw']
+
+    def keep_odom(st_new, od):             # OFF so that odom_pose(st_new) == od (carried, wheels still)
+        bx, by, _ = base(st_new)
+        oth = od[2] - st_new['yaw']
+        c, s_ = m_.cos(oth), m_.sin(oth)
+        ctx_['off'] = np.array([od[0] - (c * bx - s_ * by), od[1] - (s_ * bx + c * by), oth])
+
+    def circles_mod(circ):
+        def f(rr, st):
+            if not circ:
+                return rr
+            bx, by, yw = base(st)
+            lx, ly = bx + 0.13 * m_.cos(yw), by + 0.13 * m_.sin(yw)
+            ux, uy = np.cos(car_ang + yw), np.sin(car_ang + yw)
+            for cx, cy, rad in circ:
+                px, py = cx - lx, cy - ly
+                tproj = ux * px + uy * py
+                d2 = px * px + py * py - tproj * tproj
+                hit = (tproj > 0) & (d2 < rad * rad)
+                tt = tproj - np.sqrt(np.maximum(rad * rad - d2, 0.0))
+                rr = np.where(hit & (tt < rr), tt, rr)
+            return rr
+        return f
+
+    cmd = (0.0, 0.0)
+    d = None
+    # ---- A. drive 3-10 s
+    t_crash = float(rng.uniform(3.0, 10.0))
+    prev = st
+    while t - t0 < t_crash:
+        pace(t)
+        cmd = act(d, cmd)
+        pa.send(dict(cmd='step', a=to_sim(cmd)))
+        st2 = pa.recv()
+        t += dt
+        if st2['done']:
+            res['natural_crash'] = round(float(prev['s']), 1)   # the car crashed by itself: that is the crash
+            break
+        prev = st = st2
+        d = feed(st, t)
+    st_c = dict(prev)
+    od_c = odom_pose(st_c)
+    res['crash_s'] = round(float(st_c['s']), 1)
+    # ---- B. stuck: frozen car, wheels spin with the command
+    tc0, t_hold, t_marshal, push = t, None, None, 0.0
+    n_hold0, n_restart0 = R.n_hold, R.n_restart
+    while True:
+        pace(t)
+        cmd = act(d, cmd)
+        spin = float(np.clip(0.8 * cmd[1], 0.0, 1.2)) if cmd[1] > 0.3 else 0.0
+        push += dt if cmd[1] > 0.3 else 0.0
+        t += dt
+        d = feed(dict(st_c, v=0.0, vo=spin), t)
+        if t_hold is None and R.n_hold > n_hold0:
+            t_hold = t
+            t_marshal = t + float(rng.uniform(1.0, 4.0))
+        if t_marshal is None and t - tc0 > 6.0:
+            t_marshal = t                          # never held: the marshals come anyway
+        if t_marshal is not None and t >= t_marshal:
+            break
+    res['t_to_hold'] = None if t_hold is None else round(t_hold - tc0, 2)
+    res['push_s'] = round(push, 2)
+    res['hold_why'] = R.why if t_hold is not None else None
+    # ---- C. target pose (today's walls: footprint >= 6 cm from them), carried 3-15 s
+    place = os.environ.get('RC_PLACE') or ['near', 'near_behind', 'anywhere', 'near_wall'][r % 4]
+    behind = place.endswith('behind')
+    s_c = float(st_c['s'])
+    for it_ in range(400):
+        s_t = float(rng.uniform(0.0, L)) if place == 'anywhere' else (s_c + float(rng.uniform(-3.0, 1.0))) % L
+        d_t = float(rng.uniform(-0.9, 0.9))
+        dy_t = float(rng.uniform(-40.0, 40.0))
+        pa.send(dict(cmd='reset_at', s=s_t, d=d_t, dyaw_deg=dy_t))
+        st_t = pa.recv()
+        bx, by, yw = base(st_t)
+        fx = np.array([-0.18, 0.0, 0.18, 0.36, 0.36, -0.18, 0.18])
+        fy = np.array([-0.15, 0.15, -0.15, 0.15, -0.15, 0.15, 0.15])
+        px = bx - LXO * m_.cos(yw) + fx * m_.cos(yw) - fy * m_.sin(yw)
+        py = by - LXO * m_.sin(yw) + fx * m_.sin(yw) + fy * m_.cos(yw)
+        clr = float(np.min(cm.signed(px, py)[0]))
+        ok = clr > 0.10 and bool(cm.corridor(np.array([bx]), np.array([by]))[1][0])   # (the sim's own footprint test ends
+        if place == 'near_wall' and it_ < 390:                                          #  the run at once below ~0.09 m)
+            ok = ok and clr < 0.16
+        if ok and behind:
+            ok = float(np.min(cm.signed(np.array([st_t['x'] + 1.6 * m_.cos(yw)]), np.array([st_t['y'] + 1.6 * m_.sin(yw)]))[0])) > 0.3
+        if ok:
+            break
+    res.update(place=place, put_s=round(s_t, 1), put_d=round(d_t, 2), put_dyaw=round(dy_t, 0), put_wall=round(clr, 2), behind=behind)
+    carry = float(rng.uniform(3.0, 15.0))
+    n_i = max(int(carry / 0.3), 1)
+    ds_ = ((s_t - s_c + L / 2) % L) - L / 2
+    for k in range(1, n_i + 1):
+        f_ = k / n_i
+        pa.send(dict(cmd='reset_at', s=(s_c + f_ * ds_) % L, d=f_ * d_t + float(rng.normal(0, 0.2)) * (1 - f_),
+                     dyaw_deg=f_ * dy_t + float(rng.uniform(-60, 60)) * (1 - f_)))
+        st_i = pa.recv()
+        keep_odom(st_i, od_c)
+        for _ in range(12):
+            pace(t)
+            t += dt
+            a0, w_ = float(rng.uniform(-np.pi, np.pi)), np.radians(float(rng.uniform(60, 120)))
+            lift = rng.random() < 0.3
+
+            def occ(rr, st, a0=a0, w_=w_, lift=lift):
+                m = np.abs(((car_ang - a0 + np.pi) % (2 * np.pi)) - np.pi) < w_ / 2
+                rr = np.where(m, rng.uniform(0.15, 0.5, len(rr)), rr)
+                if lift:
+                    q = rng.random(len(rr)) < 0.2
+                    rr = np.where(q, rr * rng.uniform(1.0, 3.0, len(rr)), rr)
+                return rr
+            d = feed(dict(st_i, v=0.0, vo=0.0), t, mod=occ)
+            if os.environ.get('RC_DEBUG') and _ == 0:
+                print(f'[dbg carry] t {t - t0:.1f} state {R.state} still_since {R.rel.still_since} ok_hist {len(R.rel.ok_hist)} '
+                      f'last {(R.rel.last or {}).get("why")} n_restart {R.n_restart}', flush=True)
+    # ---- D. put down; legs beside the car; (every 3rd run) a stopped car 1-2 m ahead that leaves after 2-6 s
+    pa.send(dict(cmd='reset_at', s=s_t, d=d_t, dyaw_deg=dy_t))
+    st = pa.recv()
+    keep_odom(st, od_c)
+    t_leave = None
+    if behind:
+        pa.send(dict(cmd='set_opp', gap=float(rng.uniform(1.0, 2.0)), d=float(d_t), static=True))
+        st = pa.recv()
+        t_leave = float(rng.uniform(2.0, 6.0))
+    pa.send(dict(cmd='go'))
+    pa.recv()
+    bx, by, yw = base(st)
+    legs = []
+    a_l = float(rng.uniform(-np.pi, np.pi))
+    rl = float(rng.uniform(0.4, 1.0))
+    for q in (-0.1, 0.1):
+        legs.append((bx + rl * m_.cos(yw + a_l) + q * m_.cos(yw + a_l + np.pi / 2), by + rl * m_.sin(yw + a_l) + q * m_.sin(yw + a_l + np.pi / 2), 0.06))
+    legs_t = float(rng.uniform(0.5, 3.0))
+    res.update(legs_bearing=round(float(np.degrees(a_l)), 0), legs_r=round(rl, 2), legs_t=round(legs_t, 1))
+    tp0 = t
+    t_rs, err_rs, n_hold_rs = None, None, None
+    n_restart0 = R.n_restart          # (an in-place restart before the carry is not the restart after the put-down)
+    T = []
+    crash2, contact, gap_min, gap_rs = False, False, None, None
+    cmd = (0.0, 0.0)
+    d = None
+    while t - tp0 < 60.0:
+        pace(t)
+        tt = t - tp0
+        if t_leave is not None and tt >= t_leave:
+            pa.send(dict(cmd='opp_mod', static=False, scale=float(rng.uniform(0.6, 0.8))))
+            st = pa.recv()
+            t_leave = None
+        cmd = act(d, cmd)
+        if t_rs is None and R.n_restart > n_restart0:
+            t_rs = tt
+            e_xy, e_yaw = pose_err(node, st)
+            err_rs = (round(e_xy, 3), round(float(np.degrees(e_yaw)), 1))
+            n_hold_rs = R.n_hold
+        pa.send(dict(cmd='step', a=to_sim(cmd)))
+        st = pa.recv()
+        t += dt
+        contact |= bool(st['contact'])
+        if st['opp']['on'] and st['gap'] > 0:
+            gap_min = st['gap'] if gap_min is None else min(gap_min, st['gap'])
+            if t_rs is not None:
+                gap_rs = st['gap'] if gap_rs is None else min(gap_rs, st['gap'])
+        T.append((tt, st['x'], st['y'], st['v'], st['s'], cmd[1], R.state == 'hold',
+                  st['gap'] if st['opp']['on'] else np.nan))
+        if st['done']:
+            crash2 = not st['success']
+            break
+        if t_rs is not None and tt - t_rs > 15.0:
+            break
+        d = feed(st, t, mod=circles_mod(legs if tt < legs_t else []))
+        if os.environ.get('RC_DEBUG') and int(tt / dt) % 20 == 0:
+            rr_ = np.asarray(node.race.rel.ref if node.race.rel.ref is not None else [0.0], float)
+            print(f'[dbg put] tt {tt:.1f} state {R.state} still_since {R.rel.still_since} last {(R.rel.last or {}).get("why")} '
+                  f'ref<1m {np.mean(rr_[np.isfinite(rr_)] < 1.0):.2f} scan<1m {np.mean(st["scan"] < 1.0):.2f} v {st["v"]:.2f}', flush=True)
+    T = np.array(T, float)
+    mv = np.where(T[:, 3] > 0.3)[0] if len(T) else []
+    res.update(restarted=t_rs is not None, t_restart=None if t_rs is None else round(t_rs, 2),
+               t_move=None if not len(mv) else round(float(T[mv[0], 0]), 2), pose_err_at_restart=err_rs,
+               wrong_pose=bool(err_rs is not None and (err_rs[0] > 0.3 or abs(err_rs[1]) > 12.0)),
+               crash2=crash2, contact=contact, gap_min=None if gap_min is None else round(gap_min, 2),
+               gap_after_restart=None if gap_rs is None else round(gap_rs, 2),
+               holds_after=None if n_hold_rs is None else R.n_hold - n_hold_rs, searches=R.rel.n_search,
+               last_verdict=(R.rel.last or {}).get('why'),
+               dist_after=round(float(np.sum(np.hypot(np.diff(T[:, 1]), np.diff(T[:, 2])))), 1) if len(T) > 1 else 0.0)
+    np.save(os.path.join(a.out, f'{a.tag}_racecrash_run{r}.npy'), T)
+    return res
 
 
 def install_filters(node, a, dt):

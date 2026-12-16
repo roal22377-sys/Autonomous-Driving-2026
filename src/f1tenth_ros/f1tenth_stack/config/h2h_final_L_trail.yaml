@@ -44,6 +44,8 @@ detect:
   n_theta: 30        # (12/16 car CPU: detection 9 ms median / 21 ms p90 / 40 ms max per 25 ms scan) rectangle fit 90 -> 30 angles
   align_iters: 2     # scan-to-map alignment iterations 4 -> 2
   align_stride: 8    # every 8th beam (was 4)
+  need_align: true   # (12/16 race mode) no obstacles from a scan that does not align onto the map walls (wrong pose: walls become 'cars')
+  wall_touch: 0.05   # (12/16 race mode) a cluster with a point within 5 cm of a mapped wall is never an obstacle
 track:
   near_n: 2          # (12/16 11:40) a track on our line inside the braking distance counts after 2 measurements (visible -> TRAIL 0.12 s instead
                      #   of 0.22 s; blind corners). 0 false caps: 6 x 5 solo laps in the car-physics sim, 10 real solo laps replayed
