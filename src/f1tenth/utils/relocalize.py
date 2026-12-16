@@ -212,7 +212,7 @@ class Relocator:
                still_near=0.7, n_near=2, t_near=0.1, local=False, win_extra=1.0,
                crash=1.0, crash_r=1.5, crash_grow=0.5, crash_rmax=3.0, crash_share=0.85, crash_through=0.05,
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
-               crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
+               crash_still=0.8, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
                give_s=15.0, give_lead=0.05, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
                crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
                crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
@@ -223,7 +223,7 @@ class Relocator:
     #   course repeats); agent_node starts it slowly and aborts it when the scan stops fitting (race_lr_*). 0 = off.
     # (12/16 22:00, lead: put-down -> go ~1 s on the car, one window pass ~0.6 s there) crash_fast: ONE crash-window pass whose
     #   place fits excellently (share >= crash_fast_share, through <= crash_fast_through, err <= crash_fast_err, the in-window
-    #   lead and every other crash-tier check passed) after crash_still s standing is taken at once
+    #   lead and every other crash-tier check passed) after crash_still s standing is taken at once  (12/16 22:20 lead: default 0.4 -> 0.8 s so the marshal's hands are off the car before the start; put-down -> go ~1.0 s on the car)
     # (12/16 21:15, Codex r184 counterexample: crash prior s 34.7, car put 3 m BACK at s 31.7 -> the loop look-alike at s 36.26
     #   lies 1.41 m from the prior and fits as well: a circular radius took it in 15/20 noisy scans, 3.9 m / 91 deg wrong)
     #   DIRECTIONAL window: a crash-place hypothesis must lie at -crash_back <= ds <= crash_fwd + min(lost travel, crash_travel)
