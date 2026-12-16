@@ -26,6 +26,7 @@ N[46]="40번 순서 반대 (기준/켬/끔/끔/켬)"; M[46]=race675g_finL_vgm_h2
 N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시뮬 5랩 52.33 = 622 수준)"; M[36]=race674g_finL_vgm_h2h
 N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
 N[42]="675 + 헤어핀 H 5랩, 한 주행 안 A/B -ABBA (1랩 기준, 2~5랩 끔/켬/켬/끔; 켬: s7.15~9.15 속도 명령에 최대 +0.20 m/s 더함, 조향은 정책 그대로)"; M[42]=race675g_finL_vgm_h2h_hph
+N[43]="675 + 헤어핀 V 5랩, -ABBA (켬: s6.2~9.85 속도 명령을 V 표 쪽으로 최대 +-0.25 m/s, 최저점 s8.95, 탈출은 올리기만; 조향 그대로)"; M[43]=race675g_finL_vgm_h2h_hpv
 case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
