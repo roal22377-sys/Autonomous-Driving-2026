@@ -1,0 +1,4 @@
+# 12/16 12:25 lateral offsets [m, + = left of Final1215S_lspr] of the car-fit optimized passage trajectory h1 (tools/passage_1216), s 21-39 m: end-to-end PPO on the shortcut
+names: ['FSRF', 'Final1215S_lspr']
+windows:
+  - {s0: 21, e: [0.142, 0.137, 0.169, 0.207, 0.2, 0.146, 0.074, 0.01, -0.039, -0.014, 0.0, 0.001, 0.027, 0.083, 0.028, -0.018, 0.078, 0.138, 0.135]}
