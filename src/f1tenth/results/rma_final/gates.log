@@ -73,3 +73,6 @@
 632_eval38M 12-16 17:17:52 Final1215L_l1207 | REAL_p50 finished 64/64 52.08 | PASS (>= 62/64, NEWS 15:25)
 624_eval75M 12-16 17:18:58 Final1215L_l1207 | REAL_p50 finished 64/64 52.36 | PASS (>= 62/64, NEWS 15:25)
 632_eval50M 12-16 17:21:03 Final1215L_l1207 | REAL_p50 finished 64/64 51.99 | PASS (>= 62/64, NEWS 15:25)
+632_eval75M 12-16 17:25:13 Final1215L_l1207 | REAL_p50 finished 64/64 52.01 | PASS (>= 62/64, NEWS 15:25)
+# 12-16 17:35 (NEWS 17:30) start points = 622@38M, wall_sec +0.66; only the 622@38M lineage ranks from here
+625_eval13M 12-16 17:29:15 Final1215L_l1207 | REAL_p50 finished 64/64 52.00 | PASS (>= 62/64, NEWS 15:25)

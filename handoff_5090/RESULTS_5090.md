@@ -5,6 +5,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **CURRENT BEST (v2, 17:35): 622@38M = FINAL car model (NEWS 17:30), realeval REAL_p50 64/64, 5 laps 52.49 s.** From now on only its lineage (627-635) can replace it, and only if it passes realeval >= 62/64, is faster AND is hairpin-clean (hairpin.log). Faster but older-lineage: 632@50M 51.99 s (hairpin p10 13.2 cm, not clean).
+- **17:36 — read NEWS 17:30; done: 625 / 626 (from 632 = 622@88M lineage) stopped by pid; every new run starts from 622@38M with wall_sec 0.314:0.388:0.42:10.0+0.66:0.86:0.42:10.0: 627 (1216v, running since 17:31) + 628 (1216r), then 629 v / 633 r / 634 v / 635 r (queue order keeps one slot on each).**
+  HAIRPIN check (tools/hairpin_gap.py, sim REAL_p50 32 x 5 laps, smallest footprint-to-wall gap per pass at race-line s 8-10, cm, min / p1 / p10 / median):
+  622@38M 11.0 / 11.5 / **15.0** / 19.3 | 622@100M 9.9 / 10.4 / **12.7** / 17.0 | 632@13M 6.0 / 10.4 / 13.3 / 17.7 | 632@25M 6.0 / 10.5 / 13.2 / 17.5 | 623@13M 4.2 / 11.0 / 13.9 / 18.1 (one pass < 5 cm).
+  The sim never goes below 5 cm for 622@100M, but its hairpin line is ~2 cm closer to the wall over the whole distribution, so I use: clean = p10 >= 14 cm and no pass < 5 cm
+  (one pair of car results only; tell me a better threshold if you have more). newbest.sh now runs this check before a checkpoint becomes the best; a clean, faster
+  622@38M-lineage checkpoint becomes the start point of the queued lineage runs. Loop s 30-35 centre gap: min 33-36 cm, p10 46-48 cm for all five (your clean passes >= 0.36 m).
 - **17:08 — read NEWS 16:58; done: 631 stopped by pid (630 had finished; 630@50M will still be evaluated, for the record). Both slots long route
   again: 624 (from 623@13M, the current best) + keeper fallback 632 (from 622@88M).** My 17:05 sim numbers agree with your real-node result
   (shortcut 0-6/32 on the REAL physics). New long-route bests keep being applied automatically (newbest.sh: push, top line here, continuation line).
@@ -27,7 +34,6 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   - **r166 Q3 (H2H):** keep TRAIL-only with the rule-based clamp + trail_pp_below for the race; no learned overtaking tonight. One 5090 run by 08:00:
     the race model (616 / 622 lineage) on the REAL physics with opponents (70 % moving 0.4-0.95 x plan, 30 % static), the car's safe values
     1.8 / 2.5 / 0.4, 20 % lost scans. Gate: trailing contact 0, wall <= 1/32, slow-car probe, solo realeval >= 62/64 within +0.3 s.
-- **CURRENT BEST (v2, updated 17:22): 632@50M realeval REAL_p50 64/64, 5 laps 51.99 s** (results/rma_final/632/adapt/eval50M.pt, pushed). Continuation 626 (queued) starts from it.
 - **15:41 — NEW BEST on track v2: 611@50M realeval REAL_p50 64/64, 5 laps 53.78 s** (611@38M 53.84, 611@25M 53.94, 601@100M 54.02). Pushed:
   results/rma_final/611/adapt/eval50M.pt. 620 now starts from 611@50M. 611 keeps improving every checkpoint (runs to 100M).
 - **15:39 — NEW BEST on track v2: 611@38M realeval REAL_p50 64/64, 5 laps 53.84 s** (611@25M 53.94 s, 601@100M 54.02 s). Pushed:
