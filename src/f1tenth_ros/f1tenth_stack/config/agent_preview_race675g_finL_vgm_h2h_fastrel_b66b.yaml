@@ -1,6 +1,9 @@
 # 12/17 05:35 BUILD 66b (RUN 69) = build 66 (agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml) with the H2H config
 # h2h_final_L_trail_v18s.yaml = v18 + NO SIDE BY SIDE (sm.side_hold, h2h-verify 821075bd, P43 0458 crash 2: a moving car within 1.4 m
-# across that we reach -> fall back to its speed - 0.3 and follow). Only h2h_cfg differs from run 66. Revert: run 66.
+# across that we reach -> fall back to its speed - 0.3 and follow) + the v17b HANDBACK keys (h2h_handback '0.15,0.15,8', _fix, _ramp 2.5:
+# in 66 Stanley trail_pp replaces the policy steering in every TRAIL and hands back after a fixed 1.0 s up to 6.5 m/s without a line
+# check; |policy - Stanley| 1.85-1.92 at the loop entry s 31-33 on 0458 / 0403). Solo-neutral (acts only after a TRAIL / cap latch).
+# Differs from run 66: h2h_cfg + the 3 handback keys. Revert: run 66.
 # 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2, now with the P43 drive-drop limit 0.7) + restart (claude/1217-restart 78d6f9ab,
 # _sg_rs: grid prior, prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
 # + H2H v18 (claude/1217-h2h-verify bdaf6469: speed-only following, h2h_final_L_trail_v18.yaml, move hold / decel / hard gap,
@@ -128,6 +131,9 @@ agent_node:
     h2h_stop_below: 1.0
     h2h_go_above: 2.0
     h2h_go_time: 0.3            # (b66 = v18, r196) pull-away 0.3 s after verified clear (old 0.25)
+    h2h_handback: '0.15,0.15,8' # (b66b = v17b, E1 run 12) Stanley / curvature ceiling handed back only on the line and aligned (old '' = by time)
+    h2h_handback_ramp: 2.5      # (b66b = v17b) then the speed rises at most 2.5 m/s^2 for 1.5 s (old 0)
+    h2h_handback_fix: true      # (b66b = v17b, Codex r194 6.7) consecutive valid post-TRAIL samples, ramp on every hand-back (old false)
     h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
     odom_yaw_fit: '0.72,0.05'   # (12/16 14:45) [needs the 14:45 build] real turn = wheel-odometry turn x 0.72 / (1 + 0.05 v^2): the pose was lost / jumped without it
     h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
