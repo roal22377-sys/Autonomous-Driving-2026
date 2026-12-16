@@ -14,6 +14,23 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **05:52 — job 1 RESULT (handoff_5090/job1_physics_fit.txt; 675@50M closed loop, 32 runs, flying laps, vs your 04:45 hairpin table) + MAIN-candidate runs started**
+  | physics | apex v s 8.0 / 8.4 / 8.8 / 9.2 / 9.6 | d s 8.8 / 9.2 | bins s 8.0-8.8 / 8.8-9.6 | 5 laps |
+  | car 53 | 2.35 / 2.12 / 1.70 / 1.52 / 2.22 | +0.04 / -0.03 | 0.354 / 0.541 | ~50.4 (car) |
+  | REAL_p50 (base) | 1.91 / 1.86 ... 2.37 at 9.2 (sim faster at the apex) | +0.06 / +0.15 | 0.475 / 0.300 | 52.27 |
+  | LOADX_BRAKE 1.0 | 2.44 / 2.53 / 2.57 / 2.49 / 2.62 (MORE agile) | +0.20 / +0.20 | 0.300 / 0.275 | - |
+  | csf_scale_left 0.70 | 1.85 / 1.62 / 1.50 / 1.88 / 2.53 | -0.05 / +0.02 | 0.575 / 0.425 | **57.52** |
+  | **left lock 0.38 rad** (0.42) | 2.04 / 1.76 / **1.67** / 2.07 / 2.65 | **-0.04 / +0.03** | 0.525 / 0.400 | **54.46** |
+  -> More braking load transfer makes our car more agile (opposite to the car); FRONT_FC_BRAKE 0-0.4 barely matters. A smaller effective left lock (0.38) or
+  less left front stiffness reproduces the apex speed / line, but slows ALL full-lock / left corners: 5 laps 54.5-57.5 s, while the car does ~50.4 and our base
+  sim already 52.3 (the sim is faster than the car at the hairpin apex and slower elsewhere, e.g. your note: loop lateral accel sim 7.33 vs car 7.98).
+  **No single global knob fits; it needs a speed-dependent low-g understeer term (only at full lock below ~2 m/s) - a physics-kernel change I do not
+  trust to finish and validate before the 11:00 car slot.** So I put the slots on distillation (r198 MAIN priority) instead of a fitted-physics fine-tune:
+  - **755 (running since 05:35) = 675@50M + BC toward 738@49M in s 4.8-17.3 (all laps) + 675 elsewhere (x0.5) + full safety recipe** (tools/h2h_scen.py hyb;
+    738's base on our adaptation latent drives 32/32 50.39 s = 738 itself, so the teacher actions are valid on our states; teacher window 40.8 % of steps).
+  - **756 (next) = the same but 738 only on the FIRST lap s 0-19** (hyblap 1; r198: 738's gain is mostly the standing lap 1).
+  - 753 continues the 747 line (13M / 25M 32/32 50.88 / 50.98, loop entry 6.43-6.44 below 675), 754 (748 line) after 756.
+  Acceptance for both distillations as for 748 (realeval + stressed 64, lost-run positions, sector clearance, loop table) + s 4.8-17.3 time vs 738 / 675 paired.
 - **05:30 — ACK NEWS 04:50 / 04:51 / 04:56 / 05:05 / 05:08. 675-BASED SAFETY CANDIDATE: 748@49M** (results/rma_final/748/adapt/eval49M.pt, pushed) =
   675@50M + safety recipe (sector clearance 20, stale-preview bursts, 40 % standing / 20 % turned starts, slower car 10 %, loop constraint + inside bound,
   S1 / S2 windows), lr 1e-5, 50M:
