@@ -1,4 +1,4 @@
-# 12/16 13:05 SHORTCUT version of sim_override_1216b_carw_ap30: ~50 % of the episodes start at s 18-26 m, right before the passage (5090 answer A)
+# 12/16 13:05 SHORTCUT version of sim_override_1216b_carw_ap30: ~50 % of the episodes start at s 18-39 m: entry 18-26, inside 26-33, exit 33-39, one third each (5090 answer A + user: entry and exit speed count too)
 # 12/16 12:45 CARW with braking limit 4.2-6.0 (was 5.0-6.0): 203 finished 61/64 with 15 % weaker brakes and low cornering drag (437: 63, 407: 63). No front friction circle (rear-wheel drive)
 # 12/16 09:20 CARW = CARN with a wider grip range (mu 0.95-1.16, front stiffness 0.64-0.78): 196 finished only 26/32 at +10 % grip (407 29/32)
 # 12/16 08:20 CARN = CB1N with the dynamics fitted on 5 car logs (ad_carnext docs/SHORTCUT_TRACKER_1216.md: yaw inertia x3.9, pure delay 0.107 s, steering
@@ -160,7 +160,7 @@ sim2real:
   # (12/05) 20 % of training episodes start on the race line 1.5-6 m before a tight corner (|k| > 0.8 1/m), moving at
   # 0.6-1.0 x the plan speed there: the car spends ~30 % of a lap at full lock in hairpins, where it loses the time
   approach_start_prob: 0.6
-  approach_win: [18.0, 26.0]
+  approach_win: [18.0, 26.0, 26.0, 33.0, 33.0, 39.0]
   approach_win_share: 0.83
   approach_speed: [0.7, 1.1]
                                 #   (train_rma_gpu still pushes phi history on held steps: keep 0 for RMA phases)

@@ -1093,7 +1093,10 @@ class GpuF1Env:
             ids = np.nonzero(ok)[0]
             win, w = self.s2r.get('approach_win'), float(self.s2r.get('approach_win_share', 0.5))
             if win:                                              # (12/16, 5090 + user: overfit the passage) share w of these starts at s0..s1 [m]
-                wi = np.arange(int(round(float(win[0]) / ds)), int(round(float(win[1]) / ds)) + 1); wi = wi[wi < n_t]
+                # flat pairs: [s0, s1, s0', s1', ...] = several windows with equal weight (entry, inside, exit)
+                ws = [np.arange(int(round(float(win[q]) / ds)), int(round(float(win[q + 1]) / ds)) + 1) for q in range(0, len(win), 2)]
+                ws = [q[q < n_t] for q in ws]; ml = max(len(q) for q in ws)
+                wi = np.concatenate([np.resize(q, ml) for q in ws if len(q)])
                 if len(wi) and len(ids):
                     ids = np.concatenate([ids, np.resize(wi, max(len(wi), int(round(w / (1.0 - w) * len(ids)))))])
                 elif len(wi):
