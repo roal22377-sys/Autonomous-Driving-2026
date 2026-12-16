@@ -812,6 +812,17 @@ class AgentNode(Node):
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
     self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
+    # (12/17 h2h-verify, car 0139 run 56) 'pushing a wall' test (race_stuck push_gap > 0): a return within race_push_r [m] in the front
+    # half (|angle| <= 100 deg, our own box -132..-48 deg excluded)
+    self.declare_parameter('race_push_r', 0.30)
+    # (12/17 h2h-verify, car 0139 run 56: put down 0.14-0.18 m from the S1 inside wall, the restart steered full lock toward it at 1-2 m/s
+    # and hit it again at s 12.4) for race_wall_m [m] after an AUTOMATIC restart: while the side the steering turns to has a return
+    # closer than race_wall_clear [m] sideways (beams 5..47 deg to that side) and the way straight ahead (+-10 deg) is open > 0.6 m,
+    # the steering toward it is limited to race_wall_steer [rad] and the speed to race_wall_v [m/s]. 0 = off
+    self.declare_parameter('race_wall_clear', 0.0)
+    self.declare_parameter('race_wall_m', 2.0)
+    self.declare_parameter('race_wall_steer', 0.10)
+    self.declare_parameter('race_wall_v', 1.0)
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -2176,6 +2187,32 @@ class AgentNode(Node):
         rc_ = float(self.get_parameter('race_lr_cap').value)
         if R_.lr.get('path', 0.0) < float(self.get_parameter('race_lr_m').value):
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
+      wc_ = float(self.get_parameter('race_wall_clear').value or 0.0)
+      if wc_ > 0 and R_.get('rw_odom') is not None and self.odom_pose is not None:
+        if float(np.hypot(self.odom_pose[0] - R_.rw_odom[0], self.odom_pose[1] - R_.rw_odom[1])) >= float(self.get_parameter('race_wall_m').value):
+          R_.rw_odom = None
+        elif abs(float(action[0])) > 1e-3:
+          # (12/17 h2h-verify, car 0139) do not steer into a wall that is right next to us after a restart (see race_wall_clear)
+          rw_r = np.asarray(scan_msg.ranges, float)
+          rw_a = float(scan_msg.angle_min) + float(scan_msg.angle_increment) * np.arange(len(rw_r))
+          ok_ = np.isfinite(rw_r) & (rw_r > 0.05)
+          sd_ = np.sign(float(action[0]))         # + = left (positive angles)
+          side_ = ok_ & (sd_ * rw_a >= np.radians(5.0)) & (sd_ * rw_a <= np.radians(47.0))
+          lat_ = float(np.min(rw_r[side_] * np.abs(np.sin(rw_a[side_])))) if side_.any() else np.inf
+          fw_ = ok_ & (np.abs(rw_a) <= np.radians(10.0))
+          ahead_ = float(np.min(rw_r[fw_])) if fw_.any() else np.inf
+          if lat_ < wc_ and ahead_ > 0.6:
+            lim_ = float(self.get_parameter('race_wall_steer').value)
+            if abs(float(action[0])) > lim_:
+              action[0] = sd_ * lim_
+            action[1] = min(float(action[1]), float(self.car_to_policy_speed(float(self.get_parameter('race_wall_v').value))))
+            self.race_wall_n = getattr(self, 'race_wall_n', 0) + 1
+            if not R_.get('rw_warned'):
+              R_.rw_warned = True
+              self.get_logger().warn(f'[race] restart next to a wall ({lat_:.2f} m on the {"left" if sd_ > 0 else "right"}): steering '
+                                     f'toward it <= {lim_:.2f} rad, <= {float(self.get_parameter("race_wall_v").value):.1f} m/s')
+      if R_.get('rw_odom') is None:
+        R_.rw_warned = False
       if R_.get('rs_odom') is not None and rc_ > 0 and self.odom_pose is not None:
         d_rs = float(np.hypot(self.odom_pose[0] - R_.rs_odom[0], self.odom_pose[1] - R_.rs_odom[1]))
         if d_rs >= rm_:
@@ -2604,7 +2641,15 @@ class AgentNode(Node):
       if teleop_active or not R.armed:
         R.det.reset()
         return False
-      why = R.det.update(now, ranges, v, R.last_cmd)
+      near_ = False
+      if float(R.det.c.get('push_gap', 0.0)) > 0:
+        a_ = float(scan_msg.angle_min) + float(scan_msg.angle_increment) * np.arange(len(ranges))
+        own_ = (a_ >= np.radians(-132.0)) & (a_ <= np.radians(-48.0))
+        near_ = bool(np.any((np.abs(a_) <= np.radians(100.0)) & ~own_ & (ranges > 0.05)
+                            & (ranges < float(self.get_parameter('race_push_r').value))))
+      why = R.det.update(now, ranges, v, R.last_cmd, near_)
+      if why is not None and why.startswith('pushing'):
+        self.race_push_n = getattr(self, 'race_push_n', 0) + 1
       if why is None and R.get('lr') is not None:
         why = self.raceLastResortCheck(ranges, scan_msg, now)
       if why is None and R.get('rejected') and R.n_restart and now - R.t_restart > 20.0:
@@ -2794,6 +2839,7 @@ class AgentNode(Node):
     R.state, R.accepted, R.t_restart = 'drive', None, now
     self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
+    R.rw_odom = R.rs_odom                 # (12/17) wall-side guard after an automatic restart (race_wall_clear)
     gg_ = getattr(self, 'gg', None)
     if gg_ is not None and gg_.get('drove'):  # (12/17 grip guard H) an automatic restart after driving (not the `r` launch)
       gg_['h_arm'], gg_['h_t0'], gg_['sw'] = True, None, deque()

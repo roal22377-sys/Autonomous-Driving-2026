@@ -28,7 +28,12 @@ from utils.localizer import icp, transform, wrap
 class GlobalSearch:
     CFG = dict(grid_xy=0.15, half_width=1.6, grid_yaw=np.radians(6), yaw_max=np.radians(75), n_beams=54, clip=0.6,
                top=24, sep_xy=0.35, sep_yaw=0.45, near=0.12, through_m=0.35, span=0.035, span_tol=0.15, k_through=1.5,
-               k_err=2.0, alt_xy=0.8, alt_yaw=0.6, front_deg=30.0, front_max=25.0, front_n=12, k_front=0.5)
+               k_err=2.0, alt_xy=0.8, alt_yaw=0.6, front_deg=30.0, front_max=25.0, front_n=12, k_front=0.5,
+               win_yaw_max=0.0, win_top=0, win_iters=0)
+    # (12/17 h2h-verify, car 0139 run 56 restart 2: put down 45-55 deg turned -> 'nothing in the crash-place window' for 6 s; the car's
+    #   window pass took 0.8-1.6 s (PC 0.05-0.1 s): only 4-8 passes per hold) WINDOW PASSES (the crash-place search):
+    #   win_yaw_max [rad] > yaw_max: headings up to this far from the driving direction (a turned put-down); win_top > 0: ICP seeds
+    #   (the 24 ICP refinements are most of a pass); win_iters > 0: ICP iterations per seed. 0 = as the full pass
     # front_*: the range table stops at 10 m, so on the long straight (s 21-27) every place along it explains the scan
     #   (simulated standing scans: best pose 2-7 m off, score gaps < 0.05). The beams within +-front_deg of the heading are
     #   ray-cast to front_max [m] for every hypothesis; share of them within 0.1 m + 5 % of the cast range = 'front';
@@ -62,6 +67,7 @@ class GlobalSearch:
         xy, j = xy[free], j[free]
         o = np.arange(-c['yaw_max'], c['yaw_max'] + 1e-6, c['grid_yaw'])
         self.grid = np.column_stack([np.repeat(xy, len(o), 0), wrap(np.repeat(self.cl_h[j], len(o)) + np.tile(o, len(xy)))])
+        self.grid_xy, self.grid_h = xy, self.cl_h[j]       # (12/17) for the window passes' own heading range (win_yaw_max)
 
     def coarse(self, r, a, grid=None, stop=None):
         '''mean clipped range error of every grid pose [m] (None: too few returns, or stop() became true between chunks)'''
@@ -122,10 +128,19 @@ class GlobalSearch:
         c, L = self.c, self.loc
         r, a = np.asarray(ranges, float), np.asarray(angles, float)
         grid = self.grid
+        top, iters = c['top'], 10
         if window is not None:
-            grid = grid[np.hypot(grid[:, 0] - window[0], grid[:, 1] - window[1]) < window[2]]
+            if float(c.get('win_yaw_max') or 0.0) > c['yaw_max']:
+                m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
+                o = np.arange(-float(c['win_yaw_max']), float(c['win_yaw_max']) + 1e-6, c['grid_yaw'])
+                xy_, h_ = self.grid_xy[m_], self.grid_h[m_]
+                grid = np.column_stack([np.repeat(xy_, len(o), 0), wrap(np.repeat(h_, len(o)) + np.tile(o, len(xy_)))])
+            else:
+                grid = grid[np.hypot(grid[:, 0] - window[0], grid[:, 1] - window[1]) < window[2]]
             if len(grid) < 50:
                 return []
+            top = int(c.get('win_top') or 0) or top
+            iters = int(c.get('win_iters') or 0) or iters
         e = self.coarse(r, a, grid, stop=stop)
         if e is None or (stop is not None and stop()):
             return []
@@ -136,7 +151,7 @@ class GlobalSearch:
         order = np.argpartition(e, n0)[:n0]
         P = grid[order[np.argsort(e[order])]]
         cand, alive = [], np.ones(len(P), bool)
-        while alive.any() and len(cand) < c['top']:
+        while alive.any() and len(cand) < top:
             k = int(np.argmax(alive))
             cand.append(P[k])
             alive &= ~((np.hypot(P[:, 0] - P[k, 0], P[:, 1] - P[k, 1]) < c['sep_xy']) & (np.abs(wrap(P[:, 2] - P[k, 2])) < c['sep_yaw']))
@@ -144,7 +159,7 @@ class GlobalSearch:
         for p0 in cand:
             if stop is not None and stop():
                 return []
-            p, res, n, _ = icp(src, L.pts, L.nn, L.n, L.ok, p0, iters=10, d_max=(0.6, 0.4, 0.25, 0.15))
+            p, res, n, _ = icp(src, L.pts, L.nn, L.n, L.ok, p0, iters=iters, d_max=(0.6, 0.4, 0.25, 0.15))
             if not np.isfinite(res) or n < L.cfg['min_inliers']:
                 continue
             sc, sh, th, er = self.measure(src, rs, as_, p)
@@ -219,7 +234,9 @@ class Relocator:
                crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
                crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
                last_rej_yaw=0.5, crash_relax_s=0.0, crash_relax_share=0.75, crash_relax_through=0.10, crash_relax_err=0.15,
-               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False)
+               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False, win_per_full=2)
+    # (12/17 h2h-verify, car 0139) win_per_full: crash-place window passes per full-course pass (2 = old). crash_head also limits the
+    #   crash tier's own heading fit check (was head_max 60 deg there): a turned put-down (marshals) within crash_head is taken
     # (12/17 h2h-verify) LOOSE CRASH TIER: standing >= crash_loose_s [s] (0 = off) the best crash-window hypothesis (directional
     #   window, heading within crash_head, on the corridor) is taken with only the last-resort fit (share >= last_share,
     #   through <= last_through), no err / res limits, no in-window lead test (a look-alike inside the window is <= 3.5 m back
@@ -359,7 +376,7 @@ class Relocator:
                 return cw if self.n_late % 4 == 0 else None
             if not lv or lv.get('kind') == 'global' or lv.get('t', -1e9) < (self.still_since or 1e9):
                 k = 0
-            if k < 2:
+            if k < int(self.c.get('win_per_full', 2)):
                 self.n_win = k + 1
                 return cw
             self.n_win = 0
@@ -528,13 +545,14 @@ class Relocator:
         near = [h for h in hyps if self.in_crash_window(h)
                 and abs(self.gs.course_error(h['pose'])[1]) <= float(c['crash_head'])]
         if not near:
-            return None, 'nothing in the crash-place window (-3.5 .. +0.5 m progress, heading 45 deg)', False
+            return None, f"nothing in the crash-place window (-3.5 .. +0.5 m progress, heading {np.degrees(float(c['crash_head'])):.0f} deg)", False
         b = max(near, key=lambda h: h['score'])
         d, dh = self.gs.course_error(b['pose'])
         for bad, why in ((b['share'] < c['crash_share'], f"share {b['share']:.2f}"),
                          (b['through'] > c['crash_through'], f"through {b['through']:.2f}"),
                          (b['err'] > c['crash_err'], f"err {b['err']:.2f}"), (b['res'] > c['crash_res'], f"res {b['res'] * 100:.1f} cm"),
-                         (d > c['corridor'], f"off the corridor {d:.2f} m"), (abs(dh) > c['head_max'], f"heading {np.degrees(dh):.0f} deg")):
+                         (d > c['corridor'], f"off the corridor {d:.2f} m"),
+                         (abs(dh) > max(c['head_max'], c['crash_head']), f"heading {np.degrees(dh):.0f} deg")):
             if bad:
                 return None, 'crash place: ' + why, False
         ld = self.gs.lead([b] + [h for h in near if h is not b])

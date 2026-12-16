@@ -151,6 +151,9 @@ OBST_SETS = {
     # loop 33.4 / 34.0, S1 12.4, last corner exit 47.2 / start 0.2: car-sized 0.50 x 0.30
     'blind': [(8.0, 0.0, 0, 0.50, 0.30), (30.5, 0.0, 0, 0.50, 0.30), (33.4, 0.0, 0, 0.50, 0.30), (12.4, 0.0, 0, 0.50, 0.30),
               (31.2, 0.0, 0, 0.50, 0.30), (34.0, 0.0, 0, 0.50, 0.30), (47.2, 0.0, 0, 0.50, 0.30), (7.8, 0.0, 0, 0.50, 0.30)],
+    # (12/17 car 0139 A19) a REAL car stopped at the hairpin apex (where the car's phantom stood): see-through deletion must not drop it
+    'apex': [(8.7, 0.0, 0, 0.50, 0.30), (8.7, 0.15, 0, 0.50, 0.30), (8.7, -0.15, 0, 0.50, 0.30), (8.4, 0.0, 0, 0.50, 0.30),
+             (9.0, 0.0, 0, 0.50, 0.30), (8.7, 0.0, 30, 0.50, 0.30), (8.7, 0.0, -30, 0.50, 0.30), (8.7, 0.0, 0, 0.30, 0.25)],
     'p38': [(21.6, 0.35, 0, 0.45, 0.27), (21.6, 0.42, 0, 0.45, 0.27), (23.5, 0.35, 0, 0.45, 0.27), (21.6, -0.35, 0, 0.45, 0.27),
             (20.5, 0.30, 0, 0.30, 0.25), (22.5, 0.45, 0, 0.45, 0.27), (21.6, 0.25, 0, 0.45, 0.27), (24.5, -0.40, 0, 0.45, 0.27)],
     'across': [(23.5, 0.0, 90, 0.72, 0.30), (23.5, 0.0, 45, 0.50, 0.27), (10.0, 0.0, 90, 0.50, 0.27), (39.0, 0.0, 90, 0.50, 0.27),
@@ -1106,7 +1109,10 @@ def node_counts(node):
     out = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'h2h_straight_hits', 'trail_pp_hits', 'rma_hold_n',
                                                           'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
                                                           'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
-                                                          'tc_release_n', 'start_align_n')}
+                                                          'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n')}
+    hh_ = getattr(node, 'h2h', None)
+    if hh_ is not None and getattr(hh_, 'trk', None) is not None:
+        out['see_del'] = int(getattr(hh_.trk, 'n_see', 0) or 0)       # (12/17 A19) see-through deletions
     R = getattr(node, 'race', None)
     if R is not None:
         out.update(race_holds=int(R.n_hold), race_restarts=int(R.n_restart))
@@ -1474,6 +1480,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     creep_n, creep_m = 0, 0.0
     obst_episode._was_still = False
     clear_min, stop_clear, stop_gap = 9.0, None, None
+    contact_v = None                        # (12/17) ego speed at the first contact with the object
+    v_last_ = 0.0
     contact = box_hit = crash = passed = False
     t_reach = None
     vmax_after_rm = 0.0
@@ -1501,16 +1509,21 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         gap_true = (s_obj - float(st['s']) + L / 2) % L - L / 2
         on = st['opp']['on']
         if not st['done']:                      # (12/17 h2h-verify) our footprint to today's walls / steering off the line near it
+            v_last_ = float(st['v'])
             fc_ = fp_clear(st)
             W_.append((tt, fc_, gap_true, float(st['v']), float(cmd[0]), float(np.arctan(0.33 * kl_[int(round(float(st['s']) / (L / len(kl_)))) % len(kl_)]))))
         contact |= bool(st['contact'])          # (also on the crash step: the auto-reset turns the object off)
         if st['done'] and not st['success'] and clear_min < 0.25:
             box_hit = True                        # the sim's TTC crash fired on the object (its returns are in the scan)
+            if contact_v is None:
+                contact_v = round(v_last_, 2)     # (12/17) the speed of the last step before the crash
         if on:
             cg = rect_gap(st['x'], st['y'], st['yaw'], (-rr_, fr_), hw_, st['opp']['x'], st['opp']['y'], st['opp']['yaw'], bl / 2, bw / 2)
             clear_min = min(clear_min, cg)
             box_hit |= cg <= 0.0
             contact |= bool(st['contact'])
+            if (box_hit or contact) and contact_v is None:
+                contact_v = round(float(st['v']), 2)
             h2 = node.h2h
             for tr in list(h2.trk.tracks):
                 if abs((float(tr.x[0]) - s_obj + L / 2) % L - L / 2) < 1.0 and abs(float(tr.x[2]) - d_obj) < 0.8:
@@ -1560,7 +1573,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         d = feed(st, t, mod=mod)
     res.update(creep_starts=creep_n, creep_m=round(creep_m, 2))
     res.update(first_seen=first_any, first_counted=first_cnt, first_cap=first_cap, stopped=t_stop is not None, stop_gap=stop_gap,
-               stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
+               stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit), contact_v=contact_v,
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
                t_restart_after_removal=t_rs, t_reach=t_reach,
                node_n={k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'pps_release_n')})
