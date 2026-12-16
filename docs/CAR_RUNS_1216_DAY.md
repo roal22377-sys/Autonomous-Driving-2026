@@ -165,6 +165,20 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P22. BATTERY MATTERS for VESC fault 4 (user's question, 18:25)
+Low-speed (1.5–5.5 m/s) command drops ≥ 1 m/s in 0.3 s, all 12/15–16 logs, by pack voltage (median of the 5 s before):
+
+| pack V | faults / brake events |
+|---|---|
+| < 15.6 | 2 / 10 = 20 % (few events) |
+| 15.6–16.0 | 15 / 477 = **3.1 %** |
+| 16.0–16.4 | 18 / 1418 = **1.3 %** |
+| ≥ 16.4 | 1 / 335 = **0.3 %** |
+
+- So the trigger is the abrupt low-speed brake (P19) and a low battery makes it ~10× more likely (16.4 V+ vs 15.6–16.0). Caveat: the 01:27 / 01:34 night runs (many faults, 15.8–16.0 V) were older models/configs, so part of the trend is confounded.
+- Car side: start every run ≥ 16.4 V from now on, swap below ~16.0 V (the run sheet said ≥ 16.0).
+- Ask: keep the 5.5 m/s brake-onset guard (cost ~0.05 s/lap) — or make it voltage-dependent (full guard below 16.2 V, lighter above 16.4 V) if that wins back time without faults in the real-node sim. User thinks the guard is too conservative.
+
 ### P21. ALL H2H SITUATIONS → `docs/H2H_SCENARIOS_1216.md` (user request: debate on both PCs and solve all of them)
 
 ### P20. URGENT (17:55): box test 18 (1746) — stopping works, restarting does not
