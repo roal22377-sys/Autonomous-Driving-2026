@@ -24,7 +24,9 @@
   cc=1          (23:40, NEWS 23:55 / Codex r187 section 8) CONNECTED-CORNER costs on l1207 (race-line s): extra time cost cc_t1 (6) per s in s 4-29 and cc_t2 (3)
                 per s in s 13.5-22; small one-shot costs cc_w (0.5, ~one miss = 0.02-0.04 s) x normalised miss for: heading at s 14 outside +4.5 +-2.5 deg,
                 hairpin steering zero crossing outside s 9.58 +-0.12, S2 steering zero outside s 12.35 +-0.10, S2 speed command back to 2.5 m/s later than
-                0.48 s after s 13.5. No apex-speed or yaw reward.
+                0.48 s after s 13.5. No apex-speed or yaw reward. cc_win1 / cc_win2 = the two time-cost windows.
+  cc_dip=0.5    (00:20, NEWS 00:05) cost per COMMAND DIP in cc_dipwin (s 4.8-16.9): the speed command falls >= 0.5 m/s below its recent peak and rises
+                >= 0.5 m/s again within 1.5 m of travel (brake-then-accelerate)
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
   every env has s_rel = time since its last release (-1 = none) for 'crash in the corners after a hold' metrics
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
@@ -45,7 +47,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
          a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
          hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0,
-         cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48)
+         cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
+         cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9))
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -69,6 +72,7 @@ def __init__(self, *a, **k):
     self.s_stop = torch.zeros(N, dtype=torch.bool, device=dev)
     self.cc_ps, self.cc_pst, self.cc_t = z() - 1.0, z(), z() - 1.0           # (23:40) previous line s, previous steer, S2 recovery timer
     self.cc_f = torch.zeros(N, 3, dtype=torch.bool, device=dev)                # done this lap: heading@14, zero1, zero2
+    self.cc_pk, self.cc_pks, self.cc_mn, self.cc_in = z(), z(), z(), torch.zeros(N, dtype=torch.bool, device=dev)   # dip: peak cmd, s at peak, dip min, in a dip
     self.s_ok = True
 
 
@@ -335,7 +339,20 @@ def _cc_cost(self, idx):
     ps = torch.where(newlap | first, ls, ps)
     w = float(S['cc_w'])
     c = torch.zeros_like(ls)
-    c = c + float(S['cc_t1']) * dt * ((ls >= 4.0) & (ls < 29.0)).to(F64) + float(S['cc_t2']) * dt * ((ls >= 13.5) & (ls < 22.0)).to(F64)
+    a1, b1 = S['cc_win1']; a2, b2 = S['cc_win2']
+    c = c + float(S['cc_t1']) * dt * ((ls >= a1) & (ls < b1)).to(F64) + float(S['cc_t2']) * dt * ((ls >= a2) & (ls < b2)).to(F64)
+    if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
+        vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
+        zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])
+        up = ~din & (vc >= pk)
+        pk = torch.where(up | newlap | first, vc, pk); pks = torch.where(up | newlap | first, ls, pks)
+        start_d = ~din & (vc < pk - 0.5)
+        din = din | start_d; mn = torch.where(start_d, vc, torch.where(din, torch.minimum(mn, vc), mn))
+        end_d = din & (vc > mn + 0.5)
+        dip = end_d & zone & ((ls - pks) < 1.5) & ((ls - pks) >= 0)
+        c = c + float(S['cc_dip']) * dip.to(F64)
+        din = din & ~end_d; pk = torch.where(end_d, vc, pk); pks = torch.where(end_d, ls, pks)
+        self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx] = pk, pks, mn, din
     # heading at s 14 (yaw relative to the line tangent, + = left)
     x14 = (ps < 14.0) & (ls >= 14.0) & ~f[:, 0]
     if bool(x14.any()):
