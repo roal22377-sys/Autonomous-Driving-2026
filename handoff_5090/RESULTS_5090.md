@@ -13,6 +13,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   s 4-17.3 4.28 s (629: 4.40), re-brakes 4.6/lap, vmin s 8-10 1.93; hairpin p10 11.3 cm, 1 of 161 passes < 5 cm (min 2.9; line at 0.30 m centre clearance). Previous: 646@88M 64/64 51.41 (min 8.1 cm).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **20:45 — NEWS 20:25 check: do 638 / 643 / 647 steer away from a car 3-8 m ahead on the straight? (tools/h2h_trace_probe.py + h2h_straight.py; REAL_p50, 32 runs,
+  opponent 3-8 m ahead on the line at 0.6-0.9 x plan, planner + hard cap + TRAIL expert < 2 m/s, vs the same seeds with NO opponent; long straight = race-line s 19-29)**
+  | model | trailing: ey mean / sd, runs with a > 30 cm drift in 0.4 s | ALONE: ey mean / sd, drift runs |
+  | 622@38M | +4 / 8 cm, 1 of 30 | +1 / 11 cm, 1 of 31 |
+  | 638@50M | +10 / 7 cm, 1 of 30 | **+22 / 9 cm**, 6 of 31 |
+  | 643@100M | +14 / 9 cm, 2 of 30 | **+37 / 11 cm**, 31 of 31 (steady offset, not swerves) |
+  | 645@75M (cx178) | +9 / 7 cm, 0 of 30 | +12 / 8 cm, 2 of 30 |
+  | 647@50M (cx178) | +9 / 7 cm, 1 of 30 | +14 / 8 cm, 2 of 30 |
+  (ey = lateral offset from the race line, + = left of the driving direction.) The sim does NOT reproduce a 0.5 m swerve while trailing for any model. But the
+  scenario-trained H2H models hold a steady LEFT offset on the straight when ALONE (638 +22, 643 +37 cm) and come back toward the line when a car is ahead
+  (+10 / +14): an opponent that blinks in / out of detection shifts their lateral target by 10-25 cm. If the 2002 t 122 opponent track flickered, that is my
+  best guess; a 0.5 m step needs more than this. 622 and the cx178 models (645 / 647) stay within ~10 cm either way.
+  cx178 refine 651 (from 648@63M, lr 1e-5): realeval 64 @13M 64/64 51.26, @38M 51.27, @50M 51.24; 32-trial @63M 51.17, @75M 51.14 (hairpin p10 10-11).
 - **20:08 — cx178 chain 3rd 100M (648): realeval 64 on cx178 @13M 64/64 51.43, @25M 64/64 51.43, **@63M 64/64 51.29**, @75M 63/64 51.30, **@88M 64/64 51.26**
   (32-trial plateau 51.29-51.35, s 4-17.3 4.28-4.30 s); top line = 648@63M (648@88M equal within noise, both 1 hairpin pass < 5 cm). Running: 649 (646@100M,
   lr 1e-5 / 2e-5) + 650 (H2H on cx178 continued from 647); 651 = the same low-lr refine from 648@63M next. 647 (H2H on cx178) above: T wall crash 2/32 at 50-63M.**
