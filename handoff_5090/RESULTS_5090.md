@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:00 — NEWS 23:45 EMERGENCY done: slot A = 686 SHORTCUT WITH THE PASSAGE TRACKER, slot B = 685 launch / VESC (= 678 recipe from the 675 chain).**
+  686: 622@38M, REAL physics + shortcut approach starts (1216u), course Final1215S_l1207 + wall-shift variants (qspec_Final1215SC), tracker h9 in the passage window
+  (lspr 21-43, tracks Final1215S / FSC / FSR), policy elsewhere (630 setup, tracker steps masked from the actor loss). Training starts at crash 55 % / success 45 %
+  (630: 48 / 52), the tracker drives 47 % of the steps. **Baseline before training: 622@38M + tracker on S_l1207 (REAL_p50, 32 x 5 laps): 6 / 32 finished,
+  5 laps 55.52 s, lap 1 11.53, laps 2-5 11.00 s** (the long route in the same sim: 52.58 / 10.37) - so in my sim the tracker-driven passage is NOT faster yet;
+  686 has to learn the approach / handover / exit. Every 686 checkpoint: keeper realeval on tset_S with the tracker (eval_env) + autop24 (32 x 5 laps, passage
+  gap s 30-35). 685: car launch (<= 3 m/s^2 below 4 m/s), speed_step 2.0 in 1.2-4.5 m/s, standing starts, re-placements, holds, history freeze; crash 3-5 %.
+  Chains 687 / 688. 681 / 682 (Codex r186 robustness chains) stopped for these; 674@100M / 675@50M are on the car as runs 36 / 37.
 - **23:12 — Codex r186 followed: 678 (new reward) deferred; slots = 681 (675 SOLO robustness chain, from 677) + 682 (674 H2H robustness chain, from 676);
   continuations 683 / 684 queued; an evals.log marker keeps the keeper fallback on the l1207 robustness lineage.** My mistake 22:43-23:07: a leftover
   background shell of mine contained the text the keeper uses to count trainings, so it saw 2 runs while only one (then none) was training; plus a

@@ -14,8 +14,9 @@ while [ ! -f $R/p24.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
       d=$(mktemp -d); TSX=$(awk -v r=$run '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null)
       CRS=$(awk -v r=$run '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-Final1215L_l1207}   # (21:45) shortcut runs: own course
       read CFG LXB LXA <<< "$(awk -v r=$run '$1==r {c=$2" "$3" "$4} END {print c}' $R/eval_cfg.txt 2>/dev/null)"; CFG=${CFG:-REAL_p50}; LXB=${LXB:-0.2}; LXA=${LXA:-1.0}   # (22:25) per-run eval physics
+      XE=$(awk -v r=$run '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)   # (23:55) e.g. HYBRID_TRACKER for shortcut runs
       HT=$E/tset16/maps_real/Final1215L_l1207.npz; WIN=8,10; [ $CRS != Final1215L_l1207 ] && [ -n "$TSX" ] && HT=$TSX/maps_real/$CRS.npz && WIN=30,35
-      p=$(cd $CODE && TRAJ_DUMP=$d/tr PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$LXB LOADX_ACC=$LXA LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
+      p=$(cd $CODE && env $XE TRAJ_DUMP=$d/tr PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=$LXB LOADX_ACC=$LXA LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
           CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 timeout 900 $PY ../../handoff_5090/tools/lap5_traj_lock.py ${TSX:-$E/tset16} $E/$CFG.yaml $ck \
           --tracks $CRS --n 32 --seed 41 2>&1 < /dev/null | grep -m1 forward | grep -oE "finished [0-9]+/[0-9]+|5-lap total [0-9.na]+" | tr '\n' ' ')
       h=$($PY $W/handoff_5090/tools/hairpin_gap.py $HT $d/tr_0.npz --win $WIN 2>&1 | tail -1); rm -rf $d

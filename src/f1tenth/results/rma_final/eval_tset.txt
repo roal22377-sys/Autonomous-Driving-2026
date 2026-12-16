@@ -18,3 +18,5 @@
 665 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset
 666 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
 667 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
+679 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_cx178
+686 /home/kh/Research/ad_5090/handoff_5090/eval_1216/tset_S
