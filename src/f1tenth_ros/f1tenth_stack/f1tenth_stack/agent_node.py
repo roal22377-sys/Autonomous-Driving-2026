@@ -6275,9 +6275,11 @@ class AgentNode(Node):
       if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
         out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)
         self.vs_hold_n = getattr(self, 'vs_hold_n', 0) + 1
-    if bool(gp_('h2h_cap_ramp')) and getattr(self, 'h2h_vc', None) is not None \
-       and mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15:
-      out = self.capRamp(cmd, out, prev, vw, dt, mo_)
+    if bool(gp_('h2h_cap_ramp')):
+      if getattr(self, 'h2h_vc', None) is not None and mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15:
+        self.cr_cap_mono, self.cr_vc = mo_, float(self.h2h_vc)
+      if mo_ - (getattr(self, 'cr_cap_mono', None) or -1e9) < 0.15:     # (a one-scan cap gap does not end the ramp: 0537 t 218.81)
+        out = self.capRamp(cmd, out, prev, vw, dt, mo_)
     # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
     deb_t = float(gp_('vesc_shape_deb_t'))
     if deb_t > 0:
@@ -6314,7 +6316,7 @@ class AgentNode(Node):
     '''(12/17 P44, h2h_cap_ramp) the H2H cap ramp on the shaper output [car m/s] (see h2h_cap_ramp): only raises `out`, never
     above the last output (fall) / only lowers it after a cap STOP (release)'''
     gp_ = lambda k: self.get_parameter(k).value
-    vc_ = float(self.h2h_vc)
+    vc_ = float(self.cr_vc)
     if vc_ <= 0.05:
       self.cr_stop_mono = mo_
     bind_ = mo_ - (getattr(self, 'h2h_bind_mono', None) or -1e9) < 0.15
@@ -6350,12 +6352,17 @@ class AgentNode(Node):
       if prev > vw - 0.2:
         lim_ = max(lim_, prev - cross_)
       if vw > float(gp_('h2h_cap_ramp_stop_v')):
-        lim_ = max(lim_, min(float(gp_('h2h_cap_ramp_floor')), prev))     # 0 coasts: brake with a positive set point
+        lim_ = max(lim_, float(gp_('h2h_cap_ramp_floor')))     # 0 coasts: brake with a positive set point
       if lim_ > out + 1e-4:
         out = lim_
         self.vs_stage = 'cap_emerg' if emerg_ else 'cap_ramp'
         self.cr_n = getattr(self, 'cr_n', 0) + 1
         self.cr_emerg_n = getattr(self, 'cr_emerg_n', 0) + int(emerg_)
+    elif (bind_ or rel_) and vw > float(gp_('h2h_cap_ramp_stop_v')) and out < float(gp_('h2h_cap_ramp_floor')) - 1e-4 \
+         and not out > prev + 1e-3:
+      out = min(float(gp_('h2h_cap_ramp_floor')), vw - 0.3)       # back to the floor: 0 coasts (still below the wheels)
+      self.vs_stage = 'cap_floor'
+      self.cr_n = getattr(self, 'cr_n', 0) + 1
     elif rel_ and vc_ > 0.05 and out > prev + 1e-3:
       fl_ = max(prev, vw + 0.3)
       kc_ = getattr(self, 'kick_cfg', None)
