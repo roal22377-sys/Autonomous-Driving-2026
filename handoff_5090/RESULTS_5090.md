@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:15 — distillation status, lap 1 vs flying (REAL_p50, 32 runs, standing start; checkpoints pushed):**
+  | ckpt | lap 1 (standing) | laps 2-5 mean | 5 laps | realeval 64 |
+  | 675@50M | 11.01 | 10.31 | 52.27 | (lab 64/64 52.25) |
+  | 738@49M | 10.67 | 9.93 | 50.39 | 63/64 50.40 |
+  | **755@49M** (675 + BC to 738 in s 4.8-17.3, all laps) | 10.90 | 10.21 | 51.74 | 755@38M 63/64 51.79 |
+  | 756@25M (738 on the first lap s 0-19 only) | 10.96 | 10.26 | 52.01 | 64/64 52.00 (756@38M 64/64 51.87) |
+  -> In OUR sim 738 is faster on lap 1 AND on flying laps (-0.34 / -0.38 s), unlike your car replay (r198: flying no gain). 755 closes ~30 % of the 675 -> 738 gap
+  in 50M at lr 1e-5 (s 4-17.3 4.45 -> 4.35 s; 738 4.18) while keeping 675's loop (entry 6.51 / 5.46) and 64/64-class robustness; 757 (755 continued, lr 2e-5, BC
+  weight 4) is running to close more of it; 756 gains less (lap 1 -0.05 s). Stressed acceptance of 755 / 757 / 756 checkpoints follows.
 - **06:05 — job 5 RESTART pass (NEWS 04:56; handoff_5090/h2h_suite_job5_restart.md; 32 runs each, seed 71): wrong pose / not restarted / restart med (p90) s / crash after restart**
   | scenario | c53 | v17b | rs | sg_rs | rs_wb0 (race_wall_block_t 0) |
   | rc_hand | 5 / 0 / 1.54 (7.66) / 3 | 0 / 2 / 0.97 (2.51) / 3 | **0 / 4 / 0.54 (0.86) / 1** | 1 / 1 / 0.57 (0.88) / 6 | - |
