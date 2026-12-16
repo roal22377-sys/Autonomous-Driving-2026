@@ -253,5 +253,11 @@
 603_eval13M 12-16 15:17:02 finished 25/32 5-lap total 56.36  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 106) | C0 full lock at v 4.75 m/s (p90 4.95), -0.60 m before C0 start
 # 12-16 15:20: track v2 (false walls removed: eval_1216/tset16 + qspec_Final1216L80 replaced); realeval lines above this marker do not count
 603_eval25M 12-16 15:18:50 finished 30/32 5-lap total 55.71  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 118) | C0 full lock at v 4.64 m/s (p90 4.87), -0.60 m before C0 start
-611_eval13M 12-16 15:24:52 finished 32/32 5-lap total 54.81  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.62 m/s (p90 4.85), -0.50 m before C0 start
-611_eval25M 12-16 15:26:39 finished 32/32 5-lap total 54.76  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.55 m/s (p90 4.82), -0.50 m before C0 start
+611r211_eval13M 12-16 15:24:52 finished 32/32 5-lap total 54.81  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.62 m/s (p90 4.85), -0.50 m before C0 start
+611r211_eval25M 12-16 15:26:39 finished 32/32 5-lap total 54.76  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.55 m/s (p90 4.82), -0.50 m before C0 start
+611_eval25M 12-16 15:34:37 finished 32/32 5-lap total 53.98  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.45 m/s (p90 4.66), -0.40 m before C0 start
+611_eval38M 12-16 15:36:25 finished 32/32 5-lap total 53.87  | C0 drop med 0.00 p90 0.33 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.43 m/s (p90 4.65), -0.40 m before C0 start
+611_eval50M 12-16 15:38:16 finished 32/32 5-lap total 53.82  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.49 m/s (p90 4.73), -0.40 m before C0 start
+611_eval63M 12-16 15:40:08 finished 32/32 5-lap total 53.70  | C0 drop med 0.00 p90 0.15 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.49 m/s (p90 4.75), -0.30 m before C0 start
+611_eval75M 12-16 15:41:55 finished 32/32 5-lap total 53.60  | C0 drop med 0.00 p90 0.29 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.52 m/s (p90 4.78), -0.30 m before C0 start
+613_eval38M 12-16 15:43:44 finished 32/32 5-lap total 53.73  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.53 m/s (p90 4.78), -0.40 m before C0 start
