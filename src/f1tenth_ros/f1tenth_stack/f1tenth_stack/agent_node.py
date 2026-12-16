@@ -968,6 +968,11 @@ class AgentNode(Node):
     self.declare_parameter('race_grid_reloc', 'pt=1,pt_r=1.0,pt_rmax=1.5,pt_head=0.6,pt_head_max=0.8,pt_grow_s=1.0,pt_full_s=1e9,'
                                               'pt_still=0.3,win_top=8,win_iters=6')
     self.declare_parameter('race_grid_every', 0.3)
+    # (12/17 placement, start point not fixed yet) race_grid may hold the token 'auto' (e.g. 'auto' or '0.6,0.1;auto'): the pose where
+    # the car stood localized >= 1 s before the first drive becomes a start spot too (a later carry / re-placement there locks at once).
+    # race_grid_fallback [s]: standing this long with the pose lost and no start spot fitting -> the course-wide start search
+    # (CarPreview.start, counter-clockwise candidates first; car 2.1-2.6 s) is started. 0 = off
+    self.declare_parameter('race_grid_fallback', 1.0)
     # GlobalSearch overrides of the grid passes (12/17 grid replay 0130: 8 ICP seeds x 6 iterations took a place 0.6 m along the start
     # straight; 16 x 10: 0.05-0.26 m from the PF / course-wide start pose in 0130 / 0236 / 0442 / 0454 / 0458)
     self.declare_parameter('race_grid_gs', 'win_top=16,win_iters=10')
@@ -2934,8 +2939,11 @@ class AgentNode(Node):
     R = self.race
     gs = copy.copy(R.rel.gs)              # shares the search grid / map; own ICP effort (race_grid_gs)
     gs.c = dict(gs.c, **self._kv(self.get_parameter('race_grid_gs').value))
-    spots = []
+    spots, auto = [], False
     for it in txt.split(';'):
+      if it.strip().lower() == 'auto':
+        auto = True
+        continue
       s_, d_ = (float(q) for q in it.split(','))
       i = int(np.searchsorted(gs.cl_s, s_ % gs.cl_L, side='right') - 1) % len(gs.cl)
       h = float(gs.cl_h[i])
@@ -2945,10 +2953,12 @@ class AgentNode(Node):
     ov['every'] = float(self.get_parameter('race_grid_every').value)
     rel = Relocator(gs, **ov)
     rel.grid = [q[:2] for q in spots]
-    rel.reset(anchors=[np.asarray(q[:2]) for q in spots])
-    self.get_logger().warn('[race] GRID PRIOR until the first drive: start spots ' + ', '.join(f's {q[2]:.1f} (x {q[0]:.2f} y {q[1]:.2f})' for q in spots)
+    rel.reset(anchors=[np.asarray(q[:2]) for q in spots] or [np.zeros(2)])
+    self.get_logger().warn('[race] GRID PRIOR until the first drive: start spots ' + (', '.join(f's {q[2]:.1f} (x {q[0]:.2f} y {q[1]:.2f})' for q in spots) or '-')
+                           + (' + auto (where the car stands localized)' if auto else '')
                            + f', radius {ov["pt_r"]:.1f}-{ov["pt_rmax"]:.1f} m, heading +-{np.degrees(ov["pt_head"]):.0f}-{np.degrees(ov["pt_head_max"]):.0f} deg CCW')
-    return EasyDict(rel=rel, spots=spots, thread=None, acc=None, acc_t=None, carried=False, launched=False, n_acc=0, lock=threading.Lock())
+    return EasyDict(rel=rel, spots=spots, thread=None, acc=None, acc_t=None, carried=False, launched=False, n_acc=0, lock=threading.Lock(),
+                    auto=auto, dyn=None, fb_since=None)
 
   def raceGridStep(self, scan_msg, teleop_active, now, ranges, v):
     '''(12/17) grid prior, every scan until the car first drove itself (see race_grid)'''
@@ -2967,8 +2977,30 @@ class AgentNode(Node):
         G.carried = True                  # the scan changed with the wheels still: lifted / carried
         G.acc = None
     need = (not self.carpv.started) or self.lost_since is not None or G.carried
+    lvp = getattr(self, 'last_valid_pose', None)
+    if not need and G.auto and st >= 1.0 and lvp is not None and \
+       (G.dyn is None or float(np.hypot(G.dyn[0] - lvp[0], G.dyn[1] - lvp[1])) > 0.2):
+      G.dyn = (float(lvp[0]), float(lvp[1]))            # 'auto': where the car stands localized is a start spot
+      with G.lock:
+        G.rel.grid = [q[:2] for q in G.spots] + [G.dyn]
+        G.rel.anchors = [np.asarray(q, float) for q in G.rel.grid]
+      self.get_logger().info(f'[race] grid prior: start spot (auto) x {G.dyn[0]:.2f} y {G.dyn[1]:.2f} (s {G.rel.gs.course_s(lvp):.1f})')
     if not need or st <= 0.0:
       return
+    fb_ = float(self.get_parameter('race_grid_fallback').value or 0.0)
+    if fb_ > 0 and st >= fb_ and G.acc is None and G.fb_since != G.rel.still_since and \
+       (self.lost_since is not None or not self.carpv.started):
+      G.fb_since = G.rel.still_since
+      if self.carpv.started:              # (not started: the course-wide start search runs already, trackPreview)
+        th_ = getattr(self, 'start_thread', None)
+        if th_ is None or not th_.is_alive():
+          self.start_gen = getattr(self, 'start_gen', 0) + 1
+          self.carpv.started = False
+          self.start_try = -1e9
+      self.get_logger().warn(f'[race] grid prior: no start spot fits after {st:.1f} s standing -> course-wide start search '
+                             '(counter-clockwise candidates first)')
+    if not G.rel.grid:
+      return                              # 'auto' only and no spot yet: the course-wide start search alone
     if G.acc is not None and G.rel.still_since is not None and G.acc_t >= G.rel.still_since:
       pose = G.acc
       G.acc = None

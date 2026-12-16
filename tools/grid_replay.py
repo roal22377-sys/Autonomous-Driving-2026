@@ -33,6 +33,8 @@ RS_GS = os.environ.get('GRID_GS', 'win_top=16,win_iters=10')   # the node's race
 def spots_xy(gs, txt):
     out = []
     for it in txt.split(';'):
+        if it.strip().lower() == 'auto':
+            continue
         s_, d_ = (float(q) for q in it.split(','))
         i = int(np.searchsorted(gs.cl_s, s_ % gs.cl_L, side='right') - 1) % len(gs.cl)
         h = float(gs.cl_h[i])
