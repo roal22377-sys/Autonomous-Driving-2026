@@ -690,7 +690,18 @@ class AgentNode(Node):
     self.declare_parameter('vesc_shape_urg_err', 1.0)        # [m/s] H2H urgent level 2 (contact otherwise): command >= wheel - urg_err
     self.declare_parameter('vesc_shape_on_t', 0.3)
     self.declare_parameter('vesc_shape_rate_mid', 9.0)
-    self.declare_parameter('vesc_shape_dt_max', 0.05)
+    # (12/17 05:00, 0358 lap 1) 0.05 -> 0.10: with 50-90 ms messages (lap 1, CPU busy) 0.05 cut the mid rate 9 -> ~6 m/s^2 (the shaper
+    # held speed into the hairpin); 0.10 = the node's own dt clamp. Flying laps 0130 / 0236: no message > 0.05 s (no change)
+    self.declare_parameter('vesc_shape_dt_max', 0.10)
+    # (12/17 05:00, 0358 lap 1 t 6.21: the request rose 3.30 -> 3.59 while 0.96 below the wheels = still braking current) a rise
+    # during a brake is a new onset (on_err window again) only when the output came within vesc_shape_reon_gap of the wheels (a real
+    # drive pulse: the current reversed). Before: any rise > 0.15 re-armed it and held the command at wheel - 0.7 for 0.3 s
+    # (+1.27 m/s above the policy request into the hairpin)
+    self.declare_parameter('vesc_shape_reon_gap', 0.3)
+    # (12/17 05:00 OPTION, default off = -1) the shaped command never more than this above the request [m/s] (0 = never above the
+    # request = no brake shaping). 12 car logs 12/16-17: v2 raises 5.3 % of moving messages, median +0.11, p95 +0.84 m/s; without the
+    # raises the low-speed brake onsets >= 1.0 / >= 1.2 m/s below the wheels go 2 -> 9 / 0 -> 2 (fault 4: 6-12 % per onset >= 1.2)
+    self.declare_parameter('vesc_shape_raise_max', -1.0)
     self.declare_parameter('vesc_shape_log', '')       # '' = logs/vesc_%m%d_%H%M%S.csv unless h2h_log is 'none' (simulator); 'none' = off
     self.declare_parameter('vesc_shape_low_v', 3.0)
     self.declare_parameter('vesc_shape_rate_low', 3.0)
@@ -1102,7 +1113,9 @@ class AgentNode(Node):
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER v2 (12/17): taper {gp_('vesc_shape_vmax') - gp_('vesc_shape_taper'):.1f}-"
                              f"{gp_('vesc_shape_vmax'):.1f} m/s, stale wheel {gp_('vesc_shape_stale_t'):.2f} s, coast {gp_('vesc_shape_coast_t'):.2f} s "
                              f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
-                             f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}")
+                             f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}, "
+                             f"re-onset only within {gp_('vesc_shape_reon_gap'):.2f} m/s of the wheels, dt max {gp_('vesc_shape_dt_max'):.2f} s, "
+                             f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -5499,6 +5512,9 @@ class AgentNode(Node):
             lim = max(min(base, vw - float(gp_('vesc_shape_urg_err'))), base - step_)
             self.vs_stage = 'urgent'
         lim = cmd + w_ * (lim - cmd)               # taper toward vmax (lim > cmd here when it binds)
+        rmax_ = float(gp_('vesc_shape_raise_max'))
+        if rmax_ >= 0.0 and lim > cmd + rmax_:
+          lim = cmd + rmax_                        # (option) never more than raise_max above the request
         if cmd < lim:
           out = lim
           self.vs_hits = getattr(self, 'vs_hits', 0) + 1
@@ -5535,8 +5551,8 @@ class AgentNode(Node):
     br_ = out < vw - 0.05                          # below the wheels = braking current (the onset timer runs from the first such message)
     if br_ and getattr(self, 'vs_braking', False):
       lo_ = min(getattr(self, 'vs_lo', out), out)
-      if out > lo_ + 0.15:                         # the command rose during the brake (short drive pulse): the next fall is a new onset
-        br_, lo_ = False, out
+      if out > lo_ + 0.15 and out >= vw - float(gp_('vesc_shape_reon_gap')):
+        br_, lo_ = False, out                      # the command rose to the wheels during the brake (drive pulse): the next fall is a new onset
       self.vs_lo = lo_
     else:
       self.vs_lo = out

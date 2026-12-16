@@ -380,6 +380,28 @@ def main():
         f"v2 {tot['on_def']}, v2+keep {tot['on_keep']}")
   check('step_keep: no extra low-speed brake onsets (re-brakes) in the car logs', tot['on_keep'] <= tot['on_def'],
         f"{tot['on_keep']} vs {tot['on_def']}")
+
+  print('J. 0358 lap 1 (t +6.2 s): a request rise 3.30 -> 3.59 while 0.96 m/s below the wheels is NOT a new onset (vesc_shape_reon_gap)')
+  fj = os.path.join(REPO, 'logs/run_1217_0358_extracted')
+  gj = sorted(glob.glob(fj + '/vesc_*.csv')) if os.path.isdir(fj) else []
+  if not gj:
+    print('    (log not here: skipped)')
+  else:
+    import pandas as pd
+    V = pd.read_csv(gj[0]).iloc[:140].reset_index(drop=True)
+    n = make(ns, clock, D)
+    o = [step(n, float(r.t), float(r.req), float(r.wheel), odom_age=float(r.odom_age) if np.isfinite(r.odom_age) else 0.0,
+              urg=int(r.urgent)) for r in V.itertuples()]
+    hold = max(o[i] - float(V.req.values[i]) for i in range(123, 127))
+    check('0358 lap 1: no hold above the request after the first onset window (rows 123-126)', hold <= 0.05, f'max {hold:+.2f} m/s, was +1.27')
+    n = make(ns, clock, D)
+    t0 = 0.0
+    for k in range(16):                           # a brake (wheel readings change: fresh), past its onset window
+      step(n, t0 + 0.025 * k, 2.0, 3.0 - 0.002 * k)
+    step(n, t0 + 0.40, 2.95, 2.968)               # back up to the wheels: drive pulse
+    out = step(n, t0 + 0.425, 1.0, 2.966)
+    check('a real drive pulse (output back within 0.3 of the wheels) still re-arms the onset', out >= 2.966 - 0.7 - 1e-6 and n.vs_stage == 'on',
+          f'{out:.2f} ({n.vs_stage})')
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 
