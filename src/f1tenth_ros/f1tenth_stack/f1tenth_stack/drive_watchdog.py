@@ -15,12 +15,19 @@ This node publishes on `watchdog` (mux priority 50: above navigation 10, below t
 - a second trip within LATCH_S (10 s) of a resume -> latched at 0 until a teleop command is seen (press s, then r).
   (12/16) NOT in race mode (agent yaml race_mode: true): after the start nobody may press a key, so a second trip is handled
   like the first (ramp to 0, automatic resume only under ALL the resume conditions above). Every other condition is unchanged.
+- (12/16 21:00, run 2002 P26) QUICK RESUME: when the agent's /drive comes back after a SHORT silence (<= QUICK_MAX_S since
+  its last message before the trip) and QUICK_N messages in a row arrive with gaps < FRESH_GAP_S, the handover starts at once:
+  steering from the agent (already from its first message back), speed from the watchdog's own ramped value up at SLEW_UP. No localization / odom-speed condition
+  (the agent handles a lost pose itself: lost cap, race-mode hold). Run 2002 t 124: one 0.217 s /drive gap (CPU) tripped
+  the watchdog, the agent was back at once, but the old rule waited for |v| < 1.0 m/s -> the stale steering +0.38 was held
+  0.8 s more in the left loop -> inside wall. A quick resume does not count toward the latch. Long stalls: unchanged.
 Teleop (s) always overrides (priority 100). The pure logic (WatchdogLogic) has no ROS dependency (offline replay tests).'''
 import math
 
 TRIP_S, RESUME_S, FRESH_GAP_S, LATCH_S = 0.15, 0.30, 0.10, 10.0
 DEC, DEC_LOW, V_LOW, SLEW_UP = 4.0, 3.0, 2.5, 6.0
 V_RESUME, HEAD_MAX_DEG, TELEOP_S = 1.0, 60.0, 0.25
+QUICK_MAX_S, QUICK_N = 0.6, 2       # (12/16 21:00) quick resume after a short /drive silence (see above)
 
 
 class WatchdogLogic:
@@ -38,11 +45,21 @@ class WatchdogLogic:
     self.out = (0.0, 0.0)                # watchdog output while active
     self.resumed_t = None
     self.trips = 0
+    self.trip_last_drive = None          # last /drive time before the current trip
+    self.back_n, self.back_t0 = 0, None  # /drive messages in a row since the trip (gaps < FRESH_GAP_S), first one's time
+    self.quick = False                   # the current handover is a quick resume
+    self.n_quick = 0
+    self.last_quick = None               # (silence [s], time) of the last quick resume (for the log)
 
   # ---------------------------------------------------------------- inputs
   def on_drive(self, t, speed, steer):
     if self.last_drive_t is None or t - self.last_drive_t > FRESH_GAP_S:
       self.fresh_since = t
+    if self.state == 'tripped':          # the agent talks again: count the messages in a row
+      if self.back_n == 0 or t - self.last_drive_t > FRESH_GAP_S:
+        self.back_n, self.back_t0 = 1, t
+      else:
+        self.back_n += 1
     self.last_drive_t, self.drive_cmd = t, (float(speed), float(steer))
 
   def on_applied(self, t, speed, steer):
@@ -95,15 +112,24 @@ class WatchdogLogic:
       latch = self.latch and self.resumed_t is not None and t - self.resumed_t < LATCH_S     # second trip soon after a resume
       self.state = 'latched' if latch else 'tripped'
       self.out = self.applied
+      self.trip_last_drive, self.back_n, self.back_t0, self.quick = self.last_drive_t, 0, None, False
     if self.state == 'latched':
       self.out = (self._ramp(self.out[0], dt), self.out[1] if self.out[0] > 0.05 else 0.0)
       return self.out
     if self.state == 'tripped':
       self.out = (self._ramp(self.out[0], dt), self.out[1] if self.out[0] > 0.05 else 0.0)
+      back = (fresh and self.back_n >= 1 and self.back_t0 is not None and self.trip_last_drive is not None
+              and self.back_t0 - self.trip_last_drive <= QUICK_MAX_S)
+      if back:                                   # the agent is back after a short silence: its steering at once (speed: below)
+        self.out = (self.out[0], self.drive_cmd[1])
       ok = (fresh and self.fresh_since is not None and t - self.fresh_since >= RESUME_S
             and self.loc_ok_since is not None and t - self.loc_ok_since >= RESUME_S
             and abs(self.odom_v) < V_RESUME)
-      if ok:
+      quick = back and self.back_n >= QUICK_N
+      if quick and not ok:
+        self.quick, self.n_quick = True, self.n_quick + 1
+        self.last_quick = (self.back_t0 - self.trip_last_drive, t)
+      if ok or quick:
         self.state = 'handover'
       else:
         return self.out
@@ -115,7 +141,10 @@ class WatchdogLogic:
       sp = min(target, self.out[0] + SLEW_UP * dt) if target > self.out[0] else target
       self.out = (sp, steer)
       if sp >= target - 1e-6:
-        self.state, self.resumed_t = 'armed', t
+        self.state = 'armed'
+        if not self.quick:                       # a quick resume (short silence) does not arm the latch
+          self.resumed_t = t
+        self.quick = False
       return self.out
     return None
 
@@ -182,7 +211,10 @@ def main(args=None):
     def tick(self):
       out = self.L.tick(self.now(), self.dt)
       if self.L.state != self.prev_state:
-        self.get_logger().warn(f'[watchdog] {self.prev_state} -> {self.L.state} (trips {self.L.trips})')
+        q_ = self.L.last_quick
+        extra = (f'; QUICK resume: /drive back after {q_[0]:.2f} s ({self.L.n_quick} so far)'
+                 if self.L.state == 'handover' and self.L.quick and q_ is not None else '')
+        self.get_logger().warn(f'[watchdog] {self.prev_state} -> {self.L.state} (trips {self.L.trips}){extra}')
         self.prev_state = self.L.state
       if out is not None:
         m = AckermannDriveStamped()

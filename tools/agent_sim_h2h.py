@@ -491,7 +491,7 @@ def run_sit(a):
     S_LIST = [1.0, 5.0, 7.5, 9.0, 11.0, 13.5, 15.0, 17.0, 22.0, 28.0, 31.0, 34.0, 37.0, 40.0, 43.0, 46.0]
     results = []
     for r in range(a.runs):
-        ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[])
+        ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[], line=line)
 
         def new_node():
             node = mod.AgentNode()
@@ -588,7 +588,11 @@ def run_sit(a):
         if sc_ == 'obst':
             ov_ = OBST_SETS[a.obst_set][obst_pick(a, r)]
             s0 = (ov_[0] - a.obst_run_in) % L
-        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid', 'obst') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
+        s_spawn = s0 if sc_ in ('rearstart', 'grid', 'obst') else float(rng.uniform(0, L))
+        if sc_ == 'racecrash' and os.environ.get('RC_CRASH_S'):      # (12/16 21:00) crash inside a window: spawn 6-10 m before it
+            w_ = [tuple(float(q) for q in x.split(':')) for x in os.environ['RC_CRASH_S'].split(',')][r % len(os.environ['RC_CRASH_S'].split(','))]
+            s_spawn = (w_[0] - float(rng.uniform(6.0, 10.0))) % L
+        pa.send(dict(cmd='reset_at', s=s_spawn, d=0.0, dyaw_deg=0.0))
         st = pa.recv()
         if sc_ == 'rearstart':
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
@@ -1047,8 +1051,15 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
     d = None
     # ---- A. drive 3-10 s
     t_crash = float(rng.uniform(3.0, 10.0))
+    win_c = None
+    if os.environ.get('RC_CRASH_S'):        # (12/16 21:00) crash at the first s inside this window (after >= 1.5 s), else at 25 s
+        ws_ = os.environ['RC_CRASH_S'].split(',')
+        win_c = tuple(float(q) for q in ws_[r % len(ws_)].split(':'))
+        t_crash = 25.0
     prev = st
     while t - t0 < t_crash:
+        if win_c is not None and t - t0 >= 1.5 and win_c[0] <= float(prev['s']) <= win_c[1]:
+            break
         pace(t)
         cmd = act(d, cmd)
         pa.send(dict(cmd='step', a=to_sim(cmd)))
@@ -1084,12 +1095,64 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
     res['hold_why'] = R.why if t_hold is not None else None
     # ---- C. target pose (today's walls: footprint >= 6 cm from them), carried 3-15 s
     place = os.environ.get('RC_PLACE') or ['near', 'near_behind', 'anywhere', 'near_wall'][r % 4]
-    behind = place.endswith('behind')
+    if ',' in place:
+        place = place.split(',')[r % len(place.split(','))]
+    behind = place.endswith('behind') and place != 'back_behind'
     s_c = float(st_c['s'])
+    # (12/16 21:00) crash = at the crash place +-0.3 m / +-30 deg; back = 2-4 m behind it near the line; lookalike = the best OTHER place
+    # (> 1.5 m away) of a global search on the crash place's scan (the scan look-alike); far = > 10 m away
+    P_ = np.asarray(ctx_.get('line'), float) if ctx_.get('line') is not None else None
+    ds_l = L / len(P_) if P_ is not None else None
+    hl_c = 0.0
+    d_c = 0.0
+    if P_ is not None:
+        i_ = int(round(s_c / ds_l)) % len(P_); j_ = (i_ + 1) % len(P_)
+        hl_c = m_.atan2(P_[j_, 1] - P_[i_, 1], P_[j_, 0] - P_[i_, 0])
+        d_c = -m_.sin(hl_c) * (st_c['x'] - P_[i_, 0]) + m_.cos(hl_c) * (st_c['y'] - P_[i_, 1])
+    la = None
+    if place == 'lookalike':
+        try:
+            bx_c, by_c, yw_c = base(st_c)
+            ang_ = car_ang
+            sim_ang = st_c['beam0'] + np.arange(len(st_c['scan'])) * st_c['inc']
+            jj = np.clip(np.round((ang_ - sim_ang[0]) / st_c['inc']).astype(int), 0, len(sim_ang) - 1)
+            rr_ = st_c['scan'][jj].astype(float)
+            rr_[rr_ > 10.0] = np.inf
+            hy_ = R.rel.gs.search(rr_, ang_)
+            for h_ in hy_:
+                if m_.hypot(h_['pose'][0] - bx_c, h_['pose'][1] - by_c) > 1.5:
+                    la = h_
+                    break
+            res['lookalike'] = None if la is None else (round(float(la['pose'][0]), 2), round(float(la['pose'][1]), 2),
+                                                         round(float(np.degrees(la['pose'][2])), 0), round(float(la['score']), 3),
+                                                         round(float(hy_[0]['score']), 3))
+        except Exception as e_:      # noqa: BLE001
+            res['lookalike_err'] = repr(e_)
     for it_ in range(400):
-        s_t = float(rng.uniform(0.0, L)) if place == 'anywhere' else (s_c + float(rng.uniform(-3.0, 1.0))) % L
-        d_t = float(rng.uniform(-0.9, 0.9))
-        dy_t = float(rng.uniform(-40.0, 40.0))
+        if place == 'crash':
+            s_t = (s_c + float(rng.uniform(-0.3, 0.3))) % L
+            d_t = float(np.clip(d_c * (1.0 - min(it_, 40) / 40.0), -0.9, 0.9)) + float(rng.uniform(-0.3, 0.3))
+            dy_t = float(rng.uniform(-30.0, 30.0))
+        elif place == 'back':
+            s_t = (s_c - float(rng.uniform(2.0, 4.0))) % L
+            d_t = float(rng.uniform(-0.3, 0.3))
+            dy_t = float(rng.uniform(-30.0, 30.0))
+        elif place == 'far':
+            s_t = (s_c + float(rng.uniform(10.0, L - 10.0))) % L
+            d_t = float(rng.uniform(-0.5, 0.5))
+            dy_t = float(rng.uniform(-30.0, 30.0))
+        elif place == 'lookalike' and la is not None and P_ is not None:
+            lx_, ly_, lyw_ = float(la['pose'][0]), float(la['pose'][1]), float(la['pose'][2])
+            lx_, ly_ = lx_ - LXO * m_.cos(lyw_), ly_ - LXO * m_.sin(lyw_)          # base point -> the simulator's reference
+            i_ = int(np.argmin((P_[:, 0] - lx_) ** 2 + (P_[:, 1] - ly_) ** 2)); j_ = (i_ + 1) % len(P_)
+            hl_ = m_.atan2(P_[j_, 1] - P_[i_, 1], P_[j_, 0] - P_[i_, 0])
+            s_t = i_ * ds_l
+            d_t = -m_.sin(hl_) * (lx_ - P_[i_, 0]) + m_.cos(hl_) * (ly_ - P_[i_, 1]) + (float(rng.uniform(-0.1, 0.1)) if it_ else 0.0)
+            dy_t = float(np.degrees(wrap(lyw_ - hl_))) + (float(rng.uniform(-5, 5)) if it_ else 0.0)
+        else:
+            s_t = float(rng.uniform(0.0, L)) if place in ('anywhere', 'lookalike') else (s_c + float(rng.uniform(-3.0, 1.0))) % L
+            d_t = float(rng.uniform(-0.9, 0.9))
+            dy_t = float(rng.uniform(-40.0, 40.0))
         pa.send(dict(cmd='reset_at', s=s_t, d=d_t, dyaw_deg=dy_t))
         st_t = pa.recv()
         bx, by, yw = base(st_t)
@@ -1106,7 +1169,8 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
         if ok:
             break
     res.update(place=place, put_s=round(s_t, 1), put_d=round(d_t, 2), put_dyaw=round(dy_t, 0), put_wall=round(clr, 2), behind=behind)
-    carry = float(rng.uniform(3.0, 15.0))
+    cr_ = [float(q) for q in (os.environ.get('RC_CARRY') or '3:15').split(':')]
+    carry = float(rng.uniform(cr_[0], cr_[1]))
     n_i = max(int(carry / 0.3), 1)
     ds_ = ((s_t - s_c + L / 2) % L) - L / 2
     for k in range(1, n_i + 1):
@@ -1141,9 +1205,19 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
         pa.send(dict(cmd='set_opp', gap=float(rng.uniform(1.0, 2.0)), d=float(d_t), static=True))
         st = pa.recv()
         t_leave = float(rng.uniform(2.0, 6.0))
+    if os.environ.get('RC_OPP_FRONT'):      # (12/16 21:00) a parked car RC_OPP_FRONT m (bumper gap) in front, leaves after 2-6 s
+        pa.send(dict(cmd='set_opp', gap=0.5, d=float(d_t), static=True))
+        st = pa.recv()
+        g_c = float(os.environ['RC_OPP_FRONT']) + 0.36 + 0.5 * float(st['opp'].get('bl', 0.5))
+        pa.send(dict(cmd='set_opp', gap=g_c, d=float(d_t), static=True))
+        st = pa.recv()
+        t_leave = float(rng.uniform(2.0, 6.0))
+        behind = True
+        res['opp_front_gap'] = round(g_c, 2)
     pa.send(dict(cmd='go'))
     pa.recv()
     bx, by, yw = base(st)
+    res['put_dist'] = round(float(m_.hypot(bx - base(st_c)[0], by - base(st_c)[1])), 2)
     legs = []
     a_l = float(rng.uniform(-np.pi, np.pi))
     rl = float(rng.uniform(0.4, 1.0))
@@ -1165,6 +1239,10 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
             pa.send(dict(cmd='opp_mod', static=False, scale=float(rng.uniform(0.6, 0.8))))
             st = pa.recv()
             t_leave = None
+        if d is not None:
+            if t_rs is not None and float(d.drive.speed) > 0.3 and ctx_.get('last_d_t') is not None:
+                ctx_['max_gap'] = max(ctx_.get('max_gap', 0.0), t - ctx_['last_d_t'])
+            ctx_['last_d_t'] = t
         cmd = act(d, cmd)
         if t_rs is None and R.n_restart > n_restart0:
             t_rs = tt
@@ -1199,7 +1277,9 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
                crash2=crash2, contact=contact, gap_min=None if gap_min is None else round(gap_min, 2),
                gap_after_restart=None if gap_rs is None else round(gap_rs, 2),
                holds_after=None if n_hold_rs is None else R.n_hold - n_hold_rs, searches=R.rel.n_search,
-               last_verdict=(R.rel.last or {}).get('why'),
+               last_verdict=(R.rel.last or {}).get('why'), tier=(R.rel.last or {}).get('tier'),
+               max_drive_gap=round(float(ctx_.get('max_gap', 0.0)), 3),
+
                dist_after=round(float(np.sum(np.hypot(np.diff(T[:, 1]), np.diff(T[:, 2])))), 1) if len(T) > 1 else 0.0)
     np.save(os.path.join(a.out, f'{a.tag}_racecrash_run{r}.npy'), T)
     return res
