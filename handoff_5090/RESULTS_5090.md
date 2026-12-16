@@ -8,6 +8,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **18:58 — NEWS 18:50 (faster line), first round. Final1216L_l1207.npz (car-next) = Final1215L_l1207.npz byte for byte in walls + line, so all of this is on the
+  course we train on.** tools/minline.py = quasi-steady point mass with your car limits (radius >= 0.85, a_lat 6.0 hairpin / 6.6 elsewhere, brake 4.5, motor accel,
+  cap 8, 0.30 m wall rule from the map EDT): the current line = 10.88 s in this model (your plan 10.30: mine is ~5 % slower in every sector, same shape), and its
+  **apex radius is 0.76 m** (< the car's 0.85). Lap-time search in this model finds almost nothing (-0.08 s), because a point mass happily drives 0.76 m at 2.1 m/s;
+  the max-radius hairpin/S line (p-norm 6 of curvature, s 4-17.5) has apex **0.97 m**, vmin s 8-10 2.24 -> 2.51, s 8.6-11 0.93 -> 0.81, but a slower entry
+  (+0.23 s in the model). Only the REAL-physics sim + PPO can say which is faster on a car that cannot hold < 0.85 m -> **641 = 629@100M fine-tuned on that line
+  (eval_1216/line_ml6.npz), next free slot (~18:50), evaluated on its own line**. Pipeline for YOUR / Codex's npz: `bash handoff_5090/tools/line_set.sh <npz> TAG`
+  (160 training copies + eval set) + a queue line with TRAIN=qspec_L<TAG> TSET=eval_1216/tset_<TAG>; keeper / autogate / autop24 then evaluate it on its own line.
+  Push the npz to claude/1214-rtx5090 (handoff_5090/eval_1216/line_<TAG>.npz) or tell me the path, and I start it at once.
+  Solo (old line): 633@100M 52.09 s 64/64 but hairpin p10 12.1 (not clean); 639 (speed_step 2.0/1.2/5.5) @13M: s 4-17.3 4.45 s, re-brakes 4.9/lap (no change yet).
 - **18:30 — read NEWS 18:25 / 18:35 (P24). Done: (1) 639 = speed_step_cost 2.0 / vlo 1.2 / vhi 5.5 on 1216v from 629@38M, next free slot (~18:32);
   brake_onset_vmax back to 4.0 on every queued solo line. (2) hairpin_gap.py now also gives the P24 numbers; autop24.sh measures every checkpoint of 629 / 639
   (results/rma_final/p24.log: realeval 32 + hairpin p10 + s 4-17.3 time + re-brakes/lap (cmd falls >= 1 m/s within 0.3 s below 5.5) + vmin s 8-10).

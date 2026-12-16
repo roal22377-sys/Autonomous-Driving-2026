@@ -31,7 +31,7 @@ code_setup() {   # training code = branch claude/1215-h2h in its own worktree; i
 }
 nrun() { pgrep -fc "[t]rain_rma_gpu.py .*--name $NAME" || true; }
 launch() {   # IDX OV SEED SET ENV
-  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED= EVAL= WRAP= SCEN=
+  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED= EVAL= WRAP= SCEN= TSET=
   eval "$envs"
   if [ "$NEED" = sector_gate ] && ! grep -q "ot_sectors" $CODE/src/f1tenth/utils/gpu_h2h.py 2>/dev/null; then say "hold $idx: needs the sector gate in $CODE_BR"; return 1; fi
   local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
@@ -39,6 +39,8 @@ launch() {   # IDX OV SEED SET ENV
   case $START in /*) ;; *) START=$F/$START;; esac
   local RC=${EVAL:-$COURSE}; local REAL="$T7/maps_real/Practice1126b.npz $T7/maps_real/Practice1126b_rev.npz"
   [ -f $H5/eval_1216/tset/maps_real/$RC.npz ] && REAL=$H5/eval_1216/tset/maps_real/$RC.npz   # (5090 12/16 13:25, NEWS 12:50) the run's own course
+  [ -n "$TSET" ] && [ -f $H5/$TSET/maps_real/$RC.npz ] && REAL=$H5/$TSET/maps_real/$RC.npz   # (18:55, NEWS 18:50) a run on a NEW race line: its own line
+  [ -n "$TSET" ] && echo "$idx $H5/$TSET" >> $R/eval_tset.txt
   case $ov in /*) ;; *) [ -f $CF/$ov ] || ov=$F/$ov;; esac   # override only on this branch (e.g. sim_override_1215_cb0) -> absolute path
   local c="cd $CF && mkdir -p results/$NAME/r3cache results/$NAME/$idx/sim2real && cp results/imitation/17init/sim2real/agent_obs_scale.pkl results/$NAME/$idx/sim2real/ 2>/dev/null; \
 cmd=\$($PY rma_continue_1205.py --name $NAME --algo_idx $idx --maps $H5/data/maps_none:$B/train_root --override $ov --crash_start 900 --no_pull \
@@ -69,6 +71,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
     local TS=$H5/eval_1216/tset16; [ -f $TS/maps_real/$CRS.npz ] || TS=$H5/eval_1216/tset   # (16:55, NEWS 16:50) shortcut: REAL physics on the old tset
+    local TSX=$(awk -v r=$ri '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null); [ -n "$TSX" ] && TS=$TSX   # (18:55) new race line runs
     if [ -f $H5/eval_1216/realeval.sh ] && [ -f $TS/maps_real/$CRS.npz ]; then  # (5090 12/16 14:55, NEWS 14:55) realeval.sh settings: REAL_p50 + tset16, PROC_NOISE /2, CORNER_DRAG 0.5, 32 trials
       local XE=$(awk -v r=$ri '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
       (cd $CODE/src/f1tenth && env $XE TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \

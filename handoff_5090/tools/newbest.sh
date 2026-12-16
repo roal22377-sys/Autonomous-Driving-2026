@@ -12,8 +12,9 @@ if [ -s $R/newbest_runs.txt ] && ! grep -qw "$run" $R/newbest_runs.txt; then ech
 # (17:45, NEWS 17:10 / 17:30) HAIRPIN gate: 32 REAL_p50 trials with trajectory dumps, hairpin_gap.py s 8-10. Sim calibration on the car's pair:
 #   622@38M (car clean) body-gap p10 15.0 cm, 622@100M (car hairpin crash) 12.7 cm -> clean = p10 >= 14 cm and no pass < 5 cm. Log: hairpin.log
 E=$W/handoff_5090/eval_1216; PY=${PY:-/home/kh/venv/f1-5090/bin/python}; d=$(mktemp -d)
+TSX=$(awk -v r=$run '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null || true)   # (18:55) new race line runs: their own line
 (cd $W/../h2h_code/src/f1tenth && TRAJ_DUMP=$d/tr PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
-  CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 timeout 900 $PY ../../handoff_5090/tools/lap5_traj_lock.py $E/tset16 $E/REAL_p50.yaml $W/src/f1tenth/$ck \
+  CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 PYTHONDONTWRITEBYTECODE=1 timeout 900 $PY ../../handoff_5090/tools/lap5_traj_lock.py ${TSX:-$E/tset16} $E/REAL_p50.yaml $W/src/f1tenth/$ck \
   --tracks Final1215L_l1207 --n 32 --seed 41 > /dev/null 2>&1 < /dev/null)
 hp=$($PY $W/handoff_5090/tools/hairpin_gap.py $E/tset16/maps_real/Final1215L_l1207.npz $d/tr_0.npz --win 8,10 2>&1 | tail -1); rm -rf $d
 p10=$(echo "$hp" | sed -nE 's#.*body gap min/p1/p10/med [0-9.]+ / [0-9.]+ / ([0-9.]+) / .*#\1#p'); nlow=$(echo "$hp" | grep -oE "passes < 5 cm [0-9]+" | awk '{print $5}')

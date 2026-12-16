@@ -24,6 +24,13 @@ while [ ! -f $R/gate.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
     XE=$(awk -v r=$run '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
     trk=${crs:-Final1215L_l1207}
     line="$tag $(date '+%m-%d %T') $trk |"
+    TSX=$(awk -v r=$run '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null)
+    if [ $REAL = 1 ] && [ -n "$TSX" ]; then   # (18:55, NEWS 18:50) a run on a NEW race line: REAL_p50 64 on its own line (realeval settings)
+      p=$(cd $CODE/src/f1tenth && env $XE PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
+          CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=8 PYTHONDONTWRITEBYTECODE=1 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $TSX $E/REAL_p50.yaml $ck --tracks $trk --n 64 --seed 41 2>&1 < /dev/null \
+          | grep -m1 forward | grep -oE "finished [0-9]+/[0-9]+|5-lap total [0-9.na]+" | sed 's/5-lap total //' | tr '\n' ' ')
+      f=$(echo "$p" | grep -oE 'finished [0-9]+' | grep -oE '[0-9]+'); echo "$line REAL_p50 $p| $([ "${f:-0}" -ge 62 ] && echo 'PASS (>= 62/64, NEWS 15:25)' || echo 'FAIL (< 62/64)') [line $(basename $TSX)]" >> $OUT; did=1; break
+    fi
     if [ $REAL = 1 ] && [ ! -f $E/tset16/maps_real/$trk.npz ]; then   # (16:55, NEWS 16:50) shortcut on the REAL physics: REAL_p50 + old tset + tracker env
       p=$(cd $CODE/src/f1tenth && env $XE PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
           CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=8 PYTHONDONTWRITEBYTECODE=1 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $E/tset $E/REAL_p50.yaml $ck --tracks $trk --n 64 --seed 41 2>&1 < /dev/null \
