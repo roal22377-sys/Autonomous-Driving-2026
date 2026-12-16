@@ -172,6 +172,25 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P39. (01:50) 53 / 55 / 56 on the 01:20 build: **53 = 5 laps 50.40 s from a standing start (best so far, laps 9.77 / 9.87 / 10.00 / 9.92)**; 703 (56) slower + 2 VESC cuts + 2 S1 wall hits with slow restarts
+| run | # | model / rule | pack | lap 1 (standing) | laps 2–5 | **5 laps** | faults | holds |
+|---|---|---|---|---|---|---|---|---|
+| 1217_0130 | **53** | 675 + fast release (race default) | 16.6 | **10.84** | **9.77 / 9.87 / 10.00 / 9.92** | **50.40** | 0 | 0 |
+| 1217_0135 | 55 | 53 + grip guard ON | 16.5 | 12.22 (no start until the pose was back, standing loc lost) | 9.95 / 10.04 / 10.32 / 10.09 | 52.62 | 0 | 1 start hold |
+| 1217_0139 | 56 | **703@25M** | 16.4 | – | 10.25 / 10.24 / 10.31 / 10.79 / 10.23 / 10.32 / 10.29 | – | **2** | **2 (14.0 s / 11.2 s)** |
+Sector medians 53 / 55 / 56: hairpin entry 1.09 / 1.20 / 1.15, hairpin exit 1.05 / 1.15 / 1.17, S1 0.78 / 0.79 / 0.78, S2 1.20 / 1.24 / 1.29, loop **1.07 / 1.10 / 1.26**, loop exit 0.81 / 0.77 / 0.76, last 0.84 / 0.86 / 0.87.
+- **675 + fast release (53) on a fresh pack is the race choice: 50.40 s.** 0.40 s to the 50.0 target; lap 1 (10.84) is 1.0 s slower than the flying laps.
+- **55 grip guard never fired (0 CUT)** and the start lost 1.4 s on "standing with the localization lost" → no gain shown; 53 had 0 grip-shadow events too.
+- **703 (56) is not faster on the car:** flying laps 10.23–10.31 (675: 9.77–10.0), the loop is 0.2 s slower (1.26 vs 1.07).
+
+**USER (01:50): "VESC 한 번 꺼졌고, 박았을 때 헤딩 돌렸을 때 아직 회복이 잘 안 되는 것 같음."** Run 56 timeline:
+1. t 46.8 hairpin exit s ≈ 10: **VESC fault-4** — cmd 2.60 → 0.97 at 3.3 m/s with full lock (+0.50), motor −5..−7 → −12 A (a policy cut at full lock, same P32 pattern; the shaper did not stop it).
+2. After the 3 s cut the car stood at s 10.3, then started from 0 with **full right lock (−0.47) and cmd 3.2–3.6** → slid out d −0.05 → −0.45 → **S1 wall at s 11.2–11.5** (grip shadow logged u 3.2–3.7 → 2.5–2.8 at steer 0.50 = it WOULD have cut here) → HOLD 1.
+3. **RESTART 1 took 14.0 s** (crash timeout tier, 4 searches); the car was placed 0.14–0.18 m from the S1 wall, started with full lock −0.50 at 1–2 m/s, stayed 0.11–0.20 m off the wall and **hit it again at s 12.4 after 2 s** → then pushed the wall at **30 A with the wheels at 1.15 m/s (cmd 4.7)** → **VESC fault 2** → HOLD 2 → **RESTART 2 after 11.2 s**.
+→ Recovery problems: (a) 11–14 s per restart (target ~1–4 s; v17 "near-wall 4 s" fix not in this build), (b) a restart next to the wall drives straight back into it at full lock — after a restart limit speed / lock until the wall clearance > ~0.3 m, (c) detect "pushing the wall" (30 A, wheels slow, scan not moving) and stop instead of driving 30 A into it (= VESC cut), (d) starting from 0 at full lock in the hairpin exit = slide → the grip guard should be ON (not shadow) for restarts at least.
+
+**Where to gain next (for 50.0 s):** (1) lap 1 / launch: 10.84 vs 9.8–10.0 flying (≈ 0.9 s) — the 30 s ready wait, straight placement, fast release are in; the launch itself is current-limited. (2) consistency: 53's 4 flying laps span 9.77–10.00 → matching 9.77 every lap = −0.4 s. (3) hairpin entry 1.09–1.20 and S2 1.20–1.29 remain the slowest vs their best (1.02 / 1.15).
+
 ### P38. (12/17 00:45) runs 53 / 42 / 43 / 47 on the 00:20 build (675, H2H active): **53 = new best lap 9.86 s, fast release works (+67 ms handover, +90 ms wheels)**; H2H obstacle laps: 4 VESC cuts + a swerve toward the wall; 47 controller slower
 | run | # | what | pack | laps | VESC cuts | notes |
 |---|---|---|---|---|---|---|

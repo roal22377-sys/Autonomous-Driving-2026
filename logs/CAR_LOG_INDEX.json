@@ -2804,6 +2804,118 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0034_extracted"
+  },
+  {
+   "run": "1217_0130",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "b81b51ce",
+   "notes": "Run 53 (final default: 675 + fast release + H2H active, grip shadow), b81b51ce build, fresh pack 16.6 V, standing start. Laps 10.84 / 9.77 / 9.87 / 10.00 / 9.92 -> 5 laps from the start 50.40 s = best so far (9.77 best lap). 0 faults, 0 holds, grip shadow 0.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "fast_release",
+    "best_5lap",
+    "best_lap"
+   ],
+   "laps": [
+    9.79,
+    9.89,
+    10.02,
+    9.94
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 59.9,
+   "battery_v": [
+    16.5,
+    16.2
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0130_extracted"
+  },
+  {
+   "run": "1217_0135",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_grip",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_grip.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "b81b51ce",
+   "notes": "Run 55 (53 + grip guard ON), 16.5 V. Laps 12.22 (start: standing with the localization lost, no start until the pose was back) / 9.95 / 10.04 / 10.32 / 10.09. Grip guard CUT 0 times (never fired). 0 faults. Restart test (H4) not done.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "fast_release",
+    "grip_guard"
+   ],
+   "laps": [
+    9.97,
+    10.06,
+    10.35,
+    10.11
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 62.3,
+   "battery_v": [
+    16.4,
+    16.1
+   ],
+   "loc_valid_pct": 98.2,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0135_extracted"
+  },
+  {
+   "run": "1217_0139",
+   "model": "preview_race703g_finL_vgm_h2h_fastrel",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race703g_finL_vgm_h2h_fastrel.yaml",
+   "checkpoint": "results/rma_main1205/703/adapt/eval25M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "4e9d3327",
+   "notes": "Run 56 = 5090 703@25M, 16.4 V. Laps 9.99 / 10.25 / 10.24 / 10.31 / 10.79 / 10.23 / 10.32 / 10.29 (loop 1.26 vs 675 1.07) -> slower than 675. 2 VESC fault-4: (1) hairpin exit s~10, cmd 2.60 -> 0.97 at 3.3 m/s full lock; (2) pushing the S1 wall at 30 A (wheel 1.15 m/s, cmd 4.7) then -20 A. Crash 1: after fault 1 the car restarted from 0 at s 10.3 with full right lock, slid out to the S1 wall s 11.2-11.5. RESTART 1 after 14.0 s placed 0.14-0.18 m from the wall, full lock, hit again at s 12.4 -> HOLD 2 -> RESTART 2 after 11.2 s.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_703",
+    "fast_release",
+    "vesc_fault",
+    "crash",
+    "slow_restart"
+   ],
+   "laps": [
+    10.01,
+    10.27,
+    10.27,
+    10.34,
+    10.82,
+    10.26,
+    10.34,
+    10.32
+   ],
+   "sum5": 51.71,
+   "fault_t": [
+    46.8,
+    67.9
+   ],
+   "auto_s": 153.6,
+   "battery_v": [
+    16.3,
+    15.9
+   ],
+   "loc_valid_pct": 83.3,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0139_extracted"
   }
  ]
 }

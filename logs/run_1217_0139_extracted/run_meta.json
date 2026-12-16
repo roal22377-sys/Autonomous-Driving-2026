@@ -1,0 +1,19 @@
+{
+ "run": "1217_0139",
+ "model": "preview_race703g_finL_vgm_h2h_fastrel",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race703g_finL_vgm_h2h_fastrel.yaml",
+ "checkpoint": "results/rma_main1205/703/adapt/eval25M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "4e9d3327",
+ "notes": "Run 56 = 5090 703@25M, 16.4 V. Laps 9.99 / 10.25 / 10.24 / 10.31 / 10.79 / 10.23 / 10.32 / 10.29 (loop 1.26 vs 675 1.07) -> slower than 675. 2 VESC fault-4: (1) hairpin exit s~10, cmd 2.60 -> 0.97 at 3.3 m/s full lock; (2) pushing the S1 wall at 30 A (wheel 1.15 m/s, cmd 4.7) then -20 A. Crash 1: after fault 1 the car restarted from 0 at s 10.3 with full right lock, slid out to the S1 wall s 11.2-11.5. RESTART 1 after 14.0 s placed 0.14-0.18 m from the wall, full lock, hit again at s 12.4 -> HOLD 2 -> RESTART 2 after 11.2 s.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_703",
+  "fast_release",
+  "vesc_fault",
+  "crash",
+  "slow_restart"
+ ]
+}
