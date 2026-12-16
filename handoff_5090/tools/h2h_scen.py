@@ -18,6 +18,8 @@
                 v 0 for hold_len (2-20) s while the policy keeps commanding (= 'command but no motion' in the RMA history), then released
   sg=0.3        share of episodes with ONE stop-and-go stretch at sg_s: sg_len (5-20) s of alternating 0.8-2.5 s phases held at v 0 / capped at sg_cap (2.5)
   ss=0.2        share of episode starts at standstill (v 0, wherever the start put the car, incl. mid-straight before the loop)
+  rp=0.3        (22:20, NEWS 22:00) share of RE-PLACEMENTS: standing start off the line, heading +-rp_head (0.52 rad = 30 deg), offset +-rp_lat (0.5 m), anywhere
+  freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
   every env has s_rel = time since its last release (-1 = none) for 'crash in the corners after a hold' metrics
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
 Usage: python h2h_scen.py -u train_rma_gpu.py ...  (or any script that builds GpuH2HEnv, e.g. h2h_probe_final.py); keeper: ENV WRAP=<this> SCEN=<H2H_SCEN>'''
@@ -35,12 +37,12 @@ E = gpu_h2h.GpuH2HEnv
 S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_a=6.0, b3_hold=(0.5, 2.0),
          b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
          a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
-         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0)
+         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
     S[k] = tuple(float(q) for q in v.split(':')) if ':' in v else float(v)
-CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, steps=0)
+CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, rp=0, steps=0)
 print(f'[scen] H2H scenarios (run-time patch): {S}', flush=True)
 
 _init, _spawn, _adv, _reset, _step, _rew, _pose = E.__init__, E._spawn, E._opp_advance, E.reset, E.step, E._reward, E._opp_pose_update
@@ -193,15 +195,23 @@ def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     if n == 0:
         return out
     _arm(self, idx)
+    if S['rp'] > 0:
+        cr = self._u(n) < S['rp']
+        if bool(cr.any()):
+            _place(self, idx[cr], S['rp_head'], S['rp_lat'], obstacle=False)
     if S['a3'] <= 0:
         return out
     c3 = self._u(n) < S['a3']
     if not bool(c3.any()):
         return out
-    j = idx[c3]
+    _place(self, idx[c3], S['a3_head'], S['a3_lat'], obstacle=True)
+    return out
+
+
+def _place(self, j, head, lat, obstacle):
     m, dev, tid = j.numel(), self.device, self.tid[j]
     st = self.state[j].clone()
-    dh, dl = self._u(m, -S['a3_head'], S['a3_head']), self._u(m, -S['a3_lat'], S['a3_lat'])
+    dh, dl = self._u(m, -head, head), self._u(m, -lat, lat)
     sa = self._u(m, -0.4, 0.4)
     for it in range(5):
         if it == 4:
@@ -229,6 +239,9 @@ def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     if getattr(self, 'H_hist', 0) > 0:
         self.hist[j, :, 1] = ns.to(self.hist.dtype)[:, None]
     self.last_action[j, 1] = ns.to(self.last_action.dtype)
+    if not obstacle:
+        CNT['rp'] += m
+        return
     # the obstacle right ahead (static, on the car's side of the line), removed after a3_hold
     ln = self.line
     self.e_i[j] = self._ego_index(j, full=True)
@@ -247,7 +260,6 @@ def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     self.s_rm[j] = self._u(m, *S['a3_hold'])
     self._opp_pose_update(j)
     CNT['a3'] += m
-    return out
 
 
 def step_p(self, action):
@@ -283,6 +295,7 @@ def step_p(self, action):
         CNT['steps'] += 1
         if CNT['steps'] % 2000 == 0:
             print('[scen] ' + ' '.join(f'{k} {v}' for k, v in CNT.items()), flush=True)
+    self.s_freeze = hold if (hold is not None and S['freeze'] > 0) else None
     out = _step(self, action)
     if hold is not None:                                # the sim's speed floor would creep into the obstacle; the car stands still
         self.state[:, 3] = torch.where(hold, torch.zeros_like(self.state[:, 3]), self.state[:, 3])
@@ -309,9 +322,23 @@ def _reward_p(self, idx, cmd, lap_done):
 E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
     __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
 
-args = sys.argv[1:]
-if args and args[0] == '-u':
-    args = args[1:]
-    sys.stdout.reconfigure(line_buffering=True)
-sys.argv = args
-runpy.run_path(args[0], run_name='__main__')
+if __name__ == '__main__':          # (22:30) spawned worker processes (track bank) re-import this file as __mp_main__: do not run the script there
+    args = sys.argv[1:]
+    if args and args[0] == '-u':
+        args = args[1:]
+        sys.stdout.reconfigure(line_buffering=True)
+    sys.argv = args
+    if os.path.basename(args[0]) == 'train_rma_gpu.py' and S['freeze'] > 0:
+        # (22:20) rma_hold_freeze: steps the scenario patch held at v 0 do not enter the RMA adaptation history (as the car node now does)
+        src = open(args[0]).read()
+        a_ = "                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), torch.clamp(a, -1, 1)], 1)[:, None]], 1)\n"
+        assert src.count(a_) == 1, 'h2h_scen: train_rma_gpu.py history line changed'
+        src = src.replace(a_, "                _hprev = hist\n" + a_ +
+                          "                _fz = getattr(env, 's_freeze', None)\n"
+                          "                if _fz is not None:\n"
+                          "                    hist = torch.where(_fz[:, None, None], _hprev, hist)\n")
+        g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
+        print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history', flush=True)
+        exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
+    else:
+        runpy.run_path(args[0], run_name='__main__')

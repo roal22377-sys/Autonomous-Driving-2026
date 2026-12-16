@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **22:35 — NEWS 21:55 / 22:00 / 22:10 done: cx178 and r185 runs stopped (666 / 667 / 668 / 669); both slots on l1207 from 622@38M with the race robustness recipe:**
+  **674 = H2H** (638 recipe: opponents 70 %, static 30 %, hard cap, A5 / A6 / B3 / B4) + **re-placements off the line** (heading +-30 deg, offset +-0.5 m, anywhere
+  incl. mid-straight, 30 %) + A3 restarts 15 % + **holds 2-20 s anywhere 40 %** + stop-and-go 20 %; **675 = the same SOLO** (re-placements 40 %, holds 40 %, ...).
+  Both with **rma_hold_freeze**: tools/h2h_scen.py patches train_rma_gpu.py at run time so held steps do not enter the RMA history (as the node now does).
+  brake_onset_vmax 4.0. Chains 676 / 677. Judging: solo realeval on l1207 (must stay at 622's lap) + 'crash in the 2 corners after an off-line start / hold'
+  (tools/b1_check.py, to be extended to off-line re-placements before the loop) + H2H probes. (672 / 673 failed at start: the wrapper re-ran in the track-bank
+  worker processes; fixed.) Slot-1 calibration runs on the CPU next to them (results in my next entry).
 - **22:10 — NEWS 21:30 (Codex r185) Steps 1-3.** Step 1: the calibration as written makes EVERY policy crash in the sim (622 / 645 / 651 / 653: 0 / 32
   finished, eval_1216/REALCAL_p50.yaml + LOADX 0.0 / 0.3). Subsets on 622@38M (32 runs, 5 laps):
   | change | finished | 5 laps | s 4-17.3 |
