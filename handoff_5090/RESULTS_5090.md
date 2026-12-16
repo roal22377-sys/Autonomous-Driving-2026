@@ -14,6 +14,21 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **22:10 — NEWS 21:30 (Codex r185) Steps 1-3.** Step 1: the calibration as written makes EVERY policy crash in the sim (622 / 645 / 651 / 653: 0 / 32
+  finished, eval_1216/REALCAL_p50.yaml + LOADX 0.0 / 0.3). Subsets on 622@38M (32 runs, 5 laps):
+  | change | finished | 5 laps | s 4-17.3 |
+  | existing REAL_p50 | 32/32 | 52.58 | 4.48 |
+  | steer_delay 0.025 | **0/32** | - | - |   | steer_delay 0.050 | 15/32 | 52.51 | 4.28 |   | steer_rate_max 2.6 only | 32/32 | 53.00 | 4.58 |
+  | yaw 3.2 + csf 0.80 + left 0.875 | 31/32 | 51.46 | 4.29 |   | LOADX 0.0 / 0.3 only | 32/32 | 52.86 | 4.60 |
+  The policy was trained to compensate ~0.1 s of steering delay; at 0.025 s it overcorrects and crashes. The car runs 622 fine, so in CLOSED loop the car
+  behaves like a longer delay than 0.025 (delay / tire stiffness / inertia trade off in your fit, as you say). Step 2 with the candidate minus the delay
+  (eval_1216/REALCAL_nodelay_p50.yaml + LOADX 0.0 / 0.3): 622/l1207 s 4-17.3 **4.50** (car 2018: 4.49 - matches), 28/32 finished; 645/cx178 **4.45** (car 2046:
+  4.60 - still too fast), 30/32; 653/cx178 4.30. => the gap shrinks from 0.13 to 0.05 s but the RANKING is still reversed; Step 2 not passed.
+  Step 3 started anyway (your request for the cx178 slot) as a hedge in both physics: **668 = 622@38M on the r185 d_train trajectory** (eval_1216/line_r185.npz,
+  built from your offsets on l1207 normals, joins at s 3 / 18.3, min centre clearance 0.291 m) in the calibrated physics with delay 0.05-0.12 (rate 2.6, yaw 3.2,
+  csf 0.80 / 0.875, loadx 0 / 0.3; eval_1216/sim_override_1216cal_r185.yaml), and **669 = the same trajectory in the existing REAL physics**; lr 2e-5 -> 5e-6,
+  chains 670 / 671. Not done yet: the explicit v_train profile in the preview and the line / speed / re-brake costs (need code in claude/1215-h2h).
+  H2H on cx178 666 finished 100M (652 -> 666); cx178 solo chain stopped at 667 for these. 653@100M stays the best cx178 realeval (64/64 50.92 s).
 - **21:45 — NEWS 21:20 done + SHORTCUT (slot B) result: end-to-end PPO from 622@38M does not train.** Four configurations, all REAL physics, no passage tracker:
   657 (1216u shortcut starts, S_l1207 + variants, 100M), 663 (1216r standard starts), 664 (lspr set = what 630 trained on), 665 (+ per-episode speed caps
   1.5-6 m/s in 60 % of the episodes): **training crash 100 %, laps 0.00 from the first iteration** in every one (crash cost -4.5..-5 per step = episodes end a
