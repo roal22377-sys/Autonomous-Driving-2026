@@ -5,7 +5,7 @@ import ast, os, sys, types
 import numpy as np
 
 NODE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py')
-WANT = {'locFresh', 'sgNew', 'sgArm', 'startGate', 'lostHold', 'lostHoldPost'}
+WANT = {'locFresh', 'sgStill', 'sgNew', 'sgArm', 'startGate', 'lostHold', 'lostHoldPost'}
 FNS = {}
 for n in ast.walk(ast.parse(open(NODE).read())):
     if isinstance(n, ast.FunctionDef) and n.name in WANT:
@@ -142,4 +142,23 @@ got = [n.hold(1.15 + k * dt, 5.6 + k * 0.01, 3.5) for k in range(16)]
 check(got[0] == 3.0 and got[-1] == 3.5, 'settled again for lost_hold_t: the hold ends')
 n.hold(2.0, 9.0, 4.0)
 check(n.hold(2.025, 9.1, 6.0, valid=False) == 6.0, 'outside the window: no hold')
+# (12/17 P44) standing exception: PF results 0.25-0.38 s old while the car stands (loc_diag why 'age_still', valid kept by
+# loc_still_m) -> with race_start_gate_still the gate does not hold; without it (default) the old behaviour (held)
+for still, want in ((True, 5.0), (False, 0.0)):
+    n = Node(race_start_gate_age=0.35, race_start_gate_still=still)
+    for k in range(200):
+        n.lost_since, n.loc_diag = None, (0.38 if k % 3 == 0 else 0.12, 1, 0.0, 0.0, 0.98, 'age_still' if k % 3 == 0 else '', 0.0)
+        n.startGate([0.0, 5.0], 1, 0.0, True, k * dt)
+    n.lost_since, n.loc_diag = None, (0.38, 1, 0.0, 0.0, 0.98, 'age_still', 0.0)
+    a_ = [0.0, 5.0]
+    n.startGate(a_, 1, 0.0, False, 5.0)
+    check(a_[1] == want, f"race_start_gate_still {still}: 0.38 s old standing-exception poses -> first command {a_[1]} (want {want})")
+n = Node(race_start_gate_age=0.35, race_start_gate_still=True)
+for k in range(200):
+    n.lost_since, n.loc_diag = None, (0.38 if k % 3 == 0 else 0.12, 1, 0.0, 0.0, 0.98, 'age' if k % 3 == 0 else '', 0.0)
+    n.startGate([0.0, 5.0], 1, 0.0, True, k * dt)
+a_ = [0.0, 5.0]
+n.loc_diag = (0.38, 1, 0.0, 0.0, 0.98, 'age', 0.0)
+n.startGate(a_, 1, 0.0, False, 5.0)
+check(a_[1] == 0.0, 'race_start_gate_still True but plain old poses (no standing exception, e.g. carried): still held')
 print('ALL OK')
