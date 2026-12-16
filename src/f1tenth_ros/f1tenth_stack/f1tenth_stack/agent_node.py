@@ -2399,13 +2399,24 @@ class AgentNode(Node):
                                     f'({"object" if getattr(self, "start_block_obj", False) else "near a mapped wall"})')
         self.start_err_t0 = None                      # (12/17) the check worked
       except Exception as e:      # noqa: BLE001
-        # (12/17 Codex r191 5) fail closed: no launch on a failed check (was: the positive command went out), at most 3 s of
-        # failures in a row (a persistent bug must not stop the race for good)
+        # (12/17 Codex r191 5 / r194 6.3) fail closed: no launch on a failed check (was: the positive command went out). The start
+        # needs fresh clearance evidence from THIS scan: the gate's own pose-free fallback (raw returns dead ahead, +-10 deg,
+        # closer than 0.45 m, >= 5 beams = a body against the bumper) -- clear -> go, blocked or failing too -> hold (no time-out)
         self.start_err_t0 = getattr(self, 'start_err_t0', None) or time.monotonic()
-        if time.monotonic() - self.start_err_t0 < 3.0:
+        self.start_err_n = getattr(self, 'start_err_n', 0) + 1
+        try:
+          rr_f = np.asarray(scan_msg.ranges, float)
+          aa_f = scan_msg.angle_min + np.arange(len(rr_f)) * scan_msg.angle_increment
+          near_f = int(np.sum((np.abs(aa_f) <= np.radians(10.0)) & np.isfinite(rr_f) & (rr_f > 0.05) & (rr_f < 0.45)))
+          if len(rr_f) < 1080 or near_f >= 5:
+            action[1] = 0.0
+            self.zero_why.append(f'start gate check failed, fallback: {near_f} returns < 0.45 m ahead')
+        except Exception as e2:   # noqa: BLE001
           action[1] = 0.0
-          self.zero_why.append('start gate check failed')
-        self.get_logger().error(f'[speed] start clearance check failed: {e!r}', throttle_duration_sec=2.0)
+          self.zero_why.append('start gate check and fallback failed')
+          self.get_logger().error(f'[speed] start clearance fallback failed: {e2!r}', throttle_duration_sec=2.0)
+        self.get_logger().error(f'[speed] start clearance check failed ({time.monotonic() - self.start_err_t0:.1f} s, n '
+                                f'{self.start_err_n}): {e!r} -> raw-scan fallback', throttle_duration_sec=2.0)
     elif scm > 0:
       self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
       self.start_block_first, self.start_block_obj = None, False

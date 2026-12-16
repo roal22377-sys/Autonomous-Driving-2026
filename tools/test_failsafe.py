@@ -8,7 +8,7 @@ each one must fail safe (speed 0, no crash, no blind driving) and recover on the
 3. race_mode.scan_moved: 1081 vs 1080 beams -> a number (was a broadcast ValueError in race HOLD)
 4. locWorker: the PF step raises with no result yet -> an INVALID result is stored (the node runs its lost handling)
    instead of None forever; with an older result present it is left to age out
-5. start gate: a failing clearance check holds the start (action speed 0, at most 3 s), source check
+5. start gate: a failing clearance check needs fresh raw-scan clearance (the gate's pose-free fallback) before propulsion
 6. odomCallback: a NaN speed is dropped (odom_speed keeps the last finite value)
 7. VESC shaper wrapper: vescShape raising -> the command is min(request, last sent), never raised'''
 import ast
@@ -203,10 +203,10 @@ check('PF step raises with an older result: the older result stays (ages out by 
 
 # ---------------------------------------------------------------------------------------------------------------- 5
 print('5. start gate check failure (source)')
-i = SRC.find("start clearance check failed")
-blk = SRC[SRC.rfind('except Exception as e', 0, i):i]
-check('start gate except: holds the start (action[1] = 0.0) for at most 3 s',
-      "action[1] = 0.0" in blk and '< 3.0' in blk and 'start_err_t0' in blk)
+i0 = SRC.find("# (12/17 Codex r191 5 / r194 6.3) fail closed")
+blk = SRC[i0:SRC.find("-> raw-scan fallback", i0)]
+check('start gate except: no time-out; fresh raw-scan clearance (fallback) before propulsion, hold if that fails too',
+      "action[1] = 0.0" in blk and '< 3.0' not in blk and 'rr_f < 0.45' in blk and 'fallback failed' in blk)
 
 # ---------------------------------------------------------------------------------------------------------------- 6
 print('6. odometry NaN')
