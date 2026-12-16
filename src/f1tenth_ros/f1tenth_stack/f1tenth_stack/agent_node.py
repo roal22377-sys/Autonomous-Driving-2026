@@ -202,6 +202,31 @@ class AgentNode(Node):
     self.declare_parameter('passage_lowv', 0.0)        # [m/s] below this the passage steering starts already in the braking zone (0 = off; 3.0 fixed 1 of 4 near-passage standing starts)          # [m] before s0: the passage speed envelope already applies (braking zone)
     self.declare_parameter('passage_link', '0.46,0.46,1.05,0.90')   # lock_l, lock_r, k_l, k_r of the calibrated steering linkage
                                                         # (wheel = lock x (k + (1 - k) x^2)) inverted for the command; '' = linear
+    # (12/16 hairpin rule, branch claude/1216-hairpin-rule) extras for driving the HAIRPIN + S with the passage controller. All
+    # defaults = the shortcut behaviour above (off):
+    #   passage_line   course npz whose race line the controller tracks (and whose curvature sets the speed) instead of the
+    #                  policy's course line ('' = the course line). The policy's preview keeps `course`; the window bounds and
+    #                  passage_vtab stay in the course line's s. Meant for a line that differs from the course line only inside
+    #                  the window (e.g. Final1216L_cx178: hairpin apex radii ~1.03 m instead of 0.85 m)
+    #   passage_abrake [m/s^2] deceleration of the speed envelope (braking into the window and into the apexes; was 3.5)
+    #   passage_vfree  with passage_alat > 0: speed = sqrt(alat / |k|) only (capped by speed_limit), NOT also the preview plan's
+    #                  acceleration-limited speed -> the command rises at once on the corner exits (full motor current out)
+    #   passage_vtab   's:v;s:v;...' [m along the course line : m/s] hard-coded speed table, linearly interpolated: inside its s
+    #                  range the speed is at most the table (also below the curvature speed; braking envelope at passage_abrake)
+    #   passage_kus    [rad s^2/m] understeer feed-forward: delta += kus x v^2 x k (the car needs more steering than tan(L k) at speed)
+    self.declare_parameter('passage_line', '')
+    self.declare_parameter('passage_abrake', 3.5)
+    self.declare_parameter('passage_vfree', False)
+    self.declare_parameter('passage_vtab', '')
+    self.declare_parameter('passage_kus', 0.0)
+    self.declare_parameter('passage_lead', 0.0)         # [s] (12/16 hairpin) speed command = envelope this far ahead (v x lead); 0 = off
+    self.declare_parameter('passage_eyhold', 0.0)       # [m] (12/16 hairpin) on the outside of the line by more than this: no acceleration (0 = off)
+    self.declare_parameter('passage_h2h', False)        # (12/16 hairpin) True: keep the controller while H2H trails / caps (speed capped by h2hClamp)
+    self.declare_parameter('passage_ffla', 0.0)         # [s] (12/16 hairpin) feed-forward curvature taken v x ffla further ahead (0 = off)
+    self.declare_parameter('passage_lead_acc', 0.0)     # [s] (12/16 hairpin) on the exits the command = envelope v x lead_acc ahead (0 = off)
+    self.declare_parameter('passage_blend', 0.0)        # [m] (12/16 hairpin) last metres of the window: linear blend back to the policy (0 = switch)
+    self.declare_parameter('passage_hist', False)       # (12/16 hairpin) True: the RMA history records the controller's action (see override_last)
+    self.declare_parameter('passage_bz_m', 3.0)         # [m] window points the braking zone (s0 - pre .. s0) brakes for (was 3.0)
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_cap', '')          # (12/16) 's0:s1:v,...' speed caps along the race line ('' = off)
@@ -588,6 +613,12 @@ class AgentNode(Node):
         from utils.h2h.detect import CourseMap, Detector
         self.pc_det = Detector(CourseMap(course), float(self.get_parameter('laser_x').value), {'align_iters': 4})
         self.get_logger().warn(f'[passage] CONTROLLER {self.pc_win} with scan-to-map aligned pose')
+      self.pc_tp = None
+      pl_ = str(self.get_parameter('passage_line').value or '')
+      if getattr(self, 'pc_win', None) and pl_:          # (12/16 hairpin rule) the controller's own line
+        from utils.preview import TrackPreview
+        self.pc_tp = TrackPreview(np.asarray(np.load(pl_)['raceline'], float), self.obs_cfg['preview'])
+        self.get_logger().warn(f'[passage] tracks the line of {pl_} (L {self.pc_tp.L:.2f} m)')
       if self.ptk is not None and bool(self.get_parameter('passage_track_align').value):
         self.ptk.use_map(course)
       self.carpv = CarPreview(course, map_dir, self.obs_cfg['preview'], laser_x=float(self.get_parameter('laser_x').value),
@@ -958,28 +989,42 @@ class AgentNode(Node):
         else:
           self.enc_actor.override_last(action)
     
+    self.pc_steer_on = False
     if getattr(self, 'pc_win', None) and not fb_now and lost_for <= 0.0 and self.pc_pose is not None \
        and time.monotonic() - self.pc_t < 0.1 and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
       hh = getattr(self, 'h2h', None)
       busy_ = hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT'))
+      if busy_ and bool(self.get_parameter('passage_h2h').value) and (hh.res or {}).get('mode') != 'OT':
+        # (12/16 hairpin rule, passage_h2h) TRAIL / a cap: the controller keeps steering and its speed profile; h2hClamp below then
+        # caps that speed (RSS cap, STOP hysteresis, ramp, trailing ceiling) exactly as it caps the policy's -> no hand-over at full
+        # lock. Only an overtake (OT: the H2H path in the preview) still goes back to the policy
+        busy_ = False
       tp = self.carpv.tp
       s_now = int(self.carpv.hint) * tp.ds
       pre_ = float(self.get_parameter('passage_pre').value)
       win = [w_ for w_ in self.pc_win if w_[0] - pre_ <= s_now <= w_[1]]
       if win and not busy_:
         try:                                             # (12/16) passage controller: speed from s0 - pre, steering from s0
+          a_pol = (float(action[0]), float(action[1]))   # (12/16 hairpin) the policy's own action, for the hand-back blend
+          ey_c = kl_c = None                             # (12/16 hairpin) this step's lateral error / line curvature (passage_eyhold)
           gq = [float(q) for q in str(self.get_parameter('passage_gains').value).split(',')]
           ke, kpsi, tdel = gq[:3]
           kd = gq[3] if len(gq) > 3 else 0.0             # yaw-rate damping [s] (optional 4th gain)
           v = float(self.odom_speed); x, y, yaw = self.pc_pose; Lwb = 0.33
           h0 = int(self.carpv.hint)
+          tq = self.pc_tp if getattr(self, 'pc_tp', None) is not None else tp   # (12/16 hairpin rule) the tracked line (passage_line) or the course line
+          if tq is tp:
+            q0 = h0
+          else:                                         # index on the tracked line nearest the car (lines equal outside the window)
+            iq_ = (int(round(h0 * tp.ds / tq.ds)) + np.arange(-30, 31)) % tq.n
+            q0 = int(iq_[np.argmin((tq.xy[iq_, 0] - x) ** 2 + (tq.xy[iq_, 1] - y) ** 2)])
           if s_now >= win[0][0] or v < float(self.get_parameter('passage_lowv').value):
             # (steering also in the braking zone while slow: a standing start just before the passage left the policy, which cannot
             # steer below ~2.5 m/s, off the line at the window start) delay compensation from the MEASURED yaw rate (kinematic tan(delta) prediction exploded at speed)
             r_ = float(np.clip(getattr(self, 'pc_r', 0.0), -7.0 / max(v, 0.5), 7.0 / max(v, 0.5)))
             x, y, yaw = x + v * np.cos(yaw) * tdel, y + v * np.sin(yaw) * tdel, yaw + r_ * tdel
-            xy = np.asarray(tp.xy, float); n = len(xy)
-            idx = (h0 + np.arange(-20, 40)) % n
+            xy = np.asarray(tq.xy, float); n = len(xy)
+            idx = (q0 + np.arange(-20, 40)) % n
             i = int(idx[np.argmin((xy[idx, 0] - x) ** 2 + (xy[idx, 1] - y) ** 2)])
             t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
             ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
@@ -987,7 +1032,14 @@ class AgentNode(Node):
             j0, j1 = (i + 2) % n, (i + 5) % n
             h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
             kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
-            delta = np.arctan(Lwb * kl) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5)) - kd * (r_ - v * kl)
+            kff = kl
+            fla_ = float(self.get_parameter('passage_ffla').value or 0.0)
+            if fla_ > 0:                                   # (12/16 hairpin) feed-forward curvature v x ffla further ahead: the S
+              j0 = (i + 2 + int(round(v * fla_ / tq.ds))) % n; j1 = (j0 + 3) % n     # reversals need the wheel turned ~0.3 s early
+              h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
+              kff = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
+            delta = np.arctan(Lwb * kff) - kpsi * epsi - np.arctan(ke * ey / (v + 0.5)) - kd * (r_ - v * kl)
+            delta += float(self.get_parameter('passage_kus').value or 0.0) * v * v * kff    # (12/16 hairpin) understeer ff (0 = off)
             lk = str(self.get_parameter('passage_link').value or '')
             if lk:                                         # invert wheel = lock x (k + (1 - k) x^2) -> command x
               lock_l, lock_r, k_l, k_r = (float(q) for q in lk.split(','))
@@ -999,35 +1051,67 @@ class AgentNode(Node):
             else:
               action[0] = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
             if isinstance(getattr(self, 'pc_dbg', None), dict):
-              self.pc_dbg.update(ey=float(ey), epsi=float(epsi), delta=float(delta), engaged=1)
+              self.pc_dbg.update(ey=float(ey), epsi=float(epsi), delta=float(delta), engaged=1, kl=float(kl))
+            self.pc_steer_on = True                       # (12/16 hairpin) the trailing Stanley below must not override this
+            ey_c, kl_c = float(ey), float(kl)
           alat = float(self.get_parameter('passage_alat').value or 0.0)
-          env = self.sec_env.get(('pc', id(tp), alat))
+          ab_ = float(self.get_parameter('passage_abrake').value or 3.5)
+          vfree = bool(self.get_parameter('passage_vfree').value) and alat > 0
+          vtab = str(self.get_parameter('passage_vtab').value or '').strip()
+          ekey = ('pc', id(tq), alat, ab_, vfree, vtab, cap)
+          env = self.sec_env.get(ekey)
           if env is None:
-            w = max(int(round(12.0 / tp.ds)), 1); vv = np.asarray(tp.v, float).copy(); d = np.arange(w) * tp.ds
+            w = max(int(round(12.0 / tq.ds)), 1); vv = np.asarray(tq.v, float).copy(); d = np.arange(w) * tq.ds
+            if vfree:                                      # (12/16 hairpin) curvature limit only: no acceleration limit of the plan
+              vv[:] = cap if cap > 0 else 8.0
             if alat > 0:                                   # curvature-limited speed profile along the line
-              xy_ = np.asarray(tp.xy, float); hd = np.unwrap(np.arctan2(np.gradient(xy_[:, 1]), np.gradient(xy_[:, 0])))
-              kv = np.abs(np.convolve(np.gradient(hd) / tp.ds, np.ones(5) / 5, 'same'))
+              xy_ = np.asarray(tq.xy, float); hd = np.unwrap(np.arctan2(np.gradient(xy_[:, 1]), np.gradient(xy_[:, 0])))
+              kv = np.abs(np.convolve(np.gradient(hd) / tq.ds, np.ones(5) / 5, 'same'))
               vv = np.minimum(vv, np.sqrt(alat / np.maximum(kv, 1e-3)))
-            env = np.sqrt(vv[(np.arange(tp.n)[:, None] + np.arange(w)[None, :]) % tp.n] ** 2 + 2.0 * 3.5 * d[None, :]).min(1)
-            self.sec_env[('pc', id(tp), alat)] = env
+            if vtab:                                       # (12/16 hairpin) hard-coded speed table in course-line s
+              S_, V_ = np.array([[float(q) for q in p_.split(':')] for p_ in vtab.split(';') if p_.strip()]).T
+              ic_ = (np.round(np.arange(tq.n) * tq.ds / tp.ds).astype(int)[:, None] + np.arange(-30, 31)[None, :]) % tp.n
+              dc_ = ((tp.xy[ic_, 0] - tq.xy[:, None, 0]) ** 2 + (tp.xy[ic_, 1] - tq.xy[:, None, 1]) ** 2)
+              sq_ = ic_[np.arange(tq.n), np.argmin(dc_, 1)] * tp.ds          # course-line s of every tracked-line point
+              m_ = (sq_ >= S_.min()) & (sq_ <= S_.max())
+              vv[m_] = np.minimum(vv[m_], np.interp(sq_[m_], S_, V_))
+            env = np.sqrt(vv[(np.arange(tq.n)[:, None] + np.arange(w)[None, :]) % tq.n] ** 2 + 2.0 * ab_ * d[None, :]).min(1)
+            self.sec_env[ekey] = env
             self.pc_vv = vv
           # speed: vscale x the plan's own braking envelope; before s0 the envelope of the WINDOW speeds (braking into it)
           vsc = win[0][2]
+          # (12/16 hairpin) speed-loop lead: the envelope `passage_lead` seconds ahead (car / sim speed loop ~4 /s: braking at a
+          # needs the command ~a / 4 below the speed; without the lead the car came 1-1.5 m/s too fast into the turn-in, v1 sim)
+          ld_ = int(round(float(self.get_parameter('passage_lead').value or 0.0) * v / tq.ds))
           if s_now >= win[0][0]:
-            v_t = float(vsc * env[h0 % len(env)])
+            e0_, eb_ = env[q0 % len(env)], env[(q0 + ld_) % len(env)]
+            ea_ = env[(q0 + int(round(float(self.get_parameter('passage_lead_acc').value or 0.0) * v / tq.ds))) % len(env)]
+            v_t = float(vsc * (eb_ if eb_ < e0_ else max(e0_, ea_)))    # braking: lead; exits: passage_lead_acc ahead (0 = none)
+            eyh = float(self.get_parameter('passage_eyhold').value or 0.0)
+            if eyh > 0 and ey_c is not None and abs(ey_c) > eyh and ey_c * kl_c < 0:
+              v_t = min(v_t, v)                         # (12/16 hairpin) outside the line by > eyhold: no acceleration until back
             if not getattr(self, 'pc_aligned', True):
               v_t = min(v_t, float(self.get_parameter('passage_noalign_v').value))   # (r149 P0) unaligned pose: crawl
           else:                                         # braking zone: only the WINDOW points (scaled), at their distance
             d0 = win[0][0] - s_now
-            kk = np.arange(max(int(round(3.0 / tp.ds)), 1))
-            jj = (h0 + int(round(d0 / tp.ds)) + kk) % len(env)
-            vbase = getattr(self, 'pc_vv', np.asarray(tp.v, float))
-            v_t = float(np.min(np.sqrt((vsc * vbase[jj]) ** 2 + 2.0 * 3.5 * (d0 + kk * tp.ds))))
+            kk = np.arange(max(int(round(float(self.get_parameter('passage_bz_m').value) / tq.ds)), 1))
+            jj = (q0 + int(round(d0 / tq.ds)) + kk) % len(env)
+            vbase = getattr(self, 'pc_vv', np.asarray(tq.v, float))
+            v_t = float(np.min(np.sqrt((vsc * vbase[jj]) ** 2 + 2.0 * ab_ * np.maximum(d0 - ld_ * tq.ds + kk * tq.ds, 0.0))))
           if cap > 0:
             v_t = min(v_t, cap)
           if s_now >= win[0][0] or normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed) < float(action[1]):
             action[1] = normalize_speed(v_t, pol.args.min_speed, pol.args.max_speed)
           self.pc_hits += 1
+          bl_ = float(self.get_parameter('passage_blend').value or 0.0)
+          if bl_ > 0 and s_now > win[0][1] - bl_:        # (12/16 hairpin) last passage_blend m: linear hand-back to the policy
+            w_ = float(np.clip((win[0][1] - s_now) / bl_, 0.0, 1.0))
+            action[0] = w_ * float(action[0]) + (1.0 - w_) * a_pol[0]
+            action[1] = w_ * float(action[1]) + (1.0 - w_) * a_pol[1]
+          if bool(self.get_parameter('passage_hist').value) and hasattr(pol.actor, 'override_last'):
+            # (12/16 hairpin) the RMA adaptation history gets the action actually driven (as the encounter switching does) instead of
+            # the policy's unused one (sim: no measurable effect on the policy's S after the hand-back, kept for consistency)
+            pol.actor.override_last(np.clip(np.asarray(action[:2], dtype=np.float32), -1.0, 1.0))
           if isinstance(getattr(self, 'pc_dbg', None), dict):
             self.pc_dbg['v_t'] = float(v_t)
         except Exception as e:                           # noqa: BLE001
@@ -1067,7 +1151,7 @@ class AgentNode(Node):
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         self.pps_latch = False
       sec_ok = bool(getattr(self, 'pps_latch', False))
-    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
       if sec_ok:
         tpb = float(self.get_parameter('h2h_trail_pp_sec_v').value)
