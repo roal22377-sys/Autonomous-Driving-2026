@@ -1,0 +1,263 @@
+# 12/17 RUN 79 = RUN 77 (same node: H2H ghost fix v18s3, grid '', all keys) with the model 755@49M instead of 767@38M - the fair same-node comparison 77 vs 79.
+# 12/17 08:30 b77 race_grid '' (user P47: no fixed start spots; click + start search only, as the _g0 configs).
+# 12/17 08:25 RUN 77 = build 76 + H2H P46 fix (h2h-verify 0f5168bd: v18s3 = v18q + sm.cap_confirm [0.3, 0.2, 0] + sm.cap_persist
+# [3, 0.4, 0.8, 0.45, 0.1, 0.2, 3.0, 0.95]; h2h_blip_release '0.3,0.3,0.5'; h2h_handback_from_out true) + the grid-prior fix 16cda45f (code;
+# race_grid as 76: a loc_gui click always wins). Off: h2h_straight_pp, h2h_mask_*, side_pass. Revert: run 76.
+# LAB GATE 08:23: ghost cap rows 0 on 0610 / 0615 / 0716 / 0534 / 0454 / 0130; 0537 boxes 173.3 / 233.3 capped from 6.64 / 6.08 m (70: 7.45 / 7.31);
+# real-object onset vs 70 p90 +0.22 (0537) / +0.31 (0403) / +0.23 (0720) / +0.07 (0458) s; obst straight 4/4 stopped (s 26 box counted 7.2 m,
+# stopped 1.1 m short; 0fb26088 alone hit it); solo 2x2 10.12/10.10, 10.20/10.05 (76 10.12/10.10, 10.20/10.05), 0 contacts.
+# BUILD 77 candidate (h2h-verify P46b) = 76 (b74_767) + h2h v18s3 (sm.cap_confirm + sm.cap_persist) + h2h_blip_release / h2h_handback_from_out. Only those 3 keys differ from b74_767.
+# BUILD 76 = 74 with the 5090 model 767@38M (755 line: 755 -> 757 -> 767 = hybrid BC 4 toward 738 in s 4.8-17.3 + pack-sag / lap-fade recipe). 5090: r199 loop screen PASS (+0.002 rad), paired s 4.8-16.9 vs 755@49M -0.081 s (75 % of laps faster), unstressed 64/64 51.47, stressed 63/64 (lost a start); 1 P24 loss at S1 s 11.8. NOT car-tested.
+# 12/17 07:00 RUN 75 = RUN 73 + H2H P45 side latch (h2h_cfg _v18q = _v18p + sm.side_age 0.5, sm.side_lost_gap 1.0; code
+# h2h-verify 0b79f1c1: the latch only on a confirmed car-sized track seen >= 0.5 s, released at once when lost > 1 m ahead). STAGED,
+# not on car-next yet. Revert: run 73.
+# 12/17 06:40 RUN 73 = BUILD 70 with the 5090 model 755@49M (run 71 = the same model on 66b) (model swap only; coordinator 430a1cce). BUILD 70 (RUN 70) = build 66b (agent_preview_race675g_finL_vgm_h2h_fastrel_b66b.yaml) + P44 fixes:
+# (1) H2H CAP RAMP (h2h_cap_ramp, node code in vescShapeV2.capRamp): while the H2H cap cuts the command the VESC set point never steps:
+#     wheels >= 3 m/s: <= 0.7 m/s per message through the drive part / the wheel crossing, then <= 1.0 per message; < 3 m/s: 3 m/s^2 (also
+#     the kick end), emergency (stop does not fit in gap - 0.7) up to 12 m/s^2 / 0.3 per message; never < 1.0 m/s while the wheels turn
+#     > 1.5 m/s (0537: a 0 command coasts at ~1.2 m/s^2); release after a cap STOP <= 1.5 m/s^2 above the kick. 0537: the 5 fault-4
+#     command steps become ramps; solo logs: policy commands unchanged.
+# (2) restart 03865b26 (P44 start delay): loc_still_m 0.03 + race_start_gate_still true (standing PF result older than loc_max_age with
+#     an unchanged scan is not 'lost'; 0534 gate hold 5.1 -> 0.06 s), grid prior without resets while standing (code), light live_status.
+# (3) READY <= 10 s (ready10 750b39de, USER): model_early true, policy_fuse false, ready_min_s 0, torch_threads 2; ctl / vesc CSV logs
+#     written by a thread (AsyncLog). Car start-up stall at +28-45 s after node start = IO writeback hypothesis (bag recording from node
+#     start + Linux dirty_expire_centisecs 3000 = 30 s): AsyncLog keeps our CSV writes off the callbacks.
+# (4) H2H planner P44 (h2h-verify 6fd6911d): h2h_final_L_trail_v18p.yaml = v18s + sm.stop_curve [1.5, 4.0, 1.2, 0.3, 1.0] (constant
+#     decel cap from the first sighting of an on-path object, positive down to 1.2 m, held 1 s through new-track flicker), follow_gap_slow
+#     [1.5, 1.7], follow_cont_vmin 0.3; side latch r198 (no yield when overtaken, USER 06:00; code, also in 69).
+#     P45 ghost caps (mitigation B, config only): detect.far_view 11 -> 0, track.view_fwd 11.5 -> 8.0 (the v17 view range).
+#     P45 hairpin cuts: lost_hold_stale 0.3 / lost_hold_expl 0.85 (restart eba9f442).
+# CHECKS (lab 06:30): tests 8/8, colcon; real-node solo 2x2 (car phys, seed 71) 70 10.37/10.35, 10.45/10.37 = 69 10.35/10.32,
+# 10.43/10.35; 71 (755) 10.25/10.17, 72 (753) 10.32/10.02 (1x1 load smoke); obst straight 4/4 stopped, 0 contacts (69 4/4, 0), restart
+# after the box is removed 1.6 s (69 0.6 s: the 1 s stop_curve hold); hardbrake 8 (unpaired): 70 contacts 2 (0.23 / 0.99 m/s) + the
+# shared s 16.4 wall, 69 1 (0.4 m/s) + wall, 70 ramp-only 1 (0.77). The sim does not coast on a 0 command and has no fault-4 cut.
+# Revert: run 69 (66b) / 66.
+# 12/17 05:50 BUILD 66b (RUN 69) = build 66 (agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml) with the H2H config
+# h2h_final_L_trail_v18s.yaml = v18 + NO SIDE BY SIDE (sm.side_hold, h2h-verify 821075bd, P43 0458 crash 2: a moving car within 1.4 m
+# across that we reach -> fall back to its speed - 0.3 and follow) + the v17b HANDBACK keys (h2h_handback '0.15,0.15,8', _fix, _ramp 2.5:
+# in 66 Stanley trail_pp replaces the policy steering in every TRAIL and hands back after a fixed 1.0 s up to 6.5 m/s without a line
+# check; |policy - Stanley| 1.85-1.92 at the loop entry s 31-33 on 0458 / 0403). Solo-neutral (acts only after a TRAIL / cap latch).
+# Differs from run 66: h2h_cfg + the 3 handback keys. Revert: run 66.
+# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2, now with the P43 drive-drop limit 0.7) + restart (claude/1217-restart 78d6f9ab,
+# _sg_rs: grid prior, prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
+# + H2H v18 (claude/1217-h2h-verify bdaf6469: speed-only following, h2h_final_L_trail_v18.yaml, move hold / decel / hard gap,
+# go 0.3 s; the v17a H2H node lines) + READY (claude/1217-ready10 dd7f8ff4: [ready] OK / NOT OK <- reasons, diag_top 3,
+# ready_n 3 / cmd 30, torch_threads 0 = as on the car) + START CLEAR (deploy, deformed-track test): start_clear_align / det_age 0.5 / reset 2.0
+# (v17a values) and start_clear_max 2.0 = a block that is NOT an object (returns 0.15-0.3 m off the mapped walls: a cone / wall
+# moved by a crash) holds a standing start at most 2 s instead of 15 s (sim cones10: 15.1 s -> 2 s at the last corner); an OBJECT
+# (>= 3 returns > 0.3 m off the walls, or an H2H detection ahead: a stopped car, a person) still holds up to race_start_obj_max.
+# Keys set in both _sg_rs and v18 (race_lost_inhibit, race_reloc, race_lock_dir): the _sg_rs value. Lines marked (b66) differ from
+# the _sg_rs file. Revert: run 65.
+# 12/17 RESTART on run 65: agent_preview_race675g_finL_vgm_h2h_fastrel_sg.yaml (53 + start gate + shaper v2) + the restart keys of
+# agent_preview_race675g_finL_vgm_h2h_fastrel_rs.yaml (see its header; race_start_gate_restart stays 0: restarts are governed by the prior tier).
+# 12/17 P41 START GATE (run 65) = run 53 (agent_preview_race675g_finL_vgm_h2h_fastrel.yaml) + the lines marked (sg) + VESC shaper v2
+# (vesc_shape_v2: true, as run 62). Revert: run 53.
+# 0358 (run 60) / 0352 (run 63) lap-1 hairpin crashes: released with the PF flickering (CPU-starved start). 0358's first two commands
+# after the mux handover (7.18, 6.88 m/s) left with the pose invalid: race_lost_stand is skipped under teleop_active (the mux ack came
+# inside that callback) and the slew floor undid it on the next one (race_lost_inhibit false); then it opened on the first valid pose.
+# (sg) race_start_gate: at the `r` launch one invalid / > 0.35 s old pose while standing (keyboard hold included) -> 0 until the pose
+# is valid 1.0 s in a row (ends by itself after 10 s). Restarts after a crash: no hold here (race_start_gate_restart 0, owned by
+# the restart branch), only no blind command above race_restart_cap until the car drives. (sg) lost_hold_win: at s 4.5-8.0 (hairpin
+# entry) the speed command never rises while the pose is not settled (0358: PF valid / invalid every other scan, policy 1.9 -> 4.2).
+# Replay (tools/test_start_gate.py + scratch sg_replay): 0130 / 0236 / 0352 0 commands changed; 0358 start held, lost hold s 5.8-7.3.
+# 12/17 FAST RELEASE (run 53): the 675 race H2H config (run 37) + fast_release only. The keyboard's r is forwarded to the mux, which hands
+# the car over at once (mux ack) instead of 0.2 s after the last /teleop (Codex r189 4: 0.15-0.19 s on the race clock). Stop priority
+# unchanged: any /teleop message (s, space, arrows) takes the car back at once. Needs ackermann_mux + key_teleop rebuilt (today.sh setup).
+# Revert: run 37 (same config without fast_release).
+# 12/16 23:20 = race622g_finL_vgm_h2h with model 675@50M (5090: 622@38M + SOLO robustness: off-line re-placements, holds 2-20 s, RMA history frozen during holds). realeval 64/64 5 laps 52.25 s (622 52.49).
+# 12/16 17:10 622@38M (5090, chain 601 -> 611 -> 620 -> 622 on the REAL physics, brake_onset_t 0.3): real node 0/8 crashes 10.35 s (615 0/8 10.47); 622@100M hit the hairpin wall 1/8 -> not used
+# 12/16 16:30 615@50M (5090, chain 502 -> 601 -> 611 -> 620 -> 615 on the REAL physics, brake_onset_t 0.3): realeval 48/48 10.45 s (601 10.69), real node 0/8 crashes 10.47 s
+# 12/16 15:35 601@100M (5090): re-trained on the physics fitted to the 12/16 afternoon car runs (wheel slip, low grip). sim 64/64, 10.68 s (502 39/48, 10.86 s); H2H settings = race437g_finL_vgm_h2h
+# 12/16 198@24M: trained on the CAR-FIT physics (wider grip range): car-fit simulation 64/64, lap 10.27 s (407 63/64, 11.32 s); real node 0/6 10.19 s
+# 12/16 11:57 trailing (H2H) config of 437: the 198 trailing set (docs/RACE_SITUATIONS_1216.md), only the model differs
+# 12/16 03:00 190@24M (overfit CB1N, CB1 55.51 s 32/32) (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.25 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm_h2h
+# 12/16 03:20 171 + VESC guard + self_mask (box-mask A/B with the guard ON; the no-guard runs faulted)
+# 12/16 02:45 171@24M (5060 fixed-map PPO chain 161 -> 177 -> 171, CB1 5 laps 56.76 s 31/32, flying 11.22 vs 407 57.71). MODEL=preview_race171g_finL_vgm
+# 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
+# 12/15 12:35 model 260@13M (5090 TO_TEAM 12:35); otherwise identical to agent_preview_race249g_b9_q14.yaml
+# 12/15 11:10 Qualify1214 + model 247@25M (5090: corrected braking physics + low-speed cost; N02 -3.5 s / N04 -4.25 s vs 91, LOWG02 31/32, strict realobs PASS). MODEL=preview_race247g_b9_q14
+# Race day 12/14 20:48: written by tools/race_day.py from agent_preview_race91g_b9.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91g_b9 tools/drive_session.sh
+# 12/14 16:40 TEST: preview_race91g with speed_slew_down 6 -> 9 m/s^2 (harder braking above 2.5 m/s; gentle filter below 2.5 m/s kept). Car measured only -6..-13 A braking of the -30 A limit. Model trained with 6.
+# 12/13: preview_race91 + GENTLE LOW-SPEED BRAKING (slew_low_down 3.0 m/s^2 below 2.5 m/s). Sim: no lap / robustness cost.
+# Race day 12/13 19:12: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# Race day 12/11 13:24: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# 12/11: QUALIFIER CANDIDATE model 91 (results/rma_main1205/91/adapt/eval250M.pt, round 7): teacher 89 (3e8 on the 12/10
+# car-matched sim: front cornering stiffness x0.75, rear-wheel-drive friction circle, car accel / brake, steering delay
+# 0.145, jerk 0) -> student 90 (action matching) -> adapt 91 (qualifier specialist: Qualify1210 x10 + 72 wall-shift variants).
+# Sim (Qualify1210, cap 8, 24 runs): car-matched jerk 0 13.86 / 14.36 s (24/24, 24/24), nominal 13.51 / 13.53 (23/24, 24/24),
+# worst car 8/8 / 6/8; new courses 92.9 / 92.9 %. NEW MAP (maps/run_1210_1528) + 1207 line, cap 8, speed_jerk 0.
+# FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
+agent_node:
+  ros__parameters:
+    name: rma_main1205
+    algo_idx: 755
+    rma_ckpt: results/rma_main1205/755/adapt/eval49M.pt
+    scan_topic: scan
+    drive_topic: drive
+    odom_topic: odom
+    speed_limit: 8.0
+    speed_min: 0.0
+    steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
+    steer_gain_right: 1.0
+    course: src/f1tenth/installation/maps_real/Final1216L_l1207.npz   # (12/16 17:50) same race line / widths as Final1215L_l1207, walls of TODAY (H2H detection: 1718 took a moved board for a car at s 46-47)
+    map_dir: maps/run_1216_1335   # (12/16 17:50) PF on TODAY's walls: replay 1648 / 1709 pose jumps 20 -> 6 / 17 -> 2 vs the 12/15 map (loop crashes: PF 2 m ahead on the straight)
+    laser_x: 0.13
+    loc_stride: 3
+    # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with
+    # sudden speed-command steps (current jumps to ~30 A). Slew limit [m/s per s], 0 = off (same in the simulator).
+    # 12/04 (run_1204_1723): RMA steps the command twice as hard as p39 -> 7x fault 4 at drive->brake switches. RMA was
+    # trained with 6 / 10. 6 / 6 (1731: 2 faults), 6 / 4 braked too late (1741), 6 / 6 + jerk 40: 0 faults (1838) ->
+    # 6 / 10 + jerk 40 (decel was capped by the slew, not the VESC).
+    speed_slew_up: 6.0
+    speed_slew_down: 9.0     # 12/04: faults per minute by decel limit: 6 (+jerk 40) 0-0.9, 9-10 1.6-3.5 (runs 1731-1934); 8: 2.0 / min (1940); 7: 1 in 39 s (1947); 6: 2 faults in 135 s (2001); 4 for a long run (2023: 1 fault in 207 s); back to 6 (user, 22:59)
+    # 12/04: braking-side jerk limit [m/s^3] (utils/observation.py apply_speed_jerk): braking builds up from 0 to -6 m/s per s
+    # in ~0.15 s instead of jumping from +6 to -6 (fault 4 at drive -> brake). Acceleration untouched. 0 = off
+    speed_jerk: 0.0          # 12/11: model 91 is trained WITHOUT the jerk limit (jerk-0 track); 12/10 car: jerk 0 laps 0.1-0.25 s faster, 0 VESC faults at >= 16.2 V
+    # 12/03: particle-filter localization (utils/localizer_pf.py, after ForzaETH SynPF). Replay of the 12/02 logs with this
+    # node: run 2156 99 % valid (car live 70 %, old icp offline 88 %), run 2054 93 % (icp 76 %, longest loss 16 s -> 2.7 s).
+    # Back to the old one: loc_method icp
+    loc_method: pf
+    pf_particles: 1000
+    loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
+    loc_max_age: 0.25
+    lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
+    slew_low_down: 3.0  # (12/13) gentle braking onset below slew_low_v: VESC fault 4 came at low-speed sharp brake commands
+    slew_low_v: 3.0      # 12/15 VESC GUARD (debate r98/r99): was 2.5; faults at 2.2-3.4 m/s
+    slew_low_cmd: false     # 12/15 19:30: OFF (sim cost +1.4-1.9 s / 5 laps on 148 / 260)
+    brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
+    brake_onset_t: 0.30   # (12/16 15:50) was 0.15: VESC fault 4 in the S (1518, s 11.3) came 0.13-0.27 s after the onset at full lock; real-node sim 601: hard falls 12 -> 0, +0.05 s per lap
+    brake_onset_vmax: 4.0   # (12/16 18:15, P23) back from 5.5: on the car 1802 entered the hairpin 0.7 m/s faster at s 7.5-8 (onset filter delayed the braking), drifted 0.3-0.5 m out, near-stopped at s 9 (+0.2-0.27 s/lap) and still faulted at the hairpin. 1709 (4.0) clean 10.14-10.54
+    # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
+    # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
+    h2h_mode: 'active'
+    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18s3.yaml'   # (P46) v18q + sm.cap_confirm [0.3, 0.2, 0] (user rule 07:45) + sm.cap_persist (P46b)
+    h2h_straight_vs: 0.0        # (b66 = v18 / v17a, 0024 swerve) straight steering clamp also behind a stopped target (old 1.0)
+    h2h_straight_urgent: true   # (b66 = v18 / v17a) ... and while braking is urgent (old false)
+    h2h_stop_leave_vs: 0.2      # (b66 = v18 / v17a) 'moves away' needs the target's speed >= 0.2 m/s (old 0 = gap only)
+    h2h_stop_leave_t: 0.3       # (b66 = v18 / v17a) ... for 0.3 s (old 0)
+    h2h_stop_static_max: 10.0   # (b66 = v18 / v17a) a stopped target holds us up to 10 s, no creeping kicks (old 0 = h2h_stop_mid_max 4 s)
+    h2h_lost_hold: 0.5          # (b66 = v18 / v17a) pose lost: the last H2H cap stays a ceiling 0.5 s (old 0)
+    h2h_move_hold: 1.0          # (b66 = v18, P41) a target tracked as moving < 1 s ago: no STOP latch when the follow law drops out,
+    #                             the cap falls <= h2h_move_decel from the last cap (old 0 = off)
+    h2h_move_decel: 2.5         # (b66 = v18) [m/s^2]
+    h2h_move_hard_gap: 0.8      # (b66 = v18) closer than this [m, centre gap]: the old STOP at once (real emergency)
+    start_clear_align: true     # (b66 = v17a, r191 #1) start gate wall test on the wall-aligned laser pose (P27 replay: 1119/1119 -> 0 false blocks)
+    start_clear_det_age: 0.5    # (b66 = v17a) H2H detections older than 0.5 s do not hold the start (old 0 = no check)
+    start_clear_reset: 2.0      # (b66 = v17a) a block episode ends after 2 s clear / while the keyboard holds the car (old 0)
+    start_clear_max: 2.0        # (b66, deformed track) a NON-object block (moved cone / wall) holds at most 2 s (default 15); objects: race_start_obj_max
+    h2h_log: ''
+    h2h_trail_pp_below: 2.5
+    h2h_trail_pp_gains: '2.0,0.8,0.10'
+    # (12/16 docs/RACE_SITUATIONS_1216.md, CAR-FIT physics r159) TRAILING from the loop over the start line to the S exit (line
+    # Final1215L_l1207 s [m]): while / after TRAIL inside these windows the race-line tracker steers and the speed stays under the
+    # curvature ceiling; the policy gets the car back on the upper straight. Gains re-tuned for the real yaw inertia / delay: the
+    # morning set (2.0,0.6,0.15, windows 2.5:19,29:45; tuned on the old physics) hit the s 8 hairpin wall in 6 of 10 runs.
+    h2h_trail_curv_alat: 4.2
+    h2h_trail_curv_sec: '0:19,24:48'
+    h2h_trail_pp_sec: '0:19,24:48'   # (12/16 11:45) from s 24 (was 29): behind a slower car 198 turned into the loop early and hit its inside wall (1 of 16)
+    h2h_trail_yaw_v: 2.5
+    h2h_trail_link: '0.46,0.46,1.05,0.90'
+    h2h_trail_kus: 0.02
+    h2h_keep_guard: true
+    h2h_stop_below: 1.0
+    h2h_go_above: 2.0
+    h2h_go_time: 0.3            # (b66 = v18, r196) pull-away 0.3 s after verified clear (old 0.25)
+    h2h_handback: '0.15,0.15,8' # (b66b = v17b, E1 run 12) Stanley / curvature ceiling handed back only on the line and aligned (old '' = by time)
+    h2h_handback_ramp: 2.5      # (b66b = v17b) then the speed rises at most 2.5 m/s^2 for 1.5 s (old 0)
+    h2h_handback_fix: true      # (b66b = v17b, Codex r194 6.7) consecutive valid post-TRAIL samples, ramp on every hand-back (old false)
+    # (12/17 P46 release lock, car 0716 lap 7: a 1-step ghost TRAIL latched the loop curvature ceiling ~3.25 m/s for ~2.7 s (hand-back
+    # gate: not on the line in the loop), then ramped from the wheel speed) a TRAIL / cap episode <= 0.3 s with no counted object
+    # 8 m ahead for 0.3 s releases the ceiling / Stanley latch at once, back to the policy within 0.5 s from the last OUTPUT speed
+    h2h_blip_release: '0.3,0.3,0.5'   # (old '': off)
+    h2h_handback_from_out: true       # (old false: the hand-back ramp from the wheel speed)
+    h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
+    odom_yaw_fit: '0.72,0.05'   # (12/16 14:45) [needs the 14:45 build] real turn = wheel-odometry turn x 0.72 / (1 + 0.05 v^2): the pose was lost / jumped without it
+    h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
+    h2h_detect_hz: 20.0
+    start_clear_m: 1.6   # (12/16 race situations) standing + something (not a mapped wall) within 1.6 m ahead -> do not start (restart behind a stopped car: rear-ends 3/8 -> 0/8)
+    start_clear_match: 0.6   # (12/16) the start gate needs a pose that explains 60 % of the scan (a turned relocation stood 15 s at the gate)
+    relocate_search: 0.5     # (12/16) standing + localization lost > 0.5 s -> search near the last valid pose, heading +-35 deg
+    h2h_stop_lost_max: 3.0   # (12/16) an H2H STOP is released after 3 s without localization (it stood for the rest of the run)
+    # (12/16 race rule: only one `r` at the start; after a crash the marshals put the car back) RACE MODE: stuck (wheels turn, scan
+    # frozen 0.5 s) or localization lost while standing 1 s -> speed 0 + global relocalization while standing -> restart by itself.
+    # Watchdog: no latch (read from this file). docs/RACE_MODE_1216.md, utils/race_mode.py, utils/relocalize.py
+    # (12/16 B1) held steps (H2H cap / STOP, start gate, trailing Stanley, race gentle restart) are not pushed into the RMA history:
+    # after a hold the adapter z saturated (|z - clean| 3.8 vs 0.6) and stayed off through the next corners (loop inside-wall crashes)
+    rma_hold_freeze: true
+    race_mode: true
+    race_lost_inhibit: true      # (sg) was false (default): standing + lost -> 0 also after the slew floor / kick
+    race_start_gate: 1.0         # (sg) was 0 (off)
+    race_start_gate_restart: 0.0 # (sg) default: restarts not held (restart branch)
+    race_start_gate_age: 0.35    # (sg) 0.2 -> 0.35 (12/17 05:30): standing pose age on 0130 median 130 ms, max 254 ms, 4 % of ticks
+                                 # > 0.2 s (0.2 could hold the launch up to 1 s); the bad 0358 ages were 458-630 ms (invalid anyway)
+    vesc_shape_v2: true          # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
+    h2h_cap_ramp: true           # (b70, P44) H2H cap ramp in the shaper (see the header; node defaults for the rates)
+    race_start_gate_max: 10.0    # (sg)
+    loc_still_m: 0.03            # (b70 = restart 03865b26, P44) standing exception to the loc_max_age gate (scan-checked)
+    race_start_gate_still: true  # (b70 = restart 03865b26) the start gate honours it (0534: 5.1 -> 0.06 s hold)
+    lost_hold_stale: 0.3         # (b70 = restart eba9f442, P45) one stale-but-good PF result (age <= 0.3 s, explained >= lost_hold_expl)
+    #                              is not a loss for the lost hold: 0610 / 0615 hairpin cuts 2.90 -> 1.60 m/s (4 / 2 ticks -> 0)
+    lost_hold_expl: 0.85         # (b70) 0358 lap-1 weak match (explained 0.75-0.79) stays protected (11 -> 8 ticks, same 1.28 max cut)
+    lost_hold_win: '4.5:8.0'     # (sg) was '' (off)
+    lost_hold_age: 0.25          # (sg)
+    lost_hold_t: 0.3             # (sg)
+    race_lost_hold: 1.0
+    race_map_dir: maps/run_1216_1335   # (12/16) the global search on a map of TODAY's walls (the PF keeps map_dir). On the 12/15 map
+                             # the long straight (s 21-25) is ambiguous and a moved wall gave one 2.6 m wrong pose in ~45 restarts;
+                             # with this map 0 wrong. Race day: the map of the morning lap. Missing dir -> ERROR + map_dir
+    start_clear_go: 0.3      # (12/16 race mode) the start gate opens 0.3 s after the cone ahead is clear (a person walking away)
+    self_mask: ''   # (12/16 14:30) off in the node (cost 1-2 ms per scan on the car; the solo config has none): the detection ignores our box itself (own_box in h2h_cfg)
+    lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
+    # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
+    # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid
+    # 12/03: no separate fallback. LiDAR-only models finished 0/42 on Qualify1202 in the sim (CAR_RESULTS_1202 7-2),
+    # while p39 itself drives the same with its preview switched off (sim, car-matched, mu 0.80, Qualify1202 / Practice
+    # caps 3-5: identical completion, lap +-1 %): it was trained with localization dropouts. Lost -> p39 drives with a
+    # zero preview while the localization keeps searching. (was: fallback_name ppo_s2r / fallback_algo_idx 12190)
+    fallback_name: ''
+    fallback_algo_idx: 0
+    fallback_speed_limit: 4.0
+    lost_switch: 0.3
+    # 11/26 limit test: cap 4.0 -> +0.5 every 15 s of driving -> 8.0 (speed_limit above is then ignored; 0 = off)
+    speed_ramp_start: 0.0    # 12/08 task 3: fixed cap 8 (task 2 ramp 6 -> 8 done in run_1208_1540)
+    speed_ramp_step: 1.0
+    speed_ramp_every: 15.0
+    speed_ramp_max: 8.0      # 12/03: p39 commands ~cap - 0.4 on the longest straight (replay: cap 6 -> 5.6, cap 7 -> 6.5)
+    speed_ramp_laps: 1       # step every lap (localized race-line index wraps)
+    # 12/02 straight / curve caps: straights 6.0, curves 4.5 (then 5.0, 5.5 if clean)
+    zone_cap_straight: 6.5
+    zone_cap_curve: 0.0    # off for the per-lap ramp (was 5.0)
+    zone_curv: 0.35
+    zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
+    zone_margin: 1.5
+    # (12/17) fast release, see the header; the only line that differs from agent_preview_race675g_finL_vgm_h2h.yaml
+    fast_release: true
+    # (12/17 02:00 grip guard, Codex r190 B6) SHADOW: computed + logged ('[grip] shadow' lines, ctl csv gg_* columns), the command is NOT
+    # changed. Run 55 = the same with grip_guard 2 (on). Off: grip_guard 0
+    grip_guard: 1
+    # (12/17 restart, see the header)
+    race_reloc: 'crash_relax_s=2.0,crash_loose_s=8.0,last_window=1,crash_head=1.309,win_yaw_max=1.484,win_top=8,win_iters=6,win_per_full=4,win_rev=3,crash_loose_behind=0.15,pt=1,pt_rmax=2.5,pt_grow_s=1.5,pt_weak_s=2.5'
+    race_stuck: 'push_gap=1.0'
+    race_wall_clear: 0.06
+    race_restart_clear: 0.5
+    race_restart_mmax: 4.0
+    race_weak_cap: 1.2
+    race_grid: ''   # (b77, 12/17 08:30 user P47: start spot unknown -> NO grid prior / auto / fixed spots; the loc_gui click wins and the start search runs near it, as _g0)
+    ready_n: 3                   # (b66 = ready10 dd7f8ff4, rd) was 5
+    ready_cmd: 30.0              # (b66 = rd) was 35 (measured 33-37 Hz with the bag)
+    ready_pf: 12.0               # (b66 = rd) same
+    ready_gap: 0.060             # (b66 = rd) same
+    ready_gaps: 0                # (b66 = rd) new key, same as before (0 gaps)
+    ready_min_s: 0.0             # (b70 = ready10 750b39de) was 30: the fixed window after the first command was the 50 s wait
+    diag_top: 3                  # (b66 = rd) new: the 3 busiest car processes in [diag] (find what takes the CPU)
+    torch_threads: 2             # (b70 = ready10) was 0 (6 intra-op threads on the 6-core car, idle-spinning next to the PF)
+    model_early: true            # (b70 = ready10) the model loads in a thread from node start (car 0534: 13.8 s load AFTER the 5.8 s init)
+    policy_fuse: false           # (b70 = ready10) no runtime kernel fusion at start-up. Lab per-step inference, 675, 500 calls x2:
+    #                              GPU fuse on median 4.24 / 3.81 ms (p95 10.0 / 9.7) vs off 3.63 / 2.51 (p95 9.6 / 9.9); CPU (2 threads)
+    #                              on 0.19 / 0.18 vs off 0.21 / 0.27 ms -> off costs < 0.1 ms (rule: on only if off costs > 1.5 ms)
+    race_retry_clear_s: 3.0
+    race_lock_dir: true
+    race_wall_block_t: 2.0

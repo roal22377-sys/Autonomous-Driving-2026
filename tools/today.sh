@@ -81,6 +81,8 @@ N[76]="74 + 5090 새 랩타임 후보 767@38M (755 계열: 헤어핀~S 755보다
 M[76]=race675g_finL_vgm_h2h_fastrel_b74_767
 N[77]="76 + H2H 유령 수정 (같은 자리 3번 이상 꽉 찬 물체 / 확정된 차에만 감속, 루프 속도 묶임 해제) + 출발 grid 고침 (클릭이 항상 이김)"
 M[77]=race675g_finL_vgm_h2h_fastrel_b77
+N[79]="77과 똑같은 노드 + 모델 755 (77 vs 79 = 모델만 다른 공정 비교)"
+M[79]=race675g_finL_vgm_h2h_fastrel_b77_755
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
