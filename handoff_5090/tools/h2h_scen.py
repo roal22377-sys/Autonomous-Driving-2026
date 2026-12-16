@@ -30,6 +30,7 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
   hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
                 in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
   cc_cw=w       (04:40, needs cc=1) SECTOR wall clearance: cost w per s x min(1, (thr - centre wall distance) / 0.05) in cc_cwin triplets (lo, hi, thr)
@@ -75,7 +76,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
-         hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0)
+         hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -705,7 +706,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             src = src.replace(ind_ + line_, new_, 1)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc']),
              '_HYS': [], '_HYB': _hyb, '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']),
-             '_HYLS': _line_s}
+             '_HYLS': ((lambda e_: _line_s(e_) + 100.0 * e_.n_laps.to(F64)) if S['hyblap'] > 0 else _line_s)}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
     elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and 0 < S['shape'] < 2 and S['shhist'] > 0:
