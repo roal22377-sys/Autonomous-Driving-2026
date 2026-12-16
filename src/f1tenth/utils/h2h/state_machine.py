@@ -40,6 +40,7 @@ SM_DEFAULT = dict(
                                # ot_sectors too (with ot_sectors alone the car waited behind a stopped car outside the sector forever)
     # trailing speed (B2.7): RSS stop distance, simulator DEFAULT_H2H safe_*
     safe_gap=1.0,          # [m] centre-to-centre gap left at standstill
+    vs_tau=0.0,            # (12/16 22:50, P32) [s] low-pass of each track's speed along the line before the RSS law (0 = off)
     safe_gap_static=0.0,   # (12/16 21:15, P27 spec 4) [m] added to safe_gap for a target slower than static_v_gap (a stopped box /
     static_v_gap=0.3,      # car / person): the STOP + low-speed roll-out left 0.44 m body gap behind a box seen from 12 m
     safe_a_ego=3.0, safe_a_opp=4.5, safe_t_react=0.2,
