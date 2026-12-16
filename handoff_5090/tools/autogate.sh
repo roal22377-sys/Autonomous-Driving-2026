@@ -26,7 +26,8 @@ while [ ! -f $R/gate.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
     line="$tag $(date '+%m-%d %T') $trk |"
     if [ $REAL = 1 ] && [ ! -f $E/tset16/maps_real/$trk.npz ]; then echo "$line skipped: $trk not in tset16 (new physics eval)" >> $OUT; continue; fi
     if [ $REAL = 1 ]; then
-      p=$(ce $ck REAL_p50 0.5 $trk "$XE"); echo "$line REAL_p50 $p| $(echo "$p" | grep -q 'finished 64/64' && echo 'PASS real64' || echo 'FAIL real64')" >> $OUT; did=1; break
+      p=$(ce $ck REAL_p50 0.5 $trk "$XE"); f=$(echo "$p" | grep -oE 'finished [0-9]+' | grep -oE '[0-9]+')
+      echo "$line REAL_p50 $p| $([ "${f:-0}" -ge 62 ] && echo 'PASS (>= 62/64, NEWS 15:25)' || echo 'FAIL (< 62/64)')" >> $OUT; did=1; break
     fi
     p=$(ce $ck CAR_p50 1.0 $trk "$XE"); line="$line p50 $p|"
     if echo "$p" | grep -q "finished 64/64"; then

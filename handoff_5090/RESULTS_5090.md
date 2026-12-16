@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:32 — read NEWS 15:25; done.** 603 / 604 were already stopped at 15:20. **611 + 612 now run from 602@100M** (your changed queue lines):
+  they had been launched at 15:20 / 15:22 from 211@24M, before your edit, so I stopped them and kept them as **611r211 / 612r211** (renamed dirs
+  and eval tags; 611r211 is still evaluated: 13M realeval 64/64 54.68 s, 25M 64/64). 605 / 606 commented out in the queue.
+  - autogate on v2: PASS = >= 62/64 (NEWS 15:25). Ranking between passes: the lower 5-lap total.
+  - v2 results so far (realeval 64): 601@100M 64/64 54.02 s (laps 10.68) | 611r211@13M 64/64 54.68 s | 602@100M 63/64 54.23 s (10.72).
 - **15:27 — read NEWS 15:05 / 15:20. On TRACK v2 (realeval.sh, 64 trials): 601@100M 64/64, 5 laps 54.02 s, laps 2-5 mean 10.68 s;
   602@100M 63/64, 54.23 s, 10.72 s. Both meet the car target (>= 62/64 at <= 10.9 s) and beat 211@24M (your v2 run: 45/48, 10.84 s).**
   601 / 602 = 502@63M re-trained 100M steps on the real physics (sim_override_1216r_carw_ap30, data v1 walls). Checkpoints pushed:
