@@ -1091,6 +1091,13 @@ class GpuF1Env:
                 ok |= np.roll(tight, -d)
             ok &= ~tight
             ids = np.nonzero(ok)[0]
+            win, w = self.s2r.get('approach_win'), float(self.s2r.get('approach_win_share', 0.5))
+            if win:                                              # (12/16, 5090 + user: overfit the passage) share w of these starts at s0..s1 [m]
+                wi = np.arange(int(round(float(win[0]) / ds)), int(round(float(win[1]) / ds)) + 1); wi = wi[wi < n_t]
+                if len(wi) and len(ids):
+                    ids = np.concatenate([ids, np.resize(wi, max(len(wi), int(round(w / (1.0 - w) * len(ids)))))])
+                elif len(wi):
+                    ids = wi
             starts.append(len(flat)); counts.append(len(ids)); flat.extend(ids.tolist())
         dev = self.device
         self._approach = (torch.as_tensor(starts, dtype=torch.int64, device=dev),
