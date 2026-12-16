@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **08:30 — why the 767 line enters the loop slow, and recipe C.** Loop-table speed at s 29-31 / 31-32: **755@49M 6.51 / 5.46** (car-proven) -> 757@49M
+  6.42 / 5.38 -> 767 / 77x 6.31-6.35. The drop starts with 757, the first run with the 30 cm SECTOR CLEARANCE window over the loop (cc_cwin 30-41); 754
+  showed the same (-0.25..-0.34 vs 675) and 760 (no loop window) undid it. Time costs alone (779 / 780) and a weaker anchor (781@25M: loop entry -0.27)
+  do not move it: the clearance cost wins. **786 (next launch) = recipe C:** 781 (A + weak anchor, from 767@38M) with the clearance kept on hairpin + S1
+  only (cc_cwin 5-8 / 8.6-13), loop speed / shape constraint (cc_lpw 20 at 675's loop) unchanged. Target: s 29-31 back to ~6.5 m/s (755), strt2 + loopin
+  -0.03..-0.05 s, r199 PASS (755's entry -0.08 is inside +0.10). 780 (A x1.5) ended with no gain (49M: s4-17.3 4.27, P24 31/32); 781@25M 4.28, 31/32.
 - **08:15 — recipe A (779) first read: NO gain yet.** Paired vs 767@38M (stressed 64 / unstressed CPU 64): 779@25M HP-S2 -0.012 / +0.017, 779@38M -0.025
   (CI -0.058 .. 0.000) / -0.005; strt2 + loopin +0.016 (both) - loop entry still -0.26 vs 675. 779@38M: stressed 63/64 51.37 (hairpin entry s 6.6),
   unstressed 63/64 51.34 (start), P24 31/32 51.51. Cause: the hybrid ANCHOR (BC toward 767@38M itself outside s 4.8-17.3, weight 4 x 0.5) pins strt2 /
