@@ -36,7 +36,7 @@ N[53]="675 + 빠른 출발 넘김 (fast release, H2H 켬): r 누르면 mux가 �
 N[54]="53 + 출발 슬립 제한 약하게 (첫 출발만: launch_hold_t 0.45, 바퀴+0.42; r에서 무장, 로그 [launch]/[rule] launch_test 확인), 53번과 번갈아 출발 3번씩"; M[54]=race675g_finL_vgm_h2h_fastrel_lb2
 N[51]="BC-1 7675 = 675을 오늘 실차 최고 헤어핀+S 통과로 모방 미세조정 (H2H 켬) 5랩: 헤어핀 진입 s6.3~8.6 속도 명령 +0.07~0.12, S2 바닥 s13.5~15.5 +0.05~0.09 m/s, 조향·S1·나머지 = 675; 37번 2312 기록과 비교"; M[51]=race7675g_finL_vgm_h2h
 N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5랩: 헤어핀 진입 +0.13~0.14, S2 바닥 +0.08~0.10 m/s; 51번이 깨끗할 때만"; M[52]=race7676g_finL_vgm_h2h
-N[55]="53 + 그립 보호 켬 (grip_guard 2): 풀조향에서 가속 요청만 막음 (바퀴 속도 +0.1 아래로는 안 내림 = 브레이크 안 씀) — S1 오른쪽 탈출 2.8 / 왼쪽 되감기 3.1 / 자동 재출발 2초 2.5 / 위치 2번 연속 놓침 3.0 m/s; 로그 [grip] CUT 확인, 53번(그림자 기록만)과 비교"; M[55]=race675g_finL_vgm_h2h_fastrel_grip
+N[55]="53 + 그립 보호 켬 (grip_guard 2): 풀조향에서 가속 요청만 막음 (바퀴 속도 +0.1 아래로는 안 내림 = 브레이크 안 씀) — S1 오른쪽 탈출 2.8 / 왼쪽 되감기 3.1 / 재출발·멈춤(VESC 꺼짐 등) 뒤 2초 2.5 m/s (02:20, 0139 S1 벽); 위치 놓침 규칙 T는 끔; 서 있을 때 위치 나이 예외; 로그 [grip] CUT 확인, 53번(그림자 기록만)과 비교"; M[55]=race675g_finL_vgm_h2h_fastrel_grip
 N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) + 53과 같은 설정 (빠른 출발, H2H 켬). [빌드] 01:45 혼자 주행 확인용 5랩, 53과 비교. 이 PC 점검: 혼자 8/8 깨끗, 따라가기 4번 중 1번 S2 출구 충돌 (앞차 멀어진 직후, 675도 같은 유형) -> 결선 채택은 v17 수정 뒤"
 M[56]=race703g_finL_vgm_h2h_fastrel
 case "${1:-}" in
@@ -58,7 +58,7 @@ case "${1:-}" in
     done
     git add -f logs/run_1216_2*_extracted logs/run_1217_*_extracted 2>/dev/null || true
     git add -f logs/h2h_*121[67]*.csv logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv logs/h2h_hp_*.csv 2>/dev/null || true
-    git add -f logs/cpu_1217_*.txt 2>/dev/null || true
+    git add -f logs/cpu_121[67]*.txt 2>/dev/null || true
     [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
     git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
@@ -83,6 +83,9 @@ case "${1:-}" in
     fi
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
+    # (12/17 02:30) car CPU capture for 150 s in the background (cause of the start-up slowdown): top 25 lines per second -> logs/cpu_1217_HHMM.txt (upload picks it up)
+    CPUF="logs/cpu_$(date +%m%d_%H%M%S).txt"; setsid nohup ssh -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}" "top -b -d 1 -n 150 -w 220 | awk '/^top -/{n=0} {n++; if(n<=25) print}'" > "$CPUF" 2>/dev/null < /dev/null &
+    echo "[cpu] 차 컴퓨터 CPU 150초 기록 중 -> $CPUF"
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
   *) sed -n 2,8p "$0"; for i in $(seq 99); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
 esac
