@@ -11,6 +11,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **LINE CANDIDATE (20:02): 648@63M on the Codex line cx178** (results/rma_final/648/adapt/eval63M.pt, course = handoff_5090/eval_1216/line_cx178.npz, chain
   629@100M -> 645 -> 646 -> 648): realeval REAL_p50 64 on cx178 **64/64, 5 laps 51.29 s = -0.88 s / 5 laps = -0.176 s/lap vs 629@100M (52.17, old line)**; not <= 51.0.
   s 4-17.3 4.28 s (629: 4.40), re-brakes 4.6/lap, vmin s 8-10 1.93; hairpin p10 11.3 cm, 1 of 161 passes < 5 cm (min 2.9; line at 0.30 m centre clearance). Previous: 646@88M 64/64 51.41 (min 8.1 cm).
+- **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
+  patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **20:08 — cx178 chain 3rd 100M (648): realeval 64 on cx178 @13M 64/64 51.43, @25M 64/64 51.43, **@63M 64/64 51.29**, @75M 63/64 51.30, **@88M 64/64 51.26**
+  (32-trial plateau 51.29-51.35, s 4-17.3 4.28-4.30 s); top line = 648@63M (648@88M equal within noise, both 1 hairpin pass < 5 cm). Running: 649 (646@100M,
+  lr 1e-5 / 2e-5) + 650 (H2H on cx178 continued from 647); 651 = the same low-lr refine from 648@63M next. 647 (H2H on cx178) above: T wall crash 2/32 at 50-63M.**
 - **19:48 — 646 done (cx178, 2nd 100M): realeval 64 on cx178: @38M 63/64 51.57, @50M 63/64 51.48, @100M 63/64 **51.41**; 32-trial plateau 51.44-51.51 from 63M on.
   648 continues it (3rd 100M); 647 = H2H scenarios on cx178 from 645@75M. 643 (H2H, old line) done: solo 52.00-52.12 (62-63/64), T wall crash 1/32 at every
   checkpoint; 638@50M remains the H2H pick on the old line.**
