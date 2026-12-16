@@ -124,7 +124,8 @@ class RmaPolicy:
     '''(12/17 hybrid) this step into the history WITHOUT running the networks (= a call whose action is replaced by a, the
     override_last result, at the cost of one tensor copy): the model that does not drive keeps a warm, executed-action history'''
     s = state.reshape(1, -1)
-    a = torch.clamp(torch.as_tensor(np.asarray(a, dtype=np.float32), device=self.device).reshape(1, -1), -1, 1)
+    a = a if torch.is_tensor(a) else torch.as_tensor(np.asarray(a, dtype=np.float32))
+    a = torch.clamp(a.to(device=self.device, dtype=torch.float32).reshape(1, -1), -1, 1)   # (a tensor: no host round trip)
     self.prev_hist = self.hist
     self.hist = torch.cat([self.hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
 
@@ -154,10 +155,10 @@ class HybridPolicy:
     w = float(min(max(self.w, 0.0), 1.0))
     if w <= 0.0:
       act = self.a(state).loc
-      self.b.push(state, act.cpu().numpy())
+      self.b.push(state, act)
     elif w >= 1.0:
       act = self.b(state).loc
-      self.a.push(state, act.cpu().numpy())
+      self.a.push(state, act)
       self.n_b += 1
     else:
       act = (1.0 - w) * self.a(state).loc + w * self.b(state).loc
@@ -5419,10 +5420,16 @@ class AgentNode(Node):
                                  'the main model drives this traversal')
         elif hy.laps > 0 and hy.n_trav >= hy.laps:
           hy.veto = True
+      elif zone == 'in' and 0.0 < w_prev < 1.0 and not hy.veto and hy.bad_t == now:
+        # (0352 lap 1: the PF / timing trouble began at s 3.5-4.0, after the entry decision) a bad step during the entry
+        # hand-over (small disagreement there) aborts it: back to the main model for this traversal. Never inside the window
+        hy.veto = True
+        hy.n_veto += 1
+        self.get_logger().warn(f'[hybrid] entry aborted at s {s:.2f} m (w {w_prev:.2f}): pose invalid / old or a /drive gap')
       if hy.veto:
         w_t = 0.0
       if zone in ('in', 'on'):
-        w_t = max(w_t, w_prev) if not hy.veto else w_t     # entering: never backwards
+        w_t = max(w_t, w_prev) if not hy.veto else w_t     # entering: never backwards (unless aborted / vetoed)
       elif zone == 'out':
         w_t = min(w_t, w_prev)                   # leaving: never backwards
       hy.zone = zone
