@@ -25,6 +25,7 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | **21** | **1648 615_vg (long route)** | **10.44 / 10.24 (CAR BEST) / 10.35 / 10.59 / 10.59** | 6th lap: **loop entry s 31.5–35, loc jumps then stuck on the INSIDE (left) wall at s 36.7** (same place as 1626's first lap) | 0 | 16.1 → 15.5 |
 | **23** | **1709 622_vg (38M) long route** | **10.21 / 10.14 (CAR BEST) / 10.29 / 10.27 / 10.19 / 10.51** (+11.22 standing start) | **none** — loop entry clean, loc 100 % | 0 | 16.4 → 15.8 |
 | 17 | 1714 601 race-mode hand test (3 m/s) | 3 self-restarts after hold | see P17 ("start is a bit slow") | 0 | 16.3 |
+| 24 | 1718 622_vgm_h2h (race mode on), **user put a box on the track** | laps not analysed yet | **2× VESC fault 4** (hairpin s 7.8; box braking s 19.9) | 2 | 16.2 → 15.7 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -140,6 +141,11 @@ Tool: `tools/lap_sector_loss.py` (run on the car). Sector medians, 1626 (7 laps)
 3. **Race mode (1714) works but the restart is slow** (user: "start is a bit late"). From driving.csv: 3 holds, all restarted by themselves. Time from the car standing still to the restart: 7.6 s (stop t 96.6 → go 104.2), 6.1 s (122.2 → 128.3), 12.5 s (137.6 → 150.1). The pose was invalid/blank for 5.1 s, 6.2 s and 12.8 s right before each restart → the global relocalization is the slow part (placing time by hand is inside these numbers). Spec says go within 5 s after placing. Can it be faster (e.g. start the search as soon as the car is still, smaller search window around the last pose first)?
    - The wheels-up part (A) may not have been done as written: the first `r` drove 33 s at 3 m/s on the floor (t 62.3–95.9) before the first hold.
 4. User question: can we go straight to the box test (18) without the other steps? (answered to the user: yes, run 24 first only proves no false braking; see the reply in the conversation record.)
+
+### P18. URGENT (17:30): 622 + H2H with a box → VESC fault 4 twice (1718) — please fix in software (no VESC limit change)
+- Fault 1, t 90.86, **hairpin entry s 7.8**, normal racing brake: v 5.3 → 4.1 → 2.4 m/s in 0.6 s, cmd 4.0 → 1.64, steer +0.49/+0.50 (full lock), I −15.8 A at the fault. Same pattern as 1518 (S). brake_onset_t 0.3 / vmax 4.0 was active but the speed was ≥ 4 m/s when the brake started, so the onset filter did not apply. 622 (late braker?) may brake harder here than 601.
+- Fault 2, t 130.31, **long straight s 19.9, H2H braking for the box**: h2h_1216_171916.csv TRAIL (reason bounds) with the box at opp_s ≈ 21.5, gap 4.8 → 4.0 m, v_cap 4.5 → 3.8. cmd 5.42 → 1.17 m/s while steer went to +0.47; v 4.9 → 2.2 m/s in 0.6 s. → **detection and trailing worked**, but the braking + steering together tripped fault 4.
+- Asks: (1) a decel limit that depends on |steer| (e.g. above 0.35 rad cap the slew-down at the level that never faulted), applied at all speeds, not only < 4 m/s; (2) H2H TRAIL / v_cap ramps that respect the same limit (no cmd jumps of > 2 m/s in 0.3 s); (3) check whether 622 brakes later/harder than 601 at the hairpin (s 6–8). We stop the box tests until this is in.
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):

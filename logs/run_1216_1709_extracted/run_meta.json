@@ -1,0 +1,14 @@
+{
+ "run": "1216_1709",
+ "model": "preview_race622g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "8a951211",
+ "notes": "Run 23: 622@38M long route. Laps 11.22 (standing) / 10.21 / 10.14 (CAR BEST) / 10.29 / 10.27 / 10.19 / 10.51, no contact, loc 100 %, 0 faults. Sum of best sectors 9.14 s. Chosen as final model.",
+ "labels": [
+  "final_map",
+  "clean_laps",
+  "model_622"
+ ]
+}

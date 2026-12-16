@@ -1881,6 +1881,107 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1648_extracted"
+  },
+  {
+   "run": "1216_1709",
+   "model": "preview_race622g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "8a951211",
+   "notes": "Run 23: 622@38M long route. Laps 11.22 (standing) / 10.21 / 10.14 (CAR BEST) / 10.29 / 10.27 / 10.19 / 10.51, no contact, loc 100 %, 0 faults. Sum of best sectors 9.14 s. Chosen as final model.",
+   "labels": [
+    "final_map",
+    "clean_laps",
+    "model_622"
+   ],
+   "laps": [
+    10.23,
+    10.17,
+    10.31,
+    10.3,
+    10.22,
+    10.53
+   ],
+   "sum5": 51.23,
+   "fault_t": [],
+   "auto_s": 82.6,
+   "battery_v": [
+    16.4,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1709_extracted"
+  },
+  {
+   "run": "1216_1714",
+   "model": "preview_race601g_finL_vgm_h2h_racetest",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race601g_finL_vgm_h2h_racetest.yaml",
+   "checkpoint": "results/rma_main1205/601/adapt/eval100M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "8a951211",
+   "notes": "Run 17: race-mode hand test (601, 3 m/s). 3 holds, all restarted by themselves; stop -> restart 7.6 / 6.1 / 12.5 s, pose invalid 5-13 s before each restart (relocalization slow). User: start is a bit late. First r drove 33 s on the floor before the first hold. h2h_1216_171503.csv.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_601"
+   ],
+   "laps": [
+    17.28
+   ],
+   "sum5": null,
+   "fault_t": [
+    95.8
+   ],
+   "auto_s": 92.1,
+   "battery_v": [
+    16.2,
+    16.2
+   ],
+   "loc_valid_pct": 69.5,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1714_extracted"
+  },
+  {
+   "run": "1216_1718",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "8a951211",
+   "notes": "Run 24: 622 H2H + race mode, user placed a box. 2x VESC fault 4: hairpin s 7.8 (racing brake at full lock 4.1->2.4 m/s) and s 19.9 (H2H TRAIL braking for the box, gap 4.8->4.0 m, cmd 5.4->1.2 with steer 0.47). Detection worked. docs/CAR_RUNS_1216_DAY.md P18. h2h_1216_171916.csv.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "box_test",
+    "model_622",
+    "vesc_fault",
+    "race_mode"
+   ],
+   "laps": [
+    10.11,
+    10.47,
+    12.57,
+    10.56
+   ],
+   "sum5": null,
+   "fault_t": [
+    90.9,
+    130.3
+   ],
+   "auto_s": 90.7,
+   "battery_v": [
+    16.2,
+    16.15
+   ],
+   "loc_valid_pct": 65.1,
+   "auto_stops": 0,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1718_extracted"
   }
  ]
 }

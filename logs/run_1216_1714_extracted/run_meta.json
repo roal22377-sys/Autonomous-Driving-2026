@@ -1,0 +1,15 @@
+{
+ "run": "1216_1714",
+ "model": "preview_race601g_finL_vgm_h2h_racetest",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race601g_finL_vgm_h2h_racetest.yaml",
+ "checkpoint": "results/rma_main1205/601/adapt/eval100M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "8a951211",
+ "notes": "Run 17: race-mode hand test (601, 3 m/s). 3 holds, all restarted by themselves; stop -> restart 7.6 / 6.1 / 12.5 s, pose invalid 5-13 s before each restart (relocalization slow). User: start is a bit late. First r drove 33 s on the floor before the first hold. h2h_1216_171503.csv.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_601"
+ ]
+}
