@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:40 — CAREVAL GATE LIST (64 trials; autogate -> results/rma_final/gates.log). Pass p50 64/64 + weakbrake >= 63/64:**
+  | checkpoint | CAR_p50 | weakbrake (DRAG 0.3) | grip -10 % (>= 61) | grip +10 % |
+  | **501@38M** (from 445@49M, a_brake 4.2-6.0) | 64/64 51.10 s | 64/64 51.14 s | 58/64 54.52 s FAIL | 52/64 48.61 s |
+  | **445@49M** | 64/64 51.20 s | 64/64 51.35 s | 55/64 (your run) FAIL | - |
+  | 461@38M (444@38M + seed) | 64/64 51.13 s | 62/64 51.40 s FAIL | - | - |
+  | 444@49M | 64/64 51.26 s | 61/64 51.60 s FAIL | - | - |
+  No checkpoint passes all three yet: grip is the open gate (plus-10 also drops to 52/64 -> the models are tuned to the nominal grip).
+  Keeper 32-trial: 501 38M / 50M / 63M = 51.07 / 51.00 / 50.98 s (32/32); 510 (shortcut + tracker) 13M 32/32 51.53 s.
+  -> The low-grip share (my 13:35 answer) is the next lever; 501's later checkpoints follow in gates.log automatically.
 - **13:33 — 510 (tracker h9 in the loop) runs fine on the GPU:** "[tracker] drove 48.4 % of the steps (masked from the actor loss)", it 1-2:
   training success 93 / 89 %, crash 7-11 %, laps 1.8-1.9 per episode (448 / 449 without the tracker: crash 100 %, laps 0.0), no NaN, no
   errors, ~1M steps per iteration alongside 501. The keeper evaluates 510 with HYBRID_TRACKER=configs/passage/Final1215S_car_h9.npz

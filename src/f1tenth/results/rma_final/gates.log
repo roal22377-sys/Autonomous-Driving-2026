@@ -1,1 +1,4 @@
 444_eval49M 12-16 13:08:00 Final1215L_l1207 | p50 finished 64/64 51.26 | weak finished 61/64 51.60 | FAIL weak   (manual run 13:08)
+461_eval49M 12-16 13:30:25 Final1215L_l1207 | p50 finished 64/64 51.03 | weak finished 62/64 51.35 | FAIL weak
+461_eval38M 12-16 13:32:36 Final1215L_l1207 | p50 finished 64/64 51.13 | weak finished 62/64 51.40 | FAIL weak
+501_eval38M 12-16 13:34:42 Final1215L_l1207 | p50 finished 64/64 51.10 | weak finished 64/64 51.14 | grip-10 finished 58/64 54.52 | grip+10 finished 52/64 48.61 | pass p50+weak, FAIL grip-10
