@@ -38,6 +38,16 @@ SM_DEFAULT = dict(
     ot_sectors=None,       # optional [[s0, s1], ...] [m] along the race line where OVERTAKE is allowed (None: all)
     ot_static_anywhere=False,  # (12/16) True: evading a STATIC target (a stopped car / object, kind 'static') is allowed outside
                                # ot_sectors too (with ot_sectors alone the car waited behind a stopped car outside the sector forever)
+    # (12/17 h2h-verify) STATIC-ONLY PASS: a target (any kind) whose reported speed stayed below ot_stopped_v for ot_stopped_t s
+    # (a crashed car waiting for the marshals, a box) may be passed outside ot_sectors with the normal Spliner checks (valid
+    # path inside the walls by spline margin, o_free, side hysteresis). 0 = off (TRAIL only: the 12/16 user decision)
+    ot_stopped_t=0.0,
+    # (12/17 h2h-verify, GPT r191 #6) TRAIL ONLY: no overtaking spline is planned, cached (last_plan) or driven in TRAIL / GB; the
+    # preview stays on the race line (ot_sectors [] alone still let TRAIL drive the cached spline when |d_e| > ey_back or a target
+    # was beside us: car logs 1940 / 2002 / 2018 / 2204 had 184 / 72 / 7 / 20 TRAIL rows with path=1 = steering away from the line).
+    # A static-only pass (ot_stopped_t > 0, target stopped long enough) still plans. False = old behaviour
+    trail_only=False,
+    ot_stopped_v=0.3,
     # trailing speed (B2.7): RSS stop distance, simulator DEFAULT_H2H safe_*
     safe_gap=1.0,          # [m] centre-to-centre gap left at standstill
     vs_tau=0.0,            # (12/16 22:50, P32) [s] low-pass of each track's speed along the line before the RSS law (0 = off)
@@ -86,6 +96,13 @@ SM_DEFAULT = dict(
     follow_win=0.8, follow_tau=0.3, follow_jump=0.6,
     follow_vfloor=0.4, follow_stop_gap=0.8, follow_safe_gap=0.9,
     follow_kick_min=0.3, follow_kick_gap=1.3,
+    static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
+    static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)
+    # (12/17 Codex r192 E: P38 0024 the five speed features went flat to the cap 2.67 / 1.47 while the policy steered left) True = old:
+    # the trailing cap also replaces the policy's preview speeds (min with the cap); False = the speed features are left as they are and
+    # only the command cap slows the car (the offset path's curvature speeds still apply)
+    feat_cap=True,
+    follow_strict=False,   # (12/17 h2h-verify, GPT r191 #10A) follow state per target id; a static target gets no follow credit (planner.follow)
 )
 
 
@@ -156,6 +173,7 @@ class StateMachine:
         self.side, self.t_side = 0, -1e9
         self.last_plan, self.t_plan = None, -1e9
         self.frozen = None
+        self.stop_since = {}            # (12/17) track id -> time its speed fell below ot_stopped_v (static-only pass)
 
     def _in_sector(self, s):
         sec = self.cfg['ot_sectors']
@@ -175,7 +193,27 @@ class StateMachine:
         cons = [o for o in obs if spl.considered(o, o['gap'])]
         target = min(cons, key=lambda o: o['gap']) if cons else None
         plan, reason = None, ''
-        if target is not None:
+        stopped_ok = False
+        ost = float(c.get('ot_stopped_t', 0.0) or 0.0)
+        if ost > 0:                     # (12/17) static-only pass: stopped for ot_stopped_t s
+            seen = set()
+            for o in obs:
+                k_ = o.get('id')
+                seen.add(k_)
+                if o.get('kind') == 'static' or abs(float(o.get('vs', 9.0))) < float(c.get('ot_stopped_v', 0.3)):
+                    self.stop_since.setdefault(k_, t)
+                else:
+                    self.stop_since.pop(k_, None)
+            for k_ in [q for q in self.stop_since if q not in seen]:
+                self.stop_since.pop(k_, None)
+            if target is not None and t - self.stop_since.get(target.get('id'), t) >= ost:
+                stopped_ok = True
+        tonly = bool(c.get('trail_only')) and not stopped_ok and self.mode != OT
+        if tonly:                       # (12/17) TRAIL ONLY: nothing planned, nothing cached
+            self.last_plan, self.frozen = None, None
+            if target is not None:
+                reason = 'trail_only'
+        if target is not None and not tonly:
             lock = self.side if (self.side and abs(d_e) > c['side_lock_d']) else 0
             plan = spl.plan(lf, target, v_e, force_side=lock)
             if plan['side'] != self.side:
@@ -193,6 +231,8 @@ class StateMachine:
         hyst_ok = t - self.t_side >= c['side_hyst']
         sector_ok = self._in_sector(s_e) or (bool(c.get('ot_static_anywhere')) and target is not None
                                              and target.get('kind') == 'static')
+        if stopped_ok:
+            sector_ok = True
         ot_ok = plan is not None and plan['valid'] and hyst_ok and sector_ok
         if plan is not None and plan['valid'] and not ot_ok:
             reason = 'hyst' if not hyst_ok else 'sector'

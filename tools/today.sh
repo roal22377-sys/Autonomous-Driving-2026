@@ -46,6 +46,8 @@ N[57]="53 + 감속 폭 0.3 유지 (step_keep, Codex r192 C4): VESC 셰이퍼가 
 N[90]="결선 (race): 오늘 아침 맵으로 race_day.py가 만든 agent_preview_race.yaml (기준 설정 = RUN_TODAY ★★★ 칸의 번호). tools/today.sh race 와 같음"; M[90]=race
 M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 M[59]=race722g_finL_vgm_h2h_fastrel
+N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(see 3번), 놓친 앞차 1.5초 기억, 직선 조향 고정, 서 있는 상자 앞 출발 킥 없음, 위치 끊김 때 cap 유지, 재출발 위치 4초/8초 완화. 혼자 랩은 53과 같음(시뮬 짝 비교 +0.001초/랩). 상자 시험 → 5랩 레이스"
+M[61]=race675g_finL_vgm_h2h_fastrel_v17a
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)

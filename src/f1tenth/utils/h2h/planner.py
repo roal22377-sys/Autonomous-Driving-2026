@@ -108,6 +108,10 @@ class H2H:
     def detect(self, ranges, angles, pose, stamp):
         if self.closed:
             return
+        if int(self.trk.cfg.get('see_n') or 0) > 0:      # (12/17) the scan of each detection, for the tracker's see-through test
+            if not hasattr(self, 'see_buf'):
+                self.see_buf = deque(maxlen=8)
+            self.see_buf.append((float(stamp), np.asarray(ranges, float), np.asarray(angles, float)))
         if self.proc is not None:
             self.proc.submit(ranges, angles, pose, stamp)
             if self.proc.ok():
@@ -144,6 +148,7 @@ class H2H:
         self.f_hist.clear()
         self.vs_ema = {}
         self.f_vs, self.f_moving, self.follow_on = None, False, False
+        self.occl = None
 
     def follow(self, res, t, v_e):
         '''(12/16 20:20, car run 1940 P25) SPEED-MATCHING FOLLOW LAW (sm.follow_k > 0) for a MOVING target (the obstacle that sets the RSS
@@ -166,6 +171,17 @@ class H2H:
             return v_rss
         gap = float(o['gap'])
         h = self.f_hist
+        if c.get('follow_strict'):
+            # (12/17 h2h-verify, GPT r191 #10A) the follow state belongs to ONE target: a new target id restarts it (a static box at the
+            # same gap inherited the old leader's speed: follow cap 0.85 m/s + follow kick against an RSS cap of 0); a target classified
+            # static gets no moving-leader credit (RSS law + stop latch)
+            if getattr(self, 'f_id', None) != o.get('id'):
+                h.clear()
+                self.f_state, self.f_vs, self.f_moving = None, None, False
+            self.f_id = o.get('id')
+            if o.get('kind') == 'static':
+                self.f_state, self.f_vs, self.f_moving = None, None, False
+                return v_rss
         # a MEASURED gap of the target (its track updated by the detection used in this step) -> history; KF-predicted gaps carry the
         # KF speed and are not used
         fd = getattr(self, 'f_det', None)
@@ -248,6 +264,116 @@ class H2H:
             return r < c['fov_range'] and abs(b) < c['fov_ang'] and self.cmap.ray_free(lx, ly, x, y)
         return f
 
+    def _occl(self, obs, t, lf, s_e):
+        '''(12/17, track occl_hold) worst-case memory of the last seen leader (see TRACK_DEFAULT occl_hold)'''
+        c = self.trk.cfg
+        L = lf.L
+        g = getattr(self, 'occl', None)
+        if g is not None:
+            tau = t - g['t']
+            a = float(self.sm.cfg['safe_a_opp'])
+            v0 = max(float(g['vs']), 0.0)
+            if tau < v0 / a:
+                s_g, v_g = g['s'] + v0 * tau - 0.5 * a * tau * tau, v0 - a * tau
+            else:
+                s_g, v_g = g['s'] + v0 * v0 / (2.0 * a), 0.0
+            s_g %= L
+            gap_g = float(lf.gap(s_g, s_e))
+            near_ = [o for o in obs if o['visible'] and abs((o['s'] - s_g + 0.5 * L) % L - 0.5 * L) < 1.5]
+            det = self.last_det
+            if det is not None and det.get('stamp') != g.get('see_t'):
+                g['see_t'] = det.get('stamp')
+                f_ = self._see_sd(lf, det)
+                if f_ is not None and f_(s_g, g['d']) == 'through':
+                    g['see_n'] = g.get('see_n', 0) + 1
+            if near_ or tau > float(c['occl_hold']) or gap_g < -0.3 or g.get('see_n', 0) >= 2:
+                self.occl = None
+            else:
+                mine = [o for o in obs if o['id'] == g['id']]
+                if not mine or (not mine[0]['visible'] and float(lf.gap(mine[0]['s'], s_e)) > gap_g):
+                    obs = [o for o in obs if o['id'] != g['id']]
+                    obs.append(dict(id=g['id'], s=s_g, d=g['d'], vs=v_g, vd=0.0, size=g['size'], kind='dynamic' if v_g > 0.05 else 'static',
+                                    visible=False, dyn=True, gap=gap_g, ghost=True))
+                    self.stats['ghost'] = self.stats.get('ghost', 0) + 1
+        lead = [o for o in obs if o['visible'] and o.get('dyn') and not o.get('ghost') and 0.0 < o['gap'] < float(c['occl_gap'])
+                and abs(o['d']) - 0.5 * o['size'] < 0.45]
+        if lead:
+            o = min(lead, key=lambda q: q['gap'])
+            self.occl = dict(id=o['id'], s=float(o['s']), vs=float(o['vs']), d=float(o['d']), size=float(o['size']), t=t)
+        return obs
+
+    def _see_sd(self, lf, det):
+        '''(12/17) -> g(s, d): 'through' / 'hit' / None for a line position (the see-through test of _see)'''
+        f = self._see(lf, det)
+        if f is None:
+            return None
+
+        class _P:
+            def __init__(self, s, d):
+                self.s, self.d = s, d
+
+            def where(self, L):
+                return self.s, self.d
+        return lambda s, d: f(_P(s, d))
+
+    def _see(self, lf, det):
+        '''(12/17, track see_n) -> f(track): 'through' (the scan passes beyond its position), 'hit' (a beam ends at it) or None
+        (inconclusive: a beam ends in front of it = occluded, too few valid beams across its footprint, the laser pose jumped).
+        (Codex r194 6.2) 'through' only when NO beam ends at it or in front of it and >= see_cover of the beams across its footprint
+        (+-see_w) are valid and pass beyond it (and >= see_min of them)'''
+        c = self.trk.cfg
+        if int(c.get('see_n') or 0) <= 0:
+            return None
+        sc = None
+        for e in list(getattr(self, 'see_buf', ())):
+            if abs(e[0] - float(det['stamp'])) < 1e-6:
+                sc = e
+        if sc is None:
+            return None
+        _, rr, aa = sc
+        lx, ly, yaw = (det.get('laser') if det.get('laser') is not None else
+                       (det['pose'][0] + self.laser_x * np.cos(det['pose'][2]), det['pose'][1] + self.laser_x * np.sin(det['pose'][2]),
+                        det['pose'][2]))
+        lx, ly, yaw = float(lx), float(ly), float(yaw)
+        # pose consistency: the laser position against a constant-velocity prediction from the two previous detections
+        hist = getattr(self, 'see_pose', [])
+        st = float(det['stamp'])
+        jump = False
+        if len(hist) >= 2 and st > hist[-1][0] > hist[-2][0]:
+            (t1, x1, y1, h1), (t2, x2, y2, h2) = hist[-2], hist[-1]
+            k = (st - t2) / (t2 - t1)
+            px, py = x2 + k * (x2 - x1), y2 + k * (y2 - y1)
+            jump = (np.hypot(lx - px, ly - py) > float(c.get('see_jump', 0.15))
+                    or abs((yaw - h2 - k * ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) + np.pi) % (2 * np.pi) - np.pi) > 0.15)
+        if not hist or st > hist[-1][0]:
+            hist = (hist + [(st, lx, ly, yaw)])[-3:]
+            self.see_pose = hist
+        if jump:
+            self.n_see_jump = getattr(self, 'n_see_jump', 0) + 1
+            return lambda tr: None
+        ok = np.isfinite(rr) & (rr > 0.05) & (rr < float(self.cfg['detect'].get('r_max', 10.0)) + 2.0)
+
+        def f(tr):
+            s, d = tr.where(lf.L)
+            x, y = lf.xy_at(s, d)
+            x, y = float(x), float(y)
+            D = float(np.hypot(x - lx, y - ly))
+            if D < 0.3 or D > c['fov_range']:
+                return None
+            b = (np.arctan2(y - ly, x - lx) - yaw + np.pi) % (2 * np.pi) - np.pi
+            w = np.abs((aa - b + np.pi) % (2 * np.pi) - np.pi) <= np.arctan2(c['see_w'], D)
+            n_all = int(w.sum())
+            r = rr[w & ok]
+            th = int((r > D + c['see_m']).sum())
+            hit = int((np.abs(r - D) <= c['see_m']).sum())
+            front = int((r < D - c['see_m']).sum())
+            if hit > float(c.get('see_hit', 0.0)) * max(th + hit, 1):
+                return 'hit'
+            if hit == 0 and front == 0 and th >= int(c['see_min']) and th >= float(c.get('see_cover', 0.0)) * n_all:
+                return 'through'
+            return None
+        return f
+
     def lost(self, t, feat=None):
         '''no valid pose: nothing modified, no cap (the simulator zeroes the preview then); tracks are kept'''
         self.poll()
@@ -302,7 +428,8 @@ class H2H:
                 return np.column_stack([s[m], d[m], O[m, 2]])
             dets = gate_(det['obs'])
             soft = gate_(np.asarray(det.get('soft', np.zeros((0, 7))), float).reshape(-1, 7))     # (12/16) hysteresis: update only
-            self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']), soft=soft)
+            self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']), soft=soft,
+                            see=self._see(lf, det))
             try:                                 # (12/16 20:20 follow law) the ego's s at this detection: measured gaps for the leader speed
                 self.f_det = (float(det['stamp']), float(lf.ego(det['pose'][0], det['pose'][1], i)[0]), lf.L)
             except Exception:                    # noqa: BLE001
@@ -322,8 +449,16 @@ class H2H:
             s, d, vs, vd, kind = tr.report(t, lf.L)
             tol = self.sm.cfg.get('static_line_tol')
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
-                self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
-                continue                     # (12/12) never moved and off the line: a wall piece, not a car
+                # (12/17 h2h-verify, GPT r191 #8 / person walking in) still counted when it is in front of the car where it IS
+                # (static_line_ego: |d - d_e| - size/2 < this; ego 0.30 m off the line, object 0.42 m: skipped at a 1.3 m gap) or
+                # moving onto the line (static_line_pred [s]: |d + vd * t| - size/2 < tol). 0 = old
+                le_ = float(self.sm.cfg.get('static_line_ego') or 0.0)
+                lp_ = float(self.sm.cfg.get('static_line_pred') or 0.0)
+                keep_ = (le_ > 0 and abs(d - d_e) - 0.5 * tr.size < le_) or \
+                        (lp_ > 0 and abs(d + float(vd) * lp_) - 0.5 * tr.size < tol)
+                if not keep_:
+                    self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
+                    continue                 # (12/12) never moved and off the line: a wall piece, not a car
             tau_ = float(self.sm.cfg.get('vs_tau', 0.0) or 0.0)
             if tau_ > 0:                     # (12/16 22:50, car 2204 P32) opp_vs 1.8 -> -0.1 in one frame made the RSS cap jump 2.7 -> 1.36
                 e_ = self.vs_ema.get(tr.id)
@@ -334,12 +469,16 @@ class H2H:
                 if len(self.vs_ema) > 200:
                     self.vs_ema = {k: e for k, e in self.vs_ema.items() if t - e[0] < 2.0}
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
+                            dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
                             gap=float(lf.gap(s, s_e))))
+        if float(self.trk.cfg.get('occl_hold') or 0.0) > 0:
+            obs = self._occl(obs, t, lf, s_e)
         prev = self.sm.mode
         res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
         self.res = res
         v_cap = self.follow(res, t, v)
-        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, v_cap, self.to_policy)
+        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
+                               v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)
         self.v_cap = v_cap
         self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None
         st = self.stats
@@ -375,10 +514,18 @@ class H2H:
         r['act_v_before'], r['act_v_after'], r['applied'] = act_before, act_after, int(bool(applied))
 
         self.row = None
-        self.log_f.write(csv_row(r, LOG_FIELDS))
-        self.log_n += 1
-        if self.log_n % 40 == 0:
-            self.log_f.flush()
+        try:
+            self.log_f.write(csv_row(r, LOG_FIELDS))
+            self.log_n += 1
+            if self.log_n % 40 == 0:
+                self.log_f.flush()
+        except Exception as e:               # noqa: BLE001 (12/17 r191 sec. 5: a full disk / I/O error must not leave the scan callback)
+            print(f'[h2h] log write failed ({e!r}): H2H CSV log off', flush=True)
+            try:
+                self.log_f.close()
+            except Exception:                # noqa: BLE001
+                pass
+            self.log_f = None
 
     def close(self):
         self.closed = True

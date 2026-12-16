@@ -18,7 +18,12 @@ import numpy as np
 
 
 class StuckDetector:
-    CFG = dict(win_s=0.4, wheel_v=0.35, scan_frac=0.4, hold_s=0.5, cmd_v=0.5, block_s=1.0, block_frac=0.1)
+    CFG = dict(win_s=0.4, wheel_v=0.35, scan_frac=0.4, hold_s=0.5, cmd_v=0.5, block_s=1.0, block_frac=0.1,
+               # (12/17 h2h-verify, car 0139 run 56: after a restart the car pushed the S1 wall at 30 A, wheels 1.15 m/s, command 2.5-4.9
+               # for 0.9 s until the stuck test fired with a VESC fault) PUSHING A WALL: command - wheel >= push_gap [m/s], wheel 0.3 ..
+               # push_v, a return closer than the node's push range (near=True) and the scan moved < push_frac over push_win s, for push_s s.
+               # push_gap 0 = off
+               push_gap=0.0, push_v=1.6, push_frac=0.4, push_win=0.2, push_s=0.25)
 
     def __init__(self, **cfg):
         self.c = dict(self.CFG, **{k: v for k, v in cfg.items() if k in self.CFG})
@@ -27,11 +32,11 @@ class StuckDetector:
     def reset(self):
         self.scans = deque()            # (t, ranges[::4])
         self.vs = deque()               # (t, |v|)
-        self.a_since, self.b_since = None, None
+        self.a_since, self.b_since, self.c_since = None, None, None
         self.moved = 1.0
 
-    def update(self, t, ranges, v, cmd):
-        '''-> None or the reason ('wheels spin, scan frozen' / 'command but no motion')'''
+    def update(self, t, ranges, v, cmd, near=False):
+        '''-> None or the reason ('wheels spin, scan frozen' / 'command but no motion' / 'pushing a wall')'''
         c = self.c
         r = np.asarray(ranges, float)[::4]
         self.scans.append((t, r))
@@ -40,6 +45,21 @@ class StuckDetector:
             self.scans.popleft()
         while self.vs and t - self.vs[0][0] > c['win_s']:
             self.vs.popleft()
+        if c['push_gap'] > 0:
+            pc = False
+            if near and float(cmd) - abs(float(v)) >= c['push_gap'] and 0.3 < abs(float(v)) < c['push_v']:
+                o2 = None
+                for ts, rs in self.scans:
+                    if t - ts >= c['push_win']:
+                        o2 = rs
+                    else:
+                        break
+                if o2 is not None and len(o2) == len(r):
+                    q2 = np.isfinite(r) & np.isfinite(o2) & (r < 8) & (o2 < 8) & (r > 0.05) & (o2 > 0.05)
+                    pc = q2.sum() >= 30 and float((np.abs(r - o2)[q2] > 0.03 + 0.01 * r[q2]).mean()) < c['push_frac']
+            self.c_since = (self.c_since if self.c_since is not None else t) if pc else None
+            if self.c_since is not None and t - self.c_since >= c['push_s']:
+                return 'pushing a wall (command above the wheels, scan still, wall next to us)'
         old = None
         for ts, rs in self.scans:            # the newest scan at least win_s old
             if t - ts >= c['win_s']:

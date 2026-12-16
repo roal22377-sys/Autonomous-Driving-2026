@@ -448,6 +448,11 @@ class CarPreview:
         f = self.tp.features(*ref, None, True, hint=self.hint)
         if abs(f[1]) <= np.pi / 2:
             return None
+        if getattr(self, 'lock_dir', False):
+            # (12/17 h2h-verify, GPT r191 B5: race mode, a car put down facing backwards must never take the other direction's line =
+            # drive the course the wrong way into the field) the race direction stays; the car faces against it
+            self.lock_hits = getattr(self, 'lock_hits', 0) + 1
+            return None
         other = self.other[self.course]
         if other not in self.tps:
             return f'the car faces against {os.path.basename(self.course)} and {other} does not exist'
