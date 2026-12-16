@@ -152,7 +152,7 @@ agent_node:
     # wheels 1.0-1.8 m/s and 3.2-3.7 asked -> S1 wall 1.6 s later; at 2.0 H cut only 2 steps after the slide, at 1.0 54 steps
     # 50.05-51.46 s (u 3.0-4.6 -> 2.5), all before the wall. Clean laps 0130 / 0135 / 2312 / 2344: no H window, 0 cuts either way.
     # Cost: an H2H stop then a hard start right after steering >= 0.35 (0024: 8 steps, 0.2 s, 5.6-6.8 -> 2.5)
-    # (12/17 02:50, Codex r194 6.9) H acts from the FIRST positive command after the standstill (code: launch phase) and at any wheel
+    # (12/17 02:30, Codex r194 6.9) H acts from the FIRST positive command after the standstill (code: launch phase) and at any wheel
     # speed (grip_h_wheel 0.0): a full-lock launch is capped from step 1. Replay: 0139 the same (its full lock came at wheels 1.0+),
     # clean runs 0130 / 0135 / 2312 / 2344 still 0; cost 0024 H2H restart 39 steps over 1.0 s (u 2.6-6.8 -> 2.5), 2347 +3 steps
     grip_rules: 'RLH'
@@ -161,7 +161,7 @@ agent_node:
     # results 300-380 ms old (start-up CPU shortage: PF 7-8 Hz, /drive 11-14 Hz) -> loc_max_age 0.25 made it 'localization lost' ->
     # race start held one step. A PF result up to 1.0 s old stays valid while the odometry moved <= 3 cm / 3 deg since its scan
     # (no drift to bound). 0135: 13 of its 28 age rejects were standing. Moving cars keep the 0.25 s gate. Off: loc_still_m 0
-    # (02:50, Codex r194 6.9) also needs the scan unchanged since that PF scan (<= loc_still_scan 0.12 of the beams moved > 5 cm + 1 %,
+    # (02:30, Codex r194 6.9) also needs the scan unchanged since that PF scan (<= loc_still_scan 0.12 of the beams moved > 5 cm + 1 %,
     # the relocalizer's standing level) and the PF match explained >= loc_still_expl 0.75: a car carried with still wheels is refused.
     # Logs: grid standing 0130 / 0135 / 0139 404 scan pairs moved p99 0.4 % (all pass, 0135's 13 standing rejects all pass);
     # 0139 HOLD 1 / 2 (crash, carried, put down; odometry still): 30 / 38 of 272 / 217 pairs (0.3 s apart) refused = the carry moments
