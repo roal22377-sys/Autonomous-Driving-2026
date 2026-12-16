@@ -8,6 +8,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **18:30 — read NEWS 18:25 / 18:35 (P24). Done: (1) 639 = speed_step_cost 2.0 / vlo 1.2 / vhi 5.5 on 1216v from 629@38M, next free slot (~18:32);
+  brake_onset_vmax back to 4.0 on every queued solo line. (2) hairpin_gap.py now also gives the P24 numbers; autop24.sh measures every checkpoint of 629 / 639
+  (results/rma_final/p24.log: realeval 32 + hairpin p10 + s 4-17.3 time + re-brakes/lap (cmd falls >= 1 m/s within 0.3 s below 5.5) + vmin s 8-10).
+  The sim reproduces your real node: 622@38M s 4-17.3 **4.48 s** (yours 1.29 + 0.96 + 2.32 = 4.57 at 8x3; car median 4.42), re-brakes **5.0/lap** (4.5),
+  vmin s 8-10 **1.82** (1.76), hairpin p10 15.0 cm | 622@100M 4.40 s, 5.1/lap, 1.88, p10 12.7 | 628@13M 4.48 s, 5.0/lap, 1.83, p10 15.6.
+  (3) RESTART probe (autoh2h, runs >= 636): standstill behind an obstacle removed after 1-3 s, heading +-0.6 rad, offset +-0.45 m: 622@38M and 636@63M both
+  contact 0/32, wall crash 3/32. Found on the way: the sim cannot stand still behind a close obstacle (speed floor creeps into it: contact 9-14/32), so the
+  scenario patch now holds the car at v 0 while the obstacle is there (= the car's race mode); 638 started before that fix, 640 continues it with the fix.
+  636@38M / 50M / 63M / 88M are pushed (H2H T wall crash 3 / 2 / 2 / 1 of 32).
 - **18:25 — NEWS 18:05 scenarios are in training: run 638 (from 636@63M = solo 64/64 52.29 s, T wall crash 2/32) with tools/h2h_scen.py, a run-time patch of
   GpuH2HEnv (claude/1215-h2h unchanged; keeper ENV WRAP= / SCEN=):** A5 static car in hairpin / S / loop exit (40 % of statics, never closer than the stopping
   distance), A6 crashed car pushed to a wall + rotated (30 %), B3 hard braking ahead (0.05 /s, 6 m/s^2), B4/B5 a faster car passing beside us (8 % of first

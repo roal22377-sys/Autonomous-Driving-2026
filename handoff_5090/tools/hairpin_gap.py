@@ -17,8 +17,9 @@ s = np.r_[0, np.cumsum(np.hypot(*(np.roll(rl, -1, 0) - rl).T))[:-1]]
 FU = np.array([0.29, 0.29, 0.0, 0.0, -0.31, -0.31, 0.29, -0.31]); FV = np.array([-0.15, 0.15, -0.15, 0.15, -0.15, 0.15, 0.0, 0.0])
 g = lambda x, y: map_coordinates(dt, [(y - oy) / res - .5, (x - ox) / res - .5], order=1)   # noqa: E731
 body, cent = [], []
+hs_t, rb_all, rb_610, vmin = [], [], [], []      # (18:35, NEWS 18:25 / 18:35 P24) hairpin + S metrics
 for f in a.dumps:
-    tr = np.load(f)['tr']
+    D = np.load(f); tr = D['tr']; k3 = max(1, int(round(0.3 / float(D['dt'])))) if 'dt' in D.files else 15
     for e in range(tr.shape[1]):
         q = tr[:, e]; k = np.nonzero(q[:, 4] > .5)[0]; q = q[:k[0] if len(k) else len(q)]
         if len(q) < 200:
@@ -34,9 +35,28 @@ for f in a.dumps:
             z = (lap == l) & (si >= w0) & (si < w1)
             if z.sum() > 3:
                 body.append(100 * gb[z].min()); cent.append(100 * gc[z].min())
+            zh = (lap == l) & (si >= 4.0) & (si < 17.3)
+            if zh.sum() > 10 and si[zh].min() < 4.5 and si[zh].max() > 16.8:
+                ii = np.nonzero(zh)[0]
+                hs_t.append(float(q[ii[-1], 3] - q[ii[0], 3]))
+                z8 = (lap == l) & (si >= 8.0) & (si < 10.0)
+                if z8.sum() > 0:
+                    vmin.append(float(q[z8, 2].min()))
+                if q.shape[1] >= 9:                     # re-brake = speed command falls >= 1 m/s within 0.3 s while below 5.5 m/s
+                    cmd = 4.25 + 3.75 * q[:, 8].astype(float)
+                    for zz, out in ((zh, rb_all), ((lap == l) & (si >= 6.0) & (si < 10.0), rb_610)):
+                        jj = np.nonzero(zz)[0]; nrb = 0; t = 0
+                        while t < len(jj):
+                            i_ = jj[t]; j_ = min(i_ + k3, len(cmd) - 1)
+                            if cmd[i_] < 5.5 and cmd[i_] - cmd[i_:j_ + 1].min() >= 1.0:
+                                nrb += 1; t += k3
+                            else:
+                                t += 1
+                        out.append(nrb)
 body, cent = np.array(body), np.array(cent)
 if len(body) == 0:
     print(f'hairpin s {w0:g}-{w1:g}: no passes'); raise SystemExit
 pc = lambda v: ' / '.join('%.1f' % x for x in [v.min(), *np.percentile(v, [1, 10, 50])])   # noqa: E731
 print(f'hairpin s {w0:g}-{w1:g}: body gap min/p1/p10/med {pc(body)} cm, passes < {a.thr:g} cm {int((body < a.thr).sum())}/{len(body)} | '
-      f'centre gap {pc(cent)} cm', flush=True)
+      f'centre gap {pc(cent)} cm' + (f' | P24 s 4-17.3 med {np.median(hs_t):.2f} s (n {len(hs_t)}), re-brakes/lap {np.mean(rb_all):.2f} (s 6-10 {np.mean(rb_610):.2f}), '
+                                     f'vmin s 8-10 med {np.median(vmin):.2f} m/s' if hs_t and rb_all else ''), flush=True)

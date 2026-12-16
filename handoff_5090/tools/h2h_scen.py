@@ -10,7 +10,7 @@
                 (b4_off 0.5 m) = a car passing / beside us                                 -> B4 / B5
   a3=0.15       share of episode starts at STANDSTILL behind a static obstacle (a3_gap 1.2-1.8 m ahead) with heading error +-a3_head (0.6 rad),
                 lateral offset +-a3_lat (0.45 m) and a random steering angle (+-0.4 rad); footprint kept off the walls; the obstacle is
-                removed after a3_hold (1-3 s) -> restart                                   -> A3 / A4
+                removed after a3_hold (1-3 s) -> restart; held at v 0 while it is there (the car's race mode)  -> A3 / A4
   ws=0.02       cost per step x |steer| / lock while v < 0.3 m/s (keep the wheels straight while stopped, A4)
   yr=0.01       cost per step x |yaw rate| [rad/s] while v < 1.0 m/s (do not rotate when braking to 0, NEWS 17:55 c)
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
@@ -217,8 +217,10 @@ def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
 
 
 def step_p(self, action):
+    hold = None
     if getattr(self, 's_ok', False):
         t = self.s_rm > 0
+        hold = t.clone() if bool(t.any()) else None    # A3: the car's race mode holds it (v_cap 0) while the obstacle is there
         if bool(t.any()):
             self.s_rm = torch.where(t, self.s_rm - self.dt, self.s_rm)
             gone = t & (self.s_rm <= 0)
@@ -227,7 +229,11 @@ def step_p(self, action):
         CNT['steps'] += 1
         if CNT['steps'] % 2000 == 0:
             print('[scen] ' + ' '.join(f'{k} {v}' for k, v in CNT.items()), flush=True)
-    return _step(self, action)
+    out = _step(self, action)
+    if hold is not None:                                # the sim's speed floor would creep into the obstacle; the car stands still
+        self.state[:, 3] = torch.where(hold, torch.zeros_like(self.state[:, 3]), self.state[:, 3])
+        self.state[:, 5] = torch.where(hold, torch.zeros_like(self.state[:, 5]), self.state[:, 5])
+    return out
 
 
 def _reward_p(self, idx, cmd, lap_done):
