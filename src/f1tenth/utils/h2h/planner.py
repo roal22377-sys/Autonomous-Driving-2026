@@ -19,6 +19,8 @@ import time
 from collections import deque
 
 import numpy as np
+import os as _os
+_DBG = _os.environ.get('H2H_DBG') == '1'
 
 from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
 from utils.h2h.detect_proc import cand_str, csv_row, drops_str
@@ -280,6 +282,9 @@ class H2H:
             s_g %= L
             gap_g = float(lf.gap(s_g, s_e))
             near_ = [o for o in obs if o['visible'] and abs((o['s'] - s_g + 0.5 * L) % L - 0.5 * L) < 1.5]
+            if c.get('occl_beyond'):          # (12/17 v17d) a moving car seen at / beyond the ghost (up to 4 m): the leader went on
+                near_ += [o for o in obs if o['visible'] and o.get('dyn') and not o.get('ghost')
+                          and gap_g - 0.3 <= float(o['gap']) < gap_g + 4.0]
             det = self.last_det
             if det is not None and det.get('stamp') != g.get('see_t'):
                 g['see_t'] = det.get('stamp')
@@ -287,6 +292,8 @@ class H2H:
                 if f_ is not None and f_(s_g, g['d']) == 'through':
                     g['see_n'] = g.get('see_n', 0) + 1
             if near_ or tau > float(c['occl_hold']) or gap_g < -0.3 or g.get('see_n', 0) >= 2:
+                if _DBG:
+                    print(f'[occl-dbg] t {t:.2f} ghost END near {len(near_)} tau {tau:.2f} gap_g {gap_g:.2f} see_n {g.get("see_n", 0)}', flush=True)
                 self.occl = None
             else:
                 mine = [o for o in obs if o['id'] == g['id']]
@@ -297,6 +304,10 @@ class H2H:
                     self.stats['ghost'] = self.stats.get('ghost', 0) + 1
         lead = [o for o in obs if o['visible'] and o.get('dyn') and not o.get('ghost') and 0.0 < o['gap'] < float(c['occl_gap'])
                 and abs(o['d']) - 0.5 * o['size'] < 0.45]
+        if _DBG and not lead and self.occl is None:
+            for o in obs:
+                if 0.0 < o['gap'] < 8.0:
+                    print(f"[occl-dbg] t {t:.2f} no lead: id {o['id']} vis {o['visible']} dyn {o.get('dyn')} ghost {o.get('ghost')} gap {o['gap']:.2f} d {o['d']:.2f} vs {o['vs']:.2f} kind {o['kind']}", flush=True)
         if lead:
             o = min(lead, key=lambda q: q['gap'])
             self.occl = dict(id=o['id'], s=float(o['s']), vs=float(o['vs']), d=float(o['d']), size=float(o['size']), t=t)

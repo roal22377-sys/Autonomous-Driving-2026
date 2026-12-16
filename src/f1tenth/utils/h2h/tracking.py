@@ -26,6 +26,8 @@ Changes (design A1 / A3 / C):
 from collections import deque
 
 import numpy as np
+import os as _os
+_DBG = _os.environ.get('H2H_DBG') == '1'
 
 TRACK_DEFAULT = dict(
     gate=0.5, gate_dyn_mult=2.0,      # [m] association distance in (s, d) (ForzaETH max_dist)
@@ -77,7 +79,10 @@ TRACK_DEFAULT = dict(
     # moving) after its track is lost / unseen as a worst-case ghost: it may have braked at safe_a_opp from its last speed the moment it
     # was hidden (s0 + v0 t - a t^2 / 2, then stopped). The ghost caps like a seen car; it ends when a track is seen within 1.5 m of it,
     # when the scan sees through its place (2 frames), when we passed it, or after occl_hold. 0 = off (old: no memory)
-    occl_hold=0.0, occl_gap=6.0,
+    # (12/17 v17d, sim hardbrake in the loop: the leader went unseen at 6-8 m behind the loop's inner wall, its track expired (ttl_dyn) and
+    # no ghost was kept (occl_gap 6) -> re-seen at 2.9 m at 4.5 m/s -> contact) occl_beyond: the ghost also ends when a moving car is seen
+    # at / up to 4 m beyond it (so a larger occl_gap does not hold us behind a leader that went on). False = old
+    occl_hold=0.0, occl_gap=6.0, occl_beyond=False,
     R=(0.002, 0.2, 0.002, 0.2),
     q_vs=2.0, q_vd=8.0,
     P0=(0.05, 2.0, 0.05, 0.5),
@@ -377,6 +382,12 @@ class Tracker:
                 elif t - tr.t_seen > (c['ttl_new'] if tr.static is None else c['ttl_dyn']):
                     continue
             keep.append(tr)
+        if _DBG:
+            kd_ = set(id(q) for q in keep)
+            for q in self.tracks:
+                if id(q) not in kd_:
+                    print(f'[trk-dbg] t {t:.2f} DELETE id {q.id} static {q.static} everdyn {q.ever_dynamic} conf {q.confirmed} miss {q.miss} '
+                          f'fov_miss {getattr(q, "fov_miss", 0)} unseen {t - q.t_seen:.2f} s {q.x[0]:.2f} vs {q.x[1]:.2f}', flush=True)
         rt = float(c.get('reid_t') or 0.0)
         if rt > 0:
             kept = set(id(q) for q in keep)
