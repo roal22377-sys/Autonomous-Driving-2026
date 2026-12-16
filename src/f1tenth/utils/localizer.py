@@ -490,6 +490,7 @@ class CarPreview:
         if note is not None and 'does not exist' in note:
             return False, msg + '; ' + note
         self.started = True
+        self.start_share = float(ex)           # (12/17 grid fix) share of the scan on the map at this start (agent_node compares sources)
         if hasattr(self.loc, 'course_dir'):     # dir_prior: the racing direction, fixed at the start (a later switch
             self.loc.course_dir = 1 if self.course == self.course0 else -1      # from a wrong pose must not move it)
         self.was_valid = True
@@ -544,6 +545,7 @@ class CarPreview:
         if note is not None and 'does not exist' in note:
             return False, msg + '; ' + note
         self.started = True
+        self.start_share = float(b['ema'])     # (12/17 grid fix) share of the scan on the map at this start (agent_node compares sources)
         if hasattr(self.loc, 'course_dir'):     # dir_prior: the racing direction, fixed at the start (a later switch
             self.loc.course_dir = 1 if self.course == self.course0 else -1      # from a wrong pose must not move it)
         self.was_valid = True

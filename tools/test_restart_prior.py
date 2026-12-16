@@ -7,7 +7,8 @@ Synthetic standing scans are ray-cast on the race map (maps/run_1216_1335) at ch
 3. a car put down REVERSED (clockwise) is never accepted (prior tier and weak start)
 4. the crash place 2.2 m behind the true place: no accept at the window rim, the window grows, right pose
 5. weak start (pt_weak_s): a scan that fits poorly (half the beams blocked) -> 'prior weak' only after pt_weak_s, near the truth
-6. node: every new key defaults to off; the _rs config = the 53 config + only the documented keys'''
+6. node: every new key defaults to off; the _rs config = the 53 config + only the documented keys
+7b. grid prior fix (12/17 08:03): no weak tier for the grid, click wins, start search first, auto from confirmed fixes only'''
 import os
 import re
 import sys
@@ -179,6 +180,49 @@ def main():
     tr = place(gs, 0.6, 0.1, np.pi)
     t, p = grid_hold(tr)
     check('grid spot reversed: no pose with the reversed heading', p is None or abs(wrap(p[2] - tr[2])) > np.radians(60), f'{p}')
+
+    print('7b. (12/17 08:03 run 76 bug) grid prior: no weak tier, a click wins, a running start search goes first')
+    src_ = open(NODE).read()
+    gi_ = re.search(r"def raceGridInit\(self.*?return EasyDict", src_, re.S).group(0)
+    check("grid Relocator: pt_weak_s forced to 0 before race_grid_reloc (race_reloc's weak start is not inherited)",
+          "ov['pt_weak_s'] = 0.0" in gi_ and gi_.index("ov['pt_weak_s'] = 0.0") < gi_.index("ov.update(self._kv(self.get_parameter('race_grid_reloc')"), '')
+    gw = dict(og, pt_weak_s=2.5)                        # the old grid config: race_reloc (pt_weak_s 2.5) + race_grid_reloc
+    gn = dict(og, pt_weak_s=0.0)
+    tr = place(gs, 27.5, -0.15, np.radians(10))
+
+    def grid_hold_cfg(cfg, truth, block, t_max=4.0):
+        rel = Relocator(gg, **cfg)
+        rel.grid = spots
+        rel.reset(anchors=[np.asarray(q) for q in spots])
+        now = [0.0]
+        rel.clock = lambda: now[0]
+        busy = None
+        for k in range(int(t_max / 0.025)):
+            t = k * 0.025
+            now[0] = t
+            r = scan_at(truth, block=block, seed=60000 + k)
+            rel.still(t, r, 0.0, ANG)
+            if busy is not None and t >= busy[0]:
+                pose = rel.add(t, busy[1], busy[2], open_share=rel.open_share(r), local=True)
+                busy = None
+                if pose is not None:
+                    return t, pose, (rel.last or {}).get('tier')
+            if busy is None and rel.due(t):
+                busy = (t + 0.3, gg.search(r, ANG, window=rel.next_window()), t)
+        return None, None, (rel.last or {}).get('why')
+    t_w, p_w, tier_w = grid_hold_cfg(gw, tr, 0.35)
+    t_n, p_n, why_n = grid_hold_cfg(gn, tr, 0.35)
+    check('poor scan (35 % blocked) at s 27.5: the old grid config took a WEAK pose (lead not tested), the fixed one takes none',
+          tier_w == 'prior weak' and p_n is None, f'old {tier_w} at {t_w}, new {why_n}')
+    gs_ = re.search(r"def raceGridStep\(self.*?def raceGridSearch", src_, re.S).group(0)
+    check('grid step: a pending click pauses the grid prior (no apply, no search)',
+          "if getattr(self, 'click_pending', None) is not None:" in gs_ and gs_.index('click_pending') < gs_.index('G.thread = threading.Thread'), '')
+    check('grid step: the apply waits while a course-wide start search runs; a grid pose replaces a start / click pose only with '
+          'share + race_grid_share_margin', "th_.is_alive()" in gs_ and "race_grid_share_margin" in gs_ and "kept the" in gs_, '')
+    check("grid step: 'auto' learns only from a confirmed fix (click / start / grid share >= race_grid_auto_share, stood >= 1 s there)",
+          'fx_ok' in gs_ and "race_grid_auto_share" in gs_ and 'G.auto and st >= 1.0 and lvp is not None and fx_ok' in gs_, '')
+    check('onInitialPose sets click_pending; startSearch clears it only on success of that click',
+          'self.click_pending = self.pose_hint' in src_ and "getattr(self, 'click_pending', None) is click" in src_, '')
 
     print('8. placement helper (tools/live_status.py place_text, no ROS)')
     import types
