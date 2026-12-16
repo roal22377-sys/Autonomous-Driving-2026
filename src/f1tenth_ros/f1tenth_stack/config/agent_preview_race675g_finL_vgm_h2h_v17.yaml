@@ -76,6 +76,7 @@ agent_node:
     h2h_stop_static_max: 10.0   # (12/17) a stopped target holds us up to 10 s, no creeping kicks (old 0 = h2h_stop_mid_max 4 s)
     h2h_lost_hold: 0.5          # (12/17) pose lost: the last H2H cap stays a ceiling 0.5 s (old 0)
     race_lost_inhibit: true     # (12/17) standing + lost: no slew-floor / kick start (old false)
+    race_lock_dir: true         # (12/17 r191 B5) race: never switch to the reversed course (old false)
     start_clear_align: true     # (12/17 r191 #1) start gate wall test on the wall-aligned laser pose (P27 replay: 1119/1119 -> 0 false blocks) (old false)
     start_clear_det_age: 0.5    # (12/17) H2H detections older than 0.5 s do not hold the start (old 0 = no check)
     start_clear_reset: 2.0      # (12/17) a block episode ends after 2 s clear / while the keyboard holds the car (old 0)

@@ -552,7 +552,8 @@ def run(a):
                                                                          'h2h_mid_release_n', 'tc_release_n', 'pps_release_n', 'rma_hold_n',
                                                                          's2_trim_hits', 's2_trim_n', 'loop_trim_hits', 'loop_trim_n', 'launch_hits',
                                                                          'steer_lead_hits', 'steer_lead_n', 'ab_seg')}
-        res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big')})   # (12/16 P32) VESC brake shaper
+        res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'hb_hold_n', 'hb_ramp_hits',
+                                                                             'h2h_static_hold_n', 'h2h_lost_hold_n')})   # (12/16 P32) VESC brake shaper
         res['drive_gaps60'], res['wall_min'] = gaps60_, round(float(wmin_), 3)
         if hs is not None:
             res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
@@ -723,7 +724,8 @@ def run_sit(a):
             os_ = [float(q) for q in (os.environ.get('OFF_S') or '16.5,10.0').split(',')]
             od_ = [float(q) for q in (os.environ.get('OFF_D') or '0.43,-0.4,0.3,-0.5,0.5,-0.3').split(',')]
             oy_ = [float(q) for q in (os.environ.get('OFF_YAW') or '0').split(',')]
-            s0, d_spawn, y_spawn = os_[r % len(os_)], od_[r % len(od_)], oy_[r % len(oy_)]
+            s0, d_spawn = os_[r % len(os_)], od_[(r // len(os_)) % len(od_)]      # every place x every offset
+            y_spawn = oy_[(r // (len(os_) * len(od_))) % len(oy_)]
         s_spawn = s0 if sc_ in ('rearstart', 'grid', 'obst', 'slowlead', 'person', 'dropin', 'grid2', 'strail', 'offstart') else float(rng.uniform(0, L))
         if sc_ == 'racecrash' and os.environ.get('RC_CRASH_S'):      # (12/16 21:00) crash inside a window: spawn 6-10 m before it
             w_ = [tuple(float(q) for q in x.split(':')) for x in os.environ['RC_CRASH_S'].split(',')][r % len(os.environ['RC_CRASH_S'].split(','))]

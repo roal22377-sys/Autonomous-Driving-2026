@@ -729,6 +729,9 @@ class AgentNode(Node):
     # (12/17 h2h-verify, GPT r191 #2) the race_lost_stand 0 is final: the low-speed slew floor (prev command - rate * dt) and the start kick
     # after it turned it into 0.9 -> 2.0 m/s (blind start). True: re-applied after the kick. False = old
     self.declare_parameter('race_lost_inhibit', False)
+    # (12/17 h2h-verify, r191 B5, car 2350 log: "car faces the other way: using Final1216L_l1207_rev.npz") race mode: the course
+    # direction is locked (a car put down backwards must not drive the reversed line into the field). False = old
+    self.declare_parameter('race_lock_dir', False)
     self.declare_parameter('race_lost_slow', 1.5)      # [s] 0 = off
     # (12/16 20:45, user P26: "take the crash-place pose and go, gentle start") after a race RESTART the speed is capped at
     # race_restart_cap m/s for the first race_restart_m metres (wheel odometry): a wrong relocation shows itself slowly
@@ -1008,6 +1011,9 @@ class AgentNode(Node):
                               **(self._pf_args() if self.get_parameter('loc_method').value == 'pf' else {}))
       self.get_logger().info(f'[preview] course {course}, map {map_dir} ({len(self.carpv.loc.pts)} wall cells, '
                              f'{time.monotonic() - t0:.1f} s); the start pose is searched at the first scan')
+      if bool(self.get_parameter('race_lock_dir').value) and bool(self.get_parameter('race_mode').value):
+        self.carpv.lock_dir = True        # (12/17 r191 B5) race: never switch to the _rev line (wrong-way driving)
+        self.get_logger().info('[preview] race direction locked (race_lock_dir): no switch to the reversed course')
       self.loc_pub = self.create_publisher(PoseStamped, 'loc_pose', 10)
       self.loc_async = bool(self.get_parameter('loc_async').value)
       self.loc_max_age = float(self.get_parameter('loc_max_age').value)
