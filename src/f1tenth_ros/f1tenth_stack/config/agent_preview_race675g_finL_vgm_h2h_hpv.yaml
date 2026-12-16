@@ -1,4 +1,5 @@
-# 12/17 00:30 Codex r187 2.4 HAIRPIN V (run 43, release s 8.95): the 622 race H2H config + hp_v only, in-run A/B '-ABBA' (lap 1 base,
+# 12/17 00:40 based on race675g_finL_vgm_h2h (675@50M, P36: 674/675 beat 622 on the car) - only the model lines differ from the 622 version.
+# 12/17 00:30 Codex r187 2.4 HAIRPIN V (run 43, release s 8.95): the 675 race H2H config + hp_v only, in-run A/B '-ABBA' (lap 1 base,
 # laps 2-5 A B B A, switched at the straight gate s 20). PPO steering untouched; one continuous braking event: speed command
 # u = u_pol + w(s) clip(u_tab(s) - u_pol, -0.25, +0.25), u_tab 6.20:3.80 ... 8.95:1.60 (release) ... 10.10:3.45, w 0 -> 1 over s 6.2-6.7,
 # 1 -> 0 over 9.45-9.85; after the release only raises (the policy's exit acceleration is never held back). Raising needs a fresh
@@ -32,8 +33,8 @@
 agent_node:
   ros__parameters:
     name: rma_main1205
-    algo_idx: 622
-    rma_ckpt: results/rma_main1205/622/adapt/eval38M.pt
+    algo_idx: 675
+    rma_ckpt: results/rma_main1205/675/adapt/eval50M.pt
     scan_topic: scan
     drive_topic: drive
     odom_topic: odom
@@ -134,7 +135,7 @@ agent_node:
     zone_curv: 0.35
     zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
     zone_margin: 1.5
-    # (12/17 r187 2.4) hairpin V, see the header; only these lines differ from agent_preview_race622g_finL_vgm_h2h.yaml
+    # (12/17 r187 2.4) hairpin V, see the header; only these lines differ from agent_preview_race675g_finL_vgm_h2h.yaml
     hp_v: true
     hp_v_table: '6.20:3.80,6.70:3.35,7.20:2.77,7.55:2.55,8.00:2.33,8.35:2.05,8.65:1.80,8.95:1.60,9.20:2.05,9.45:2.65,9.70:3.25,10.10:3.45'
     hp_v_blend: '6.2:6.7:9.45:9.85'

@@ -1,4 +1,5 @@
-# 12/17 00:30 Codex r187 2.3 HAIRPIN H (run 42): the 622 race H2H config + hp_h only (no other rule), in-run A/B '-ABBA' (lap 1 base,
+# 12/17 00:40 based on race675g_finL_vgm_h2h (675@50M, P36: 674/675 beat 622 on the car) - only the model lines differ from the 622 version.
+# 12/17 00:30 Codex r187 2.3 HAIRPIN H (run 42): the 675 race H2H config + hp_h only (no other rule), in-run A/B '-ABBA' (lap 1 base,
 # laps 2-5 A B B A, switched at the straight gate s 20). PPO steering untouched; the speed command gets du(s) added (7.15:0 ... 8.00:+0.20
 # ... 9.15:0) while the policy steers left > 0.42 rad, wheels 1.8-3.4 m/s, |ey| <= 0.12 m, |epsi| <= 18 deg, fresh pose / scan / step
 # (<= 60 ms), solo-clear; suppressed while the wheels are > 0.15 m/s above the 2122 F1/F2 wheel speed or ey falls > 0.3 m/s (outward).
@@ -31,8 +32,8 @@
 agent_node:
   ros__parameters:
     name: rma_main1205
-    algo_idx: 622
-    rma_ckpt: results/rma_main1205/622/adapt/eval38M.pt
+    algo_idx: 675
+    rma_ckpt: results/rma_main1205/675/adapt/eval50M.pt
     scan_topic: scan
     drive_topic: drive
     odom_topic: odom
@@ -133,7 +134,7 @@ agent_node:
     zone_curv: 0.35
     zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
     zone_margin: 1.5
-    # (12/17 r187 2.3) hairpin H, see the header; only these lines differ from agent_preview_race622g_finL_vgm_h2h.yaml
+    # (12/17 r187 2.3) hairpin H, see the header; only these lines differ from agent_preview_race675g_finL_vgm_h2h.yaml
     hp_h: true
     hp_h_table: '7.15:0,7.45:0.08,7.75:0.16,8.00:0.20,8.30:0.18,8.60:0.14,8.90:0.05,9.15:0'
     hp_h_steer: 0.42
