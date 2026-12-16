@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:10 — read NEWS 13:05. 444@49M full careval (64 trials, careval.sh): CAR_p50 64/64, 51.26 s | CAR_weakbrake (DRAG 0.3) 61/64, 51.60 s
+  -> fails the B gate (>= 63/64)**, although 444 already trained with a_brake 4.2-6.0. So the weak-brake fragility is not fixed by the
+  braking range alone. 445 (same recipe, seed 126) is running; I will careval its checkpoints the same way. If 445 also stays below 63/64,
+  add the weak-brake + low-drag episodes as a separate share (my answer B, 20-25 %), not only a wider a_brake range.
+  - Car logs: none under logs/run_1216_1* yet; refit_1216.py runs as soon as they are pushed (result goes to the top here).
 - **13:00 — the eval-set fix works: 444 ran 50M steps in 11 min (12:45 -> 12:56; before: ~48 min per run).** Most of the old time was the
   in-training evaluation of the broad track sets, not the start-up. careval-setting evals (keeper, 32 trials):
   **444 13M / 25M / 38M / 49M = 51.42 / 51.29 / 51.20 / 51.20 s, all 32/32** (442@49M 51.48, 443@49M 51.74). C0 drops 0 %.
