@@ -12,7 +12,7 @@ for tag in "$@"; do
   tsx=$(awk -v r=$run '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null); [ -n "$tsx" ] && [ -f $tsx/maps_real/Final1215L_l1207.npz ] && trk=$tsx/maps_real/Final1215L_l1207.npz
   out=$( (cd $CODE && env PROC_NOISE=0.025,0.005,0.015,0.1,0.2 CORNER_DRAG=0.5 PYTHONDONTWRITEBYTECODE=1 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 \
       CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1200 $PY $W/handoff_5090/tools/h2h_probe_final.py $ck --track $trk --override $W/handoff_5090/eval_1216/REAL_p50.yaml \
-      --n 32 --planner 1 --hard_cap 1 --extra "ot_sectors=0.354:0.545,static_prob=0.0,respawn=false,$SAFE,$NODE" 2>&1 < /dev/null) )
+      --n 32 --planner 1 --hard_cap 1 --extra "ot_sectors=0.354:0.545,static_prob=0.0,respawn=false,$SAFE,$NODE" ${TRACE:+--trace $TRACE/${tag}_${MODE:-node}.npz} 2>&1 < /dev/null) )
   l=$(echo "$out" | grep -m1 "contact with the opponent" | sed -E 's/contact with the opponent/contact/; s/ \(runs with[^)]*\)//; s/closest free distance median/closest/; s/planner 1: //; s/^ +//')
   echo "$tag ${MODE:-node} | T: $l | $(echo "$out" | grep -m1 '\[node trail\]')"
 done

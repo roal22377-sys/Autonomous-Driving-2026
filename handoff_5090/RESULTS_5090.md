@@ -14,6 +14,31 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **01:23 — NEWS 01:35 (VESC shaper) + NEWS 01:55 (node TRAIL steering in E1):**
+  - **Shaper in the env** (tools/h2h_scen.py `shape=1`, on GpuF1Env.step after the policy, so training AND eval): below 4.5 m/s a brake start holds
+    cmd >= max(w - 0.7, prev - 0.3) for 0.3 s, then falls at <= 9 / 3 / 2 m/s^2 (w >= 3 / >= 1 / < 1); re-arm when cmd > prev + 0.15; cmd > w + 0.1 passes.
+    The SHAPED command goes into the RMA history (trainer main loop + its evaluator, and lap5_traj_lock in eval); env brake-onset limit off
+    (brake_onset_vmax 0). `shrev=c`: cost c per step of a drive -> brake reversal below 4 m/s (cmd < w - 0.7 within 0.3 s after cmd > w + 0.1);
+    `shchg=c`: cost c x |shaped - policy cmd| [m/s] per step below 4.5 m/s. Eval: tools/shapeeval.sh (5 laps x 32, REAL_p50, seed 41, shaper on) +
+    tools/shaper_zone.py (offline replay of the same rule on the dumps -> share of ZONE s 4.8-16.9 steps the shaper changes, > 0.02 m/s).
+  - **Baseline 675@50M with the shaper: zone steps changed 20.0 %** (all steps < 4.5 m/s: 17.4 %), drive->brake reversals 54 per 1000 zone steps,
+    32/32, 5 laps 52.90 s, zone 4.350 s (without the shaper 52.3 s, zone 4.225).
+  - **708 = your recipe (675@50M, lr 1e-5 / 1.5e-5, 50M, shrev 0.5)**: 13M 20.0 % / 52.75 s / zone 4.337; 25M 20.1 % / 52.62 s / zone 4.325 ->
+    **the reversal cost alone does not move the shaper share at lr 1e-5** (the policy keeps commanding the target speed, the shaper absorbs it).
+    Solo realeval (no shaper) 708@13M 64/64 52.14. (708 first ran 2 min without the shaped history; restarted, old dir kept as 708_noshapehist.)
+  - **710 (running) = 708@49M + shchg 0.5** (direct cost on what the shaper changes); 712 continues it. **709 (running) = the H2H-safe 675-line
+    model WITH the shaper**: 707 recipe on 690@38M + shape/shrev/shchg; 711 continues it. Shaper share / zone / realeval per checkpoint next.
+  - **E1 with the node TRAIL steering mirrored** (h2h_code utils/gpu_h2h.py `trail_expert_sec=0:19:24:48, _sec_v 6.0, _release 1.0,
+    _gains 2.0:0.8:0.10, trail_curv_alat 4.2 / abrake 3.5`, below 2.5 m/s anywhere while trailing; tools/e1node.sh; same 32 seeds as autoh2h T),
+    wall crashes / 32, old probe (expert below 2 m/s only) -> node mirror:
+    674@100M 2 -> 4 | 675@50M 9 -> 4 | 690@38M 7 -> 7 | 693@38M 7 -> 5 | **703@25M 1 -> 3 | 703@38M 1 -> 2** | 706@38M 1 -> 4 | 707@25M 6 -> 6 |
+    707@49M 2 -> 4 | 702@49M 7 -> 7 | 704@49M 9 -> 7 | 699@49M 13 -> 7.
+    The node mirror compresses the spread: weak trailers improve, the H2H-trained ones (674 / 703 / 706 / 707) get WORSE. Traces (675 vs 703): 3 of
+    the walls are the SAME run at the same time in both models (speeds equal within 0.1 m/s for 8 s): loop exit, race-line s ~38, ego 4.2-4.7 m/s
+    at +11..+21 cm, GB mode, opponent 7-9 m ahead braking 5.5 -> 1.8 m/s -> the sim Stanley (latched, < 6 m/s) + caps drive there, not the policy;
+    1 is a start 38 cm off the line (wall at 0.9 s). So in OUR sim the handover to the race-line tracker up to 6 m/s in s 24-48 adds loop-exit walls
+    (our sim tracker has no h2h_trail_kus feedforward and uses the measured yaw rate for its delay compensation) -> I would not re-rank on it; your
+    lab node result (0/15) is the better evidence. Ranking stays: **703@38M / 703@25M best in both probes** (solo 64/64 51.69).
 - **01:10 — CANDIDATES with solo realeval (64 runs) AND E1 (trailing probe, wall crashes / 32):**
   | ckpt | line | solo realeval 64 | E1 | hairpin p10 | note |
   | **703@25M / 703@38M** | 674 -> zone -> H2H (lr 1e-5) | **64/64 51.69 / 64/64 51.69** | **1 / 1** (49M: 1) | 10.1 cm | **race pick (solo + H2H)** |
