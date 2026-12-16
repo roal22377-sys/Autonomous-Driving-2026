@@ -557,6 +557,8 @@ class AgentNode(Node):
     self.declare_parameter('ready_cmd', 35.0)
     self.declare_parameter('ready_gap', 0.060)
     self.declare_parameter('ready_min_s', 30.0)
+    self.declare_parameter('diag_top', 0)            # (12/17 05:15) [diag]: the N busiest processes of the car (0 = off)
+    self.declare_parameter('ready_gaps', 0)          # (12/17 05:15) /drive gaps > ready_gap allowed per good second (0 = old)
     # (12/17 Codex r190 C) torch intra-op threads for the policy (0 = torch default = all cores; the start-up window 10-24 s after the
     # first /drive is a whole-computer CPU shortage: the H2H detection process and the mux slow down too). Not set in any config yet
     self.declare_parameter('torch_threads', 0)      # no 'OK' before this long after the first /drive (start-up window +10..24 s)
@@ -630,6 +632,21 @@ class AgentNode(Node):
     self.declare_parameter('h2h_stop_below', 0.0)    # (12/16 r139) stop/go hysteresis (m/s): 0 = off; race: 1.0
     self.declare_parameter('h2h_go_above', 2.0)
     self.declare_parameter('h2h_go_time', 0.25)
+    # (12/17 P41, 6 VESC cuts behind a walking person) a target the follow law tracked as MOVING within h2h_move_hold s: when the
+    # follow law drops out (track flip / no speed estimate) the cap is not latched to STOP; it falls at most h2h_move_decel m/s^2
+    # from the last cap while the target gap >= h2h_move_hard_gap (closer: the old STOP at once). 0 = off (old)
+    self.declare_parameter('h2h_move_hold', 0.0)
+    # (12/17 v18a, P41: 39 localization losses with a person / box next to the car, most late detections came from them) for up to
+    # h2h_dr_lost s after the pose went invalid H2H keeps detecting and capping with the DEAD-RECKONED pose (last valid pose moved
+    # on by the wheel odometry) for the map subtraction; the policy's features are not touched. 0 = off (old: no H2H while lost)
+    self.declare_parameter('h2h_dr_lost', 0.0)
+    # (12/17 v18a, coordinator item 5 - TEST, default off) a VERIFIED STATIC target on the line (a crashed car waiting for its team):
+    # 'hold_s,v_pass,margin' -> after hold_s s standing behind it, with a free side >= 0.30 + margin m (course map, no other object
+    # there), the H2H STOP is lifted to v_pass m/s and the POLICY drives (its own steering, no H2H path); aborted when the target
+    # moves, the side closes or the car is closer than 0.10 m to a wall (map). '' = off (old: wait behind it)
+    self.declare_parameter('h2h_static_pass', '')
+    self.declare_parameter('h2h_move_decel', 2.5)
+    self.declare_parameter('h2h_move_hard_gap', 0.8)
     # (12/16 r139) apply the low-speed slew / braking-onset VESC guard also while H2H trails (default False = old behaviour: skipped)
     self.declare_parameter('h2h_keep_guard', False)
     # (12/16 17:55, P19 / Codex r171) with h2h_keep_guard: an H2H STOP (cap 0) falls at most h2h_stop_decel [m/s^2] while the wheels
@@ -703,6 +720,9 @@ class AgentNode(Node):
     # request = no brake shaping). 12 car logs 12/16-17: v2 raises 5.3 % of moving messages, median +0.11, p95 +0.84 m/s; without the
     # raises the low-speed brake onsets >= 1.0 / >= 1.2 m/s below the wheels go 2 -> 9 / 0 -> 2 (fault 4: 6-12 % per onset >= 1.2)
     self.declare_parameter('vesc_shape_raise_max', -1.0)
+    # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
+    # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
+    self.declare_parameter('vesc_shape_drive_drop', 0.7)
     self.declare_parameter('vesc_shape_log', '')       # '' = logs/vesc_%m%d_%H%M%S.csv unless h2h_log is 'none' (simulator); 'none' = off
     self.declare_parameter('vesc_shape_low_v', 3.0)
     self.declare_parameter('vesc_shape_rate_low', 3.0)
@@ -1187,7 +1207,8 @@ class AgentNode(Node):
                                f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
                                f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}, "
                                f"re-onset only within {gp_('vesc_shape_reon_gap'):.2f} m/s of the wheels, dt max {gp_('vesc_shape_v2_dt_max'):.2f} s, "
-                               f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}")
+                               f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}, "
+                               f"drive drop <= {gp_('vesc_shape_drive_drop'):.2f} m/s per message (0 = off)")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -2765,7 +2786,7 @@ class AgentNode(Node):
       # (12/16, r139) only the KICK past the cap is suppressed (standstill), with a tolerance: the float32 command rounding above the
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
       self.kick_scan_msg = scan_msg       # (12/17 v17b) for the timeout kick's corridor test (h2h_kick_clear)
-      if not self.h2hFollowKick(vc_):     # (12/16 20:20) following a moving leader with room: the short start kick is allowed
+      if not self.h2hFollowKick(vc_) and not getattr(self, 'sp_on', False):   # (v18 static pass: the start kick is allowed)
         action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     if getattr(self, 'race_inhibit_now', False) and float(action[1]) > 0.0:
       action[1] = 0.0                     # (12/17 r191 #2) standing + localization lost: no slew floor / kick start
@@ -4769,6 +4790,54 @@ class AgentNode(Node):
     except Exception as e:                         # noqa: BLE001
       self.get_logger().error(f'[grip] history failed: {e!r}', throttle_duration_sec=5.0)
 
+  def topStart(self):
+    '''(12/17 05:15) diag_top: a background thread samples /proc every 5 s -> self.top_txt = the diag_top busiest processes of the
+    whole car ('name pid CPU %'). The start-up window 10-24 s after the first command is a whole-car CPU shortage (this process
+    falls to ~53 % CPU while the load rises): this names the process that takes it'''
+    if getattr(self, 'top_thread', None) is not None:
+      return
+    n_top, tck = int(self.get_parameter('diag_top').value), float(os.sysconf('SC_CLK_TCK'))
+
+    def name_(pid):
+      try:
+        with open(f'/proc/{pid}/cmdline', 'rb') as f_:
+          a_ = [q.decode(errors='ignore') for q in f_.read().split(b'\0') if q]
+        if not a_:
+          return '?'
+        b_ = os.path.basename(a_[0])
+        if b_.startswith('python') or b_ in ('ros2', 'bash', 'sh') and len(a_) > 1:
+          rest_ = [q for q in a_[1:] if not q.startswith('-')]
+          return (b_ + ' ' + ' '.join(os.path.basename(q) for q in rest_[:2]))[:48]
+        return b_[:32]
+      except Exception:                    # noqa: BLE001
+        return '?'
+
+    def loop():
+      prev, t_prev = {}, time.monotonic()
+      while True:
+        try:
+          cur = {}
+          for pid in os.listdir('/proc'):
+            if pid.isdigit():
+              try:
+                with open(f'/proc/{pid}/stat') as f_:
+                  q_ = f_.read().rsplit(')', 1)[1].split()
+                cur[pid] = int(q_[11]) + int(q_[12])          # utime + stime [ticks]
+              except Exception:            # noqa: BLE001
+                pass
+          now_ = time.monotonic()
+          dt_ = max(now_ - t_prev, 1e-3)
+          use = sorted(((cur[p_] - prev[p_]) / tck / dt_ * 100, p_) for p_ in cur if p_ in prev)[::-1][:n_top]
+          if prev:
+            self.top_txt = ', '.join(f'{name_(p_)} {p_} {u_:.0f} %' for u_, p_ in use if u_ >= 1.0)
+          prev, t_prev = cur, now_
+        except Exception as e:             # noqa: BLE001
+          self.top_txt = f'failed {e!r}'
+        time.sleep(5.0)
+
+    self.top_thread = threading.Thread(target=loop, daemon=True, name='diag_top')
+    self.top_thread.start()
+
   def readyTick(self, pdt_):
     '''(12/17 Codex r190 C) per /drive message while the keyboard holds the car before the first release: one '[ready]' line per
     second (PF results / s, /drive / s, invalid previews, /drive gaps > ready_gap) and 'OK to release' after ready_n good seconds'''
@@ -4795,17 +4864,31 @@ class AgentNode(Node):
       return
     pf_hz, cmd_hz = (self.pf_res_n - R['pf0']) / dt_, R['cmd'] / dt_
     started = self.carpv is not None and bool(getattr(self.carpv, 'started', False))
-    good = started and pf_hz >= float(self.get_parameter('ready_pf').value) and cmd_hz >= float(self.get_parameter('ready_cmd').value) \
-      and R['inval'] == 0 and R['gap'] == 0
+    rpf_, rcmd_ = float(self.get_parameter('ready_pf').value), float(self.get_parameter('ready_cmd').value)
+    rgaps_ = int(self.get_parameter('ready_gaps').value or 0)
+    why_ = []                                      # (12/17 05:15) every reason of a NOT OK second, in words
+    if not started:
+      why_.append('no pose yet')
+    if pf_hz < rpf_:
+      why_.append(f'PF {pf_hz:.1f} Hz < {rpf_:.0f}')
+    if cmd_hz < rcmd_:
+      why_.append(f'cmd {cmd_hz:.1f} Hz < {rcmd_:.0f}')
+    if R['inval'] > 0:
+      why_.append(f"{R['inval']} invalid poses")
+    if R['gap'] > rgaps_:
+      why_.append(f"{R['gap']} gaps > {float(self.get_parameter('ready_gap').value) * 1e3:.0f} ms")
+    good = not why_
     R['ok'] = R['ok'] + 1 if good else 0
     need = int(self.get_parameter('ready_n').value)
     since_ = now - R['t_first']
     young = since_ < float(self.get_parameter('ready_min_s').value)
     if young:
       R['ok'] = min(R['ok'], need - 1)            # never 'OK' inside the start-up window (2344 / 2347 were fast at +3..13 s, slow after)
-    self.get_logger().info(f"[ready] PF {pf_hz:.1f} Hz, cmd {cmd_hz:.1f} Hz, invalid {R['inval']}, gaps {R['gap']}"
-                           + ('' if started else ', no pose yet') + f" ({R['ok']}/{need} good s, {since_:.0f} s since the first command"
-                           + (f", wait until {float(self.get_parameter('ready_min_s').value):.0f} s)" if young else ')'))
+      why_.append(f"start-up window: wait until {float(self.get_parameter('ready_min_s').value):.0f} s after the first command")
+    ok_now = R['ok'] >= need
+    self.get_logger().info(f"[ready] {'OK' if ok_now else 'NOT OK'}: PF {pf_hz:.1f} Hz, cmd {cmd_hz:.1f} Hz, invalid {R['inval']}, "
+                           f"gaps {R['gap']} ({min(R['ok'], need)}/{need} good s, {since_:.0f} s since the first command)"
+                           + ('' if ok_now or not why_ else ' <- ' + '; '.join(why_)))
     if R['ok'] >= need and not R['said']:
       R['said'] = True
       self.get_logger().warn(f'[ready] OK to release ({need} s in a row: PF >= {float(self.get_parameter("ready_pf").value):.0f} Hz, '
@@ -5036,6 +5119,9 @@ class AgentNode(Node):
                   break
             sysd_ = (f' | process CPU {(pt_ - sp_[0]) / max(dt_r, 1e-3) * 100:.0f} %, load {os.getloadavg()[0]:.1f}, '
                      f'invol. switches {ru_.ru_nivcsw - sp_[1]}{mem_}')
+            if int(self.get_parameter('diag_top').value or 0) > 0:
+              self.topStart()
+              sysd_ += f" | top {getattr(self, 'top_txt', '') or '-'}"   # (12/17 05:15) who else takes the CPU (whole car)
           self.sys_prev = (pt_, ru_.ru_nivcsw)
         except Exception:                    # noqa: BLE001
           pass
@@ -5309,6 +5395,17 @@ class AgentNode(Node):
         except Exception:                # noqa: BLE001
           pass
         continue
+      if self.h2h is not None and float(self.get_parameter('h2h_dr_lost').value or 0.0) > 0.0:
+        try:
+          if valid and pose is not None:
+            self.h2h_dr = (np.array(pose, float), tuple(odom), time.monotonic())
+          elif getattr(self, 'h2h_dr', None) is not None and odom is not None \
+               and time.monotonic() - self.h2h_dr[2] < float(self.get_parameter('h2h_dr_lost').value):
+            pose = self.carpv.propagate(self.h2h_dr[0], self.h2h_dr[1], odom)   # dead-reckoned (H2H only)
+            valid = True
+            self.h2h_dr_det_n = getattr(self, 'h2h_dr_det_n', 0) + 1
+        except Exception as e:           # noqa: BLE001
+          self.get_logger().error(f'[h2h] dead reckoning failed: {e!r}', throttle_duration_sec=2.0)
       if self.h2h is not None and valid and pose is not None:
         if bool(self.get_parameter('h2h_detect_thread').value):
           self.h2hDetectSubmit(ranges, angles, pose, stamp)   # (12/16) own thread, latest scan only, rate-limited: the PF loop is not held
@@ -5435,6 +5532,10 @@ class AgentNode(Node):
     t0 = time.monotonic()
     self.h2h = H2H(course, mode=mode, cfg=load_cfg(self.get_parameter('h2h_cfg').value or None),
                    laser_x=float(self.get_parameter('laser_x').value), log_path=log, to_policy=self.car_to_policy_speed)
+    sp_ = str(self.get_parameter('h2h_static_pass').value or '').strip()
+    if sp_:
+      self.h2h.sm.cfg['static_pass'] = [float(q) for q in sp_.split(',')][:3]
+      self.get_logger().warn(f'[h2h] static pass ON {self.h2h.sm.cfg["static_pass"]}: behind a stopped object the policy may drive past it slowly')
     import atexit
     atexit.register(self.h2h.close)
     self.h2h_mk, self.h2h_mk_n = None, 0
@@ -5503,6 +5604,18 @@ class AgentNode(Node):
           if self.h2h_mk_n % 4 == 0:
             self.h2hMarkers()
         return out
+      self.h2h_dr_on = False
+      dr_ = float(self.get_parameter('h2h_dr_lost').value or 0.0)
+      if dr_ > 0 and getattr(self, 'h2h_dr', None) is not None and self.odom_pose is not None and self.carpv is not None \
+         and self.carpv.hint is not None and time.monotonic() - self.h2h_dr[2] < dr_ and not info.get('switched'):
+        # (v18a) lost < h2h_dr_lost s: tracking + cap on the dead-reckoned pose; the policy keeps its own (fallback) features
+        pd_ = self.carpv.propagate(self.h2h_dr[0], self.h2h_dr[1], self.odom_pose)
+        pr_ = self.carpv.ref_pose(pd_)
+        hi_ = self.carpv.tp.project(pr_[0], pr_[1], self.carpv.hint)
+        h.step(feat, self.carpv.tp, hi_, pr_, float(self.odom_speed or 0.0), stamp)
+        self.h2h_dr_on = True
+        self.h2h_dr_step_n = getattr(self, 'h2h_dr_step_n', 0) + 1
+        return feat
       return h.lost(stamp, feat)
     except Exception as e:               # noqa: BLE001 (h2h must never stop the car's driving)
       h.v_cap, h.row = None, None
@@ -5591,7 +5704,8 @@ class AgentNode(Node):
       self.h2h_urgent_n = getattr(self, 'h2h_urgent_n', [0, 0, 0])
       self.h2h_urgent_n[self.h2h_urgent] += 1
     fall = float(self.get_parameter('h2h_cap_fall').value or 0.0)
-    if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
+    dr_cap_ = bool(getattr(self, 'h2h_dr_on', False)) and h.active and h.v_cap is not None     # (v18a) cap on the dead-reckoned pose
+    if h.active and h.v_cap is not None and ((not fb_now and preview is not None and preview[-1] > 0.5) or dr_cap_):
       vc = float(self.car_to_policy_speed(h.v_cap))
       now_ = time.monotonic()
       prev = getattr(self, 'h2h_vc_prev', None)
@@ -5602,7 +5716,22 @@ class AgentNode(Node):
       # (12/16 r139) stop/go hysteresis: a cap below h2h_stop_below means STOP (0); restart only after the cap stayed >= h2h_go_above
       # for h2h_go_time s (the cap toggled 0 <-> 1.8-2.0 m/s every 0.1 s in run 0134 -> VESC faults)
       sb, ga, gt = (float(self.get_parameter(k).value or 0.0) for k in ('h2h_stop_below', 'h2h_go_above', 'h2h_go_time'))
+      mh_ = float(self.get_parameter('h2h_move_hold').value or 0.0)
       if getattr(h, 'follow_on', False):
+        self.h2h_follow_t = now_
+      try:
+        cg_ = float(((h.res or {}).get('cap_by') or {}).get('gap', 9.0))
+      except Exception:                  # noqa: BLE001
+        cg_ = 9.0
+      mv_hold_ = (mh_ > 0 and not getattr(h, 'follow_on', False) and now_ - getattr(self, 'h2h_follow_t', -1e9) < mh_
+                  and prev is not None and cg_ >= float(self.get_parameter('h2h_move_hard_gap').value) and vc < float(prev)
+                  and (h.res or {}).get('cap_by') is not None and (h.res or {})['cap_by'].get('kind') != 'static'
+                  and float((h.res or {})['cap_by'].get('vs', 0.0)) > 0.5)        # the target still measured moving (not a lead braking to a stop)
+      if mv_hold_:
+        vc = max(vc, float(prev) - float(self.get_parameter('h2h_move_decel').value) * dtc)
+        self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
+        self.h2h_move_hold_n = getattr(self, 'h2h_move_hold_n', 0) + 1
+      elif getattr(h, 'follow_on', False):
         # (12/16 20:20, car 1940 P25) the follow law (sm.follow_k) holds a moving leader's speed at a steady gap: no stop latch
         # (stop_below 1.0 / go_above 2.0 made 4 full stops in 20 s behind a 0.8 m/s box); 0 only when the law says 0
         self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
@@ -5617,7 +5746,30 @@ class AgentNode(Node):
               self.h2h_stopped = False
           else:
             self.h2h_go_since = None
-      if sb > 0:
+      self.sp_on = False
+      spo_ = getattr(h, 'sp', None)
+      if spo_ is not None and spo_.get('ok') and str(self.get_parameter('h2h_static_pass').value or '').strip():
+        wall_ok_ = True
+        try:                             # the car body >= 0.10 m from the walls (course map, half width 0.15)
+          pr_w = getattr(self, 'h2h_pose', None)          # (ref pose of the last H2H step)
+          if pr_w is not None:
+            wall_ok_ = float(h.cmap.dist(float(pr_w[0]), float(pr_w[1]))) - 0.15 >= 0.10
+        except Exception:                # noqa: BLE001
+          wall_ok_ = True
+        if wall_ok_:
+          vc = max(vc, float(spo_['v']))
+          self.h2h_stopped, self.h2h_go_since = False, None
+          self.sp_on = True
+          self.sp_n = getattr(self, 'sp_n', 0) + 1
+          if not getattr(self, 'sp_warned', False):
+            self.sp_warned = True
+            self.get_logger().warn(f"[h2h] static pass: object {spo_['gap']:.1f} m ahead stood {spo_['age']:.1f} s, free side "
+                                   f"{'left' if spo_['side'] > 0 else 'right'} {spo_['width']:.2f} m -> policy drives past at <= {spo_['v']:.1f} m/s")
+        else:
+          self.sp_abort_n = getattr(self, 'sp_abort_n', 0) + 1
+      else:
+        self.sp_warned = False
+      if sb > 0 and not self.sp_on:
         self.h2hMidHold(vc, sb, now_)
       if getattr(self, 'h2h_stopped', False):
         self.h2hStopLog(now_)
@@ -5635,7 +5787,7 @@ class AgentNode(Node):
         applied = True
         # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
         if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below'] \
-           and not self.h2hFollowKick(vc):
+           and not self.h2hFollowKick(vc) and not getattr(self, 'sp_on', False):
           action[1] = 0.0
     else:
       lh_ = float(self.get_parameter('h2h_lost_hold').value or 0.0)
@@ -5989,6 +6141,14 @@ class AgentNode(Node):
           self.vs_stage = ''
       else:
         self.vs_coast_t0 = None                    # no brake request: the next one may coast again
+      dd_ = float(gp_('vesc_shape_drive_drop'))
+      if dd_ > 0 and urg_ < 2 and prev > vw + 0.3 and out < prev - dd_:
+        # (12/17 P43) driving (last output > wheels + 0.3 = high motor current): the set point falls <= drive_drop per message. A
+        # one-message drop >= 0.8 m/s while at +30 A reverses the VESC speed PID's current at once (derivative kick) even when the
+        # new set point is still above the wheels: 4 fault-4 cuts in 40 such drops >= 0.9 in the car logs (0024 / 0458 launch-kick end
+        # 2.0 -> 0.9, 0458 H2H cap 4.13 -> 3.07, 0139), 0 in 38 drops of 0.3-0.9. H2H urgency 2 (contact otherwise) is exempt
+        out, self.vs_stage = prev - dd_, 'drop'
+        self.vs_drop_n = getattr(self, 'vs_drop_n', 0) + 1
       hold_ = float(gp_('vesc_shape_crawl_hold'))
       if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
         out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)
