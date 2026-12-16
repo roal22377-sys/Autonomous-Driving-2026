@@ -30,6 +30,8 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  shanc=1       (02:00) with shbc: ANCHORED distillation (needs --set bc_ref=start): speed target = shaped on shaper-changed steps (x5 weight),
+                the frozen START policy's mean elsewhere, steering anchored to the start policy (713: plain shbc drifted, 53.5 s, hairpin +15 cm)
   shbc=w        (01:55) shaper distillation: policy mean pulled toward the shaped speed on shaper-changed steps (weight w, PPO actor loss)
   shhist=0      (01:45, NEWS 01:35) with shape=1: the RMA history keeps the RAW policy action (as the car node; deployable without a node change)
   shape=2       (01:40, NEWS 01:35) CAR-PARITY: the team's exact node shaper AFTER the env's slew / brake-onset stages, RMA history = raw action
@@ -63,7 +65,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
-         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0)
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -588,8 +590,10 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
                             "        else:\n"
                             "            SHREF = SHM = None\n"),
                            ("                    ((pg + bc_w * bc) * w_).backward()\n",
-                            "                    _shl = (((d.mean[:, 1] - SHREF[idx]) ** 2) * SHM[idx]).sum() / SHM[idx].sum().clamp(min=1.0) if SHREF is not None else 0.0\n"
-                            "                    ((pg + bc_w * bc + _SHBC_W * _shl) * w_).backward()\n")):
+                            ("                    _shl = (((d.mean[:, 1] - torch.where(SHM[idx] > 0, SHREF[idx], REF[idx][:, 1])) ** 2) * (1.0 + 4.0 * SHM[idx])).mean()"
+                             " + ((d.mean[:, 0] - REF[idx][:, 0]) ** 2).mean() if SHREF is not None else 0.0\n" if S['shanc'] > 0 else
+                             "                    _shl = (((d.mean[:, 1] - SHREF[idx]) ** 2) * SHM[idx]).sum() / SHM[idx].sum().clamp(min=1.0) if SHREF is not None else 0.0\n")
+                            + "                    ((pg + bc_w * bc + _SHBC_W * _shl) * w_).backward()\n")):
                 assert src.count(a_) == 1, 'h2h_scen shbc: trainer line changed: ' + a_[:50]
                 src = src.replace(a_, b_)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc'])}
