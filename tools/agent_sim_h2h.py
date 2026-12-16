@@ -487,7 +487,8 @@ def run(a):
         res['trail_reasons_all'] = dict(ca.most_common(6))
         res['node_n'] = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'h2h_stop_gentle_n',
                                                                          'h2h_mid_release_n', 'tc_release_n', 'pps_release_n', 'rma_hold_n',
-                                                                         's2_trim_hits', 's2_trim_n', 'loop_trim_hits', 'loop_trim_n', 'launch_hits')}
+                                                                         's2_trim_hits', 's2_trim_n', 'loop_trim_hits', 'loop_trim_n', 'launch_hits',
+                                                                         'steer_lead_hits', 'steer_lead_n', 'ab_seg')}
         if hs is not None:
             res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
         res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
