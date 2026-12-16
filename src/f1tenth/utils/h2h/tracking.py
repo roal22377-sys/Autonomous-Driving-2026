@@ -56,12 +56,39 @@ TRACK_DEFAULT = dict(
                                       # still confirmed, its speed estimate kept (closed-loop dyn: 4-10 ids per run, every one re-confirmed and
                                       # reporting a few-sample speed while the cap was missing). 0 = off
     fov_range=7.5, fov_ang=2.2,       # [m], [rad] "should have been seen": range from the laser, |bearing|
+    # (12/17 h2h-verify, car 0139 run 56 lap 1: a 'static' object on the line at the hairpin apex s 8.7 that was never there (an unmapped
+    # low return seen from 2.5-5 m, gone from closer) held the trailing cap 1.2 s unseen: the 'should have been seen' test used the
+    # drifting Kalman state (pushed into the inner wall -> line of sight 'blocked'), ttl_static 1.5 s let it drive the cap to 0 at 3.6 m/s
+    # in the hairpin -> VESC cut -> S1 wall) SEE-THROUGH: a STATIC track not detected in a frame whose scan beams toward its
+    # position (+-see_w [m] wide) pass BEYOND it (range > distance + see_m) with no beam ending at it (|range - distance| <= see_m, share
+    # <= see_hit of the unoccluded beams) is deleted after see_n such frames (a solid object stops the beams at itself; dropouts /
+    # no-return beams and beams ending before it (occluded) are no evidence). 0 = off
+    see_n=0, see_m=0.25, see_w=0.15, see_hit=0.0, see_min=3,
+    # (12/17 Codex r194 6.2) 'through' needs NO beam ending at / in front of the position (see_hit 0: any hit = 'hit', was 0.2),
+    #   >= see_cover of the beams across +-see_w valid and beyond, consecutive fresh scans within see_gap [s], the laser position
+    #   within see_jump [m] (and 0.15 rad) of the constant-velocity prediction (else inconclusive: the count restarts)
+    see_cover=0.7, see_gap=0.25, see_jump=0.15,
+    # (12/17 h2h-verify, hardbrake suite: 2/8 contacts, leader braking to a stop in the hairpin / loop) a STOPPED CAR's track (static now,
+    # dynamic before) was deleted by the fov_miss test (map line of sight free) while the inner wall hid it from the scan -> cap released
+    # 0.3-0.6 s, re-detected 1.6-2.0 m ahead -> contact. fov_see: such a track counts a fov miss only when the scan sees THROUGH its place
+    # (see_n test; beams ending before it = occluded = no miss). False = old
+    fov_see=False,
+    # occl_hold [s] > 0: the planner keeps the last seen LEADER (a car ahead on the line within occl_gap [m], moving or stopped after
+    # moving) after its track is lost / unseen as a worst-case ghost: it may have braked at safe_a_opp from its last speed the moment it
+    # was hidden (s0 + v0 t - a t^2 / 2, then stopped). The ghost caps like a seen car; it ends when a track is seen within 1.5 m of it,
+    # when the scan sees through its place (2 frames), when we passed it, or after occl_hold. 0 = off (old: no memory)
+    occl_hold=0.0, occl_gap=6.0,
     R=(0.002, 0.2, 0.002, 0.2),
     q_vs=2.0, q_vd=8.0,
     P0=(0.05, 2.0, 0.05, 0.5),
     p_vs=0.2, p_d=0.02, p_vd=0.2, blind_frac=0.6,
     fd_n=6,                           # finite-difference speed: least squares over the last fd_n measurements
     young_t=1.0, young_v=0.5,
+    # (12/17 h2h-verify, sim hardbrake: a leader stopping at 5.4 m/s^2 from 3 m/s - the Kalman speed (q_vs 2) still said ~3 m/s 0.3 s after
+    # it stood -> the RSS cap allowed 3.4 m/s at 3.0 m gap -> contact at 0.1-1.5 m/s in 5 of 8 runs, 53 3 of 8) FAST SPEED CHECK: a moving
+    # track reports min(Kalman speed, least-squares slope of its measurements of the last vs_fast_win s + vs_fast_m) (>= vs_fast_n
+    # measurements; it can only LOWER the speed the RSS law sees). 0 = off (old)
+    vs_fast_win=0.0, vs_fast_m=0.5, vs_fast_n=4,
 )
 
 
@@ -142,6 +169,7 @@ class Track:
         self.t_kf = self.t_first = self.t_seen = t
         self.ht, self.hs, self.hd = deque([t], cfg['hist']), deque([s], cfg['hist']), deque([d], cfg['hist'])
         self.n, self.consec, self.miss, self.fov_miss = 1, 1, 0, 0
+        self.see_cnt = 0
         self.confirmed = cfg['confirm'] <= 1 and cfg['confirm_n'] <= 1
         self.static = None
         self.ever_dynamic = False          # (12/12) classified dynamic at least once (a car that stopped stays relevant)
@@ -190,7 +218,7 @@ class Track:
         self.hd.append(d)
         self.n += 1
         self.consec += 1
-        self.miss = self.fov_miss = 0
+        self.miss = self.fov_miss = self.see_cnt = 0
         self.t_seen = t
         self.visible = True
         self.size = 0.8 * self.size + 0.2 * float(size)
@@ -224,6 +252,13 @@ class Track:
                 self.static = True
                 self.n_static = self.n_vote = 1
 
+    def where(self, L):
+        '''(12/17) position used by the see-through test: the static mean (as planned), else the last measurement'''
+        if self.static:
+            hs = np.array(self.hs)
+            return (hs[-1] + float(np.mean(wrap_s(hs - hs[-1], L)))) % L, float(np.mean(self.hd))
+        return float(self.hs[-1]), float(self.hd[-1])
+
     def report(self, t, L):
         '''(s, d, vs, vd, kind) for planning at time t; kind 'static' / 'dynamic' / 'new' (not classified)'''
         c = self.cfg
@@ -241,6 +276,21 @@ class Track:
         else:
             vs, vd = float(self.x[1]), float(self.x[3])
             kind = 'dynamic' if not self.static else 'new'
+            w_ = float(c.get('vs_fast_win') or 0.0)
+            if w_ > 0.0 and len(self.ht) >= int(c.get('vs_fast_n', 4)):
+                ht_ = np.array(self.ht)
+                k_ = ht_ >= ht_[-1] - w_
+                if int(k_.sum()) >= int(c.get('vs_fast_n', 4)):
+                    tt_ = ht_[k_]
+                    ss_ = np.array(self.hs)[k_]
+                    ss_ = ss_[-1] + wrap_s(ss_ - ss_[-1], L)
+                    tc_ = tt_ - tt_.mean()
+                    den_ = float((tc_ * tc_).sum())
+                    if den_ > 1e-9:
+                        vf_ = float((tc_ * (ss_ - ss_.mean())).sum() / den_) + float(c.get('vs_fast_m', 0.5))
+                        if vf_ < vs:
+                            vs = max(vf_, 0.0)
+                            self.n_fast = getattr(self, 'n_fast', 0) + 1
         return (self.x[0] + vs * dt) % L, float(self.x[2] + vd * dt), vs, vd, kind
 
 
@@ -248,6 +298,7 @@ class Tracker:
     def __init__(self, cfg=None):
         self.cfg = dict(TRACK_DEFAULT, **(cfg or {}))
         self.tracks, self.next_id = [], 0
+        self.n_see, self.see_log = 0, []
         self.gone = []                     # (12/16) recently deleted confirmed moving tracks: (t deleted, track) for reid_t
         self.n_reid = 0
 
@@ -255,7 +306,7 @@ class Tracker:
         self.tracks = []
         self.gone = []
 
-    def update(self, t, dets, L, v_line, in_fov, soft=None):
+    def update(self, t, dets, L, v_line, in_fov, soft=None, see=None):
         '''one detection frame at time t. dets (m, 3): s, d, size (already gated by the caller's view window).
         v_line(s) -> race-line speed; in_fov(track) -> bool (it should have been seen in this frame).
         soft (k, 3): (12/16) hysteresis detections (near a wall): they update a track not associated in this frame, never start one'''
@@ -297,11 +348,27 @@ class Tracker:
                 tr.visible = False
                 tr.consec = 0
                 tr.miss += 1
+                if int(c.get('see_n') or 0) > 0 and see is not None and tr.static:
+                    v_ = see(tr)                  # (12/17) see-through evidence (see_n)
+                    # (Codex r194 6.2) consecutive FRESH scans only: an inconclusive frame, a repeated stamp or a gap > see_gap s
+                    #   restarts the count (no evidence adds up over occluded / jumped / sparse frames)
+                    t_l = getattr(tr, 'see_t', None)
+                    if v_ != 'through' or (t_l is not None and t - t_l > float(c.get('see_gap', 0.25))):
+                        tr.see_cnt = 0
+                    if v_ == 'through' and (t_l is None or t > t_l + 1e-6):
+                        tr.see_t = t
+                        tr.see_cnt += 1
+                        if tr.see_cnt >= int(c['see_n']):
+                            self.n_see += 1
+                            sw_ = tr.where(L)
+                            self.see_log.append((round(float(t), 2), round(sw_[0], 2), round(sw_[1], 2), tr.static, tr.ever_dynamic, tr.n, tr.confirmed))
+                            del self.see_log[:-20]
+                            continue
                 if not tr.confirmed:
                     if tr.miss >= c['tent_miss']:
                         continue
                 elif tr.static:
-                    if in_fov(tr):
+                    if in_fov(tr) and not (c.get('fov_see') and tr.ever_dynamic and see is not None and see(tr) != 'through'):
                         tr.fov_miss += 1
                         if tr.fov_miss >= c['fov_miss'] and t - tr.t_seen >= (c.get('fov_hold') or 0.0):
                             continue
