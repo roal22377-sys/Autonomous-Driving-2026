@@ -73,6 +73,10 @@ N[72]="69 + 5090 랩타임 후보 753@49M (안전판 7xx 계열, 루프 안쪽 �
 M[72]=race753g_finL_vgm_h2h_fastrel_b66b
 N[73]="70 + 5090 랩타임 후보 755@49M (71의 모델을 70 빌드에 올린 것: H2H cap 램프, 준비 10초, 출발 지연 수정, 유령 cap 줄임 포함)"
 M[73]=race675g_finL_vgm_h2h_fastrel_b70_755
+N[74]="70 + H2H 옆 래치 유령 막기 (확정된 차 크기 물체를 0.5초 이상 봤을 때만 옆 래치, 1 m 넘게 앞에서 시야에서 사라지면 바로 풀기; P45 0615 바닥 유령 cap 3.0 4.4초 대책). 혼자 랩은 70과 같아야 함"
+M[74]=race675g_finL_vgm_h2h_fastrel_b74
+N[75]="74 + 5090 랩타임 후보 755@49M (73과 같은 모델)"
+M[75]=race675g_finL_vgm_h2h_fastrel_b74_755
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
