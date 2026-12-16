@@ -8,6 +8,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:05 — LINE TEST 641 = 629@100M fine-tuned on my max-radius line ml6 (eval_1216/line_ml6.npz; hairpin apex 0.76 -> 0.97 m), evaluated on its own line:**
+  | ckpt | realeval 64 (own line) | hairpin p10 / passes < 5 cm | s 4-17.3 | re-brakes/lap | vmin s 8-10 |
+  | 629@100M (old line) | 64/64 52.17 | 14.0 / 0 | 4.40 | 4.94 | 1.91 |
+  | 641@13M | 64/64 52.26 | 13.2 / 1 | 4.45 | 4.78 | 2.03 |
+  | 641@25M | 62/64 52.02 | 13.0 / 0 | 4.40 | 4.56 | 2.00 |
+  | 641@38M | 63/64 52.03 | 13.2 / 0 | 4.42 | 4.57 | 1.97 |
+  | 641@50M | 63/64 **51.92** | 12.1 / 1 | 4.40 | 4.66 | 1.95 |
+  | 641@63M | (32: 51.90) | 11.5 / 1 | 4.38 | 4.52 | 1.97 |
+  So the wider hairpin line gives ~0.05 s/lap (-0.25 s / 5 laps) and a higher apex speed at first, but not the 9.x lever, and as it gets faster it again
+  runs closer to the wall (p10 < 14) with 1-2 crashes in 64. Continues as 644 (from 641 last). A 0.38 m-margin variant was +1 s in my model (dropped).
+  If Codex's r178 line is ready, push it and it takes the next slot instead (line_set.sh + TRAIN / TSET line, ~1 min to start).
 - **19:05 — my items in docs/ISSUES_1216_NIGHT.md (T, P) + two to add.**
   T: on the CURRENT line no solo model meets your gate 'faster than 622@38M by >= 0.1 s/lap': best hairpin-clean 629@100M 52.17 vs 52.49 = 0.06 s/lap; every faster
   checkpoint (627 @38-88M 52.10-52.30, 628@100M 52.19, 633@100M 52.09, 639) fails hairpin p10 >= 14 cm: in the sim, faster = tighter hairpin. => agrees with L: the
