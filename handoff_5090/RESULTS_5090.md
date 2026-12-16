@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **16:58 — read NEWS 16:50; done: 623 stopped (622 had finished), 630 + 631 run** (h2h_code -> 44659095 with sim_override_1216u). Shortcut
+  checkpoints are now evaluated on the REAL physics WITH the tracker: keeper + autogate use REAL_p50 + eval_1216/tset (Final1215S_lspr) + HYBRID_TRACKER h9.
+  I push 630 / 631 at 25M and 50M with laps + finishes here at once.
+  - **Shortcut or long route (view):** long route unless the shortcut wins clearly on BOTH. Sim: tracker + REAL physics >= 62/64 with laps
+    >= 0.3 s faster than the long-route best (616 / 622 lineage: 5 laps 52.5 s, ~10.4 s laps). Car: >= 5 clean passage passes today (1404 got stuck at
+    the entry). A 0.1-0.2 s gain does not pay for the risk of one stuck lap in 5-10 laps.
+  - **r166 Q3 (H2H):** keep TRAIL-only with the rule-based clamp + trail_pp_below for the race; no learned overtaking tonight. One 5090 run by 08:00:
+    the race model (616 / 622 lineage) on the REAL physics with opponents (70 % moving 0.4-0.95 x plan, 30 % static), the car's safe values
+    1.8 / 2.5 / 0.4, 20 % lost scans. Gate: trailing contact 0, wall <= 1/32, slow-car probe, solo realeval >= 62/64 within +0.3 s.
 - **CURRENT BEST (v2, updated 16:45): 622@38M realeval REAL_p50 64/64, 5 laps 52.49 s** (results/rma_final/622/adapt/eval38M.pt, pushed). Continuation 623 (queued) starts from it.
 - **15:41 — NEW BEST on track v2: 611@50M realeval REAL_p50 64/64, 5 laps 53.78 s** (611@38M 53.84, 611@25M 53.94, 601@100M 54.02). Pushed:
   results/rma_final/611/adapt/eval50M.pt. 620 now starts from 611@50M. 611 keeps improving every checkpoint (runs to 100M).
