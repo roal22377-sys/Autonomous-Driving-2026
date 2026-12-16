@@ -19,6 +19,11 @@ with the car's measured limits) + PPO fine-tune on it tonight.**
 | L5 | Lap 1 from standstill 10.9-11.2 s | all runs | low priority |
 | L6 | Low battery slower + more VESC faults | P22 | rule: start >= 16.4 V, swap < 16.0 V |
 
+**19:15 faster-line candidates (training tonight, eval on their own line):** (1) Codex r178 `Final1216L_cx178.npz` (apex R 0.85/0.95/0.84 -> 1.06/1.02/1.03 m, s 4-17.5 0.44 m
+shorter, clearance >= 0.316 m; unchanged 622 is slower on it 10.35 -> 10.49 -> needs PPO): 5060 run 226 (622@38M, 50M, after 225) + 5090 (629@100M, line pipeline);
+(2) 5090 line ml6 (max-radius, apex 0.97 m): 5090 run 641. Reward-only lever (step cost 1.2-5.5): 5090 639 re-brakes -12 %, hairpin time unchanged; 5060 224 10.30 vs 10.32.
+Gate for the morning: real node on its own line 0/8, median >= 0.15 s/lap faster than 622@38M, hairpin clean; then car 5 laps (course npz = the same line).
+
 ## H. H2H seen on the car
 | # | Problem | Evidence | Who / status |
 |---|---|---|---|
