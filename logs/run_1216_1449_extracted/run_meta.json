@@ -1,0 +1,17 @@
+{
+ "run": "1216_1449",
+ "model": "preview_race502g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race502g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/502/adapt/eval63M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "016b601",
+ "notes": "502 (low-grip trained, 63M) long route, guard ON, 16.2 -> 15.7 V. 11 consecutive full laps 11.12-11.56 s (11.12 / 11.16 / 11.19 / 11.19 / 11.24 x3 / 11.31 / 11.50 / 11.56), loc valid 100 %, 0 faults: most consistent run today. Early starts: one stop at the hairpin entry s 5.5 with loc invalid. End (lap 15): left loop s 33-34 at 3.0-3.5 m/s full lock, lat -0.49 -> -0.72 -> outer wall. User: the line drifts more and more as laps go on. Data: loop slide per lap 0.40-0.68 m, last corner 0.56-0.80 m, not monotonic; laps not slowing.",
+ "labels": [
+  "final_map",
+  "wall_contact",
+  "understeer",
+  "left_loop",
+  "model_502",
+  "clean_laps"
+ ]
+}

@@ -1,4 +1,4 @@
-# 12/16 13:20–14:30 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–15:00 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -15,6 +15,7 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 2 | 1335 437_vg | **~10 laps, 11.30 / 11.32 / 11.36 best, 11.3–11.8** | no contact; slides 0.3–0.6 m out in the left loop every lap | 0 | 16.4 |
 | 5 | 1342 437_vgm_h2h (no opponent) | — | **FAILED: 3 crashes, loc rate halved** | 0 | 16.4 |
 | 9 | 1404 437_finS_ptkcar (shortcut 0.6×) | — | **FAILED twice, stuck in the passage at s 29.5–29.9** | 0 | 16.3 |
+| 14 | 1449 502_vg | **11 consecutive laps 11.12–11.56** (11.12 / 11.16 / 11.19 / 11.19 / 11.24×3 / 11.31 / 11.50 / 11.56) | lap 15 **left loop outer wall s 34** | 0 | 16.2 → 15.7 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -59,6 +60,13 @@ User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was t
 - 445 is the fastest model on the car (10.94 s, 8-lap run), 437 best 11.30 s.
 - 445 slides more in the left loop: 0.3–0.68 m out every lap (437: 0.3–0.6), and hit the outer wall at s 34 in lap 9 — matches "445 weaker on a slippery floor". P2 (loop entry speed vs ~0.6 g) is the common fix for both.
 - 1422 crash 1 is operational: started with loc invalid (agent capped 4 m/s) → wall at s 9–10. The user was asked to check the loc window is OK before `r`.
+
+### P8. 502 (1449): most consistent, same loop limit
+- 11 consecutive clean laps, best 11.12 s, loc valid 100 %, 0 faults → the most consistent model on the car today (437: 11.30–11.84, 445: 10.94–11.74 but walls).
+- Still slides out in the left loop every lap: max out 0.40 / 0.41 / 0.44 / 0.67 / 0.48 / 0.46 / 0.68 / 0.43 / 0.58 / 0.41 m; last corner 0.56–0.80 m. Lap 15: loop s 33–34 at 3.0–3.5 m/s full lock, lat −0.49 → −0.72 → outer wall.
+- User: "the line drifts more and more as laps go on". The log shows no monotonic growth (laps not slowing either; battery 16.2 → 15.7 V under load): the loop margin is chronically ~0.1–0.2 m and one lap goes over. Tyre warm-up / dust may add to it — not measurable here.
+- So P2 is THE remaining long-route problem for all three models (437 / 445 / 502): loop entry speed and braking vs ~0.6 g.
+- 1434 (502 first window) has no driving (window closed before start, only /scan + /sensors/core) → not uploaded.
 
 ## Next (user)
 Shortcut steps 9–11 with 437 + passage tracker: `agent_preview_race437g_finS_ptkcar.yaml` (0.6×) → `_vs08` → `_vs10`.
