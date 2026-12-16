@@ -1,4 +1,4 @@
-# 12/16 13:20–17:25 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–17:50 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -26,6 +26,8 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | **23** | **1709 622_vg (38M) long route** | **10.21 / 10.14 (CAR BEST) / 10.29 / 10.27 / 10.19 / 10.51** (+11.22 standing start) | **none** — loop entry clean, loc 100 % | 0 | 16.4 → 15.8 |
 | 17 | 1714 601 race-mode hand test (3 m/s) | 3 self-restarts after hold | see P17 ("start is a bit slow") | 0 | 16.3 |
 | 24 | 1718 622_vgm_h2h (race mode on), **user put a box on the track** | laps not analysed yet | **2× VESC fault 4** (hairpin s 7.8; box braking s 19.9) | 2 | 16.2 → 15.7 |
+| 24 | 1742 622_vgm_h2h after the 17:50 build (brake_onset_vmax 5.5), no box | 10.12 / 10.42 / 10.26 / 10.26 / 10.54 / 10.56 (+11.17 standing) | none | **0** | 15.9 → 15.4 |
+| 18 | 1746 622_vgm_h2h_cap5 + box on the long straight (s ≈ 23.5) | stops for the box | **does not restart after the box is removed (loc lost)**; user: "swerves and hits the wall" | 0 | 15.9 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -162,6 +164,13 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
+
+### P20. URGENT (17:55): box test 18 (1746) — stopping works, restarting does not
+1. **Stop: OK but late/close.** 3 approaches at 5.3–5.6 m/s; box (opp_s ≈ 23.4–23.8) first detected at gap **3.2–3.5 m** (target ≥ 4 m), v_cap 3.4 → 2.0 → 0; the car stopped **0.4–0.7 m** behind the box (target ~1 m). No VESC fault in the whole run.
+2. **No restart after the box is removed (main problem).** Each time, ~1–2 s after the car stopped behind the box, **loc_valid went 0 and the pose went blank** (driving.csv t 74.2, 142.7; h2h rows with empty mode = invalid). It stayed lost for 36 s the first time (restarted at t 110.6, maybe after a click) and never recovered the last time (car idle for the last 18 s of the run). So race mode / H2H hold with no pose and never releases. Likely: the box ~0.5 m in front fills a big part of the LiDAR view + people next to the car → scan matching fails, and the standstill relocalization does not recover. Ask: keep the last good pose while stopped with zero wheel speed (odometry says we did not move) instead of dropping it; relocalize from the last pose; restart when the lane ahead is free.
+3. **Steering while stopped behind the box:** the policy swings full lock left/right (−0.50 ↔ +0.45) at standstill (TRAIL reason "bounds", no passing room). Harmless at cmd 0, but when it starts again it may launch into the wall. User saw "swerving, then hitting the wall".
+4. **Wall:** I could not find a clear wall hit while moving in auto mode. Closest: loop exit s 42 at t 115.6 where race mode ramped the car 5 → 0 m/s (gentle HOLD) and the pose then jumped outside the track (R wall −3.5 m) — probably the moment the user describes. Please look at scan.npz around t 115–117.
+5. User question: "put the 5.5 m/s brake guard only into H2H?" → answered no: of the 2 faults in 1718 one was normal racing braking at the hairpin, and most of the 36 faults in P19 were in runs without H2H.
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):

@@ -1,0 +1,16 @@
+{
+ "run": "1216_1742",
+ "model": "preview_race622g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "8ed1ab4f",
+ "notes": "Run 24 after the 17:50 build (brake_onset_vmax 5.5, race mode faster restart + gentle HOLD). No box. Laps 11.17 (standing) / 10.12 / 10.42 / 10.26 / 10.26 / 10.54 / 10.56, 0 VESC faults, H2H GB 760/760.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "clean_laps",
+  "model_622"
+ ]
+}

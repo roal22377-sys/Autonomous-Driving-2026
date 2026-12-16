@@ -1982,6 +1982,72 @@
    "auto_stops": 0,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1718_extracted"
+  },
+  {
+   "run": "1216_1742",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "8ed1ab4f",
+   "notes": "Run 24 after the 17:50 build (brake_onset_vmax 5.5, race mode faster restart + gentle HOLD). No box. Laps 11.17 (standing) / 10.12 / 10.42 / 10.26 / 10.26 / 10.54 / 10.56, 0 VESC faults, H2H GB 760/760.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "clean_laps",
+    "model_622"
+   ],
+   "laps": [
+    10.14,
+    10.45,
+    10.29,
+    10.29,
+    10.56,
+    10.59
+   ],
+   "sum5": 51.73,
+   "fault_t": [],
+   "auto_s": 78.5,
+   "battery_v": [
+    15.9,
+    15.7
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1742_extracted"
+  },
+  {
+   "run": "1216_1746",
+   "model": "preview_race622g_finL_vgm_h2h_cap5",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h_cap5.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "8ed1ab4f",
+   "notes": "Run 18: box on the long straight s~23.5. Stops 0.4-0.7 m behind (detected at 3.2-3.5 m), 0 faults. After each stop the pose goes invalid within 1-2 s and the car does not restart when the box is removed (36 s once, never the last time). Full-lock steering swings at standstill. P20.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "box_test",
+    "model_622",
+    "loc_loss"
+   ],
+   "laps": [
+    67.58
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 102.0,
+   "battery_v": [
+    15.8,
+    15.9
+   ],
+   "loc_valid_pct": 30.4,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1746_extracted"
   }
  ]
 }
