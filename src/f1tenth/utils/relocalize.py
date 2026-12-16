@@ -218,7 +218,18 @@ class Relocator:
                give_s=15.0, give_lead=0.05, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
                crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
                crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
-               last_rej_yaw=0.5)
+               last_rej_yaw=0.5, crash_relax_s=0.0, crash_relax_share=0.75, crash_relax_through=0.10, crash_relax_err=0.15,
+               crash_relax_res=0.04, crash_loose_s=0.0, last_window=False)
+    # (12/17 h2h-verify) LOOSE CRASH TIER: standing >= crash_loose_s [s] (0 = off) the best crash-window hypothesis (directional
+    #   window, heading within crash_head, on the corridor) is taken with only the last-resort fit (share >= last_share,
+    #   through <= last_through), no err / res limits, no in-window lead test (a look-alike inside the window is <= 3.5 m back
+    #   along the line: harmless for the preview, the PF corrects it while driving). last_window: the LAST RESORT takes the best
+    #   crash-window hypothesis passing its fit before any full-course place (12/17: it took a place 15.8 m / 79 deg away).
+    # (12/17 h2h-verify, suite v0200 racecrash run 3) RELAXED CRASH TIER: standing >= crash_relax_s [s] (0 = off) the crash-place
+    #   hypothesis is taken with looser fit limits (crash_relax_share / _through / _err / _res; window, heading, corridor and the
+    #   in-window lead unchanged). Put down 16 cm from the loop's outer wall, the true place was the best crash-window hypothesis
+    #   in every pass but failed err 0.11-0.12 (limit 0.07) / through 0.06 (0.05) for 30 s -> last resort took a look-alike
+    #   15.8 m / 79 deg away and the start gate then held the car another 15 s (52 s lost).
     # (12/16 21:20, lead / user rule: every hold ends by itself) LAST RESORT: standing >= last_s without an accept -> the best
     #   full-course place with the heading along the course, on the corridor, share >= last_share, through <= last_through and
     #   not near a place rejected before (self.rejected, last_rej_xy m / last_rej_yaw rad) is taken (a coin flip where the
@@ -496,9 +507,16 @@ class Relocator:
                 return None, why
         return b['pose'], 'ok'
 
-    def crash_verdict(self, hyps, open_share=1.0, full=True):
-        '''crash-place tier (see CFG) -> (hypothesis or None, why, fits): fits = a crash-place hypothesis passed the fit checks'''
+    def crash_verdict(self, hyps, open_share=1.0, full=True, relaxed=False):
+        '''crash-place tier (see CFG) -> (hypothesis or None, why, fits): fits = a crash-place hypothesis passed the fit checks.
+        relaxed (12/17): the crash_relax_* fit limits (standing >= crash_relax_s)'''
         c = self.c
+        if relaxed == 'loose':
+            c = dict(c, crash_share=min(c['crash_share'], c['last_share']), crash_through=max(c['crash_through'], c['last_through']),
+                     crash_err=9.0, crash_res=9.0, crash_lead=0.0, crash_lead_in=0.0)
+        elif relaxed:
+            c = dict(c, crash_share=min(c['crash_share'], c['crash_relax_share']), crash_through=max(c['crash_through'], c['crash_relax_through']),
+                     crash_err=max(c['crash_err'], c['crash_relax_err']), crash_res=max(c['crash_res'], c['crash_relax_res']))
         if not c['crash'] or not self.anchors:
             return None, 'off', False
         if open_share < c['open_min']:
@@ -541,7 +559,12 @@ class Relocator:
         ts = t if t_scan is None else t_scan
         standing = self.still_since is not None and ts >= self.still_since
         # ---- (12/16 21:00) crash-place tier
-        cb, cwhy, cfits = self.crash_verdict(hyps, open_share, full=not local)
+        crx = (c['crash_relax_s'] > 0 and standing and ts - self.still_since >= c['crash_relax_s'])
+        if c['crash_loose_s'] > 0 and standing and ts - self.still_since >= c['crash_loose_s']:
+            crx = 'loose'
+        cb, cwhy, cfits = self.crash_verdict(hyps, open_share, full=not local, relaxed=crx)
+        if crx and cb is not None:
+            cwhy = f'ok ({"loose" if crx == "loose" else "relaxed"} fit)'
         self.crash_last = cwhy
         if cb is None or not standing:
             self.crash_hist = []
@@ -555,17 +578,21 @@ class Relocator:
             full_ok = any(e[2] == 'global' for e in h) or not c['crash_full']
             fast = (c['crash_fast'] and cb['share'] >= c['crash_fast_share'] and cb['through'] <= c['crash_fast_through']
                     and cb['err'] <= c['crash_fast_err'] and t - self.still_since >= c['crash_still'])
+            fast = fast or crx == 'loose'          # (12/17) the loose tier: one pass is enough
             if ((len(h) >= c['crash_n'] and full_ok and t - self.still_since >= c['crash_still']) or fast
                     or (c['crash_timeout'] > 0 and ts - self.still_since >= c['crash_timeout'])):
                 self.last = dict(t=ts, why='ok', best=cb, kind=kind,
-                                 tier='crash' if len(h) >= c['crash_n'] else ('crash fast' if fast else 'crash timeout'))
+                                 tier=(f'crash {crx} ' if crx else '') + ('crash' if len(h) >= c['crash_n'] else ('crash fast' if fast else 'crash timeout')))
                 return h[-1][1]
         if local and c['crash'] and not c['local'] and self.anchors:
             self.last = dict(t=ts, why=cwhy if cb is None else 'crash place ok (window)', best=cb or (hyps[0] if hyps else None),
                              kind=kind)
             return None                 # a crash-window pass feeds only the crash tier
         if (c['last_s'] > 0 and standing and not local and hyps and ts - self.still_since >= c['last_s']):
-            for h in hyps:
+            order_ = list(hyps)
+            if c['last_window'] and self.anchors:       # (12/17) crash-window places first
+                order_ = [h for h in hyps if self.in_crash_window(h)] + [h for h in hyps if not self.in_crash_window(h)]
+            for h in order_:
                 d, dh = self.gs.course_error(h['pose'])
                 rej = any(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1]) < c['last_rej_xy']
                           and abs(wrap(h['pose'][2] - q[2])) < c['last_rej_yaw'] for q in getattr(self, 'rejected', []))
