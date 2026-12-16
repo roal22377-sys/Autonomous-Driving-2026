@@ -116,6 +116,12 @@ protected:
   int release_min_priority_{100};
   double release_grace_{0.05};
   void releaseCallback(const std_msgs::msg::Header::ConstSharedPtr msg);
+  // (12/17 Codex r191 #3) handoff release: drive_watchdog publishes a Header (frame_id = the input's topic or its key in
+  // `topics`, e.g. 'watchdog') on handoff_release_topic when it goes silent -> that input counts as expired at once instead of masking
+  // navigation for its timeout. Only inputs with priority < release_min_priority (never teleop). '' = off.
+  rclcpp::Subscription<std_msgs::msg::Header>::SharedPtr handoff_sub_;
+  double handoff_grace_{0.01};
+  void handoffCallback(const std_msgs::msg::Header::ConstSharedPtr msg);
 };
 
 }  // namespace ackermann_mux

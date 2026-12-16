@@ -21,7 +21,16 @@ This node publishes on `watchdog` (mux priority 50: above navigation 10, below t
   (the agent handles a lost pose itself: lost cap, race-mode hold). Run 2002 t 124: one 0.217 s /drive gap (CPU) tripped
   the watchdog, the agent was back at once, but the old rule waited for |v| < 1.0 m/s -> the stale steering +0.38 was held
   0.8 s more in the left loop -> inside wall. A quick resume does not count toward the latch. Long stalls: unchanged.
-Teleop (s) always overrides (priority 100). The pure logic (WatchdogLogic) has no ROS dependency (offline replay tests).'''
+Teleop (s) always overrides (priority 100). The pure logic (WatchdogLogic) has no ROS dependency (offline replay tests).
+(12/17 Codex r191 #3) RACE CONFIG: tools/drive_session.sh starts bringup with use_agent:=false and the agent separately; bringup
+gave the watchdog its DEFAULT agent_config (config/agent.yaml: no race_mode, no course) -> race = False, latch = True, no heading
+check: a double trip latched the car at 0 for the rest of the race (nobody may press a key). drive_session.sh now passes the
+selected agent yaml (agent_config:=...); read_agent_cfg() below is the one place that reads it (unit test tools/test_watchdog_race.py).
+(12/17 Codex r191 #3) HANDOVER RELEASE: the mux keeps the watchdog input (priority 50) for its 0.2 s timeout after the last
+watchdog message, so the agent's /drive (a new H2H STOP, a steering correction) stayed masked 0.2 s after every handover. When
+the watchdog goes silent (handover done, or teleop took the car) it now publishes a std_msgs/Header (frame_id 'watchdog') on
+`release_topic` (default watchdog_release); the rebuilt ackermann_mux (handoff_release_topic) then treats the watchdog input as
+expired at once. Any later watchdog message takes the car again immediately. Old mux binary: the message is ignored (= old 0.2 s).'''
 import math
 
 TRIP_S, RESUME_S, FRESH_GAP_S, LATCH_S = 0.15, 0.30, 0.10, 10.0
@@ -155,6 +164,35 @@ class WatchdogLogic:
     return max(0.0, v - (DEC_LOW if v < V_LOW else DEC) * dt)
 
 
+def read_agent_cfg(cfg, course=''):
+  '''(12/17 r191 #3) (race_mode, course path or None, notes) from an agent yaml (agent_node.ros__parameters). The course is
+  resolved like the agent (relative to the working directory), else relative to any parent of the yaml that holds the path.
+  No ROS dependency (tools/test_watchdog_race.py).'''
+  import os
+  import yaml
+  notes = []
+  race, prm = False, {}
+  if cfg:
+    try:
+      prm = (yaml.safe_load(open(cfg)) or {}).get('agent_node', {}).get('ros__parameters', {}) or {}
+      race = bool(prm.get('race_mode', False))
+    except Exception as e:               # noqa: BLE001
+      notes.append(f'race_mode not read from {cfg!r}: {e!r}')
+  else:
+    notes.append('no agent_config given')
+  course = course or prm.get('course', '') or ''
+  path = None
+  if course:
+    cands = [course] if os.path.isabs(course) else [os.path.join(os.getcwd(), course)]
+    d = os.path.dirname(os.path.abspath(cfg)) if cfg else ''
+    while d and d != os.path.dirname(d):
+      cands.append(os.path.join(d, course)); d = os.path.dirname(d)
+    path = next((c for c in cands if os.path.isfile(c)), None)
+    if path is None:
+      notes.append(f'course {course!r} not found')
+  return race, path, notes
+
+
 def main(args=None):
   import numpy as np
   import rclpy
@@ -168,30 +206,28 @@ def main(args=None):
       super().__init__('drive_watchdog')
       # the race line of the agent's course (forward check): agent_config yaml -> agent_node.ros__parameters.course, resolved
       # like the agent (relative to the working directory), else relative to any parent of the yaml that holds the path
-      import os, yaml
       cfg = self.declare_parameter('agent_config', '').value
       course = self.declare_parameter('course', '').value
+      rel_topic = self.declare_parameter('release_topic', 'watchdog_release').value   # (12/17) '' = off
+      race, path, notes = read_agent_cfg(cfg, course)
+      for n_ in notes:
+        self.get_logger().warn(f'[watchdog] {n_}')
       line = None
-      race = False
-      try:
-        race = bool(yaml.safe_load(open(cfg))['agent_node']['ros__parameters'].get('race_mode', False)) if cfg else False
-      except Exception as e:             # noqa: BLE001
-        self.get_logger().warn(f'[watchdog] race_mode not read from {cfg!r}: {e}')
-      try:
-        if not course and cfg:
-          course = yaml.safe_load(open(cfg))['agent_node']['ros__parameters'].get('course', '')
-        cands = [course] if os.path.isabs(course) else [os.path.join(os.getcwd(), course)]
-        d = os.path.dirname(os.path.abspath(cfg)) if cfg else ''
-        while d and d != os.path.dirname(d):
-          cands.append(os.path.join(d, course)); d = os.path.dirname(d)
-        p = next(c for c in cands if course and os.path.isfile(c))
-        line = np.load(p, allow_pickle=True)['raceline'][:, :2].astype(float).tolist()
-        self.get_logger().info(f'[watchdog] race line {p} ({len(line)} points)')
-      except Exception as e:             # no line: heading test off (resume still needs a valid localization)
-        self.get_logger().warn(f'[watchdog] no race line for the heading check ({course!r}: {e})')
+      if path is not None:
+        try:
+          line = np.load(path, allow_pickle=True)['raceline'][:, :2].astype(float).tolist()
+          self.get_logger().info(f'[watchdog] race line {path} ({len(line)} points)')
+        except Exception as e:           # no line: heading test off (resume still needs a valid localization)
+          self.get_logger().warn(f'[watchdog] no race line for the heading check ({path!r}: {e})')
+      else:
+        self.get_logger().warn('[watchdog] no race line: heading check OFF')
       self.L = WatchdogLogic(line, latch=not race)
-      if race:
-        self.get_logger().warn('[watchdog] RACE MODE: no latch after a second trip (all resume conditions unchanged)')
+      self.get_logger().warn(f'[watchdog] agent_config {cfg!r}: ' + (
+          'RACE MODE: no latch after a second trip (all resume conditions unchanged)' if race else
+          'NOT race mode: a second trip within 10 s of a resume LATCHES at 0 until a teleop key'))
+      from std_msgs.msg import Header
+      self.rel_pub = self.create_publisher(Header, rel_topic, 10) if rel_topic else None
+      self.rel_n, self.was_out = 0, False
       self.pub = self.create_publisher(AckermannDriveStamped, 'watchdog', 10)
       now = lambda: self.get_clock().now().nanoseconds * 1e-9
       self.now = now
@@ -221,6 +257,18 @@ def main(args=None):
         m.header.stamp = self.get_clock().now().to_msg()
         m.drive.speed, m.drive.steering_angle = float(out[0]), float(out[1])
         self.pub.publish(m)
+      # (12/17 r191 #3) silent from now on (handover finished this tick, or teleop / idle): release the mux input at once
+      # instead of masking the agent for the mux timeout (0.2 s)
+      silent_now = out is None or self.L.state in ('armed', 'idle')
+      if silent_now and (self.was_out or out is not None) and self.rel_pub is not None:
+        from std_msgs.msg import Header
+        h = Header()
+        h.stamp = self.get_clock().now().to_msg()
+        h.frame_id = 'watchdog'
+        self.rel_pub.publish(h)
+        self.rel_n += 1
+        self.get_logger().info(f'[watchdog] released the mux input ({self.rel_n})')
+      self.was_out = out is not None and not silent_now
 
   rclpy.init(args=args)
   n = DriveWatchdog()

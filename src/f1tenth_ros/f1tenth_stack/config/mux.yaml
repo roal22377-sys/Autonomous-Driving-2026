@@ -22,3 +22,10 @@ ackermann_mux:
     release_ack_topic: teleop_release_ack
     release_min_priority: 100
     release_grace: 0.05
+    # (12/17 Codex r191 #3) drive_watchdog hands the car back to navigation: when it goes silent it publishes its input's
+    # name on watchdog_release -> the watchdog input counts as expired at once (the agent's next /drive passes) instead of
+    # masking navigation for its 0.2 s timeout after the last watchdog message. Any later watchdog message takes over again
+    # immediately (grace 0.01 s < its 0.025 s period). Never releases teleop (priority >= release_min_priority).
+    # Needs the rebuilt ackermann_mux; an old binary ignores it (= old 0.2 s tail). Off: handoff_release_topic: ''
+    handoff_release_topic: watchdog_release
+    handoff_release_grace: 0.01
