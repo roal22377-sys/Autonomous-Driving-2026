@@ -68,5 +68,22 @@ User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was t
 - So P2 is THE remaining long-route problem for all three models (437 / 445 / 502): loop entry speed and braking vs ~0.6 g.
 - 1434 (502 first window) has no driving (window closed before start, only /scan + /sensors/core) → not uploaded.
 
+### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
+What blocks an unattended restart today (from the logs):
+1. **Localization after a crash/pickup.** Every crash today ended with loc INVALID for the rest of the run (1320, 1331, 1342, 1404, 1422); we recovered only with a loc_gui click. `global_init` / `pf_glt_180_1000.npz` exist but did not recover while the car sat against a wall or was carried.
+2. **H2H sees the wall as an opponent after a crash** (1342: TRAIL v=0, static/new opponent at gap 0.4 m, at s 34.4 next to the wall). Cause: the pose was invalid / off, so the wall no longer matches the map EDT (infl0 0.20 m) and passes as a cluster. Same risk for marshals / people standing at the track edge during the restart (start_clear_m 1.6 gate).
+3. **Watchdog latch:** a 2nd trip within 10 s latches until teleop (`s` then `r`) — impossible in the race. (It did not trip in 1501.)
+4. **The agent keeps pushing into the wall** (0.6–1.6 m/s, 13–30 A for 4–40 s in 1320 / 1342 / 1404 / 1422) instead of standing still to be picked up.
+
+Proposal ("race mode", default off, on in the final configs):
+- **Crash detector:** cmd > 0.5 m/s, |odom v| < 0.2 m/s and current > 10 A for 0.5 s, or a sudden stop → command 0 and HOLD (do not push; lets the marshals lift the car; saves the motor / VESC).
+- **Auto relocalize while held:** keep running the global search (glt) on every scan while stationary; accept only when the scan-to-map residual is back to normal (≈ 0.010–0.013) for ~1 s AND the pose faces forward along the line (|heading err| < 60°) AND the car is still (|v| < 0.2 m/s for 1 s = it has been put down).
+- **Then reset everything** that carries history: H2H tracks / ttl, policy history buffer (240 frames), watchdog trip count, slews; and restart from 0 with the same rate limits as a normal start.
+- **H2H detection gated by localization:** no detection (or tracks marked unreliable) while loc invalid or `align_ok` = 0; clusters touching the map walls (EDT < 0.3 m) never become an opponent for the stop gate right after a restart.
+- **Watchdog race mode:** no latch; auto-resume whenever the existing conditions hold (fresh /drive, loc valid + forward, slow).
+- **Car test without the keyboard:** drive, stop it with a hand, lift it, put it down 2 m further on the straight facing forward, step away → it must restart by itself within ~2 s. Then the same after a real wall contact at low speed.
+
+Opponent detection vs walls (user question): the LiDAR has no colour; walls and cars are both just ranges. The detector already separates them by the MAP (cluster centre must be ≥ 0.20 m + 0.02 m/m from mapped walls, inside the w_left/w_right corridor, size ≤ 0.6 m, extent ≤ 0.85 m). So a wall becomes an "opponent" only when the pose is wrong (after a crash) or a board moved. Opponent boxes in the race vary in size: check that max_size 0.6 / pre_extent 0.85 do not drop a larger opponent body (seen from the side / diagonal), and prefer the localization gate above over shrinking the filters.
+
 ## Next (user)
 Shortcut steps 9–11 with 437 + passage tracker: `agent_preview_race437g_finS_ptkcar.yaml` (0.6×) → `_vs08` → `_vs10`.
