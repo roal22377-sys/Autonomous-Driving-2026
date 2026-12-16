@@ -1,0 +1,16 @@
+{
+ "run": "1216_1335",
+ "model": "preview_race437g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7640ef1",
+ "notes": "437 long route, guard ON: ~10 laps NO contact, laps 11.30-11.84 s (best 11.30/11.32/11.36), loc valid 100 %, 0 faults. User: slides in the left loop after the S + straight. Every lap s 32-36 the car runs 0.3-0.6 m OUTSIDE the line at steer 0.40-0.45 rad and 3.7-4.1 m/s on R ~2.7 m (kinematic need 0.12 rad) = front grip saturated at ~0.6 g lateral; braking s 28-31 lags the command by 0.7-0.9 m/s.",
+ "labels": [
+  "final_map",
+  "clean_laps",
+  "understeer",
+  "left_loop",
+  "model_437"
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "run": "1216_1342",
+ "model": "preview_race437g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7640ef1",
+ "notes": "437 race H2H config, NO opponent (run sheet step 5): FAILED. loc_pose rate 17 Hz vs 33 Hz without H2H (1335) -> pose yaw jumps 0.4 rad / 50 ms. 3 crashes: start straight s 2-3 at 5 m/s (same place as 1331), left loop s 34-36 and s 33-34 (outer wall, lat -0.64/-0.67). H2H itself: no phantom braking while moving (GB trims 0.1-0.3 m/s); TRAIL v=0 rows only AFTER crashes (wall seen as static opponent). h2h_1216_134314.csv in the folder. 0 faults.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "wall_contact",
+  "loc_rate_drop",
+  "model_437"
+ ]
+}

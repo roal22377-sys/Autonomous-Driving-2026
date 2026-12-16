@@ -1,0 +1,16 @@
+{
+ "run": "1216_1328",
+ "model": "preview_race407g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7640ef1",
+ "notes": "407 retry after the VESC USB re-enumerated (13:24 ttyACM0->1, 13:26 back; session 1323 aborted with no /odom). Lap 2 slid OUT (right) in the S middle left corner s 14-15.4 at full left lock: lat -0.59 -> -1.12 m, entry 3.3 m/s (lap 1 2.0 m/s, also -0.59). Understeer at the line radius 0.83 m < car lock radius. 0 faults.",
+ "labels": [
+  "final_map",
+  "wall_contact",
+  "understeer",
+  "s_complex",
+  "vesc_usb"
+ ]
+}

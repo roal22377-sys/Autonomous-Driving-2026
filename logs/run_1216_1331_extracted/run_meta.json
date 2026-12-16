@@ -1,0 +1,16 @@
+{
+ "run": "1216_1331",
+ "model": "preview_race437g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7640ef1",
+ "notes": "437 (5090 49M, car-fit physics) long route, guard ON. Laps 11.5 / 11.0 s, S clean. Lap 3: last corner exit -> start straight, scan residual rose 0.011 -> 0.025-0.033 (s 44.8-0.3), lat -0.6, loc INVALID at s 0.7, then full right steer at 5 m/s -> wall at s 2-3. 0 faults.",
+ "labels": [
+  "final_map",
+  "wall_contact",
+  "loc_loss",
+  "start_straight",
+  "model_437"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "run": "1216_1320",
+ "model": "preview_race407g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race407g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/407/adapt/eval19M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "7640ef1",
+ "notes": "407 long route, guard ON. Lap 1 ok. Lap 2 hit the INNER (left) wall at s 10.4 (hairpin exit / S entry): car drifted from lat +0.23 to +0.82 m while the low-speed guard cut the exit command (agent 3.6 -> cmd 1.5 m/s) with full left lock still held; then 4 s pushing the wall and loc lost. 0 VESC faults, 16.4 V.",
+ "labels": [
+  "final_map",
+  "wall_contact",
+  "guard_cut",
+  "s_entry"
+ ]
+}
