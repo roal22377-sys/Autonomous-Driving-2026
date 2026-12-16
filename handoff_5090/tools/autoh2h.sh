@@ -12,6 +12,7 @@ probe() {   # CKPT COURSE EXTRA [--scale lo hi]; env PSCEN = H2H_SCEN through to
   local ov=$R/cb0.yaml trk=$W/handoff_5090/data/carset/maps_real/$2.npz xe= ex=$3; local rn=$(basename $(dirname $(dirname $1)))
   if [ "${rn%%[!0-9]*}" -ge 636 ] 2>/dev/null; then ov=$W/handoff_5090/eval_1216/REAL_p50.yaml; trk=$W/handoff_5090/eval_1216/tset16/maps_real/$2.npz
     xe="PROC_NOISE=0.025,0.005,0.015,0.1,0.2 CORNER_DRAG=0.5"; ex="$3,trail_expert_below=2.0"; fi
+  local tsx=$(awk -v r=$rn '$1==r {t=$2} END {print t}' $R/eval_tset.txt 2>/dev/null); [ -n "$tsx" ] && [ -f $tsx/maps_real/$2.npz ] && trk=$tsx/maps_real/$2.npz   # (19:32) new-line runs: their own line
   local pw=; [ -n "$PSCEN" ] && pw=$W/handoff_5090/tools/h2h_scen.py && xe="$xe H2H_SCEN=$PSCEN"
   (cd $CODE && env $xe PYTHONDONTWRITEBYTECODE=1 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 900 $PY $pw $W/handoff_5090/tools/h2h_probe_final.py \
      $1 --track $trk --override $ov --n 32 --planner 1 --hard_cap 1 --extra "$ex" ${4:+$4 $5 $6} 2>&1 < /dev/null) \
