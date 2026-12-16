@@ -782,6 +782,8 @@ class GpuF1Env:
         self.csr_on = 'csr_scale' in self.s2r                    # rear cornering stiffness scale (car fit 6.33 / 5.456 = 1.16)
         self.csr = torch.ones(N, dtype=F64, device=dev)
         self.pn_w = torch.zeros(N, dtype=F64, device=dev)        # PROC_NOISE: slow steering offset state
+        self.weak_p = float(self.s2r.get('weak_ep_prob', 0.0) or 0.0) if self.mode == 'train' else 0.0    # (12/16, 5090 answer B) share of WEAK days:
+        self.cdrag = torch.ones(N, dtype=F64, device=dev)        # ... braking limit x weak_brake AND cornering drag x weak_drag (the case the fast models fail)
         if self.s2r.get('steer_rate_max') is not None:           # steering rate limit of the car fit (3.62 rad/s, gym 2.65)
             self.P['sv_min'], self.P['sv_max'] = -float(self.s2r['steer_rate_max']), float(self.s2r['steer_rate_max'])
         # episode progress
@@ -980,6 +982,12 @@ class GpuF1Env:
         if self.csr_on:
             self.csr[idx] = self._rand('csr_scale', 1.0, n, hard)
         self.pn_w[idx] = 0.0
+        if self.weak_p > 0:                                      # (no draw when off)
+            wk = self._u(n) < self.weak_p
+            lo, hi = (float(q) for q in self.s2r.get('weak_brake', (0.78, 0.90)))
+            dl, dh = (float(q) for q in self.s2r.get('weak_drag', (0.1, 0.5)))
+            self.a_brake[idx] = torch.where(wk, self.a_brake[idx] * (lo + (hi - lo) * self._u(n)), self.a_brake[idx])
+            self.cdrag[idx] = torch.where(wk, dl + (dh - dl) * self._u(n), torch.ones_like(self.cdrag[idx]))
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
@@ -1488,7 +1496,7 @@ class GpuF1Env:
         F_yr = tire(mu * C_Sr * F_zr * alpha_r, fr_max)
         # (12/16, 5090 r116) cornering drag: the single-track model had dV/dt = a; the front lateral force at (delta - beta) and the rear
         # lateral force at beta have components along the velocity: dV/dt = a - (F_yf sin(delta - beta) - F_yr sin(beta)) / m (x CORNER_DRAG)
-        a_v = a - self.CORNER_DRAG * (F_yf * torch.sin(DELTA - BETA) - F_yr * torch.sin(BETA)) / m if self.CORNER_DRAG > 0 else a
+        a_v = a - self.CORNER_DRAG * prm.get('cdrag', 1.0) * (F_yf * torch.sin(DELTA - BETA) - F_yr * torch.sin(BETA)) / m if self.CORNER_DRAG > 0 else a
         fd = torch.stack([
             V * torch.cos(PSI + BETA), V * torch.sin(PSI + BETA), sv, a_v, PSI_DOT,
             (lf * F_yf - lr * F_yr) / I, (F_yf + F_yr) / (m * Vs) - PSI_DOT], 1)
@@ -1533,6 +1541,8 @@ class GpuF1Env:
             prm['I'] = self.P['I'] * self.iz[idx]
         if self.csr_on:
             prm['C_Sr'] = self.P['C_Sr'] * self.csr[idx]
+        if self.weak_p > 0:
+            prm['cdrag'] = self.cdrag[idx]
         return prm
 
     def _integrate_car(self, idx, steer, speed, prm):
