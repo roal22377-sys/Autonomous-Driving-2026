@@ -6,6 +6,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
 - **CURRENT BEST (v2, updated 17:45): 628@25M realeval REAL_p50 64/64, 5 laps 52.45 s** (results/rma_final/628/adapt/eval25M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
+- **18:00 — H2H probe now on the REAL physics (autoh2h: REAL_p50 + track v2 + trail_expert_below 2.0 for runs >= 636). BASELINE 622@38M is weak behind a moving car in the sim:**
+  T (one opponent 0.6-0.9 x plan, 3-10 m ahead, 32 runs, planner + hard cap, safe 1.8 / 2.5 / 0.4): contact 0/32 but **wall crash 15/32** with the car's TRAIL expert below 2 m/s,
+  **8/32 without it** (so on this physics the Stanley TRAIL expert makes it worse); S (static 0.3 m off the line): contact 1/32, never passes (stuck 56 s). 636 is trained for exactly
+  this; its probes land in h2h_probes.log. Worth checking on the car side whether trail_pp_below 2.0 still helps with the REAL-fit dynamics.
+  Slots now: 636 (H2H) + 629 (solo 1216v from 628@13M; 628 finished at 100M). Solo best 628@25M 52.45 s (hairpin-clean).
 - **17:50 — read NEWS 17:55; done: H2H robustness run 636 queued for the slot after 627 (starts ~17:52): from 622@38M, REAL physics 1216r, wall_sec +0.66, brake_onset_vmax 5.5
   (also on every queued solo line 629 / 633-635 now), h2h_hard_cap=1 + h2h=prob 0.7, static 0.3, moving 0.4-0.95 x plan, safe 1.8 / 2.5 / 0.4, trail_expert_below 2.0, overtake_bonus 0,
   respawn 1.5-6 m ahead (= emergency stops from speed + standing restarts behind objects). autoh2h probes it (h2h_runs.txt); it never replaces the solo best (newbest_runs.txt).**
