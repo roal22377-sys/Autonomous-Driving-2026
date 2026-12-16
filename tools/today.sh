@@ -59,6 +59,10 @@ N[65]="53 + 출발 게이트: r 출발 때 위치가 1번이라도 끊기면 1.0
 M[65]=race675g_finL_vgm_h2h_fastrel_sg
 N[67]="65 + 5090 빠른 모델 738@49M (모델만 다름). 시뮬 랩 9.875 vs 675 10.32, 5090 5랩 50.40. 실차 처음. 부모 730은 실차 최고 9.72였지만 1랩 헤어핀·루프 안쪽 벽 충돌"
 M[67]=race738g_finL_vgm_h2h_fastrel_sg
+N[66]="빌드 66 (경주 후보) = 65 + 재시작(박은 자리 주변만, 반시계만 보고 0.5~3초 안에 위치 잡음, 약한 출발, 벽 보호, 벽 막힘 2초 뒤 탈출) + H2H v18(속도만 맞춰 따라감, 조향 안 건드림, 움직이던 앞차 앞에서 0 정지 안 함) + 출발 앞 확인: 밀린 꼬깔/벽은 최대 2초만 기다림(이전 15초), 사람·차 같은 물체는 그대로 기다림"
+M[66]=race675g_finL_vgm_h2h_fastrel_b66
+N[68]="66 + 5090 빠른 모델 738@49M (모델만 다름, 67과 같은 모델). 실차 미검증"
+M[68]=race675g_finL_vgm_h2h_fastrel_b66_738
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
