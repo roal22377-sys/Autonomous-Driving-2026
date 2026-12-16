@@ -303,6 +303,11 @@ class AgentNode(Node):
     self.declare_parameter('h2h_go_time', 0.25)
     # (12/16 r139) apply the low-speed slew / braking-onset VESC guard also while H2H trails (default False = old behaviour: skipped)
     self.declare_parameter('h2h_keep_guard', False)
+    # (12/16 17:55, P19 / Codex r171) with h2h_keep_guard: an H2H STOP (cap 0) falls at most h2h_stop_decel [m/s^2] while the wheels
+    # turn above h2h_ramp_above [m/s] (about the car's own braking, ~4.5 m/s^2: the stop distance hardly changes; a step to 0 asks
+    # the VESC for full braking at low speed -> fault 4); a cap > 0 keeps the slew_low / brake onset ramp
+    self.declare_parameter('h2h_stop_decel', 4.5)
+    self.declare_parameter('h2h_ramp_above', 1.0)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
     # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
@@ -1216,7 +1221,18 @@ class AgentNode(Node):
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
-      action[1] = vc_
+      # (12/16 17:55, P19 / Codex r171: car 1718 fault 4 after a 2.34 -> 1.36 m/s cap step within 50 ms, this line undid the guards)
+      # with h2h_keep_guard the cap is enforced down to the guards' ramp only: a cap > 0 keeps the slew_low / brake onset value
+      # (v_guard); a STOP (cap 0, those guards are off for it) falls at h2h_stop_decel while the wheels turn above h2h_ramp_above.
+      # Below that (or without keep_guard) the cap is a step as before.
+      fl_ = vc_
+      if bool(self.get_parameter('h2h_keep_guard').value) and self.prev_speed_cmd is not None and self.odom_speed is not None:
+        if vc_ > 0.0:
+          fl_ = max(vc_, min(v_guard, float(action[1])))
+        elif float(self.car_to_policy_speed(self.odom_speed)) > float(self.get_parameter('h2h_ramp_above').value):
+          fl_ = max(vc_, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt, float(action[1])))
+          self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(fl_ > vc_ + 1e-3)
+      action[1] = min(float(action[1]), fl_)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     # starting from rest: the VESC can't start the motor with a small command (same as utils/env.py)
     pre_kick = float(action[1])
