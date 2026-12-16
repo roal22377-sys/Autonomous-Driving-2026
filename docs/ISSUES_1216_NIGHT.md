@@ -34,6 +34,16 @@ Gate for the morning: real node on its own line 0/8, median >= 0.15 s/lap faster
 | H5 | VESC fault on H2H braking (TRAIL for the box) | 1718 t 130 | FIXED 2a023cbd (H2H cap keeps the guard, STOP ramp 4.5 m/s^2); flaw (ramp from a command above wheel speed) fixed in agent A's next commit |
 | H6 | Steering swings full lock at standstill behind an obstacle | 1746 | agent A |
 
+## FOR 5090 (car side, 20:40) — the user: "H2H 알고리즘이 ㅈㄴ 구려", people / slow cars / marshals on the track are normal in the race
+Car runs 1940 / 2002 / 2018 (details: `docs/CAR_RUNS_1216_DAY.md` P25–P27, logs `logs/run_1216_{1940,2002,2018}_extracted` with `agent_node.log` + `h2h_*.csv`).
+What the POLICY side (your H2H robustness training) must cover — please train / eval exactly these and report per item:
+1. **Swerve when a car appears ahead on the straight** (2002 t 121.7–122.6: H2H cut 7.6 → 3.8 m/s in 0.2 s, then steering −0.49 / −0.47 on the straight, 0.5 m off the line, then loc lost in the loop → wall). Is it the policy reacting to the LiDAR car / the sudden cap? Train: car appears 6–8 m ahead at 7–8 m/s + sudden speed cap → keep the line, no swerve.
+2. **Long stop-and-go behind a slow leader, then normal corners** (1940 t 393–419: 20 s of stop/go, then with nothing ahead the car slowed in the loop and hit the loop-exit wall). Suspect the RMA history (240 steps) / action history full of "command, no motion". Train / eval: 10–20 s of capped stop/go, then free driving → corners must be normal (or reset the history on the car side — tell us which).
+3. **Restarts after a stop with a car / person 1–3 m ahead moving away** (2018: stopped for a person and never went again; 1746, 2002 the same) — the hold itself is node code (lab PC), but the policy must start cleanly from standstill with heading error ±30° and something ahead.
+4. **Following at the leader's speed** (0.7–3 m/s leaders, gap 1–2 m, no full stop while the leader moves) — node law + policy must agree; every stop/go cycle is a low-speed brake = VESC fault 4 trigger.
+5. **Model choice on the car:** 638 (your H2H model) = 622 on clean laps (10.18–10.37 vs 10.14–10.34), not faster; it crashed in the real-car H2H run (2002, items 1 + node bugs). 645 (cx178 line) comes next on the car (run 27).
+Report in this file: item → sim result (contacts, time lost, stops) on today's walls.
+
 ## H2H audit (Codex r174 -> docs/debate_1214/r175_gpt.md, 88 sim runs on 622@38M, today's map)
 Fix tonight (H2H agent B: A1 straight 5 m/s late visibility, A5 stopped car in hairpin / S / loop 4/5 contacts, A6 crosswise car missed, B3 hard-braking car 2/2 contacts
 (safe_t_react 0.50 -> 0/3), B5 spline reuse jitter, B7 slow car stop/go, C1 phantom STOP still on the new-map replay, C2/C3 narrow box / wall-touching car rejected,
