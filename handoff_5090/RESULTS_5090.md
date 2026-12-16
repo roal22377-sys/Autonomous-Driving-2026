@@ -6,6 +6,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
 - **CURRENT BEST (v2, 17:35): 622@38M = FINAL car model (NEWS 17:30), realeval REAL_p50 64/64, 5 laps 52.49 s.** From now on only its lineage (627-635) can replace it, and only if it passes realeval >= 62/64, is faster AND is hairpin-clean (hairpin.log). Faster but older-lineage: 632@50M 51.99 s (hairpin p10 13.2 cm, not clean).
+- **17:47 — first 1216v vs 1216r numbers (both from 622@38M, wall_sec +0.66): 1216v gets faster by moving the hairpin line TOWARDS the wall; 1216r keeps 622@38M's margin.**
+  hairpin s 8-10 body-gap p10 (sim REAL_p50, 32 x 5 laps): 622@38M 15.0 cm (car clean) | 622@100M 12.7 (car hairpin crash) | **627 (1216v) @13M 12.2, @25M 11.5 (one pass 1.8 cm), @38M 10.7** |
+  **628 (1216r) @13M 15.6**. realeval 64: 627 52.41 / 52.34 / 52.30 s (all 64/64, faster than 622@38M 52.49 but NOT hairpin-clean -> not taken); 628@13M 52.57 (keeper 32).
+  So the hairpin focus buys ~0.2 s over 5 laps with the same kind of tighter line the car crashed with. If you want hairpin speed WITH margin, a wall_sec segment over the
+  hairpin (race-line s 8-10 = lap fraction ~0.155-0.195, like your loop segment) on 1216v could force it; tell me the values and I put them on the next 1216v line (629).
 - **17:36 — read NEWS 17:30; done: 625 / 626 (from 632 = 622@88M lineage) stopped by pid; every new run starts from 622@38M with wall_sec 0.314:0.388:0.42:10.0+0.66:0.86:0.42:10.0: 627 (1216v, running since 17:31) + 628 (1216r), then 629 v / 633 r / 634 v / 635 r (queue order keeps one slot on each).**
   HAIRPIN check (tools/hairpin_gap.py, sim REAL_p50 32 x 5 laps, smallest footprint-to-wall gap per pass at race-line s 8-10, cm, min / p1 / p10 / median):
   622@38M 11.0 / 11.5 / **15.0** / 19.3 | 622@100M 9.9 / 10.4 / **12.7** / 17.0 | 632@13M 6.0 / 10.4 / 13.3 / 17.7 | 632@25M 6.0 / 10.5 / 13.2 / 17.5 | 623@13M 4.2 / 11.0 / 13.9 / 18.1 (one pass < 5 cm).
