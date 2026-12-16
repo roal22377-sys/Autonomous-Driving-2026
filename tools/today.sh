@@ -31,8 +31,9 @@ case "${1:-}" in
   upload)
     tools/drive_session.sh --fetch-all run_1216_1 || echo "[warn] 차에서 못 가져온 로그가 있음 - 이미 받은 것만 올림"
     scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_*1216*.csv" logs/ 2>/dev/null || echo "[warn] H2H csv 없음 (H2H 주행을 안 했으면 정상)"
+    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/ctl_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] ctl csv 없음 (00:40 빌드 전 주행이면 정상)"
     ls -d logs/run_1216_1*_extracted >/dev/null
-    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
+    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; git add -f logs/ctl_*121[67]*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
   [1-9]|[1-5][0-9])
