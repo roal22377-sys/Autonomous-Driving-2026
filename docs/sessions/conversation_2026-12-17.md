@@ -1910,3 +1910,189 @@ I'll tell you as soon as the build arrives. Until then, the safe way to start is
 
 - `05:53` 도구: Push the latest conversation record and verify logs on GitHub
 
+### 05:53 Claude
+네, 다 넘어갔습니다. 다녀오셔도 됩니다.
+
+- **주행 로그:** 오늘 밤 실제로 달린 17개 주행이 GitHub에 다 올라가 있는 것을 방금 다시 확인했습니다.
+- **대화 기록:** 이 메시지 바로 전까지의 대화를 최신으로 다시 올렸습니다(커밋 **64b8fc40**). 12/16 기록과 12/17 기록 두 파일이고, 이메일은 없습니다.
+- **분석과 요청:** P38~P44 분석, 문제 정리 문서, 그리고 긴급 요청 두 개(출발 준비 10초 이내, H2H 속도 줄이기와 느린 물체 따라가기)가 인수인계 맨 위에 있습니다.
+
+연구실 PC에서 볼 곳은 `docs/HANDOFF_1216_2100.md` 맨 위와 `docs/CAR_ISSUES_1217.md`입니다. 거기서 바로 이어서 작업하면 됩니다.
+
+돌아오셔서 "주행계획 확인하고 빌드해줘"라고 하시면 새 빌드를 차에 넣고 창을 띄우겠습니다.
+
+### 06:05 사용자
+주행계획 확인하고 빌드해줘
+
+- `06:05` 도구: Pull and read latest plan and builds
+
+- `06:05` 도구: Deploy 06:04 build with models 755/753 and verify
+
+### 06:07 Claude
+차에 빌드 끝냈습니다. **배터리 갈고 "창 띄워줘" 하시면 바로 띄웁니다.**
+
+## 빌드 확인
+- 차 코드 **50d772f9** (06:04 최신), 모델 노드·워치독 소스와 같음, 먹스도 다시 빌드
+- **새 모델 755·753 파일**과 71·72번 설정 파일 차에 들어간 것까지 확인
+
+## 주행 계획 (06:04 최신) — 이번엔 **랩타임 후보 모델 비교**
+| 순서 | 번호 | 모델 | 5090 시뮬 5랩 | 왜 |
+|---|---|---|---|---|
+| ~~①~~ | ~~69~~ | 675 | 52.27 | **생략** (혼자 주행에선 65와 같음 → 기준은 65의 50.95초, 53의 50.21초) |
+| **②** | **71** | **755** = 675에 738의 헤어핀~S만 배운 것 | 51.74 | **헤어핀~S(x=15)가 실제로 빨라지는지** |
+| **③** | **72** | **753** = 7xx 계열 + 루프 안쪽 제한·안전 학습 | **50.94 (시뮬 최고)** | 738처럼 시뮬에서만 빠른 건지 확인 |
+- 둘 다 **모델만 다르고** 안전장치(H2H v18, 나란히 금지, 재출발, VESC 수정)는 같음. **H2H 켠 채, 상대·상자 없이 혼자, 제자리 출발 5랩씩.**
+- **판정:** 65보다 랩당 0.1초 이상 빠르고 충돌 0이면 → 한 번 더 확인 → 결선 후보. 아니면 버림.
+- **중단:** 벽 충돌 1번이면 그 모델 그만 (72는 **루프 안쪽** 특히 조심 — 738이 박은 곳), VESC 2번 꺼짐.
+
+## 출발 관련 (아직 고쳐진 빌드 아님)
+- 10초 준비·H2H 감속 수정·출발 관문 수정은 **다음 빌드 70 (~06:45 예정)**.
+- 학습 PC 분석: 출발 정체는 **노드 켜고 +28~45초에 항상** 옴 → **디스크 쓰기(로그 녹화)가 30초마다 한꺼번에 몰리는 것** 의심. 다음 창 띄울 때 제가 차에서 **디스크 상태 기록(vmstat, Dirty)도 같이 켜서** 범인 확인하겠습니다 (주행엔 영향 없음).
+- 그래서 이번에도 **차는 loc_gui의 분홍 라인·보라 START 표시 보고 s 0.5~1.0에 놓고, `[ready] OK` 뜬 뒤 `r`** 누르시면 됩니다.
+
+배터리 **16.6 V 이상** 새 팩으로 갈고 말씀해주세요 → ② 71번 띄우겠습니다.
+
+### 06:09 사용자
+배터리 갈았음 71번 창 띄워줘
+
+- `06:09` 도구: Start disk-IO recording, launch run 71 (755) and verify
+
+### 06:12 Claude
+The window for run ② 71 (model 755) is up.
+- Config is `race755g_finL_vgm_h2h_fastrel_b66b`.
+- Lidar, watchdog, mux, and log recording are all running normally.
+- **Battery is 16.6 V.** The car is on code 50d772f9 and freshly booted.
+- I closed tab 4 (LIVE status) and tab 5 (cmd monitor) to cut car CPU load.
+- **I also started a disk-state log on the car (vmstat, Dirty).** It's to find what causes the stall 28–45 s after the node starts, and it doesn't affect driving.
+
+## Plan (06:04)
+| Order | Run | Model | Status |
+|---|---|---|---|
+| **② ← now** | **71** | **755** = 675 + only the hairpin–S part learned from 738 | 5 laps |
+| ③ | 72 | 753 = 7xx line + loop-inside constraint and safety training (best in the sim) | next |
+- Baseline is 65 (50.95 s) and 53 (50.21 s).
+
+## This run: 71 (755)
+- 755 is 675 with only the hairpin–S section (around x=15) learned from 738, the fast model.
+- The goal is to make that section, where 675 loses the most time, faster on the real car.
+- 5090 sim 5 laps: 51.74 s (675 was 52.27 s).
+- **What to watch:** whether laps 2–5 are **0.1 s or more faster** than 65 (9.89–10.13), and whether it gets through the hairpin–S cleanly.
+
+## How to drive it
+1. Place the car using the **pink race line and purple START mark** in loc_gui: s 0.5–1.0, about 0.3 m right of the line.
+2. Press Enter in the agent tab, and press `r` once **`[ready] OK`** appears (at least 45 s after the node starts).
+3. **5 laps alone from a standing start**, with H2H on and no opponent or boxes.
+4. **Stop immediately if:** it hits a wall once (stop this model), VESC cuts out twice, or it steers strangely (press `s`).
+
+Tell me when it's done and I'll open run ③ 72.
+
+### 06:14 사용자
+주행 끝 다음 주행 띄워줘
+
+- `06:14` 도구: Stop run 71, restart IO recording, launch run 72 (753)
+
+- `06:15` 도구: Read run 72 launch verification
+
+- `06:16` 도구: Make sure disk-IO recording runs for run 72
+
+- `06:16` 도구: Check whether disk-IO logs are still being written
+
+- `06:16` 도구: Restart vmstat recording on the car
+
+### 06:17 Claude
+죄송합니다, 이제 한글로 설명드리겠습니다. **③번 72 창을 띄웠습니다.**
+
+## 창 상태
+- 설정은 `race753g_finL_vgm_h2h_fastrel_b66b`입니다.
+- 라이다, 워치독, mux, 로그 녹화 모두 정상입니다.
+- **배터리 16.4 V.** 시작 기준선입니다. 끝나면 교체하세요.
+- 4번(LIVE status), 5번(cmd monitor) 탭은 차 CPU 부하를 줄이려고 닫았습니다.
+- 출발 멈춤 원인을 찾기 위한 차 디스크 상태 기록(Dirty, vmstat)도 돌고 있습니다.
+  - vmstat 기록은 제가 다른 걸 끄다가 실수로 같이 꺼 버렸습니다. 방금 다시 켰는데, 이미 노드를 켜신 뒤라 이번 출발 직후 몇 초는 vmstat에 빠져 있습니다.
+  - Dirty 기록은 계속 돌고 있었습니다.
+
+## 계획 (06:04)
+| 순서 | 번호 | 모델 | 상태 |
+|---|---|---|---|
+| ② | 71 | 755 (675 + 738의 헤어핀~S만 배움) | ✅ 완료 |
+| **③ ← 지금** | **72** | **753** (7xx 계열 + 루프 안쪽 제한·안전 학습) | 5랩 |
+
+## 지금 주행: 72번 (753)
+- 5090 시뮬레이션 5랩이 **50.94초로 지금까지 시뮬 최고**인 모델입니다.
+- 738은 시뮬레이션에서만 빠르고 실차에서는 느렸습니다. 753도 그런지, 실차에서도 빠른지 확인하는 주행입니다.
+- **볼 것:** 2~5랩이 65(9.89~10.13초)보다 0.1초 이상 빠른지, **루프 안쪽 벽**(738이 박은 곳, s 36~38)을 잘 지나가는지
+
+## 진행 방법
+1. loc_gui의 분홍 라인과 보라 START 표시를 보고 놓습니다(s 0.5~1.0, 라인 오른쪽 약 0.3 m).
+2. 에이전트 탭에서 Enter를 누르고, **`[ready] OK`가 뜨면** `r`을 누릅니다.
+3. 상대나 상자 없이 **혼자 제자리 출발 5랩**을 달립니다. H2H는 켜진 상태입니다.
+4. **바로 그만할 조건:** 벽 충돌 1번(이 모델 중단), VESC 2번 꺼짐, 이상하게 꺾음(`s`)
+
+끝나면 말씀해 주세요. 71과 72를 함께 분석해서 랩타임 표로 보여 드리고 GitHub에 올리겠습니다.
+
+### 06:19 사용자
+주행 끝 근데 뭔가 2번째 주행은 바로 출발안하기도 했고 첫번째랑 두번째랑 뭔가 장애물물 보고고 제한이 걸렸는지 속도 ㅈㄴ 느리게 하는 경우도 있던데 이거는는 왜이러는는 거임?? 갑자기 ㅈㄴ 느려지네
+
+- `06:19` 도구: Stop session; list logs of runs 71 and 72
+
+- `06:19` 도구: Extract runs 71/72; laps, faults, start, crashes, H2H slowdowns
+
+- `06:20` 도구: Wait for run 71/72 analysis output
+
+- `06:21` 도구: Read run 71/72 analysis
+
+### 06:21 Claude
+Checking where it suddenly slowed and why.
+
+- `06:21` 도구: Inspect h2h columns and race events for runs 71/72
+
+- `06:21` 도구: Find sudden slowdowns and pose-loss share vs earlier runs
+
+- `06:21` 도구: List H2H speed-cap episodes, lost holds and crash in runs 71/72
+
+- `06:22` 도구: Check previous upload format
+
+- `06:22` 도구: Fetch runs 71/72 logs with md5 check
+
+- `06:22` 도구: Write run meta, analysis docs, record; commit and push
+
+### 06:23 Claude
+71번과 72번 주행 로그, 분석, 대화 기록을 모두 GitHub에 올렸습니다(커밋 **176bb1d3**, md5 확인 완료). 학습 PC와 5090 둘 다 볼 수 있습니다.
+
+## 랩타임
+| 주행 | 랩 | 결과 |
+|---|---|---|
+| **71 (755)** | 11.60 / **9.82 / 10.22 / 9.92 / 9.84 / 9.99** / 10.17 / 10.10 / 10.91 / 10.04 / 10.82 / 10.62 / 10.57 | 가장 좋은 연속 5랩(2~6랩) **49.79초**, VESC 0, 충돌 0. 좋은 랩은 65와 비슷하거나 조금 빠름 |
+| **72 (753)** | 10.77 / 11.79 / 10.67 / 11.80 / 11.22 | **56.25초 ❌**, VESC 1번, 충돌 1번. **753은 버립니다** |
+
+## 갑자기 느려진 이유: H2H가 헛것을 보고 속도를 묶었습니다
+**트랙에 상대 차도 상자도 없었는데**, H2H가 "앞에 물체가 있다"고 판단해서 속도 제한을 걸었습니다.
+- 매 바퀴 **같은 자리**에서 일어났습니다.
+  - **직선 끝 s 23~28** (루프 들어가기 전): 8 m/s로 달리다가 4~6 m/s로 묶임
+  - **루프 출구 s 40**: 6~7 m/s에서 **제한 0(정지)** 명령. 이때 확 느려진 겁니다
+  - 71에서 한 번은 헤어핀(s 5)에서도 3 m/s로 묶임
+- 65(0454) 주행 때는 이런 일이 **0%**였는데, 이번에는 71에서 주행 시간의 2.2%, 72에서 8.8%였습니다.
+- 72의 VESC 꺼짐도 같은 원인입니다. 5 m/s 넘게 달리는 중에 제한이 계단처럼 툭 떨어졌습니다.
+
+## "맵이 바뀐 건가, 안전 알고리즘 때문인가?" → 둘 다 어느 정도 맞습니다
+- **안전 알고리즘(H2H) 때문인 것은 확실합니다.** 속도가 확 떨어진 건 대부분 이 헛것 제한입니다.
+- **맵/주변이 바뀐 것도 같습니다.**
+  - 매번 같은 자리에서 헛것을 보는 걸로 봐서, 꼬깔콘이 옮겨졌거나 루프 근처에 사람·물건 같은 지도에 없는 게 있는 것 같습니다.
+  - "위치 잃음" 메시지가 23~28번으로, 예전(8~10번)보다 2~3배 많았습니다. 대부분 출발 전에 서 있을 때였습니다.
+  - 헤어핀에서 위치를 잠깐 잃으면 속도를 줄이는 규칙도 2번씩 걸렸습니다(2.9 → 1.6 m/s).
+- **72가 바로 출발 안 한 이유:** `r`을 눌렀을 때 위치를 잃은 상태여서, 출발 관문이 0.6초 붙잡았습니다(바퀴까지 0.8초).
+- **72가 박고 끝난 것:** 왼쪽 아래 큰 곡선 (−2.35, −0.54)에서 벽을 밀고 섰습니다.
+
+## 학습 PC에 보낸 요청
+1. **혼자 랩타임 재는 주행은 H2H를 끄거나**, 헛것 필터를 고칠 것: 지도 벽이나 꼬깔콘 위치에 있는 정지 물체는 무시하고, 움직이는 게 확인된 것만 제한
+2. 헤어핀에서 위치를 잠깐 잃어도 속도를 깎지 않을 것
+3. 지도와 꼬깔콘 위치가 지금 트랙과 맞는지 확인
+4. **755는 H2H를 끄고 한 번 더** 순수 랩타임 측정. 좋은 랩이 9.82~9.99라 가능성이 있습니다
+
+배터리는 72 끝날 때 16.3 V(최저 15.9 V)였으니 다음 주행 전에 교체하세요. 그리고 트랙 주변, 특히 **직선 끝과 루프 출구 근처에 꼬깔콘이나 물건이 새로 생겼는지** 한번 봐 주세요.
+
+### 06:26 사용자
+문제상황 이런거 싹다 전달 ㄱㄱ 학습컴컴이 이해할 수수 있게
+
+- `06:26` 도구: Push one consolidated problem table for the lab PC
+

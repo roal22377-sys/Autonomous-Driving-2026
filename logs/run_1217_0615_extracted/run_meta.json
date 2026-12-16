@@ -1,0 +1,20 @@
+{
+ "run": "1217_0615",
+ "model": "preview_race753g_finL_vgm_h2h_fastrel_b66b",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race753g_finL_vgm_h2h_fastrel_b66b.yaml",
+ "checkpoint": "results/rma_main1205/753/adapt/eval49M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "50d772f9",
+ "notes": "Run 72 (753), solo, H2H on, 16.4 V. 5 laps 10.77 / 11.79 / 10.67 / 11.80 / 11.22 = 56.25 s (worse than 65). Start: pose lost at r -> start gate held 0.6 s, wheels +807 ms (many 'localization lost' while standing). 1 VESC fault-4 at t 81.3 (cmd 5.26 -> 3.37 at 5.2 m/s). Crash: HOLD 1 pushing a wall at (-2.35, -0.54) +115.7 s. H2H ghost caps with no opponent: s 41.6 (cap 3.38), s 26.8 (4.72), s 40.2 loop exit (cap 0 at 6.9 m/s, gap 0.93 m, n_obs 2), s 24.9 / 26.5 (6.1 / 5.4). 2 lost-hold slowdowns at s 4.5-4.6. Disk-IO record: dirty_1217_0610.txt + vmstat_1217_0616.txt (vmstat starts late).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_753",
+  "b66b",
+  "solo",
+  "h2h_ghost_cap",
+  "vesc_fault",
+  "crash"
+ ]
+}
