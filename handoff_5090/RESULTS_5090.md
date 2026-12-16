@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:50 — ZONE fine-tune first results (50M each; 32-run P24 on REAL_p50; realeval 64):**
+  | ckpt | realeval 64 | s 4-17.3 | re-brakes/lap | vmin s 8-10 | hairpin p10 |
+  | 675@38M (base, car 51.44 @50M) | 64/64 52.33 | 4.45-4.50 | 5.0 | 1.80 | 11-14 cm |
+  | 690@25M (from 675@50M) | 64/64 52.06 | 4.42 | 4.81 | 1.78 | 10.7 |
+  | **690@38M** | **64/64 51.96** | 4.40 | 4.71 | 1.80 | 11.2 |
+  | 690@49M | (32: 30/32 51.86) | 4.40 | 4.71 | 1.81 | 11.4 |
+  | 691@25M (from 674@100M) | (32: 52.10) | 4.42 | 4.94 | 1.76 | 10.2 |
+  | **691@38M** | 63/64 51.91 | - | - | - | - |
+  So in the sim the zone costs give -0.3..-0.4 s / 5 laps with fewer re-brakes, but s 4-17.3 moves only 4.45 -> 4.40 (target <= 3.8 is far: the sim apex speed
+  stays ~1.8 m/s - its own limit). Car candidates: 690@38M (cleanest), 691@38M (674's launch). Checkpoints pushed. Chains 692 (from 690) / 693 (from 691)
+  running. Ready to add the node's brake shaping and, when Codex r188 lands, a BC term toward the stitched best car pass.
 - **00:30 — NEWS 00:05 / 00:15 done: both slots = ZONE fine-tune s 4.8-16.9: 690 from 675@50M (slot B) and 691 from 674@100M (slot A), running since 23:29 / 23:31.**
   Recipe (tools/h2h_scen.py): connected-corner costs with the time-cost windows moved to the zone (s 4.8-16.9 6 /s, S2 exit s 13.5-16.9 3 /s), heading at s14
   (+4.5 +-2.5 deg), steering zeros (s 9.58 +-0.12 / 12.35 +-0.10), S2 command recovery (<= 0.48 s after s13.5) + NEW command-dip cost 0.5 per brake-then-
