@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **05:03 — first STRESSED acceptance numbers (tools/stresseval.sh: realeval 64 with the stale-preview bursts on, pfz 0.01; body clearance per pass,
+  min / p1 / p10 / median cm):**
+  | ckpt | stressed 64 | lost runs | s 5-8 (hairpin entry) | s 8.6-13 (exit + S1) | s 33-41 (loop) |
+  | 738@49M (parent) | 63/64 50.35 | s 8.2 at 2 s | 9.4 / 10.8 / 14.8 / 18.4 | **0.0 / 5.0 / 6.4 / 8.0** | 13.9 / 18.4 / 24.7 / 27.0 |
+  | **746@25M** (738 + safety recipe) | **64/64 50.41** | **none** | 8.1 / 9.5 / 14.4 / 18.3 | **0.0 / 4.9 / 7.5 / 8.9** | 14.1 / 18.6 / 25.7 / 28.5 |
+  -> 746 survives the stale previews (64/64, +0.06 s), hairpin entry and loop are at the 04:30 targets (p1 ~10 / median >= 18 cm), but the hairpin exit +
+  S1 is tight for both (median 8-9 cm, min 0) and 746's loop entry crept to +0.11 / +0.14 m/s at s31-32 (25M / 38M) - the loop clearance pushes its line out.
+  749 (746 continued) therefore runs loop constraint 40 with references 0.10 below 675 and sector clearance 40. 747 (735 + recipe) / 748 (675 + recipe) next.
 - **04:52 — job 5 INTERIM (handoff_5090/h2h_suite_job5.md, 32 runs per scenario x config, seed 71):** hardbrake contacts c53 **9** / v17a **17** / v17e **9** of 32
   (v17f running); static c53 12 / v17a 6 / v17e 6 (24 runs so far) contacts at ~2.55 m/s; rc_hand (crash after restart) c53 8 / v17b 7 / v17f 6, wrong pose
   6 / 1 / 1, restart med 3.45 / 1.08 / 2.50 s; rc_nearwall c53 6 / v17b 10 / v17f 1 (16 runs); rc_spin c53 10 / v17b 7, wrong pose 12 / 4, not restarted
