@@ -224,7 +224,8 @@ def main():
     print('6. node defaults and the _rs config')
     src = open(NODE).read()
     for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0'),
-                 ('race_grid', "''"), ('race_grid_fallback', '1.0'), ('race_start_gate_still', 'False'), ('loc_still_m', '0.0')):
+                 ('race_grid', "''"), ('race_grid_fallback', '1.0'), ('race_start_gate_still', 'False'), ('loc_still_m', '0.0'),
+                 ('lost_hold_stale', '0.0')):
         m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
         check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
 
@@ -247,7 +248,8 @@ def main():
     c = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_sg.yaml'))
     d = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_sg_rs.yaml'))
     diff2 = {k for k in set(c) | set(d) if c.get(k) != d.get(k)}
-    check('_sg_rs = 65 (sg) + only the restart keys', diff2 <= allowed, str(sorted(diff2 - allowed)))
+    check('_sg_rs = 65 (sg) + only the restart keys (+ P45 lost_hold_stale / lost_hold_expl)',
+          diff2 <= allowed | {'lost_hold_stale', 'lost_hold_expl'}, str(sorted(diff2 - allowed)))
     check('_sg_rs restart keys = _rs restart keys', all(d.get(k) == b.get(k) for k in allowed), '')
     check('_rs / _sg_rs: standing age exception on and honoured by the start gate (P44)',
           b.get('loc_still_m') == '0.03' and d.get('loc_still_m') == '0.03' and b.get('race_start_gate_still') == 'true'

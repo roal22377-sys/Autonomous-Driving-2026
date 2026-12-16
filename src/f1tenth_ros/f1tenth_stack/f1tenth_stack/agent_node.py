@@ -1018,6 +1018,13 @@ class AgentNode(Node):
     self.declare_parameter('lost_hold_win', '')
     self.declare_parameter('lost_hold_age', 0.25)
     self.declare_parameter('lost_hold_t', 0.3)          # [s] valid and fresh this long in a row = settled (the hold ends)
+    # (12/17 P45) STALE-BUT-GOOD: a tick that is not fresh only because the PF result is old (loc_diag why 'age', PF valid, age <=
+    # lost_hold_stale s, explained >= lost_hold_expl) counts as fresh for the hold. 0610 / 0615: every hold (s 6.2 / 7.7 / 4.6 / 4.5,
+    # 2.90 -> 1.60 m/s) began with ONE such tick (age 0.250-0.251 s at CPU load, explained 0.87-0.98). 0358 lap 1 (the crash the hold
+    # is for): its stale ticks explained 0.75-0.79 -> still held (tools/lost_hold_replay.py: 11 -> 8 cut ticks, same 1.28 m/s max cut;
+    # 0610 / 0615 cuts -> 0; 0454 / 0130 / 0236 / 0352 0 -> 0). 0 = off (old)
+    self.declare_parameter('lost_hold_stale', 0.0)
+    self.declare_parameter('lost_hold_expl', 0.85)
     # (12/17 h2h-verify, r191 B5, car 2350 log: "car faces the other way: using Final1216L_l1207_rev.npz") race mode: the course
     # direction is locked (a car put down backwards must not drive the reversed line into the field). False = old
     self.declare_parameter('race_lock_dir', False)
@@ -3834,6 +3841,15 @@ class AgentNode(Node):
       self.lh_key, self.lh_n, self.lh_max, self.lh_h0, self.lh_ceil, self.lh_ref, self.lh_ref_t = key_, 0, 0.0, None, None, None, -1e9
       self.lh_w = [tuple(float(q) for q in w_.split(':')[:2]) for w_ in key_.split(',') if w_.strip()]
     ok_, why_ = self.locFresh(preview, lost_for, float(P('lost_hold_age') or 0.0))
+    if not ok_:
+      try:                                # (12/17 P45) stale-but-good PF result: not a loss for the hold (lost_hold_stale)
+        st_ = float(P('lost_hold_stale') or 0.0)
+        ld_ = getattr(self, 'loc_diag', None)
+        if st_ > 0 and ld_ is not None and len(ld_) > 5 and ld_[5] in ('age', 'age_still') and int(ld_[1]) == 1 \
+           and float(ld_[0]) <= st_ and float(ld_[4]) >= float(P('lost_hold_expl')):
+          ok_ = True
+      except Exception:                   # noqa: BLE001 (parameter not declared: old behaviour)
+        pass
     if ok_:
       self.lh_h0 = self.lh_h0 if self.lh_h0 is not None else now_m
     else:
