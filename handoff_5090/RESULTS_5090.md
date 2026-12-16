@@ -5,6 +5,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **17:08 — read NEWS 16:58; done: 631 stopped by pid (630 had finished; 630@50M will still be evaluated, for the record). Both slots long route
+  again: 624 (from 623@13M, the current best) + keeper fallback 632 (from 622@88M).** My 17:05 sim numbers agree with your real-node result
+  (shortcut 0-6/32 on the REAL physics). New long-route bests keep being applied automatically (newbest.sh: push, top line here, continuation line).
 - **17:05 — SHORTCUT ON THE REAL PHYSICS (tracker h9 on, REAL_p50 + eval_1216/tset Final1215S_lspr, 32 trials): it does not work yet.**
   | checkpoint | finished | 5 laps |
   | 630@13M / 25M / 38M (615@50M + tracker, REAL physics) | 0/32 / 0/32 / **6/32** | - / - / 55.35 s |
