@@ -2,6 +2,27 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★ USER REQUEST (05:15): the start wait must be ~10 s, not 30+ s
+User: "출발 위치 잡고 대기하는데 30초나 걸리던데 너무 길다. 대회에서는 10초 정도만 기다려 줄 것 같음."
+From the logs (node start = 0 s):
+| run | model loaded | first `[ready]` | `OK to release` | `r` pressed |
+|---|---|---|---|---|
+| 0442 | +14.0 s | +18.2 s | never (PF 3.8–13 Hz, cmd 8.8–35 Hz, gaps up to 13 at +22…32 s) | +33.1 s (NOT ready) |
+| 0454 | +19.0 s | – | never | +42.0 s (NOT ready) |
+| 0458 | +15.1 s | +19.1 s | never (cmd 32–37 Hz, PF 13.5–17.9 Hz → good-second count keeps resetting) | +53.3 s (NOT ready) |
+- The 30 s is **not localization**: it is the fixed `ready_min_s = 30` window after the first command (the CPU shortage 10–24 s after start), plus ~15–19 s model load before it → ~45–50 s from node start. `OK to release` did not appear at all in these runs (cmd ≥ 35 Hz is barely reachable with the bag running), so the user pressed `r` anyway. 65 / 67 starts were still fine (start gate).
+- **Ask (0 lap-time cost):** make the car ready **≤ 10 s after placing it**:
+  1. Remove the start-up CPU shortage instead of waiting it out: warm up the TorchScript model / H2H detector / PF before the first real command (dummy inferences at node start), and set `torch_threads` (2–3, currently 0 = all 6 cores competing with PF + H2H + bag).
+  2. Then `ready_min_s` ≈ 0–5 s and realistic thresholds (cmd Hz vs the measured 33–37 with the bag), `ready_n` 2–3.
+  3. Or document the race procedure where the node is already running and the car stays localized while it is placed (the start gate keeps protecting lap 1).
+  Prove with a replay / bench start: time from node start to OK, lap-1 PF rate in the hairpin.
+
+## UPDATE 05:10 (P43)
+- **65 (53 + start gate + shaper v2) = 50.95 s, 0 faults, 0 crashes** — safest so far.
+- **H2H still steers (evasion path=1 four times, d +0.45..+0.64 at up to 4.15 m/s)** — v18 speed-only is not on the car yet.
+- **Side-by-side crash at the loop entry: H2H fell back to GB (no cap) while overlapping the opponent (gap < 0); car at 6.4 m/s moved 1.1 m into the wall.**
+- 2 more VESC cuts at low speed (accel out of TRAIL; restart next to a static object). 738: loop-inside crash at 5.95 m/s, flying laps 10.1–10.4 (not faster on the car).
+
 ## CORRECTION (04:25, user): clearance margin must NOT cost lap time — measured first, don't add a blanket 0.15–0.20 m margin
 User: "여유를 강제하면 랩타임 엄청 안 좋아질 것 같은데, 지금 극한으로 깎아서 이 정도인 것 같은데."
 Measured on 7 runs today (0130 0135 0139 0236 0240 0352 0358, ~60 passes per sector, observational): **passes closer to the boundary were NOT faster.**
