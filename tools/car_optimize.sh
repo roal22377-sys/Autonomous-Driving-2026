@@ -14,24 +14,27 @@ echo "=== 1. 부팅 때 jetson_clocks 자동 실행 ==="
 cat > /etc/systemd/system/jetson-clocks-boot.service <<'EOF'
 [Unit]
 Description=Pin Jetson clocks at max after boot (autonomous driving)
-After=nvpmodel.service nvfancontrol.service
+After=nvpmodel.service nvfancontrol.service display-manager.service
 Wants=nvpmodel.service
 
 [Service]
 Type=oneshot
-ExecStartPre=/bin/sleep 5
+# wait until the login screen is up: changing GPU/EMC clocks while Xorg starts made the screen glitch (12/16)
+ExecStartPre=/bin/sleep 30
 ExecStart=/usr/bin/jetson_clocks
 RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=graphical.target
 EOF
 systemctl daemon-reload
-systemctl enable jetson-clocks-boot.service
+systemctl reenable jetson-clocks-boot.service   # reenable: WantedBy changed
 systemctl restart --no-block jetson-clocks-boot.service   # re-pin now (a fan restart can reset the clocks)
 echo "  등록 완료: jetson-clocks-boot.service (enabled)"
 
-echo "=== 2. 와이파이 절전 끄기 ==="
+echo "=== 2. 와이파이 절전 끄기, 로그인 전 연결 ==="
+# Ruckus must not be a per-user profile, or it connects only after the desktop login (12/16)
+nmcli connection modify "Ruckus-Wireless 1" connection.permissions "" 802-11-wireless-security.psk-flags 0 2>/dev/null || true
 mkdir -p /etc/NetworkManager/conf.d
 echo -e "[connection]\nwifi.powersave = 2" > /etc/NetworkManager/conf.d/default-wifi-powersave-on.conf
 iw dev wlan0 set power_save off 2>/dev/null || true

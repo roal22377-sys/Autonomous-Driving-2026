@@ -38,6 +38,21 @@
   ```
   되돌리기: `rm ~/.config/autostart/{gnome-software-service,update-notifier,tracker-miner-fs,tracker-extract}.desktop`
 
+### 부팅 때 와이파이가 로그인 후에만 연결되던 문제 (12/16 해결)
+
+- 증상: 부팅 후 사용자 비밀번호로 로그인해야 Ruckus에 연결됨(예전에는 모니터 없이 부팅만 해도 연결).
+- 원인: Ruckus 프로필이 **사용자 전용**(`connection.permissions = user:jowonjun`)이고 비밀번호가 사용자 열쇠고리에 있었다. 바탕화면 와이파이 창에서 비밀번호를 넣으면 이렇게 저장될 수 있다.
+- 해결: 시스템 전체용으로 변경 + 비밀번호를 시스템 파일에 저장.
+  ```bash
+  nmcli connection modify "Ruckus-Wireless 1" connection.permissions "" 802-11-wireless-security.psk-flags 0
+  ```
+  확인: 부팅 후 27초에 연결, 로그인(55초)보다 먼저. **바탕화면 와이파이 창에서 Ruckus 비밀번호를 다시 넣지 말 것**(다시 사용자 전용이 될 수 있음). 바꿔야 하면 위 명령 뒤에 `wifi-sec.psk "<비밀번호>"`를 붙인다.
+
+### 부팅 화면 지직거림 (12/16)
+
+- 부팅 때 `jetson_clocks`가 화면(Xorg)이 켜지는 순간 GPU·메모리 클럭을 바꿔서 생긴 것으로 판단. 로그인 화면이 뜬 뒤 30초 기다렸다가 실행하도록 바꿨다(`tools/car_optimize.sh`).
+- 재부팅 확인: 지직거림 없음. 다만 그 30초 시점에 사용자가 로그인하면 다시 겹칠 수 있다. 다시 생기면 서비스를 `Before=display-manager.service`(화면이 켜지기 전에 고정)로 바꾼다.
+
 ## 2. 다시 설정하거나 확인하기
 
 ```bash
