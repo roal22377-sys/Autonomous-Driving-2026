@@ -585,7 +585,7 @@ class AgentNode(Node):
     # and the per-message step.
     # Log: logs/vesc_*.csv (requested vs sent command, publication interval, scan / odom age, cap, urgency, onset state)
     self.declare_parameter('vesc_shape', True)
-    self.declare_parameter('vesc_shape_vmax', 4.5)
+    self.declare_parameter('vesc_shape_vmax', 5.0)    # (12/17 v2) end of the taper (full shaping below vmax - vesc_shape_taper = 4.0); was a cliff at 4.5
     self.declare_parameter('vesc_shape_on_rate', 0.0)        # [m/s^2] brake start rate limit (0 = off: on_err / step instead)
     self.declare_parameter('vesc_shape_on_err', 0.7)         # [m/s] brake start: command >= wheel - on_err
     self.declare_parameter('vesc_shape_step', 0.3)           # [m/s] brake start: fall per message
@@ -601,6 +601,34 @@ class AgentNode(Node):
     # below vesc_shape_crawl_v and within vesc_shape_crawl_hold s after braking the command may rise at most to the wheel speed
     # + 0.2 (2204 t 142.8: crawl behind a person, cap 0.40 -> 1.0 -> 0.46 in 0.25 s = drive +10 A then brake -31 A, fault 4)
     self.declare_parameter('vesc_shape_crawl_hold', 0.4)
+    # (12/17 01:20, Codex r191 #5 + car P38: 4 fault-4 cuts in H2H TRAIL with the shaper on) SHAPER v2:
+    # - taper: full shaping below vesc_shape_vmax - vesc_shape_taper, none at vesc_shape_vmax, linear between (was a cliff at 4.5:
+    #   wheel 4.49 -> floor 3.49, 4.51 -> 0)
+    # - stale wheel: a wheel reading older than vesc_shape_stale_t (receipt, monotonic) or unchanged that long keeps no
+    #   wheel-based floor: only the per-message step from the last output remains (a stale / repeated / spinning-in-the-air
+    #   reading cannot hold propulsion against a zero request)
+    # - coast (car P38 0024 t118.4: standing start +30 A, then the first brake step -> cut): a brake onset below vesc_shape_coast_v
+    #   within vesc_shape_coast_win s of driving (output above the wheels + 0.1) first lets the command coast down for
+    #   vesc_shape_coast_t s: from the motor speed at the onset (wheel + its recent rise x 0.05 s) at rate_low, never below the
+    #   wheel reading - vesc_shape_coast_err (~0 A instead of +30 -> -13 A in one VESC sample); then the brake onset as before.
+    #   H2H urgent level 2 (contact otherwise) skips it. 0 = off
+    # - debounce: a start (output rising from <= 0.05 below vesc_shape_deb_v) that is stopped again within vesc_shape_deb_t ->
+    #   the next start waits until the stop request has held vesc_shape_deb_t (v_cap flicker 0 -> 1.1 -> 0.1 -> 1.6 in 0.8 s)
+    # - ownership: teleop, a /drive gap > vesc_shape_gap (the watchdog had the car) -> brake state reset; urgency counts only
+    #   when the H2H clamp set it this scan (race HOLD skips the clamp: a stale level 2 removed the rate limits)
+    self.declare_parameter('vesc_shape_taper', 1.0)
+    self.declare_parameter('vesc_shape_stale_t', 0.15)
+    self.declare_parameter('vesc_shape_coast_t', 0.25)
+    self.declare_parameter('vesc_shape_coast_v', 4.0)
+    self.declare_parameter('vesc_shape_coast_err', 0.05)
+    self.declare_parameter('vesc_shape_coast_win', 0.4)
+    # which brakes coast first: 'h2h' = while an H2H cap / STOP is active (or was < 0.5 s ago) or the request is a stop (<= 0.05:
+    # STOP / HOLD / start gate) -- all 4 P38 cuts were H2H TRAIL; the policy's own slewed solo brakes are left as validated;
+    # 'all' = every brake below coast_v (solo sim 8 x 3 laps: +0.05-0.1 s per lap)
+    self.declare_parameter('vesc_shape_coast_src', 'h2h')
+    self.declare_parameter('vesc_shape_deb_t', 0.5)
+    self.declare_parameter('vesc_shape_deb_v', 2.0)
+    self.declare_parameter('vesc_shape_gap', 0.15)
     self.declare_parameter('h2h_straight_steer', 0.12)   # (12/16 21:10) [rad] steering clamp while trailing / capped on a straight; 0 = off
     self.declare_parameter('h2h_straight_k', 0.15)       # [1/m] 'straight' = |race-line curvature| below this around the car
     self.declare_parameter('h2h_straight_v', 3.0)        # [m/s] only above this wheel speed
@@ -892,6 +920,9 @@ class AgentNode(Node):
                              f'<= {self.brake_onset_rate:.1f} m/s^2 for {self.brake_onset_t:.2f} s')
     if bool(self.get_parameter('vesc_shape').value):
       gp_ = lambda k: float(self.get_parameter(k).value)
+      self.get_logger().warn(f"[speed] VESC BRAKE SHAPER v2 (12/17): taper {gp_('vesc_shape_vmax') - gp_('vesc_shape_taper'):.1f}-"
+                             f"{gp_('vesc_shape_vmax'):.1f} m/s, stale wheel {gp_('vesc_shape_stale_t'):.2f} s, coast {gp_('vesc_shape_coast_t'):.2f} s "
+                             f"below {gp_('vesc_shape_coast_v'):.1f} m/s, debounce {gp_('vesc_shape_deb_t'):.2f} s below {gp_('vesc_shape_deb_v'):.1f} m/s")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -1432,6 +1463,9 @@ class AgentNode(Node):
                              f"stragglers ignored {self.rel_stragglers})")
 
   def odomCallback(self, odom_msg: Odometry):
+    if not np.isfinite(odom_msg.twist.twist.linear.x):   # (12/17 r191) a NaN speed must not reach the shaper / fitOdom (NaN forever)
+      self.odom_bad = getattr(self, 'odom_bad', 0) + 1
+      return
     self.odom_speed = odom_msg.twist.twist.linear.x
     self.odom_time = time.monotonic()
     try:
@@ -1481,7 +1515,18 @@ class AgentNode(Node):
       self.cb_pub_mark = self.drive_pub_t + 1e-9        # counters from the last /drive on (stall watcher, (d))
       self.scan_in_at_pub, self.scan_out_at_pub = self.scan_in_n - 1, getattr(self, 'scan_out_n', 0)
     try:
-      self.scanCallbackImpl(scan_msg)
+      # (12/17 Codex r191 5) a malformed scan (fewer than 1080 beams, non-finite layout) never reaches the policy / race mode /
+      # H2H: hold (speed 0 through the VESC shaper's ramp) and wait for the next good scan
+      n_r = len(scan_msg.ranges)
+      if n_r < 1080 or not (np.isfinite(scan_msg.angle_min) and np.isfinite(scan_msg.angle_increment)):
+        self.scanFailSafe(f'malformed scan ({n_r} beams)')
+      else:
+        self.scanCallbackImpl(scan_msg)
+        self.scan_fail_n = 0
+    except Exception as e:                # noqa: BLE001 (12/17 r191 5: never kill the node; hold and recover)
+      # a /drive already sent in this callback (the failure came after it, e.g. in a log): no extra 0 (no stop pulses)
+      sent_ = getattr(self, 'drive_pub_t', None) is not None and self.drive_pub_t >= t_in
+      self.scanFailSafe(f'scan callback failed: {e!r}', exc=e, publish=not sent_)
     finally:
       self.cb_in = None
       self.cb_end = time.monotonic()
@@ -1490,6 +1535,31 @@ class AgentNode(Node):
       d_cb = time.monotonic() - t_in
       if d_cb > 0.3:
         self.get_logger().warn(f'[timing] scan callback took {d_cb:.2f} s (last section {self.cb_sec})')
+
+  def scanFailSafe(self, why, exc=None, publish=True):
+    '''(12/17 Codex r191 5) one failed / rejected scan: speed request 0 (the VESC shaper ramps it: no deep brake step, no
+    propulsion held), steering kept while moving (no swerve), straight when slow. After 3 failures in a row the policy
+    histories are reset (a non-finite action / history must not repeat forever). The next good scan drives normally.'''
+    self.scan_fail_n = getattr(self, 'scan_fail_n', 0) + 1
+    self.scan_fail_tot = getattr(self, 'scan_fail_tot', 0) + 1
+    try:
+      import traceback
+      tb_ = (' | ' + traceback.format_exc(limit=3).replace('\n', ' / ')) if exc is not None else ''
+      self.get_logger().error(f'[failsafe] {why} -> speed 0 (n {self.scan_fail_n} in a row, {self.scan_fail_tot} total){tb_}',
+                              throttle_duration_sec=1.0)
+      if self.scan_fail_n >= 3 and self.scan_fail_n % 3 == 0:
+        self.resetHistories()
+      if not publish:
+        return
+      m = AckermannDriveStamped()
+      m.header.stamp = self.get_clock().now().to_msg()
+      vw_ = abs(float(self.odom_speed or 0.0)) if self.odom_speed is not None and np.isfinite(self.odom_speed) else 0.0
+      st_ = float(getattr(self, 'vs_last_steer', 0.0) or 0.0)
+      m.drive.steering_angle = st_ if (vw_ > 1.0 and np.isfinite(st_)) else 0.0
+      m.drive.speed = 0.0
+      self.drive_pub.publish(m)
+    except Exception as e2:               # noqa: BLE001
+      self.get_logger().error(f'[failsafe] hold publish failed: {e2!r}', throttle_duration_sec=2.0)
 
   def scanCallbackImpl(self, scan_msg: LaserScan):
     now_cb = time.monotonic()                     # (12/16 P20) 1746 115.5 s: no /drive for 1.9 s while the scans kept coming
@@ -2242,7 +2312,14 @@ class AgentNode(Node):
           self.start_block_warned = True
           self.get_logger().warning(f'[speed] start gate blocked > {lim_:.0f} s: released '
                                     f'({"object" if getattr(self, "start_block_obj", False) else "near a mapped wall"})')
+        self.start_err_t0 = None                      # (12/17) the check worked
       except Exception as e:      # noqa: BLE001
+        # (12/17 Codex r191 5) fail closed: no launch on a failed check (was: the positive command went out), at most 3 s of
+        # failures in a row (a persistent bug must not stop the race for good)
+        self.start_err_t0 = getattr(self, 'start_err_t0', None) or time.monotonic()
+        if time.monotonic() - self.start_err_t0 < 3.0:
+          action[1] = 0.0
+          self.zero_why.append('start gate check failed')
         self.get_logger().error(f'[speed] start clearance check failed: {e!r}', throttle_duration_sec=2.0)
     elif scm > 0:
       self.start_block_t0, self.start_block_warned = None, False      # moving: the next standstill block starts a new timer
@@ -3975,6 +4052,17 @@ class AgentNode(Node):
             self.loc_res_t, self.loc_res_ms = time.monotonic(), (time.monotonic() - t0) * 1e3   # (ctl log)
       except Exception as e:             # noqa: BLE001 (never kill the node from this thread)
         self.get_logger().error(f'[preview] localization step failed: {e!r}', throttle_duration_sec=2.0)
+        # (12/17 Codex r191 5) no result at all yet (after a start / race restart cleared it): publish the failure as an INVALID
+        # pose, so the node runs its lost-localization handling (lost cap, race HOLD / relocalization) instead of waiting for a
+        # first result that never comes (no /drive at all -> the watchdog held the car for good). An older result simply ages
+        # out (loc_max_age) as before.
+        self.loc_fail_n = getattr(self, 'loc_fail_n', 0) + 1
+        try:
+          with self.loc_cv:
+            if self.loc_result is None:
+              self.loc_result = (None, False, {'error': repr(e)}, odom, stamp, time.monotonic() - t0)
+        except Exception:                # noqa: BLE001
+          pass
         continue
       if self.h2h is not None and valid and pose is not None:
         if bool(self.get_parameter('h2h_detect_thread').value):
@@ -4249,6 +4337,7 @@ class AgentNode(Node):
     except Exception as e:               # noqa: BLE001
       self.h2h_urgent = 0
       self.get_logger().error(f'[h2h] urgency check failed: {e!r}', throttle_duration_sec=2.0)
+    self.h2h_urgent_t = time.monotonic()   # (12/17 r191 #5) the VESC shaper uses the level only while fresh
     if self.h2h_urgent:
       self.h2h_urgent_n = getattr(self, 'h2h_urgent_n', [0, 0, 0])
       self.h2h_urgent_n[self.h2h_urgent] += 1
@@ -4372,21 +4461,49 @@ class AgentNode(Node):
   def vescInit(self):
     '''(12/16 23:00, P32) the VESC brake shaper on every /drive message: wraps drive_pub.publish (outermost)'''
     self.vs_log, self.vs_log_n, self.vs_clk, self.vs_pub_m = None, 0, None, None
+    self.vs_err_n = 0
     try:
       inner_ = self.drive_pub.publish
 
       def pub_vs(m, _p=inner_):
+        req_ = None
         try:
           req_ = float(m.drive.speed)
+          if not np.isfinite(req_):      # (12/17 r191 5) never a NaN speed to the VESC
+            self.get_logger().error('[speed] non-finite /drive speed -> 0', throttle_duration_sec=2.0)
+            req_ = 0.0
+            m.drive.speed = 0.0
+          if not np.isfinite(float(m.drive.steering_angle)):
+            m.drive.steering_angle = 0.0
           t_ = self.vescClock()
           m.drive.speed = float(self.vescShape(req_, t_))
+          self.vescFeedback(req_, float(m.drive.speed))
           self.vescLog(t_, req_, float(m.drive.speed))
         except Exception as e:            # noqa: BLE001 (never block a command)
-          self.get_logger().error(f'[speed] VESC brake shaper: {e!r}', throttle_duration_sec=2.0)
+          # (12/17 r191 5) a shaper failure: no rise above the last sent speed (no surprise acceleration), state reset
+          self.vs_err_n += 1
+          try:
+            prev_ = getattr(self, 'vs_sent', None)
+            if req_ is not None and prev_ is not None and np.isfinite(prev_):
+              m.drive.speed = float(max(0.0, min(req_, prev_)))
+            self.vescReset('error')
+          except Exception:               # noqa: BLE001
+            pass
+          self.get_logger().error(f'[speed] VESC brake shaper: {e!r} (n {self.vs_err_n})', throttle_duration_sec=2.0)
+        self.vs_sent = float(m.drive.speed)
+        self.vs_last_steer = float(m.drive.steering_angle)
         return _p(m)
       self.drive_pub.publish = pub_vs
     except Exception as e:                # noqa: BLE001
       self.get_logger().error(f'[speed] VESC brake shaper NOT installed: {e!r}')
+
+  def vescFeedback(self, req_, out_):
+    '''(12/17 r191 #5) when the shaper sent LESS than asked (crawl hold, debounce, error fallback), prev_speed_cmd = what was sent
+    (policy units), so the next rise is slew-limited from the real command. When it sent MORE (brake floors) prev_speed_cmd keeps the
+    request: the guards then do not compound with the shaper (the validated braking). The RMA history keeps the policy's command
+    (as in every validated sim / car run).'''
+    if out_ < req_ - 1e-3 and getattr(self, 'prev_speed_cmd', None) is not None:
+      self.prev_speed_cmd = min(float(self.prev_speed_cmd), float(self.car_to_policy_speed(out_)))
 
   def vescClock(self):
     '''time of this /drive message [s]: the scan stamp; a message sent without a new scan (tracker holdover, timer) adds the
@@ -4402,43 +4519,104 @@ class AgentNode(Node):
     self.vs_clk = (c_[0], mo_, t_)
     return t_
 
+  def vescReset(self, why):
+    '''(12/17 r191 #5) forget the brake state (another source had the car: teleop / watchdog, or a shaper error)'''
+    self.vs_prev, self.vs_braking, self.vs_on_t, self.vs_coast_t0 = None, False, -1e9, None
+    self.vs_drive_t, self.vs_brk_t = -1e9, -1e9
+    self.vs_resets = getattr(self, 'vs_resets', 0) + 1
+    self.vs_reset_why = why
+
+  def vescWheel(self, mo_):
+    '''(12/17 r191 #5) (wheel speed, fresh, highest reading of the last 0.1 s): fresh = received within vesc_shape_stale_t
+    (monotonic) and its value changed within vesc_shape_stale_t (a repeated / frozen reading is stale too)'''
+    vw = abs(float(self.odom_speed))
+    st_ = float(self.get_parameter('vesc_shape_stale_t').value)
+    if vw != getattr(self, 'vs_vw_last', None):
+      self.vs_vw_last, self.vs_vw_chg = vw, mo_
+    ot_ = getattr(self, 'odom_time', None)
+    fresh = (ot_ is not None and mo_ - ot_ <= st_ and mo_ - getattr(self, 'vs_vw_chg', mo_) <= st_)
+    hist = [h for h in getattr(self, 'vs_vw_hist', []) if mo_ - h[0] <= 0.1] + [(mo_, vw)]
+    self.vs_vw_hist = hist
+    # coast lead: while the wheels speed up the reading lags the motor (0024 t118.4: odom 0.72-0.95, VESC 1.06-1.08 m/s)
+    slope = (hist[-1][1] - hist[0][1]) / (hist[-1][0] - hist[0][0]) if hist[-1][0] - hist[0][0] > 0.03 else 0.0
+    return vw, fresh, max(h[1] for h in hist), min(max(slope * 0.05, 0.0), 0.2)
+
   def vescShape(self, cmd, now_t):
-    '''(12/16 23:00, P32) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped command'''
+    '''(12/16 23:00, P32; v2 12/17 01:20) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped
+    command'''
     gp_ = lambda k: self.get_parameter(k).value
     self.vs_stage = ''
+    mo_ = time.monotonic()
     if not bool(gp_('vesc_shape')) or self.odom_speed is None or self.teleopActive():
-      self.vs_prev, self.vs_t, self.vs_braking = cmd, now_t, False
+      if self.odom_speed is not None and self.teleopActive() and getattr(self, 'vs_prev', None) is not None:
+        self.vescReset('teleop')            # the keyboard has the car: our commands never reach it
+      self.vs_t, self.vs_pub_mono = now_t, mo_
+      self.vs_prev = None if self.teleopActive() else cmd
       return cmd
-    vw = abs(float(self.odom_speed))
+    if mo_ - (getattr(self, 'vs_pub_mono', None) or mo_) > float(gp_('vesc_shape_gap')) and getattr(self, 'vs_prev', None) is not None:
+      self.vescReset('gap')                 # no /drive for a while: the watchdog ramped the car (its own handover follows)
+    self.vs_pub_mono = mo_
+    vw, fresh, vw_hi, lead_ = self.vescWheel(mo_)
     prev = getattr(self, 'vs_prev', None)
-    prev = cmd if prev is None else float(prev)
+    prev = (vw + 0.1) if prev is None else float(prev)   # after a reset: as if the last command held the wheel speed
     dt = min(max(now_t - (getattr(self, 'vs_t', None) or now_t), 0.005), float(gp_('vesc_shape_dt_max')))
     self.vs_t = now_t
+    urg_ = int(getattr(self, 'h2h_urgent', 0) or 0) if mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15 else 0
+    if getattr(self, 'h2h_vc', None) is not None and mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15:
+      self.vs_cap_mono = mo_                       # an H2H cap / STOP is active this scan (coast source 'h2h')
     out = cmd
     crawl_v = float(gp_('vesc_shape_crawl_v'))
-    if vw >= 0.15 and vw < float(gp_('vesc_shape_vmax')):
+    vmax_, taper_ = float(gp_('vesc_shape_vmax')), max(float(gp_('vesc_shape_taper')), 1e-3)
+    w_ = min(max((vmax_ - vw) / taper_, 0.0), 1.0)      # 1 = full shaping, 0 = none (continuous, no cliff)
+    step_ = float(gp_('vesc_shape_step'))
+    if vw >= 0.15 and w_ > 0.0:
       base = min(prev, vw + 0.1)                   # the drive part above the wheel speed asks no braking current: cut at once
       if cmd < base - 1e-3:
-        if not getattr(self, 'vs_braking', False):
-          self.vs_on_t = now_t                     # a brake starts now (the previous output was not below the wheels)
-        on_ = now_t - getattr(self, 'vs_on_t', -1e9) < float(gp_('vesc_shape_on_t'))
-        if on_:
-          r, self.vs_stage = float(gp_('vesc_shape_on_rate')), 'on'
-        elif vw >= float(gp_('vesc_shape_low_v')):
-          r, self.vs_stage = float(gp_('vesc_shape_rate_mid')), 'mid'
+        if not fresh:
+          # stale / repeated wheel reading: no wheel-based floor, only `step` per message from the last output
+          lim = base - step_
+          self.vs_stage = 'stale'
         else:
-          r, self.vs_stage = float(gp_('vesc_shape_rate_low')), 'low'
-        if vw < crawl_v:
-          cr_ = float(gp_('vesc_shape_crawl_rate'))
-          r, self.vs_stage = (min(r, cr_) if r > 0 else cr_), self.vs_stage + '+crawl'
-        lim = base - r * dt if r > 0 else -1e9
-        if on_:                                    # brake start: at most on_err below the wheels, at most `step` per message
-          lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - float(gp_('vesc_shape_step')))
-        if int(getattr(self, 'h2h_urgent', 0) or 0) >= 2:
-          # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
-          # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)
-          lim = max(min(base, vw - float(gp_('vesc_shape_urg_err'))), base - float(gp_('vesc_shape_step')))
-          self.vs_stage = 'urgent'
+          ct_ = float(gp_('vesc_shape_coast_t'))
+          c0_ = getattr(self, 'vs_coast_t0', None)
+          if not getattr(self, 'vs_braking', False):
+            # the output is not below the wheels yet: the brake (re)starts now. One coast per brake request (vs_coast_t0 is
+            # cleared when the request ends), only right after driving
+            src_ok = (str(gp_('vesc_shape_coast_src')) == 'all' or cmd <= 0.05
+                      or mo_ - (getattr(self, 'vs_cap_mono', None) or -1e9) < 0.5)
+            if (c0_ is None and ct_ > 0 and urg_ < 2 and src_ok and vw < float(gp_('vesc_shape_coast_v'))
+                    and now_t - getattr(self, 'vs_drive_t', -1e9) < float(gp_('vesc_shape_coast_win'))):
+              c0_ = self.vs_coast_t0 = now_t       # P38: coast first (~0 A), the onset clock starts after it
+              self.vs_coast_v0 = vw + lead_        # the motor speed now (the reading lags while the wheels speed up)
+            coasting_ = c0_ is not None and now_t - c0_ < ct_
+            self.vs_on_t = (c0_ + ct_) if coasting_ else now_t
+          coast_ = c0_ is not None and now_t - c0_ < ct_ and urg_ < 2
+          on_ = (not coast_) and now_t - getattr(self, 'vs_on_t', -1e9) < float(gp_('vesc_shape_on_t'))
+          if coast_:
+            r, self.vs_stage = 0.0, 'coast'
+          elif on_:
+            r, self.vs_stage = float(gp_('vesc_shape_on_rate')), 'on'
+          elif vw >= float(gp_('vesc_shape_low_v')):
+            r, self.vs_stage = float(gp_('vesc_shape_rate_mid')), 'mid'
+          else:
+            r, self.vs_stage = float(gp_('vesc_shape_rate_low')), 'low'
+          if vw < crawl_v and not coast_:
+            cr_ = float(gp_('vesc_shape_crawl_rate'))
+            r, self.vs_stage = (min(r, cr_) if r > 0 else cr_), self.vs_stage + '+crawl'
+          lim = base - r * dt if r > 0 else -1e9
+          if coast_:
+            # coast (~0 A): the command follows a gentle coast-down (rate_low) from the motor speed at the coast start, never
+            # below the wheel reading - coast_err, never above the last output
+            ref_ = max(vw, float(getattr(self, 'vs_coast_v0', vw)) - float(gp_('vesc_shape_rate_low')) * (now_t - c0_))
+            lim = min(prev, ref_ - float(gp_('vesc_shape_coast_err')))
+          elif on_:                                # brake start: at most on_err below the wheels, at most `step` per message
+            lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - step_)
+          if urg_ >= 2:
+            # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
+            # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)
+            lim = max(min(base, vw - float(gp_('vesc_shape_urg_err'))), base - step_)
+            self.vs_stage = 'urgent'
+        lim = cmd + w_ * (lim - cmd)               # taper toward vmax (lim > cmd here when it binds)
         if cmd < lim:
           out = lim
           self.vs_hits = getattr(self, 'vs_hits', 0) + 1
@@ -4448,11 +4626,30 @@ class AgentNode(Node):
                                    f'({self.vs_stage}, n {self.vs_big})', throttle_duration_sec=1.0)
         else:
           self.vs_stage = ''
+      else:
+        self.vs_coast_t0 = None                    # no brake request: the next one may coast again
       hold_ = float(gp_('vesc_shape_crawl_hold'))
       if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
         out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)
         self.vs_hold_n = getattr(self, 'vs_hold_n', 0) + 1
+    # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
+    deb_t = float(gp_('vesc_shape_deb_t'))
+    if deb_t > 0:
+      if cmd <= 0.05:
+        if now_t - getattr(self, 'vs_start_t', -1e9) < deb_t:
+          self.vs_deb = True                       # this stop came right after a start
+        self.vs_stop_req_t = now_t
+      if (getattr(self, 'vs_deb', False) and out > max(prev, 0.05) and vw < float(gp_('vesc_shape_deb_v'))):
+        if now_t - getattr(self, 'vs_stop_req_t', -1e9) < deb_t:
+          out, self.vs_stage = max(min(out, max(prev, vw + 0.2 if vw >= 0.15 else 0.0)), 0.0), 'debounce'
+          self.vs_deb_n = getattr(self, 'vs_deb_n', 0) + 1
+        else:
+          self.vs_deb = False
+      if prev <= 0.05 < out:
+        self.vs_start_t = now_t                    # a start (from a stop command)
     out = max(float(out), 0.0)
+    if out > vw + 0.1 and getattr(self, 'vs_coast_t0', None) is None:
+      self.vs_drive_t = now_t                      # driving: the next brake onset coasts first
     br_ = out < vw - 0.05                          # below the wheels = braking current (the onset timer runs from the first such message)
     if br_ and getattr(self, 'vs_braking', False):
       lo_ = min(getattr(self, 'vs_lo', out), out)
