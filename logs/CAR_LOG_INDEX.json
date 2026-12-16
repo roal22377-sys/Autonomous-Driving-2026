@@ -2086,6 +2086,49 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1802_extracted"
+  },
+  {
+   "run": "1216_1940",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "9e65d72d",
+   "notes": "Run 24 (A) after the 19:25 build (guard 4.0, standstill pose hold, odom queue 1, stall watcher). Laps 1-6 no box: 11.09 (standing) / 10.14 / 10.31 / 10.34 / 10.17 / 10.34. Then user boxes (static + pulled on a string): 14.77 / 18.13 / 16.67. Following a pulled box = stop-and-go (4 stops in 20 s; user: tracking really bad). Loop-exit wall contact after the following section (race HOLD 1, restart 18.7 s). 2x VESC fault 4, both H2H low-speed braking (s 41.6 at 1.5 m/s cmd 1.64->0.20 in 0.2 s; s 2.4 following). 16.5 -> 16.2 V. P25. agent_node.log included.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "vesc_fault",
+    "box_test",
+    "h2h_following",
+    "crash"
+   ],
+   "laps": [
+    10.17,
+    10.34,
+    10.36,
+    10.2,
+    10.36,
+    14.79,
+    18.16,
+    16.7
+   ],
+   "sum5": 51.43,
+   "fault_t": [
+    467.8,
+    493.1
+   ],
+   "auto_s": 205.2,
+   "battery_v": [
+    16.4,
+    16.0
+   ],
+   "loc_valid_pct": 86.3,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1940_extracted"
   }
  ]
 }
