@@ -63,7 +63,7 @@ agent_node:
     slew_low_cmd: false     # 12/15 19:30: OFF (sim cost +1.4-1.9 s / 5 laps on 148 / 260)
     brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
     brake_onset_t: 0.30   # (12/16 15:50) was 0.15: VESC fault 4 in the S (1518, s 11.3) came 0.13-0.27 s after the onset at full lock; real-node sim 601: hard falls 12 -> 0, +0.05 s per lap
-    brake_onset_vmax: 5.5   # (12/16 17:45, car P18/P19: VESC fault 4 at hairpin entry s 7.8 from 5.3 m/s and H2H box braking from 4.9 m/s) was 4.0. Real node 622: 0/8, +0.05 s/lap
+    brake_onset_vmax: 4.0   # (12/16 18:15, P23) back from 5.5: on the car 1802 entered the hairpin 0.7 m/s faster at s 7.5-8 (onset filter delayed the braking), drifted 0.3-0.5 m out, near-stopped at s 9 (+0.2-0.27 s/lap) and still faulted at the hairpin. 1709 (4.0) clean 10.14-10.54
     # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
     # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
     h2h_mode: 'active'
