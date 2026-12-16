@@ -3159,6 +3159,87 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0442_extracted"
+  },
+  {
+   "run": "1217_0454",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_sg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_sg.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "e4cb3136",
+   "notes": "Run 65 (53 + start gate + VESC shaper v2), fresh 16.6 V, start procedure. Laps 10.89 / 9.89 / 9.92 / 10.12 / 10.13 / 10.02 / 10.12 -> 5 laps 50.95 s. 0 VESC faults, 0 crashes, 0 holds; solo (H2H GB only). Clearance clean except the last-corner curb (7/8 passes < 0.15 m, d -0.35).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "start_gate",
+    "shaper_v2",
+    "clean"
+   ],
+   "laps": [
+    10.92,
+    9.91,
+    9.94,
+    10.15,
+    10.16,
+    10.04,
+    10.15
+   ],
+   "sum5": 51.08,
+   "fault_t": [],
+   "auto_s": 80.6,
+   "battery_v": [
+    16.5,
+    16.2
+   ],
+   "loc_valid_pct": 99.8,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0454_extracted"
+  },
+  {
+   "run": "1217_0458",
+   "model": "preview_race738g_finL_vgm_h2h_fastrel_sg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race738g_finL_vgm_h2h_fastrel_sg.yaml",
+   "checkpoint": "results/rma_main1205/738/adapt/eval49M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "e4cb3136",
+   "notes": "Run 67 = 738@49M + 65 safety, 16.4 V. Solo laps 10.19 (best lap 1 so far) / 10.12 / 10.29 / 10.24 / 10.40 -> 51.24 s (sim said 9.875/lap). Crash 1 (no H2H, GB): loop inside s 36-37 at 5.95 m/s, d +0.45 -> wall (same as 730). Then H2H with a moving opponent: crash 2 at loop entry s 30-33 while side by side (gap -0.3..-1.6, opp_d +0.75..+1.0, H2H mode GB = no cap, path 0): 6.4 m/s, car moved d -0.27 -> +1.1 into the wall. H2H evasion path used 4x (path=1, 0.2-1.6 s, ego_d +0.45..+0.64, up to 4.15 m/s). 2 VESC fault-4: accelerating out of TRAIL at 1.6 m/s (cmd 2.02 -> 2.87); restart from a stop next to a static object (cmd 0 -> 1.07). Restarts 7.0 / 11.9 s.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_738",
+    "start_gate",
+    "shaper_v2",
+    "h2h",
+    "crash",
+    "vesc_fault",
+    "evasion_steer",
+    "slow_restart"
+   ],
+   "laps": [
+    10.21,
+    10.15,
+    10.31,
+    10.26,
+    10.42
+   ],
+   "sum5": 51.35,
+   "fault_t": [
+    159.7,
+    207.5
+   ],
+   "auto_s": 165.8,
+   "battery_v": [
+    16.4,
+    16.3
+   ],
+   "loc_valid_pct": 84.0,
+   "auto_stops": 0,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0458_extracted"
   }
  ]
 }
