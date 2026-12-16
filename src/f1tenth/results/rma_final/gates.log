@@ -121,3 +121,10 @@
 645_eval63M 12-16 19:19:50 Final1215L_l1207 | REAL_p50 finished 64/64 51.86 | PASS (>= 62/64, NEWS 15:25) [line tset_cx178]
 645_eval75M 12-16 19:20:58 Final1215L_l1207 | REAL_p50 finished 64/64 51.84 | PASS (>= 62/64, NEWS 15:25) [line tset_cx178]
 645_eval88M 12-16 19:23:05 Final1215L_l1207 | REAL_p50 finished 63/64 51.80 | PASS (>= 62/64, NEWS 15:25) [line tset_cx178]
+643_eval25M 12-16 19:27:12 Final1215L_l1207 | REAL_p50 finished 63/64 52.05 | PASS (>= 62/64, NEWS 15:25)
+643_eval38M 12-16 19:29:21 Final1215L_l1207 | REAL_p50 finished 62/64 52.07 | PASS (>= 62/64, NEWS 15:25)
+643_eval50M 12-16 19:32:31 Final1215L_l1207 | REAL_p50 finished 63/64 52.00 | PASS (>= 62/64, NEWS 15:25)
+643_eval63M 12-16 19:34:42 Final1215L_l1207 | REAL_p50 finished 63/64 52.07 | PASS (>= 62/64, NEWS 15:25)
+646_eval38M 12-16 19:36:51 Final1215L_l1207 | REAL_p50 finished 63/64 51.57 | PASS (>= 62/64, NEWS 15:25) [line tset_cx178]
+646_eval50M 12-16 19:38:04 Final1215L_l1207 | REAL_p50 finished 63/64 51.48 | PASS (>= 62/64, NEWS 15:25) [line tset_cx178]
+643_eval88M 12-16 19:40:09 Final1215L_l1207 | REAL_p50 finished 63/64 52.12 | PASS (>= 62/64, NEWS 15:25)
