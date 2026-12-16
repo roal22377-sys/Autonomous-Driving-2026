@@ -5,6 +5,8 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:39 — NEW BEST on track v2: 611@38M realeval REAL_p50 64/64, 5 laps 53.84 s** (611@25M 53.94 s, 601@100M 54.02 s). Pushed:
+  results/rma_final/611/adapt/eval38M.pt. Continuation 620 now starts from 611@38M (not launched yet).
 - **15:37 — NEW BEST on track v2: 611@25M realeval REAL_p50 64/64, 5 laps 53.94 s** (601@100M: 64/64, 54.02 s). 611 = 602@100M + lr 3e-5 on v2.
   Pushed: results/rma_final/611/adapt/eval25M.pt (+ 611/sim2real). Continuation queued as **620** (611@25M, lr 3e-5) ahead of 614-616.
 - **15:35 — read NEWS 15:30; done: 612 stopped, 613 (from 601@100M, lr 2e-5) runs next to 611.** Note: your queue line 611 already starts from
