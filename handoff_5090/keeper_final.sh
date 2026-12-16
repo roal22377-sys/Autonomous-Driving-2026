@@ -37,14 +37,16 @@ launch() {   # IDX OV SEED SET ENV
   local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
   local PACE40="lap_bonus=0 pace_reward=40 pace_slack=1.12 pace_floor=0.25 corner_time_cost=0.6 corner_v=4.0 lat_grip_share=1.0 speed_deficit_cost=0.6"
   case $START in /*) ;; *) START=$F/$START;; esac
+  local RC=${EVAL:-$COURSE}; local REAL="$T7/maps_real/Practice1126b.npz $T7/maps_real/Practice1126b_rev.npz"
+  [ -f $H5/eval_1216/tset/maps_real/$RC.npz ] && REAL=$H5/eval_1216/tset/maps_real/$RC.npz   # (5090 12/16 13:25, NEWS 12:50) the run's own course
   case $ov in /*) ;; *) [ -f $CF/$ov ] || ov=$F/$ov;; esac   # override only on this branch (e.g. sim_override_1215_cb0) -> absolute path
   local c="cd $CF && mkdir -p results/$NAME/r3cache results/$NAME/$idx/sim2real && cp results/imitation/17init/sim2real/agent_obs_scale.pkl results/$NAME/$idx/sim2real/ 2>/dev/null; \
 cmd=\$($PY rma_continue_1205.py --name $NAME --algo_idx $idx --maps $H5/data/maps_none:$B/train_root --override $ov --crash_start 900 --no_pull \
 --set phase=adapt student_ckpt=$START teacher_ckpt=$START log_std_steer=-4.0 log_std_speed=-3.2 log_std_decay=0.1 \
 family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $PACE40 slew_low_down=3.0 slew_low_v=2.5 seed=$seed $set \
---steps $STEPS --eval_every 50e6 --rotate 0 --map_max 0 --real $T7/maps_real/Practice1126b.npz $T7/maps_real/Practice1126b_rev.npz) && \
+--steps $STEPS --eval_every 50e6 --rotate 0 --map_max 0 --real $REAL) && \
 echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
-F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
+F1_EVAL_SETS=real F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
   [ -n "$EVAL" ] && echo "$idx $EVAL" >> $R/eval_course.txt   # (12/16) per-run evaluation course (ENV EVAL=...)
   say "launch $idx START=$START TRAIN=$TRAIN STEPS=$STEPS seed=$seed SET=$set"
   run "$c"; [ "$DRY" = 1 ] || echo "$idx" >> $ST; return 0
@@ -75,7 +77,18 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
   done
 }
 fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue with a new seed, its run's settings
-  local best=$(awk '$4=="finished" {split($5,a,"/"); t=$8; if (a[1]>=30 && t!="nan" && t!="") print t, $1}' $EV | sort -n | head -1 | awk '{print $2}')
+  # (5090 12/16 13:25, NEWS 12:50) per ROUTE: fill the route that no running training covers (long first), rank only that route's runs,
+  # and only careval-consistent evals (after the 12:40 marker in evals.log); the other route only if this one has no candidate
+  local runc="" i crs best=""
+  for i in $(pgrep -af "[t]rain_rma_gpu.py .*--name $NAME" | grep -oE "algo_idx [0-9]+" | awk '{print $2}'); do
+    runc="$runc $(awk -v r=$i '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null)"; done
+  local need=Final1215L_l1207; case " $runc " in *" Final1215L_l1207 "*) need=Final1215S_lspr;; esac
+  for crs in $need Final1215L_l1207 Final1215S_lspr; do
+    best=$(awk -v crs=$crs -v ec=$R/eval_course.txt 'BEGIN {while ((getline l < ec) > 0) {split(l, f, " "); C[f[1]] = f[2]}}
+      /^# 12-16 12:40/ {ok = 1; next} ok && $4 == "finished" {split($5, a, "/"); t = $8; split($1, b, "_"); if (C[b[1]] == crs && a[1] >= 30 && t != "nan" && t != "") print t, $1}' $EV \
+      | sort -n | head -1 | awk '{print $2}')
+    [ -n "$best" ] && break
+  done
   [ -z "$best" ] && return 1
   local src=${best%%_eval*} st=${best#*_eval}; local ck=$R/$src/adapt/eval$st.pt
   local line=$(grep -E "^$src\|" $Q | tail -1); [ -z "$line" ] && line=$(grep -E "\|$src\|" $R/fallback_lines.txt 2>/dev/null | tail -1)
