@@ -38,7 +38,9 @@ N[51]="BC-1 7675 = 675을 오늘 실차 최고 헤어핀+S 통과로 모방 미�
 N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5랩: 헤어핀 진입 +0.13~0.14, S2 바닥 +0.08~0.10 m/s; 51번이 깨끗할 때만"; M[52]=race7676g_finL_vgm_h2h
 N[55]="53 + 그립 보호 켬 (grip_guard 2): 풀조향에서 가속 요청만 막음 (바퀴 속도 +0.1 아래로는 안 내림 = 브레이크 안 씀) — S1 오른쪽 탈출 2.8 / 왼쪽 되감기 3.1 / 재출발·멈춤(VESC 꺼짐 등) 뒤 2초 2.5 m/s (02:20, 0139 S1 벽); 위치 놓침 규칙 T는 끔; 서 있을 때 위치 나이 예외; 로그 [grip] CUT 확인, 53번(그림자 기록만)과 비교"; M[55]=race675g_finL_vgm_h2h_fastrel_grip
 N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) + 53과 같은 설정 (빠른 출발, H2H 켬). [빌드] 01:45 혼자 주행 확인용 5랩, 53과 비교. 이 PC 점검: 혼자 8/8 깨끗, 따라가기 4번 중 1번 S2 출구 충돌 (앞차 멀어진 직후, 675도 같은 유형) -> 결선 채택은 v17 수정 뒤"
+N[58]="53 + 그립 보호 켬 (R 오른쪽 S1 탈출 / L / H 섰다가 출발 2초, 바퀴 1.0부터) - 55에서 정지 중 위치 판정 완화(loc_still)만 뺀 것. 5랩 + 재출발 시험"
 M[56]=race703g_finL_vgm_h2h_fastrel
+M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
