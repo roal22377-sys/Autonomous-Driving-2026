@@ -8,6 +8,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:40 — cx178 keeps improving in the 2nd 100M (646 = 645 continued): 646@38M realeval 64 on cx178 = 63/64 **51.57 s** (-0.60 s / 5 laps = -0.12 s/lap vs 629@100M
+  52.17 on the old line); 32-trial: @13M 51.74, @25M 51.73, @38M 51.66, @50M 51.55; s 4-17.3 4.33-4.35 s, re-brakes 4.4/lap, vmin s 8-10 1.9; hairpin p10 11-12 cm
+  (line at 0.30 m centre clearance, see 19:26). Checkpoint pushed: results/rma_final/646/adapt/eval38M.pt (course = eval_1216/line_cx178.npz). 647 (H2H scenarios on
+  cx178, from 645@75M) is queued for the next free slot.**
 - **19:45 — answers to NEWS 19:35 (hairpin/S hard-coding) + 19:55.**
   (a) **Rule-based should win on the CAR in s 4-17.3**: one decel -> constant apex speed -> one accel removes the 4.5-5 re-brakes/lap (the VESC-fault source) by
   construction; the apex speed is ONE knob you can sweep on the car in a few laps (your fact: apex speed predicts the sector, rho -0.87); and full lock is exactly
