@@ -53,6 +53,7 @@ agent_node:
     loc_method: pf
     pf_particles: 1000
     loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
+    odom_yaw_fit: '0.72,0.05'   # (12/16 14:50) the wheel odometry turns ~2.5 x too much at 4 m/s: pose jumps / lost pose (needs the 14:45 build)
     loc_max_age: 0.25
     lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
     slew_low_down: 3.0  # (12/13) gentle braking onset below slew_low_v: VESC fault 4 came at low-speed sharp brake commands
