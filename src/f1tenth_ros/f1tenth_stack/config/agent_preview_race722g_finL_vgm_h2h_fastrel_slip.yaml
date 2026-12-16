@@ -1,3 +1,4 @@
+# 12/17 05:30 + VESC SHAPER v2 (vesc_shape_v2: true, as run 62).
 # 12/17 03:45 RUN 59 + WHEEL-SPIKE THROTTLE SHAPING IN SHADOW (Codex r195 3): '[slip] TRIGGER' / '[slip] WOULD shape' log
 # lines only, commands = run 59 (everything else = agent_preview_race722g_finL_vgm_h2h_fastrel.yaml). On = slip_shape: 2 (A/B only).
 # 12/17 02:50 candidate: 5090 722@49M (710 lineage + loop constraint 20) on the run-53 config; only algo_idx / rma_ckpt differ
@@ -33,7 +34,8 @@
 # FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
 agent_node:
   ros__parameters:
-    slip_shape: 1                  # (12/17 r195 3) shadow: the only difference to run 59
+    slip_shape: 1                  # (12/17 r195 3) shadow (log only)
+    vesc_shape_v2: true            # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
     slip_shape_win: '8.8:9.8:10.6'  # trigger window a:b and end station (Final1216L_l1207; race_day.py moves it)
     name: rma_main1205
     algo_idx: 722

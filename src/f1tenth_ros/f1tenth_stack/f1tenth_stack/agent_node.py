@@ -690,9 +690,10 @@ class AgentNode(Node):
     self.declare_parameter('vesc_shape_urg_err', 1.0)        # [m/s] H2H urgent level 2 (contact otherwise): command >= wheel - urg_err
     self.declare_parameter('vesc_shape_on_t', 0.3)
     self.declare_parameter('vesc_shape_rate_mid', 9.0)
-    # (12/17 05:00, 0358 lap 1) 0.05 -> 0.10: with 50-90 ms messages (lap 1, CPU busy) 0.05 cut the mid rate 9 -> ~6 m/s^2 (the shaper
+    # (12/17 05:00, 0358 lap 1, v2 only) 0.05 -> 0.10: with 50-90 ms messages (lap 1, CPU busy) 0.05 cut the mid rate 9 -> ~6 m/s^2 (the shaper
     # held speed into the hairpin); 0.10 = the node's own dt clamp. Flying laps 0130 / 0236: no message > 0.05 s (no change)
-    self.declare_parameter('vesc_shape_dt_max', 0.10)
+    self.declare_parameter('vesc_shape_dt_max', 0.05)        # v1 (the car build); v2 uses vesc_shape_v2_dt_max
+    self.declare_parameter('vesc_shape_v2_dt_max', 0.10)
     # (12/17 05:00, 0358 lap 1 t 6.21: the request rose 3.30 -> 3.59 while 0.96 below the wheels = still braking current) a rise
     # during a brake is a new onset (on_err window again) only when the output came within vesc_shape_reon_gap of the wheels (a real
     # drive pulse: the current reversed). Before: any rise > 0.15 re-armed it and held the command at wheel - 0.7 for 0.3 s
@@ -732,6 +733,9 @@ class AgentNode(Node):
     #   A/B config ..._fastrel_vstep
     # - ownership: teleop, a /drive gap > vesc_shape_gap (the watchdog had the car) -> brake state reset; urgency counts only
     #   when the H2H clamp set it this scan (race HOLD skips the clamp: a stale level 2 removed the rate limits)
+    # (12/17 05:30) OPT-IN: false (default) = the v1 shaper of the 12/17 00:00 car build, verbatim (run 53 and every config without the
+    # key); true = v2 (all of the above, vesc_shape_reon_gap / _v2_dt_max / _raise_max, and vescFeedback). Set in run 62 / 65
+    self.declare_parameter('vesc_shape_v2', False)
     self.declare_parameter('vesc_shape_taper', 0.0)          # [m/s] 0 = cliff at vmax (as the 12/17 01:20 car build)
     self.declare_parameter('vesc_shape_stale_t', 0.15)
     self.declare_parameter('vesc_shape_coast_t', 0.0)        # [s] 0 = off (default; was 0.25 in the first v2 draft)
@@ -1134,12 +1138,15 @@ class AgentNode(Node):
                              f'<= {self.brake_onset_rate:.1f} m/s^2 for {self.brake_onset_t:.2f} s')
     if bool(self.get_parameter('vesc_shape').value):
       gp_ = lambda k: float(self.get_parameter(k).value)
-      self.get_logger().warn(f"[speed] VESC BRAKE SHAPER v2 (12/17): taper {gp_('vesc_shape_vmax') - gp_('vesc_shape_taper'):.1f}-"
-                             f"{gp_('vesc_shape_vmax'):.1f} m/s, stale wheel {gp_('vesc_shape_stale_t'):.2f} s, coast {gp_('vesc_shape_coast_t'):.2f} s "
-                             f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
-                             f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}, "
-                             f"re-onset only within {gp_('vesc_shape_reon_gap'):.2f} m/s of the wheels, dt max {gp_('vesc_shape_dt_max'):.2f} s, "
-                             f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}")
+      if not bool(self.get_parameter('vesc_shape_v2').value):
+        self.get_logger().warn('[speed] VESC BRAKE SHAPER v1 (the 12/17 00:00 car build; vesc_shape_v2 false)')
+      else:
+        self.get_logger().warn(f"[speed] VESC BRAKE SHAPER v2 (12/17, vesc_shape_v2): taper {gp_('vesc_shape_vmax') - gp_('vesc_shape_taper'):.1f}-"
+                               f"{gp_('vesc_shape_vmax'):.1f} m/s, stale wheel {gp_('vesc_shape_stale_t'):.2f} s, coast {gp_('vesc_shape_coast_t'):.2f} s "
+                               f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
+                               f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}, "
+                               f"re-onset only within {gp_('vesc_shape_reon_gap'):.2f} m/s of the wheels, dt max {gp_('vesc_shape_v2_dt_max'):.2f} s, "
+                               f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -5545,6 +5552,8 @@ class AgentNode(Node):
     (policy units), so the next rise is slew-limited from the real command. When it sent MORE (brake floors) prev_speed_cmd keeps the
     request: the guards then do not compound with the shaper (the validated braking). The RMA history keeps the policy's command
     (as in every validated sim / car run).'''
+    if not bool(self.get_parameter('vesc_shape_v2').value):
+      return                                # v1 (the car build): no feedback
     if out_ < req_ - 1e-3 and getattr(self, 'prev_speed_cmd', None) is not None:
       self.prev_speed_cmd = min(float(self.prev_speed_cmd), float(self.car_to_policy_speed(out_)))
 
@@ -5585,6 +5594,79 @@ class AgentNode(Node):
     return vw, fresh, max(h[1] for h in hist), min(max(slope * 0.05, 0.0), 0.2)
 
   def vescShape(self, cmd, now_t):
+    '''(12/17 05:30) vesc_shape_v2 true -> vescShapeV2; false (default) -> vescShapeV1 (the 12/17 00:00 car build, unchanged)'''
+    if bool(self.get_parameter('vesc_shape_v2').value):
+      return self.vescShapeV2(cmd, now_t)
+    return self.vescShapeV1(cmd, now_t)
+
+  def vescShapeV1(self, cmd, now_t):
+    '''(12/16 23:00, P32) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped command.
+    (12/17 05:30) The v1 shaper of the 12/17 00:00 car build, VERBATIM (vesc_shape_v2 false, the default): run 53 and every config
+    without the key behave exactly as on the car.'''
+    gp_ = lambda k: self.get_parameter(k).value
+    self.vs_stage = ''
+    if not bool(gp_('vesc_shape')) or self.odom_speed is None or self.teleopActive():
+      self.vs_prev, self.vs_t, self.vs_braking = cmd, now_t, False
+      return cmd
+    vw = abs(float(self.odom_speed))
+    prev = getattr(self, 'vs_prev', None)
+    prev = cmd if prev is None else float(prev)
+    dt = min(max(now_t - (getattr(self, 'vs_t', None) or now_t), 0.005), float(gp_('vesc_shape_dt_max')))
+    self.vs_t = now_t
+    out = cmd
+    crawl_v = float(gp_('vesc_shape_crawl_v'))
+    if vw >= 0.15 and vw < float(gp_('vesc_shape_vmax')):
+      base = min(prev, vw + 0.1)                   # the drive part above the wheel speed asks no braking current: cut at once
+      if cmd < base - 1e-3:
+        if not getattr(self, 'vs_braking', False):
+          self.vs_on_t = now_t                     # a brake starts now (the previous output was not below the wheels)
+        on_ = now_t - getattr(self, 'vs_on_t', -1e9) < float(gp_('vesc_shape_on_t'))
+        if on_:
+          r, self.vs_stage = float(gp_('vesc_shape_on_rate')), 'on'
+        elif vw >= float(gp_('vesc_shape_low_v')):
+          r, self.vs_stage = float(gp_('vesc_shape_rate_mid')), 'mid'
+        else:
+          r, self.vs_stage = float(gp_('vesc_shape_rate_low')), 'low'
+        if vw < crawl_v:
+          cr_ = float(gp_('vesc_shape_crawl_rate'))
+          r, self.vs_stage = (min(r, cr_) if r > 0 else cr_), self.vs_stage + '+crawl'
+        lim = base - r * dt if r > 0 else -1e9
+        if on_:                                    # brake start: at most on_err below the wheels, at most `step` per message
+          lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - float(gp_('vesc_shape_step')))
+        if int(getattr(self, 'h2h_urgent', 0) or 0) >= 2:
+          # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
+          # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)
+          lim = max(min(base, vw - float(gp_('vesc_shape_urg_err'))), base - float(gp_('vesc_shape_step')))
+          self.vs_stage = 'urgent'
+        if cmd < lim:
+          out = lim
+          self.vs_hits = getattr(self, 'vs_hits', 0) + 1
+          if lim - cmd > 0.5:
+            self.vs_big = getattr(self, 'vs_big', 0) + 1
+            self.get_logger().info(f'[speed] VESC shaper: cmd {cmd:.2f} -> {lim:.2f} m/s at wheel {vw:.2f} '
+                                   f'({self.vs_stage}, n {self.vs_big})', throttle_duration_sec=1.0)
+        else:
+          self.vs_stage = ''
+      hold_ = float(gp_('vesc_shape_crawl_hold'))
+      if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
+        out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)
+        self.vs_hold_n = getattr(self, 'vs_hold_n', 0) + 1
+    out = max(float(out), 0.0)
+    br_ = out < vw - 0.05                          # below the wheels = braking current (the onset timer runs from the first such message)
+    if br_ and getattr(self, 'vs_braking', False):
+      lo_ = min(getattr(self, 'vs_lo', out), out)
+      if out > lo_ + 0.15:                         # the command rose during the brake (short drive pulse): the next fall is a new onset
+        br_, lo_ = False, out
+      self.vs_lo = lo_
+    else:
+      self.vs_lo = out
+    self.vs_braking = br_
+    if br_:
+      self.vs_brk_t = now_t
+    self.vs_prev = out
+    return out
+
+  def vescShapeV2(self, cmd, now_t):
     '''(12/16 23:00, P32; v2 12/17 01:20) VESC brake shaper on the published speed [car m/s] (see vesc_shape): returns the shaped
     command'''
     gp_ = lambda k: self.get_parameter(k).value
@@ -5602,7 +5684,7 @@ class AgentNode(Node):
     vw, fresh, vw_hi, lead_ = self.vescWheel(mo_)
     prev = getattr(self, 'vs_prev', None)
     prev = (vw + 0.1) if prev is None else float(prev)   # after a reset: as if the last command held the wheel speed
-    dt = min(max(now_t - (getattr(self, 'vs_t', None) or now_t), 0.005), float(gp_('vesc_shape_dt_max')))
+    dt = min(max(now_t - (getattr(self, 'vs_t', None) or now_t), 0.005), float(gp_('vesc_shape_v2_dt_max')))
     self.vs_t = now_t
     urg_ = int(getattr(self, 'h2h_urgent', 0) or 0) if mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15 else 0
     if getattr(self, 'h2h_vc', None) is not None and mo_ - (getattr(self, 'h2h_urgent_t', None) or -1e9) < 0.15:

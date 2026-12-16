@@ -22,7 +22,7 @@ import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODE = os.path.join(REPO, 'src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py')
-METHODS = ('vescShape', 'vescWheel', 'vescReset', 'vescFeedback')
+METHODS = ('vescShape', 'vescShapeV1', 'vescShapeV2', 'vescWheel', 'vescReset', 'vescFeedback')
 fails = []
 
 
@@ -54,7 +54,7 @@ def load(path):
       body += '\n'.join(ln[2:] if ln.startswith('  ') else ln for ln in seg.splitlines()) + '\n\n'
   exec(compile(body, path, 'exec'), ns)
   defaults = {}
-  for m in re.finditer(r"declare_parameter\('(vesc_shape[a-z_]*)',\s*([^)#]+)\)", src):
+  for m in re.finditer(r"declare_parameter\('(vesc_shape[a-z0-9_]*)',\s*([^)#]+)\)", src):
     defaults[m.group(1)] = ast.literal_eval(m.group(2).strip())
   return ns, clock, defaults
 
@@ -131,6 +131,8 @@ def main():
   ap.add_argument('--quiet', action='store_true')
   a = ap.parse_args()
   ns, clock, D = load(a.node)
+  D0 = dict(D)                              # the node defaults (vesc_shape_v2 false = v1)
+  D['vesc_shape_v2'] = True                 # sections A-J test v2 (opt-in, run 62 / 65)
   print(f'shaper parameters ({os.path.relpath(a.node, REPO)}): ' + ', '.join(f'{k[11:]}={v}' for k, v in D.items() if k != 'vesc_shape_log'))
 
   print('A. fixed wheel (Codex r191), zero requests at 25 ms, urgency 2, wheel value constant (repeated reading)')
@@ -402,6 +404,33 @@ def main():
     out = step(n, t0 + 0.425, 1.0, 2.966)
     check('a real drive pulse (output back within 0.3 of the wheels) still re-arms the onset', out >= 2.966 - 0.7 - 1e-6 and n.vs_stage == 'on',
           f'{out:.2f} ({n.vs_stage})')
+
+  print('K. OPT-IN: the node default (vesc_shape_v2 false, run 53) = the v1 shaper of the car build (baf0d4b7), message by message')
+  old_ns = load_old()
+  logs_k = sorted(glob.glob(os.path.join(REPO, 'logs/run_121[67]_*_extracted/vesc_*.csv')))
+  if old_ns is None or not logs_k:
+    print('    (git or car logs not here: skipped)')
+  else:
+    import pandas as pd
+    n_tot, n_diff = 0, 0
+    for f in logs_k:
+      V = pd.read_csv(f)
+      a_ = make(ns, clock, D0)
+      b_ = make(old_ns[0], old_ns[1], old_ns[2])
+      for r in V.itertuples():
+        oa = float(r.odom_age) if np.isfinite(r.odom_age) else 0.0
+        cap_ = float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None
+        o_a = step(a_, float(r.t), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_)
+        o_b = step(b_, float(r.t), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_)
+        n_tot += 1
+        n_diff += int(o_a != o_b)
+    print(f'    {len(logs_k)} car logs, {n_tot} messages: {n_diff} differ')
+    check('default (v2 off) = the car-build v1 shaper on every message', n_diff == 0, f'{n_diff} of {n_tot}')
+    a_ = make(ns, clock, D0)
+    a_.prev_speed_cmd = 2.0
+    a_.car_to_policy_speed = lambda v: v
+    a_.vescFeedback(2.0, 0.5)
+    check('default (v2 off): vescFeedback changes nothing', a_.prev_speed_cmd == 2.0, f'{a_.prev_speed_cmd}')
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 

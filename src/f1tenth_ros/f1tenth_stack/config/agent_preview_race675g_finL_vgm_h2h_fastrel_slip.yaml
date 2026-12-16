@@ -1,3 +1,5 @@
+# 12/17 05:30 RUN 62 = RUN 53 + VESC SHAPER v2 (vesc_shape_v2: true; re-onset only after a real drive pulse, dt max 0.10, no post-stop
+# step) + the wheel-spike throttle shaping in SHADOW below. Replay vs the car's v1 on 0130 / 0236: 0 / 7 commands (+0.01-0.05 m/s).
 # 12/17 03:30 RUN 53 + WHEEL-SPIKE THROTTLE SHAPING IN SHADOW (Codex r195 3, utils/slip_shape.py): logs '[slip] TRIGGER' /
 # '[slip] WOULD shape' only, the commands stay those of run 53 (0 lap change). Purpose: trigger timing on the car (hairpin exit
 # s 8.8-9.8, rear wheel spike -> 360-430 ms before the S1 wall approach). Replay: 0 triggers in the scored 53 laps (0130, 0236),
@@ -34,7 +36,8 @@
 # FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
 agent_node:
   ros__parameters:
-    slip_shape: 1                  # (12/17 r195 3) shadow: the only difference to run 53
+    slip_shape: 1                  # (12/17 r195 3) shadow (log only)
+    vesc_shape_v2: true            # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
     slip_shape_win: '8.8:9.8:10.6'  # trigger window a:b and end station (Final1216L_l1207; race_day.py moves it)
     name: rma_main1205
     algo_idx: 675

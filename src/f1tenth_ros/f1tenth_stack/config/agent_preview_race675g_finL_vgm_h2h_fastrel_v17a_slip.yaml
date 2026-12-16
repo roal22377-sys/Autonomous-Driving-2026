@@ -1,8 +1,9 @@
+# 12/17 05:30 + VESC SHAPER v2 (vesc_shape_v2: true, as run 62).
 # 12/17 03:45 RUN 61 + WHEEL-SPIKE THROTTLE SHAPING IN SHADOW (Codex r195 3): '[slip] TRIGGER' / '[slip] WOULD shape' log
 # lines only, commands = run 61 (everything else = agent_preview_race675g_finL_vgm_h2h_fastrel_v17a.yaml). On = slip_shape: 2 (A/B only).
 # 12/17 05:30 v17a = RACE CANDIDATE (one file): run 53 (675 + fast release, H2H active, race mode, grip guard 1 = shadow only)
 # + the validated 12/17 H2H / race fixes (h2h-verify v17a). v17b (push-wall, near-wall restart, recovery search, handback) = separate
-# file. VESC shaper v2 = code defaults (no vesc_shape_* keys here). Lines marked (v17a) differ from run 53; each has its old value.
+# file. VESC shaper: v2 by vesc_shape_v2 below (12/17 05:30: the node default is v1 = the car build). Lines marked (v17a) differ from run 53; each has its old value.
 # (03:10: rebuilt on 53 - run 58 retired.) Revert: run 53.
 # 12/17 FAST RELEASE (run 53): the 675 race H2H config (run 37) + fast_release only. The keyboard's r is forwarded to the mux, which hands
 # the car over at once (mux ack) instead of 0.2 s after the last /teleop (Codex r189 4: 0.15-0.19 s on the race clock). Stop priority
@@ -36,7 +37,8 @@
 # FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
 agent_node:
   ros__parameters:
-    slip_shape: 1                  # (12/17 r195 3) shadow: the only difference to run 61
+    slip_shape: 1                  # (12/17 r195 3) shadow (log only)
+    vesc_shape_v2: true            # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
     slip_shape_win: '8.8:9.8:10.6'  # trigger window a:b and end station (Final1216L_l1207; race_day.py moves it)
     name: rma_main1205
     algo_idx: 675

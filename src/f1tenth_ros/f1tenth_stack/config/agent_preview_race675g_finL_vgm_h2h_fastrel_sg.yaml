@@ -1,8 +1,9 @@
-# 12/17 P41 START GATE (run 65) = run 53 (agent_preview_race675g_finL_vgm_h2h_fastrel.yaml) + the lines marked (sg). Revert: run 53.
+# 12/17 P41 START GATE (run 65) = run 53 (agent_preview_race675g_finL_vgm_h2h_fastrel.yaml) + the lines marked (sg) + VESC shaper v2
+# (vesc_shape_v2: true, as run 62). Revert: run 53.
 # 0358 (run 60) / 0352 (run 63) lap-1 hairpin crashes: released with the PF flickering (CPU-starved start). 0358's first two commands
 # after the mux handover (7.18, 6.88 m/s) left with the pose invalid: race_lost_stand is skipped under teleop_active (the mux ack came
 # inside that callback) and the slew floor undid it on the next one (race_lost_inhibit false); then it opened on the first valid pose.
-# (sg) race_start_gate: at the `r` launch one invalid / > 0.2 s old pose while standing (keyboard hold included) -> 0 until the pose
+# (sg) race_start_gate: at the `r` launch one invalid / > 0.35 s old pose while standing (keyboard hold included) -> 0 until the pose
 # is valid 1.0 s in a row (ends by itself after 10 s). Restarts after a crash: no hold here (race_start_gate_restart 0, owned by
 # the restart branch), only no blind command above race_restart_cap until the car drives. (sg) lost_hold_win: at s 4.5-8.0 (hairpin
 # entry) the speed command never rises while the pose is not settled (0358: PF valid / invalid every other scan, policy 1.9 -> 4.2).
@@ -116,7 +117,9 @@ agent_node:
     race_lost_inhibit: true      # (sg) was false (default): standing + lost -> 0 also after the slew floor / kick
     race_start_gate: 1.0         # (sg) was 0 (off)
     race_start_gate_restart: 0.0 # (sg) default: restarts not held (restart branch)
-    race_start_gate_age: 0.2     # (sg)
+    race_start_gate_age: 0.35    # (sg) 0.2 -> 0.35 (12/17 05:30): standing pose age on 0130 median 130 ms, max 254 ms, 4 % of ticks
+                                 # > 0.2 s (0.2 could hold the launch up to 1 s); the bad 0358 ages were 458-630 ms (invalid anyway)
+    vesc_shape_v2: true          # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
     race_start_gate_max: 10.0    # (sg)
     lost_hold_win: '4.5:8.0'     # (sg) was '' (off)
     lost_hold_age: 0.25          # (sg)
