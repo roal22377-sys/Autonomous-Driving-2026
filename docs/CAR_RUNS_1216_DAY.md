@@ -160,6 +160,7 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - **1714 (race-mode test) also faulted with steer 0.18**: the race-mode HOLD cut the command 3 → 0 m/s at once at 3 m/s → please ramp the HOLD stop too.
 - Fault events are at cmd drops of only 1.0–1.5 m/s in 0.3 s (3–5 m/s²), so the problem is the abruptness at low ERPM, not the size.
 - **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
+- By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
