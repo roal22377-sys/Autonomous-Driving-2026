@@ -116,7 +116,57 @@ OBST_SETS = {
                  (13.0, 'wl10', 0, 0.45, 0.27), (39.0, 'wr10', 0, 0.45, 0.27), (39.0, 'wl15', 0, 0.45, 0.27), (8.0, 'wl10', 0, 0.45, 0.27)],
     'across': [(23.5, 0.0, 90, 0.72, 0.30), (23.5, 0.0, 45, 0.50, 0.27), (10.0, 0.0, 90, 0.50, 0.27), (39.0, 0.0, 90, 0.50, 0.27),
                (23.5, 'wl', 60, 0.50, 0.27), (13.0, 0.0, 90, 0.50, 0.27), (41.0, 0.0, 45, 0.50, 0.27), (7.5, 0.0, 90, 0.50, 0.27)],
+    # (12/17 edge tester) a STOPPED opponent car (0.50 x 0.30) at the blind spots: hairpin exit s 9-11, S2 exit 16-17.5, loop entry 29-31,
+    # inside the loop 33-40; on the line and +-0.3 m off it
+    'blind_hp': [(9.5, 0.0, 0, 0.50, 0.30), (9.5, 0.3, 0, 0.50, 0.30), (9.5, -0.3, 0, 0.50, 0.30),
+                 (10.8, 0.0, 0, 0.50, 0.30), (10.8, 0.3, 0, 0.50, 0.30), (10.8, -0.3, 0, 0.50, 0.30)],
+    'blind_s2': [(16.3, 0.0, 0, 0.50, 0.30), (16.3, 0.3, 0, 0.50, 0.30), (16.3, -0.3, 0, 0.50, 0.30),
+                 (17.4, 0.0, 0, 0.50, 0.30), (17.4, 0.3, 0, 0.50, 0.30), (17.4, -0.3, 0, 0.50, 0.30)],
+    'blind_le': [(29.5, 0.0, 0, 0.50, 0.30), (29.5, 0.3, 0, 0.50, 0.30), (29.5, -0.3, 0, 0.50, 0.30),
+                 (30.8, 0.0, 0, 0.50, 0.30), (30.8, 0.3, 0, 0.50, 0.30), (30.8, -0.3, 0, 0.50, 0.30)],
+    'blind_loop': [(33.5, 0.0, 0, 0.50, 0.30), (33.5, 0.3, 0, 0.50, 0.30), (33.5, -0.3, 0, 0.50, 0.30),
+                   (36.5, 0.0, 0, 0.50, 0.30), (36.5, 0.3, 0, 0.50, 0.30), (36.5, -0.3, 0, 0.50, 0.30),
+                   (39.5, 0.0, 0, 0.50, 0.30), (39.5, 0.3, 0, 0.50, 0.30), (39.5, -0.3, 0, 0.50, 0.30)],
+    # (12/17 edge tester) a car seen EDGE-ON / at a grazing angle (yaw 10-30 deg: the long side foreshortened, beam fill < 0.95)
+    'edge': [(23.5, 0.0, 10, 0.50, 0.30), (23.5, 0.0, 20, 0.50, 0.30), (23.5, 0.0, 30, 0.50, 0.30), (10.0, 0.0, 15, 0.50, 0.30),
+             (17.0, 0.0, 20, 0.50, 0.30), (30.0, 0.0, 15, 0.50, 0.30), (36.5, 0.0, 20, 0.50, 0.30), (23.5, 0.2, -15, 0.50, 0.30)],
+    # (12/17 edge tester) PERSON spots (used with OBST_PERSON=legs / legs_along / legs_car / cross:V:G): straight, exits, loop
+    'person': [(23.5, 0.0, 0, 0.50, 0.30), (10.5, 0.0, 0, 0.50, 0.30), (17.0, 0.0, 0, 0.50, 0.30), (30.0, 0.0, 0, 0.50, 0.30),
+               (36.5, 0.0, 0, 0.50, 0.30), (23.5, 0.25, 0, 0.50, 0.30), (13.0, 0.0, 0, 0.50, 0.30), (40.5, 0.0, 0, 0.50, 0.30)],
 }
+
+
+def legs_scan(rr, st, circ, car_ang):
+    '''(12/17 edge tester) cast circles (x, y, r) [m] (a person's legs) into the car-layout scan rr (laser at CG + 0.17 m)'''
+    if not circ:
+        return rr
+    yw = st['yaw']
+    lx, ly = st['x'] + 0.17 * math.cos(yw), st['y'] + 0.17 * math.sin(yw)
+    ux, uy = np.cos(car_ang + yw), np.sin(car_ang + yw)
+    for cx, cy, rad in circ:
+        px, py = cx - lx, cy - ly
+        tproj = ux * px + uy * py
+        d2 = px * px + py * py - tproj * tproj
+        hit = (tproj > 0) & (d2 < rad * rad)
+        tt = tproj - np.sqrt(np.maximum(rad * rad - d2, 0.0))
+        rr = np.where(hit & (tt < rr), tt, rr)
+    return rr
+
+
+def legs_gap(st, circ):
+    '''(12/17 edge tester) min clearance [m] from the ego footprint (st['rect']) to the circles; <= 0 = contact'''
+    if not circ:
+        return 9.0
+    rr_, fr_, hw_ = st['rect']
+    c, s_ = math.cos(st['yaw']), math.sin(st['yaw'])
+    g = 9.0
+    for cx, cy, rad in circ:
+        dx, dy = cx - st['x'], cy - st['y']
+        u, v = c * dx + s_ * dy, -s_ * dx + c * dy
+        du = max(-rr_ - u, 0.0, u - fr_)
+        dv = max(abs(v) - hw_, 0.0)
+        g = min(g, math.hypot(du, dv) - rad)
+    return g
 
 
 # ====================================================================== simulator process
@@ -1030,13 +1080,48 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     else:
         d_obj = float(d_spec)
     ref = os.environ.get('OBST_REF') == '1'
+    # (12/17 edge tester) OBST_PERSON: legs (2 circles r LEG_R, LEG_SEP apart) instead of / next to the box
+    #   legs        person standing ON the spot, legs side by side across the line (facing the car), no box
+    #   legs_along  ... legs one behind the other along the line (side view), no box
+    #   legs_car    the box (stopped car) + a person beside it (LEGS_SIDE m from the box centre, + = left), stays LEGS_STAY s after the box left
+    #   cross:V:G   a person walking ACROSS the track at V m/s from the left wall to the right wall, starting when our gap is G m, no box
+    person = os.environ.get('OBST_PERSON', '')
+    leg_r = float(os.environ.get('LEG_R', '0.06'))
+    leg_sep = float(os.environ.get('LEG_SEP', '0.30'))
+    hx_, hy_ = math.cos(h), math.sin(h)
+    nx_, ny_ = -math.sin(h), math.cos(h)
+    px0, py0 = line[i, 0] + nx_ * d_obj, line[i, 1] + ny_ * d_obj
+    P_ = dict(on=bool(person) and not ref, cross=None, off_t=None)
+    if person.startswith('cross'):
+        _, cv_, cg_ = person.split(':')
+        P_['cross'] = dict(v=float(cv_), g=float(cg_), d=wall_t(1.0) - 0.1, d_end=-(wall_t(-1.0) - 0.1), started=False)
+        P_['on'] = False if not ref else False
+    def legs_now():
+        if person.startswith('cross'):
+            cr = P_['cross']
+            if not cr['started']:
+                return []
+            cx, cy = line[i, 0] + nx_ * cr['d'], line[i, 1] + ny_ * cr['d']
+            ax, ay = (hx_, hy_) if os.environ.get('CROSS_ALONG') == '1' else (nx_, ny_)   # stride across (seen side by side) / along
+        elif person == 'legs_car':
+            sd_ = float(os.environ.get('LEGS_SIDE', '0.45'))
+            cx, cy = px0 + nx_ * sd_, py0 + ny_ * sd_
+            ax, ay = hx_, hy_
+        elif person == 'legs_along':
+            cx, cy, ax, ay = px0, py0, hx_, hy_
+        else:
+            cx, cy, ax, ay = px0, py0, nx_, ny_
+        return [(cx + q * ax, cy + q * ay, leg_r) for q in (-0.5 * leg_sep, 0.5 * leg_sep)]
+    box_on = (not ref) and person in ('', 'legs_car')
     gap0 = (s_obj - float(st['s']) + L / 2) % L - L / 2
-    pa.send(dict(cmd='set_opp', gap=gap0, d=d_obj, static=True, pin=True, bl=bl, bw=bw, yaw_deg=yaw_deg, on=not ref))
+    pa.send(dict(cmd='set_opp', gap=gap0, d=d_obj, static=True, pin=True, bl=bl, bw=bw, yaw_deg=yaw_deg, on=box_on))
     st = pa.recv()
     o0 = dict(st['opp'])
     blind = [float(q) for q in os.environ.get('OBST_BLIND', '').split(',') if q]
     pdrop = float(os.environ.get('OBST_DROP', '0') or 0)
     def mod(rr, st_):
+        if P_['on']:
+            rr = legs_scan(rr, st_, legs_now(), car_ang)
         hit = st_.get('opp_hit')
         if hit is None or not st_['opp']['on']:
             return rr
@@ -1049,6 +1134,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         return np.where(hit[jj], np.inf, rr)
     rr_, fr_, hw_ = st['rect']
     res = dict(run=r, scenario='obst', set=a.obst_set, s_obj=s_obj, d_obj=round(d_obj, 2), yaw=yaw_deg, box=f'{bl}x{bw}', ref=ref)
+    if person:
+        res['person'] = person
     # (12/16 20:50, P27) OBST_RM="a:b": the object is removed a..b s after we stood (default 3 s)
     rm_ = [float(q) for q in os.environ.get('OBST_RM', '3:3').split(':')]
     res['rm_after'] = round(float(np.random.default_rng(1000 + r).uniform(rm_[0], rm_[-1])), 1)
@@ -1079,12 +1166,28 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         t += dt
         tt = t - t0
         gap_true = (s_obj - float(st['s']) + L / 2) % L - L / 2
-        on = st['opp']['on']
+        cr_ = P_['cross']
+        if cr_ is not None and not ref:            # (edge) the crossing person starts walking at our gap G, leaves past the right wall
+            if not cr_['started'] and 0 < gap_true <= cr_['g']:
+                cr_['started'], P_['on'] = True, True
+                res['cross_start'] = (round(tt, 2), round(gap_true, 2), round(float(st['v']), 2))
+            elif cr_['started'] and P_['on']:
+                cr_['d'] -= cr_['v'] * dt
+                if cr_['d'] < cr_['d_end']:
+                    P_['on'] = False
+        if P_['off_t'] is not None and tt >= P_['off_t']:
+            P_['on'], P_['off_t'] = False, None
+        on = st['opp']['on'] or P_['on']
         contact |= bool(st['contact'])          # (also on the crash step: the auto-reset turns the object off)
         if st['done'] and not st['success'] and clear_min < 0.25:
             box_hit = True                        # the sim's TTC crash fired on the object (its returns are in the scan)
         if on:
-            cg = rect_gap(st['x'], st['y'], st['yaw'], (-rr_, fr_), hw_, st['opp']['x'], st['opp']['y'], st['opp']['yaw'], bl / 2, bw / 2)
+            cg = rect_gap(st['x'], st['y'], st['yaw'], (-rr_, fr_), hw_, st['opp']['x'], st['opp']['y'], st['opp']['yaw'], bl / 2, bw / 2) \
+                if st['opp']['on'] else 9.0
+            if P_['on']:
+                lg_ = legs_gap(st, legs_now())
+                res['legs_clear_min'] = round(min(res.get('legs_clear_min', 9.0), lg_), 3)
+                cg = min(cg, lg_)
             clear_min = min(clear_min, cg)
             box_hit |= cg <= 0.0
             contact |= bool(st['contact'])
@@ -1093,6 +1196,12 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                 if abs((float(tr.x[0]) - s_obj + L / 2) % L - L / 2) < 1.0 and abs(float(tr.x[2]) - d_obj) < 0.8:
                     if first_any is None:
                         first_any = (round(gap_true, 2), round(float(st['v']), 2), round(tt, 2))
+                    # (edge) what the planner saw: largest track size, confirmed at all, confirmed age
+                    res['trk_size_max'] = round(max(res.get('trk_size_max', 0.0), float(tr.size)), 3)
+                    if tr.confirmed:
+                        res['trk_conf_age_max'] = round(max(res.get('trk_conf_age_max', 0.0), float(t) - float(tr.t_first)), 2)
+                        if 'trk_conf_gap' not in res:
+                            res['trk_conf_gap'] = round(gap_true, 2)
                     break
             cb = (h2.res or {}).get('cap_by') if h2.res else None
             if cb is not None and abs((float(cb['s']) - s_obj + L / 2) % L - L / 2) < 1.0:
@@ -1115,7 +1224,11 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                 pa.send(dict(cmd='opp_mod', on=False))
                 st = dict(pa.recv(), done=st['done'], success=st['success'])
                 t_rm = tt
-        elif t_rm is not None:
+                if person == 'legs_car':           # (edge) the person stays LEGS_STAY s after the car left
+                    P_['off_t'] = tt + float(os.environ.get('LEGS_STAY', '1.0'))
+                else:
+                    P_['on'] = False
+        if t_rm is not None and not st['opp']['on']:
             vmax_after_rm = max(vmax_after_rm, float(st['v']))
             if t_rs is None and float(st['v']) > 0.3:
                 t_rs = round(tt - t_rm, 2)
