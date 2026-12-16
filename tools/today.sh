@@ -55,6 +55,8 @@ N[63]="5090 새 모델 730@49M (722 계열 + 루프 안쪽 제한) + 53과 같�
 M[63]=race730g_finL_vgm_h2h_fastrel
 N[65]="53 + 출발 게이트: r 출발 때 위치가 1번이라도 끊기면 1.0초 연속 정상일 때까지 0 (0358 첫 명령 7.18/6.88 m/s 막음), 재출발은 붙잡지 않고 재출발 상한만, 헤어핀 진입 s 4.5~8.0에서 위치 불안정하면 속도 안 올림. 재생: 0130/0236/0352 변화 0. + VESC 셰이퍼 v2 (62와 같음). 출발 게이트 위치 나이 0.35초 (0.2는 0130에서 서 있을 때 정상 나이(중앙 0.13, 최대 0.25초)에 걸려 출발을 최대 1초 늦출 수 있음)"
 M[65]=race675g_finL_vgm_h2h_fastrel_sg
+N[67]="65 + 5090 빠른 모델 738@49M (모델만 다름). 시뮬 랩 9.875 vs 675 10.32, 5090 5랩 50.40. 실차 처음. 부모 730은 실차 최고 9.72였지만 1랩 헤어핀·루프 안쪽 벽 충돌"
+M[67]=race738g_finL_vgm_h2h_fastrel_sg
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
