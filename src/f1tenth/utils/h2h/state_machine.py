@@ -102,6 +102,7 @@ SM_DEFAULT = dict(
     side_hold_t=1.5, side_vmin=0.3, side_stop_t=2.0, side_t_react=0.55, side_pred=0.6,
     # (12/17 P44) planner._stop_curve [a_min, a_max, gap_stop, t_react, hold_s] (None = off); follow_gap_slow [v_below, gap] (None = off);
     # follow_cont_vmin: the follow law's measured speed above which a 'static' label does not stop a followed target (old 0.5)
+    side_age=0.0, side_lost_gap=None,   # (12/17 P45) side latch: min confirmed track age [s] (0 = off); release when lost > side_pred s ahead by > this [m] (None = off)
     stop_curve=None, stop_hold_gap=5.0, stop_curve_vlow=1.5, follow_gap_slow=None, follow_cont_vmin=0.5,   # (12/17 P41 / r196 v18) planner.follow; off = old
     follow_kick_min=0.3, follow_kick_gap=1.3,
     static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)

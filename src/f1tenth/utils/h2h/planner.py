@@ -431,10 +431,18 @@ class H2H:
                         break                    # it pulls away (faster than us): released, no cap behind a faster car
                     pick, mode, from_latch = o, S.get('mode', 'side'), True
                     break
+        age_ = float(c.get('side_age') or 0.0)
         if pick is None:
             for o in obs:
                 if not o.get('dyn') or o.get('kind') in ('new', 'static') or float(o['vs']) < vmin or part_of_cb(o):
                     continue
+                if age_ > 0.0:
+                    # (12/17 P45, sm.side_age) a REAL car only: a confirmed track seen for >= side_age s with a car-like size (car 0615
+                    # t 101.2: a floor return at the loop entry voted 'dynamic' -> latched, cap 3.0 held 4.4 s on nothing)
+                    tr_ = next((q for q in self.trk.tracks if q.id == o.get('id')), None)
+                    if tr_ is None or not tr_.confirmed or t - float(tr_.t_first) < age_ or not 0.15 <= float(o.get('size', 0.4)) <= 0.8:
+                        self.stats['side_young'] = self.stats.get('side_young', 0) + 1
+                        continue
                 g, dd = float(o['gap']), float(o['d']) - d_e
                 near = abs(dd) <= lat or abs(dd + float(o.get('vd', 0.0)) * tpred) <= lat
                 # (USER 06:00: no yield) only a car AHEAD that we are CATCHING (closing speed > 0); a faster car / one coming from
@@ -468,6 +476,13 @@ class H2H:
             self.sd = dict(id=o.get('id'), t=t, t_last=t, cur=cur, rel=False, gap=g_, d=float(o['d']), vf=vf, t_move=tm_, mode=mode, v0=v0_)
             return cur
         if S is None:
+            return None
+        lg_ = c.get('side_lost_gap')
+        if lg_ is not None and not S.get('rel') and t - S['t_last'] >= tpred and float(S['gap']) > float(lg_):
+            # (12/17 P45, sm.side_lost_gap) lost from view while still AHEAD by more than side_lost_gap (not alongside, where the
+            # LiDAR cannot see it): no hold and no slow release (a car ahead that went out of view is the occlusion ghost's job)
+            self.stats['side_lost_rel'] = self.stats.get('side_lost_rel', 0) + 1
+            self.sd = None
             return None
         if not S.get('rel') and t - S['t_last'] < hold:
             gp_ = S['gap'] + (S['vf'] - v) * (t - S['t_last'])
