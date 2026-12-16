@@ -7,6 +7,16 @@ Final rules to keep in mind: the team may only press `r` once at the start; afte
 
 Evidence so far: P10/P14 (H2H without an opponent: 0 false detections, laps +0.1–0.3 s), P17 (race-mode restarts 6–12 s), P18/P19 (VESC fault 4 = abrupt braking at low speed, incl. H2H TRAIL braking), **P20 (box test 1746: stops, then loses the pose and never restarts)** in `docs/CAR_RUNS_1216_DAY.md`. Logs: `logs/run_1216_1718_extracted`, `run_1216_1746_extracted` (+ h2h csv).
 
+## 0. PRIORITY (user, 18:15): stopping or avoiding must NOT cost us — above all, never hit a wall
+"멈추거나 피하더라도 우리가 손해는 안 봐야지. 벽에 박아 버리면 손해가 크다."
+- **A wall hit is the worst outcome**: contact + race-mode hold + marshal re-place + relocalization ≈ 5–15 s (today: restarts 6–12 s, P17), plus VESC/crash risk. A careful trail costs tenths. So every avoid/pass decision must be **wall-safe first, fast second**.
+- Rank of outcomes to optimise: (1) no contact with walls or the opponent, (2) no VESC cut-out (P19), (3) least time lost.
+- Concretely:
+  - Pass only where the free width ≥ car width + margin on the whole manoeuvre; otherwise trail at a gap and pass on the next straight. No swerve at full lock towards a wall (1746 swings, 1718 swerve + brake).
+  - Stop behind a blocker smoothly (VESC-safe), wheels straight, and restart the instant the lane clears (A2–A4) — waiting must not turn into a 36 s stand.
+  - Speed when trailing = opponent's speed (not a fixed low cap), so trailing costs only what the opponent costs us.
+  - Report for each fix: time lost per encounter (sim + car) and wall-contact count, e.g. "box on the straight: −0.8 s, 0 contacts in N".
+
 ## A. Opponent stopped / very slow in front (box test = this case)
 | # | Situation | Seen on the car? | What must happen |
 |---|---|---|---|
