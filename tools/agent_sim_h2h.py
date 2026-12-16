@@ -363,6 +363,8 @@ def run(a):
             _o(before, after, applied)
         node.h2h.write_log = wl
         install_filters(node, a, dt)
+        hs = install_hold(node, a, clock, mod)          # (12/16 B1) --hold: one injected hold / stop-and-go (None = off)
+        zt = install_ztrace(node) if a.ztrace else None
         odom_cb = node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom'))
         scan_cb = node.subs[params.get('scan_topic', 'scan')]
         drive_pub = node.pubs[params.get('drive_topic', 'drive')]
@@ -421,7 +423,7 @@ def run(a):
         pcdbg = []
         k = 0
         t_start = t
-        max_t = a.laps * 16.0 + 10.0
+        max_t = a.laps * 16.0 + 10.0 + (hs['dur'] if hs else 0.0)
         done = False
         last = None
         wall0 = time.perf_counter()
@@ -432,6 +434,10 @@ def run(a):
                     time.sleep(lag)
             if d is not None:
                 steer_cmd, speed_cmd = float(d.drive.steering_angle), float(d.drive.speed)
+            if hs is not None:
+                hold_tick(hs, st, t - t_start, node, clock, t)
+                if hs['state'] == 'on' and hs.get('standing'):
+                    steer_cmd, speed_cmd = 0.0, 0.0         # the keyboard holds the car (mux): the node's command is not executed
             g = node.prim.cmd_gain[0] if steer_cmd > 0 else node.prim.cmd_gain[1]
             sg = node.gain_left if steer_cmd > 0 else node.gain_right
             x = float(np.clip(steer_cmd / (node.prim.args.max_steer * g * sg), -1.0, 1.0))
@@ -468,6 +474,8 @@ def run(a):
                 break
             d = feed(st, t)
         T = np.array(tr, dtype=float)
+        if zt is not None:
+            np.save(os.path.join(out_dir, f'{a.tag}_{a.scenario}_z_run{r}.npy'), np.array(zt, dtype=float))
         if os.environ.get('PC_DEBUG'):
             np.save(os.path.join(out_dir, f'{a.tag}_pcdbg_run{r}.npy'), np.array(pcdbg, dtype=float))
         res = summarize(T, last, dt, L, a.scenario, done)
@@ -478,7 +486,9 @@ def run(a):
         res['trail_reasons_upper'] = dict(cu.most_common(6))
         res['trail_reasons_all'] = dict(ca.most_common(6))
         res['node_n'] = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'h2h_stop_gentle_n',
-                                                                         'h2h_mid_release_n', 'tc_release_n', 'pps_release_n')}
+                                                                         'h2h_mid_release_n', 'tc_release_n', 'pps_release_n', 'rma_hold_n')}
+        if hs is not None:
+            res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
         res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
                                                                modes={str(kk): int(v) for kk, v in node.h2h.stats['modes'].items()}),
                    loc_valid=float(node.carpv.n_valid / max(node.carpv.n, 1)))
@@ -1467,6 +1477,79 @@ def install_filters(node, a, dt):
         node.h2hClamp = clamp
 
 
+def install_hold(node, a, clock, mod):
+    '''(12/16 B1) --hold KIND:S:DUR -- once, the first time the ego passes s = S after 3 s of driving, hold the car for DUR s:
+       stop  the H2H STOP path (the node's h2hClamp sees a cap of 0 m/s: hysteresis / ramp / kick suppression as on the car)
+       sg    stop-and-go through the same path: cap 0 m/s for 2.0 s, then 2.5 m/s for 0.8 s, repeated
+       tele  stopped like `stop`, then (standing) the keyboard holds the car (teleop: the node resets its histories every scan)
+    The node keeps running the policy every scan in all three (as on the car).'''
+    if not a.hold:
+        return None
+    kind, s_at, dur = a.hold.split(':')
+    hs = dict(kind=kind, s_at=float(s_at), dur=float(dur), state='wait', t0=None, s_on=None, t_on=None, s_off=None, t_off=None)
+    if kind == 'tele':
+        mod.TELEOP_HOLD = 0.25
+    if node.h2h is not None:
+        orig = node.h2hClamp
+
+        def clamp(action, fb_now, preview, _o=orig):
+            if hs['state'] != 'on' or hs.get('standing'):
+                return _o(action, fb_now, preview)
+            te = clock.now - hs['t0']
+            cap = 0.0 if (kind in ('stop', 'tele') or (te % 2.8) < 2.0) else 2.5
+            prev = node.h2h.v_cap
+            node.h2h.v_cap = cap if prev is None else min(float(prev), cap)
+            try:
+                return _o(action, fb_now, preview)
+            finally:
+                node.h2h.v_cap = prev
+        node.h2hClamp = clamp
+    return hs
+
+
+def hold_tick(hs, st, te, node, clock, t):
+    if hs['state'] == 'wait' and te > 3.0 and abs(((float(st['s']) - hs['s_at'] + 24.0) % 48.0) - 24.0) < 0.3 and float(st['v']) > 0.5:
+        hs.update(state='on', t0=clock.now, s_on=round(float(st['s']), 2), t_on=round(te, 2))
+    elif hs['state'] == 'on':
+        if clock.now - hs['t0'] >= hs['dur']:
+            hs.update(state='done', s_off=round(float(st['s']), 2), t_off=round(te, 2))
+        elif hs['kind'] == 'tele' and (hs.get('standing') or abs(float(st['v'])) < 0.05):
+            hs['standing'] = True
+            clock.now = float(t)
+            node.teleopCallback(None)
+
+
+def install_ztrace(node):
+    '''(12/16 B1) per policy call: [sim t, z (phi of the history BEFORE this step), policy action (2), 1 if the step was pushed]'''
+    pol = node.actor
+    if not hasattr(pol, 'phi'):
+        return None
+    out = []
+    import torch
+    orig = pol.__call__
+
+    class Wrap:
+        def __init__(self, p):
+            self.p = p
+
+        def __getattr__(self, k):
+            return getattr(self.p, k)
+
+        def __call__(self, state):
+            with torch.no_grad():
+                z = self.p.phi(self.p.hist)[0].cpu().numpy()
+            n0 = float(self.p.hist.abs().sum())
+            r = orig(state)
+            out.append([float(node_time[0]())] + list(map(float, z)) + list(map(float, r.loc.cpu().numpy())) +
+                       [float(float(self.p.hist.abs().sum()) != n0)])
+            return r
+    node_time = [lambda: getattr(node, 'scan_now_t', 0.0) or 0.0]
+    w = Wrap(pol)
+    node.actor = w
+    node.prim.actor = w
+    return out
+
+
 COLS = ('t x y v s gap o_v o_x o_y cmd_v cmd_steer mode v_cap act_before act_after trk_vs trk_gap opp_id n_tracks contact '
         'laps trk_d o_d ego_d').split()
 
@@ -1582,6 +1665,9 @@ def main():
     ap.add_argument('--lead_v', default='0.8', help="(12/16 20:20) slowlead: the leader's constant speed [m/s] or 'replay' (car 1940 pulled box)")
     ap.add_argument('--obst_set', default='straight', choices=list(OBST_SETS), help='(12/16) obst scenario: which object list')
     ap.add_argument('--obst_run_in', type=float, default=18.0, help='(12/16) obst: ego starts this far [m] before the object')
+    ap.add_argument('--hold', default='', help='(12/16 B1) KIND:S:DUR, KIND stop|sg|tele: one hold of DUR s when the ego first passes s = S '
+                    'after 3 s (solo/dyn/static/behind); see install_hold')
+    ap.add_argument('--ztrace', action='store_true', help='(12/16 B1) save per policy call [t, z, action, pushed] (RMA models)')
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')
     ap.add_argument('--tag', default='t')
     a = ap.parse_args()

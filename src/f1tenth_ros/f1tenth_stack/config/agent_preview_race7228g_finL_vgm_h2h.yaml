@@ -96,6 +96,9 @@ agent_node:
     # (12/16 race rule: only one `r` at the start; after a crash the marshals put the car back) RACE MODE: stuck (wheels turn, scan
     # frozen 0.5 s) or localization lost while standing 1 s -> speed 0 + global relocalization while standing -> restart by itself.
     # Watchdog: no latch (read from this file). docs/RACE_MODE_1216.md, utils/race_mode.py, utils/relocalize.py
+    # (12/16 B1) held steps (H2H cap / STOP, start gate, trailing Stanley, race gentle restart) are not pushed into the RMA history:
+    # after a hold the adapter z saturated (|z - clean| 3.8 vs 0.6) and stayed off through the next corners (loop inside-wall crashes)
+    rma_hold_freeze: true
     race_mode: true
     race_lost_hold: 1.0
     race_map_dir: maps/run_1216_1335   # (12/16) the global search on a map of TODAY's walls (the PF keeps map_dir). On the 12/15 map

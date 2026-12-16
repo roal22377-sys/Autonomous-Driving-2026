@@ -43,14 +43,21 @@ class RmaPolicy:
 
   def reset(self):
     self.hist = torch.zeros(1, self.H, self.obs_dim + 2, dtype=torch.float32, device=self.device)
+    self.prev_hist = None
 
   def __call__(self, state):
     s = state.reshape(1, -1)
     with torch.no_grad():
       z = self.phi(self.hist)
       a = torch.clamp(self.base(torch.cat([s, z], -1)).mean, -1, 1)
+      self.prev_hist = self.hist
       self.hist = torch.cat([self.hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
     return EasyDict(loc=a[0])
+
+  def undo_last(self):
+    '''(12/16 B1) take this step back out of the history (a HELD step: the car did not do what the policy asked)'''
+    if getattr(self, 'prev_hist', None) is not None:
+      self.hist, self.prev_hist = self.prev_hist, None
 
   def override_last(self, a):
     '''(12/12) switching: the action actually executed replaces this step's own action in the history'''
@@ -377,6 +384,11 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_curv_sec', '5.5:18.0')
     self.declare_parameter('h2h_trail_out', 0.0)        # (12/16) trail/restart Stanley: target this far OUTSIDE the line at |k| >= 1/m (0 = line)
     self.declare_parameter('h2h_reset_hist_exit', False) # (12/16) reset the policy histories when TRAIL ends (the trailing history is off-distribution)
+    # (12/16 B1) RMA: steps where the car is HELD (H2H cap / STOP cut the policy's speed by > rma_hold_dv, the start gate holds it,
+    # or the trailing / restart Stanley steering drives) are NOT pushed into the adaptation history: after a stop-and-go the 6 s
+    # history was full of "policy asks 4-8 m/s, the car stands" and z was off for the next corners (loop inside-wall crashes)
+    self.declare_parameter('rma_hold_freeze', True)     # default ON (every race config); false = push every step as before
+    self.declare_parameter('rma_hold_dv', 0.5)          # [m/s] a cap counts as a hold when it cuts the policy's command by more
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
     self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
     self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
@@ -1052,6 +1064,7 @@ class AgentNode(Node):
           self.enc_steps += 1
         else:
           self.enc_actor.override_last(action)
+    hold_v0, hold_gate0, self.hold_pp_w = float(action[1]), getattr(self, 'start_hold_hits', 0), 0.0   # (B1 rma_hold_freeze)
     
     self.pc_steer_on = False
     if getattr(self, 'pc_win', None) and not fb_now and lost_for <= 0.0 and self.pc_pose is not None \
@@ -1276,6 +1289,7 @@ class AgentNode(Node):
         else:
           a_pp = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
         action[0] = w * a_pp + (1.0 - w) * float(action[0])
+        self.hold_pp_w = float(w)
         self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1
       except Exception as e:                  # noqa: BLE001 (never stop driving)
         self.get_logger().error(f'[h2h] trail steering failed: {e!r}', throttle_duration_sec=2.0)
@@ -1662,6 +1676,22 @@ class AgentNode(Node):
           self.get_logger().error(f'[passage] hold-over failed: {e!r}', throttle_duration_sec=2.0)
       self.ptk.push(*self.ptk_sent)
 
+    if bool(self.get_parameter('rma_hold_freeze').value) and not fb_now and hasattr(pol.actor, 'undo_last'):
+      # (12/16 B1) a HELD step leaves the RMA history as it was (see rma_hold_freeze); the observation's own command history below
+      # keeps the true commands
+      v_pol = float(unnormalize_speed(hold_v0, pol.args.min_speed, pol.args.max_speed))
+      if cap > 0:
+        v_pol = min(v_pol, cap)
+      R_h = getattr(self, 'race', None)
+      ext_cut = getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None \
+        or bool(getattr(self, 'zero_why', None)) \
+        or (R_h is not None and R_h.get('rs_odom') is not None and float(self.get_parameter('race_restart_cap').value or 0.0) > 0)
+      # (H2H cap / STOP / trailing ceiling, a zeroing stage (lost stop, start gate, race lost), the race gentle-restart cap)
+      held = (ext_cut and float(action[1]) < v_pol - float(self.get_parameter('rma_hold_dv').value)) \
+        or getattr(self, 'start_hold_hits', 0) > hold_gate0 or self.hold_pp_w > 0.5
+      if held:
+        pol.actor.undo_last()
+        self.rma_hold_n = getattr(self, 'rma_hold_n', 0) + 1
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
