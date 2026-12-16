@@ -50,6 +50,11 @@ DETECT_DEFAULT = dict(
     align_d=0.30,          # [m] points with |sdf| above this are not wall points (obstacles, unmapped things)
     align_iters=4,
     align_huber=0.05,      # [m]
+    process=False,         # (12/16) run the detection in its own process (utils/h2h/detect_proc.py): keeps the node's GIL free
+    own_box='',            # (12/16) 'deg0:deg1:r[,...]': returns of our own box, ignored by the DETECTION only (self_mask costs the node
+                           # 1-2 ms per scan on the car; the solo configs drive without it)
+    proc_hz=20.0,          # ... at most this often [Hz]
+    proc_nice=5,           # ... with this niceness (the localization and the policy go first)
     align_max=(0.30, 0.15),  # [m, rad] corrections above this are not used (flagged in the log)
 )
 
@@ -174,6 +179,10 @@ class Detector:
         a = np.asarray(angles, float)
         n_b = min(len(r), len(a))
         r, a = r[:n_b], a[:n_b]
+        for w in str(c.get('own_box') or '').split(','):
+            q = [float(v) for v in w.split(':') if v]
+            if len(q) == 3:
+                r = np.where((a >= np.radians(q[0])) & (a <= np.radians(q[1])) & (r < q[2]), np.inf, r)
         inc = float(a[1] - a[0]) if n_b > 1 else np.radians(0.25)
         ok = np.isfinite(r) & (r > c['r_min']) & (r < c['r_max'])
         idx = np.flatnonzero(ok)

@@ -88,7 +88,7 @@ agent_node:
     start_clear_match: 0.6   # (12/16) the start gate needs a pose that explains 60 % of the scan (a turned relocation stood 15 s at the gate)
     relocate_search: 0.5     # (12/16) standing + localization lost > 0.5 s -> search near the last valid pose, heading +-35 deg
     h2h_stop_lost_max: 3.0   # (12/16) an H2H STOP is released after 3 s without localization (it stood for the rest of the run)
-    self_mask: '-132:-48:0.34'   # (12/16) our detection box out of the scan (VESC guard ON)
+    self_mask: ''   # (12/16 14:30) off in the node (cost 1-2 ms per scan on the car; the solo config has none): the detection ignores our box itself (own_box in h2h_cfg)
     lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
     # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
     # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid

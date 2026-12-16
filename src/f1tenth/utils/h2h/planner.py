@@ -21,6 +21,7 @@ from collections import deque
 import numpy as np
 
 from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
+from utils.h2h.detect_proc import cand_str, csv_row, drops_str
 from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT
 from utils.h2h.spliner import Spliner, SPLINE_DEFAULT
 from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB
@@ -76,12 +77,47 @@ class H2H:
             d = os.path.dirname(log_path)
             if d:
                 os.makedirs(d, exist_ok=True)
-            self.log_f = open(log_path, 'w', buffering=1 << 16)
+            self.log_f = open(log_path, 'a', buffering=1 << 16)
             self.log_f.write(','.join(LOG_FIELDS) + '\n')
+            self.log_f.flush()               # the detection process appends to the same file
             self.log_n = 0
+        self.proc, self.proc_bad, self.n_results = None, 0, 0
+        self.idle, self.idle_n = False, 0
+        self.closed = False
+        if cfg['detect'].get('process'):
+            from utils.h2h.detect_proc import DetectProcess
+            mk = lambda: DetectProcess(course_npz, laser_x, cfg['detect'], cfg['detect']['proc_hz'], cfg['detect']['proc_nice'])
+            self._mk_proc = mk
+            try:
+                self.proc = mk()
+            except Exception as e:      # noqa: BLE001 (no /dev/shm, no python: the detection stays in the node)
+                print(f'[h2h] detection process not started ({e!r}): detection stays in the node', flush=True)
 
     # ------------------------------------------------------------------ loc thread
+    def poll(self):
+        '''newest result of the detection process (called by the policy step: ~20 us)'''
+        if self.proc is not None:
+            r = self.proc.poll()
+            if r is not None:
+                self.last_det = r
+                self.n_results += 1
+
     def detect(self, ranges, angles, pose, stamp):
+        if self.closed:
+            return
+        if self.proc is not None:
+            self.proc.submit(ranges, angles, pose, stamp)
+            if self.proc.ok():
+                self.proc_bad = 0
+                return
+            # starting up, dead or not answering for 1 s: detect here (as before 12/16); a dead child is started again (3 x)
+            if self.proc.ready or self.proc.p.poll() is not None:
+                self.proc_bad += 1
+                if self.proc.p.poll() is not None and getattr(self, 'proc_restarts', 0) < 3:
+                    self.proc_restarts = getattr(self, 'proc_restarts', 0) + 1
+                    print(f'[h2h] detection process ended (code {self.proc.p.returncode}): restart {self.proc_restarts}', flush=True)
+                    self.proc.close()
+                    self.proc = self._mk_proc()
         t0 = time.perf_counter()
         r = self.det.detect(ranges, angles, pose)
         r['stamp'], r['pose'] = float(stamp), np.array(pose[:3], float)
@@ -98,6 +134,7 @@ class H2H:
 
     def reset(self):
         self.trk.reset()
+        self.idle = False
         self.sm.reset()
         self.v_cap = None
 
@@ -116,7 +153,9 @@ class H2H:
 
     def lost(self, t, feat=None):
         '''no valid pose: nothing modified, no cap (the simulator zeroes the preview then); tracks are kept'''
+        self.poll()
         self.v_cap = None
+        self.idle = False
         self.res = None
         self.row = dict(t=t, valid=0, feat_before=feat, feat_after=feat)
         return feat
@@ -128,16 +167,29 @@ class H2H:
             if self.lf is not None:
                 self.reset()
             self.lf = lf
-        s_e, d_e = lf.ego(ref[0], ref[1], i)
+        self.poll()
         det = self.last_det
+        # (12/16) ALONE on the track: the last full step was plain GB without any track and nothing new was detected -> the same result, no work
+        # and no log row (the full step costs the node ~10 % of its time per scan on the car). Every 4th step runs in full (log ~10 Hz).
+        if det is not None and det['stamp'] != self.det_used and not len(det['obs']) and not self.trk.tracks and self.idle:
+            self.det_used = det['stamp']
+            self.stats['det'] += 1
+        if self.idle and not self.trk.tracks and (det is None or det['stamp'] == self.det_used) and self.idle_n < 3:
+            self.idle_n += 1
+            self.row = None
+            self.stats['steps'] += 1
+            self.stats['modes'][GB] += 1
+            return np.asarray(feat, np.float32) if self.active else feat      # = preview_mod without a path and a cap
+        self.idle_n = 0
+        s_e, d_e = lf.ego(ref[0], ref[1], i)
         row = dict(t=t, valid=1, pose_x=ref[0], pose_y=ref[1], pose_yaw=ref[2], ego_s=s_e, ego_d=d_e, ego_v=v)
         if det is not None:
             row.update(det_stamp=det['stamp'], det_age=t - det['stamp'], det_ms=det['ms'], det_x=det['laser'][0],
                        det_y=det['laser'][1], det_yaw=det['laser'][2], n_raw=det['n_raw'],
-                       n_obs=len(det['obs']), drops=' '.join(f'{k}{n}' for k, n in det['drops'].items() if n),
+                       n_obs=len(det['obs']), drops=det['drops_s'] if 'drops_s' in det else drops_str(det['drops']),
                        align_dx=det['align'][0], align_dy=det['align'][1], align_dth=det['align'][2],
                        align_ok=int(det['align_ok']),
-                       cand=';'.join(f'{x:.2f}:{y:.2f}:{n}:{sz:.2f}:{e:.2f}:{why}' for x, y, n, sz, e, why in det['cand']))
+                       cand=det['cand_s'] if 'cand_s' in det else cand_str(det['cand']))
         if det is not None and det['stamp'] != self.det_used:
             self.det_used = det['stamp']
             O = det['obs']
@@ -174,6 +226,7 @@ class H2H:
         self.res = res
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, res['v_trail'], self.to_policy)
         self.v_cap = res['v_trail']
+        self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None
         st = self.stats
         st['steps'] += 1
         st['modes'][res['mode']] = st['modes'].get(res['mode'], 0) + 1
@@ -206,22 +259,16 @@ class H2H:
         r = self.row
         r['act_v_before'], r['act_v_after'], r['applied'] = act_before, act_after, int(bool(applied))
 
-        def fmt(k):
-            v = r.get(k)
-            if v is None:
-                return ''
-            if isinstance(v, (np.ndarray, list, tuple)):
-                return ' '.join(f'{float(q):.4g}' for q in v)
-            if isinstance(v, (float, np.floating)):
-                return f'{float(v):.4f}' if k in ('t', 'det_stamp') else f'{float(v):.4g}'
-            return str(v)
-        self.log_f.write(','.join(fmt(k) for k in LOG_FIELDS) + '\n')
         self.row = None
+        self.log_f.write(csv_row(r, LOG_FIELDS))
         self.log_n += 1
         if self.log_n % 40 == 0:
             self.log_f.flush()
 
     def close(self):
+        self.closed = True
+        if self.proc is not None:
+            self.proc.close()
         if self.log_f is not None:
             self.log_f.close()
             self.log_f = None

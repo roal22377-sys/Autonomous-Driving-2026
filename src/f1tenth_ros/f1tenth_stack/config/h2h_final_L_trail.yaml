@@ -39,6 +39,8 @@ sm:
 #   0.60 / 0.15        0.45 m                >= 0.15 m            25 % / 14 %
 # 0.40 m to the other car ~ 3 x (detection sd 0.06 m + path tracking ~0.1 m); 0.15 m to the walls = the normal race wall margin.
 detect:
+  process: true      # (12/16 14:30) detection in its OWN PROCESS: run 1342 H2H on = 27.5 commands/s while driving, off = 34.8 (one GIL)
+  own_box: '-132:-48:0.34'   # (12/16 14:30) own-box returns: masked here instead of self_mask in the node (same window)
   n_theta: 30        # (12/16 car CPU: detection 9 ms median / 21 ms p90 / 40 ms max per 25 ms scan) rectangle fit 90 -> 30 angles
   align_iters: 2     # scan-to-map alignment iterations 4 -> 2
   align_stride: 8    # every 8th beam (was 4)
