@@ -1,0 +1,16 @@
+{
+ "run": "1216_1501",
+ "model": "preview_race437g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "6c72557",
+ "notes": "Step 5 RE-TEST PASSED: 437 race H2H config, no opponent, with the 14:40 detection process + 14:50 odom_yaw_fit. loc_pose 31 Hz (1342: 17), loc valid 100 %, H2H speed cuts 0, watchdog no trips, 8 laps 11.52-11.87 s (median 11.68 vs solo 11.62), 0 faults. Slide: hairpin 0.65-0.87 m out, S 0.68-0.90, loop 0.42-0.53. h2h_1216_150159.csv in the folder.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "clean_laps",
+  "model_437",
+  "loc_fix"
+ ]
+}

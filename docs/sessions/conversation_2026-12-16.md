@@ -1733,3 +1733,321 @@ Codex 터미널 기록을 확인했습니다. 오늘 14:14에 실차 시험 준�
 
 - `14:56` 도구: Update docs, record, commit and push the 502 run
 
+- `14:56` 도구: Read new plan changes and latest Codex messages
+
+- `14:56` 도구: Find Codex's 8 m/s A-46 config
+
+- `14:56` 도구: Inspect the 8 m/s launcher and config diff
+
+### 14:57 Claude
+Upload done (`6c725577`). Now: deploying the lab PC's 14:50 fix (build required), copying Codex's A-46 model + 8 m/s config to the car, then launching.
+
+- `14:57` 도구: Deploy and build the latest code on the car
+
+- `14:58` 도구: Copy Codex A-46 model and 8 m/s config to the car
+
+- `14:58` 도구: Check where the session reads the agent config
+
+### 14:58 Claude
+Reads from `src/` — good. Launching A-46 (8 m/s).
+
+- `14:58` 도구: Launch the Codex A-46 8 m/s shortcut session
+
+- `14:59` 도구: Verify A-46 session, car nodes, bag and battery
+
+### 14:59 Claude
+Codex 지름길 모델 A-46 창을 **속도 상한 8 m/s**로 띄웠습니다. Codex 터미널에서 "Claude 쪽에서 창 띄울 때 8 m/s로"라고 정해 두신 설정을 그대로 썼습니다.
+
+## 올린 것 (`6c725577`, GitHub 커밋이 이 PC와 같은 것까지 확인)
+- **502 로그 (`run_1216_1449`):** 체크섬 10개 일치
+  - 11바퀴 연속 무접촉, 11.12~11.56 s. 오늘 가장 꾸준한 주행이었습니다.
+  - 15바퀴째에 왼쪽 루프 바깥 벽에 닿았습니다.
+- **문서:** 로그 목록에 추가했고 `docs/CAR_RUNS_1216_DAY.md`에 P8을 썼습니다. 대화 기록도 갱신했습니다(이메일 0).
+- **"갈수록 밀린다"는 느낌:** 로그상으로는 바퀴가 갈수록 점점 커지지는 않았습니다. 루프에서 바깥으로 0.40~0.68 m 밀리는 게 매번 오락가락하다가 한 번 선을 넘은 형태입니다. 결국 437·445·502 모두 같은 루프 문제(P2)이고, 이걸 연구실 PC에 넘겼습니다.
+
+## 차 준비
+- **연구실 PC 14:50 수정 빌드·배포:** 위치 방향이 튀던 원인을 고친 버전입니다. 차 커밋 `6c725577`이고 빌드 일치를 확인했습니다. 이 수정은 502·지름길·H2H 설정에서만 켜지고, A-46 설정에는 적용되지 않습니다.
+- **A-46 모델과 8 m/s 설정:** 차로 복사했고 체크섬 일치를 확인했습니다.
+- **창:** 탭 7개, 설정 `preview_codex_a46_cap8`
+- **차 상태:** VESC·라이다·워치독 3개 정상, 로그 녹화 `run_1216_1458`
+- **배터리:** 16.00 V, VESC 고장 0
+
+## 주의
+- **A-46은 통로 제어기 없이 모델 혼자 지름길 전체를 운전합니다.** 실차에서는 처음이고, 처음부터 8 m/s입니다. Codex도 원래는 저속으로 통로를 한 번 확인하고 올리자고 했었습니다.
+- 첫 바퀴는 바로 `s`를 누를 수 있게 준비해 주세요.
+  - 통로 입구 지도가 아까부터 잘 안 맞았으니, 통로에 들어갈 때 위치 창이 튀는지 봐 주세요.
+  - 통로 안에서 벽으로 붙으면 바로 `s`를 눌러 주세요.
+- 출발은 원래 시작 위치에서 하고, 통로 안이나 바로 앞에서는 출발하지 마세요.
+- TELEOP `s` → 위치 창 초록 확인 → agent Enter → `r`
+
+## 다음 후보 (연구실 PC 추천 순서)
+5번(H2H 앞차 없이, 검출을 별도 프로세스로 옮기고 위치 수정을 적용한 버전) → 14번(502, 위치 수정 적용) → 6번(상자)
+
+### 15:00 사용자
+이거는 잘 안되서 다음 주행 띄워줘
+
+- `15:00` 도구: Close local session tabs
+
+- `15:00` 도구: Stop A-46 session, start extraction, check H2H config
+
+- `15:01` 도구: Wait for extraction, then launch step 5 H2H session
+
+- `15:02` 도구: Verify H2H session, processes and battery
+
+### 15:02 Claude
+5번 창을 띄웠습니다. 437 모델에 H2H를 켜고 **앞차 없이 5랩** 도는 주행입니다. 연구실 PC가 고친 버전으로 다시 시험하는 것입니다.
+
+**이번에 달라진 점** (차에 빌드·배포 완료)
+1. 앞차 검출을 별도 프로세스로 분리했습니다. 지난번처럼 위치 추정이 33 → 17 Hz로 떨어지던 문제를 겨냥한 수정입니다.
+2. 바퀴 회전으로 계산한 방향 값을 보정합니다. 위치 방향이 튀던 원인을 고친 것입니다.
+
+**점검 결과**
+- **창:** 탭 7개, 설정 `preview_race437g_finL_vgm_h2h`
+- **앞차 검출 프로세스(`detect_proc.py`):** 차에서 따로 돌고 있습니다. 연구실 PC가 확인하라고 한 "`[h2h] detection process not started`" 문제는 없습니다.
+- **차 노드:** VESC·라이다·워치독 3개 정상
+- **로그 녹화:** `run_1216_1501`
+- **배터리:** 16.00 V, VESC 고장 0
+- **A-46 로그:** 방금 Codex A-46 주행 로그(`run_1216_1458`)는 차에서 추출해 두었고, 다음 업로드 때 같이 올리겠습니다.
+
+**주행 방법**
+- 트랙에 **아무것도 두지 마세요.** 사람도 트랙에서 떨어져 있어 주세요.
+- TELEOP `s` → 차를 시작 직선에 똑바로 놓고 **위치 창 초록 확인** → agent Enter → `r`
+- **첫 바퀴에 위치 창이 트랙과 맞는지** 봐 주세요. 연구실 PC 요청입니다.
+- 이럴 때는 바로 `s`를 눌러 주세요.
+  - 아무것도 없는데 감속하거나 멈칫할 때
+  - 위치 창이 끊기거나 튈 때
+  - agent 탭에 `[h2h] detection process ... ended`가 보일 때
+- **합격 기준:** 위치 유효 95 % 이상, 헛브레이크 0, 랩이 H2H 없이 달린 437과 0.1 s 안쪽
+
+### 15:04 사용자
+ㅇ 주행 분석해봐 좀 라인이 밀리긴하네
+
+- `15:04` 도구: Close local session tabs
+
+- `15:04` 도구: Stop the H2H session and extract its log
+
+- `15:05` 도구: Read the drive watchdog behavior
+
+- `15:05` 도구: Wait for the H2H log extraction
+
+- `15:06` 도구: Analyze the fixed H2H run 1501
+
+### 15:06 Claude
+5번(H2H 켜고 앞차 없이)은 **합격입니다**. 연구실 PC의 수정이 실차에서도 효과가 있었습니다. 로그는 `run_1216_1501`입니다.
+
+## 5번 재시험 결과
+| | 수정 전 (1342) | **수정 후 (1501)** |
+|---|---|---|
+| 위치 추정 속도 | 17 Hz | **31 Hz** (H2H 없을 때 33 Hz) |
+| 위치 유효 | 충돌 뒤 무효 | **100 %** |
+| 충돌 | 3번 | **0번**. 8바퀴 연속, 사용자가 직접 멈춤 |
+| 랩 | — | 11.52~11.87 s, 중앙값 약 11.68 s. H2H 없는 437(중앙값 약 11.62 s)과 0.1 s 안쪽 |
+| 헛브레이크 | — | **0번** (H2H가 속도를 깎은 경우 없음) |
+| VESC 고장 | 0 | 0 (배터리 15.8 V) |
+
+**라인이 밀린다고 느끼신 곳**
+- **헤어핀(s 6~10):** 매 바퀴 바깥으로 0.65~0.87 m 밀렸습니다. 437 단독 때보다 조금 더 큽니다.
+- **S자:** 0.68~0.90 m 밀렸습니다.
+- **왼쪽 루프:** 0.42~0.53 m로 오히려 전보다 줄었습니다.
+- **원인 추정:** 방향 보정 수정이 들어가면서 위치 기준이 조금 달라졌을 가능성이 있습니다. 확인한 건 아니고, 이 수치를 연구실 PC에 넘기겠습니다.
+
+## 워치독을 꺼야 하냐는 질문
+말씀하신 대로 **대회에서는 벽에 박고 재배치한 뒤 사람 조작 없이 다시 출발해야 합니다.** 그런데 지금 재출발을 막는 건 워치독보다 다른 것들입니다.
+
+**지금 워치독이 하는 일 (코드 확인)**
+- agent가 0.15초 넘게 명령을 안 보낼 때만 작동해서 차를 세웁니다(agent가 죽거나 멈췄을 때).
+- 첫 번째 정지는 **자동으로 풀립니다.** 위치가 유효하고, 차가 트랙 방향을 보고 있고, 거의 서 있으면 다시 달립니다.
+- **10초 안에 두 번째로 걸리면 잠깁니다.** 이때만 `s` → `r`이 필요합니다. 대회에서는 이게 문제가 됩니다.
+- 오늘 1501 주행에서는 한 번도 작동하지 않았습니다.
+
+**재출발을 실제로 막는 것 (오늘 로그 기준)**
+1. **충돌하면 위치를 잃습니다.** 지금은 `loc_gui`에서 클릭해서 다시 잡아 주고 있는데, 대회에서는 이걸 못 합니다. **차를 트랙에 다시 놓으면 스스로 위치를 찾는 기능**이 꼭 필요합니다. 이게 가장 큰 문제입니다.
+2. **H2H가 벽을 앞차로 착각합니다.** 1342에서 충돌 뒤 벽을 상대 차로 보고 속도 0으로 멈춰 있었습니다. 재배치한 뒤에도 근처 벽이나 사람을 차로 보면 출발하지 않습니다.
+3. **워치독 잠금:** 연달아 두 번 걸리면 잠깁니다.
+
+**제 추천**
+- **워치독을 통째로 끄는 건 위험합니다.** agent가 멈췄을 때 VESC가 마지막 명령으로 계속 달려 4.6 m/s로 벽에 박은 사고(12/14) 때문에 만든 장치입니다.
+- 대신 연구실 PC에 이렇게 요청하는 게 맞습니다.
+  - **결선 모드에서는 잠그지 않기:** 몇 번 걸려도 조건이 맞으면 자동으로 풀림
+  - **재배치 후 자동 위치 재탐색:** 클릭 없이 위치를 다시 찾음
+  - **H2H 재출발 조건:** 사람이나 벽을 앞차로 보지 않게 하거나, 재출발할 때 검출을 잠깐 초기화
+
+이 세 가지를 P9로 문서에 적어서 A-46 로그(`run_1216_1458`), 이번 5번 로그(`run_1216_1501`)와 함께 올릴까요? 다음 주행은 순서표상 **14번(502, 위치 수정 적용)** 또는 **6번(상자, H2H 5 m/s)**입니다.
+
+### 15:07 사용자
+ㅇㅇ 올려주고 502 창 띄워줘 그리고 내가 방금 알려준 규정 생각해서서 어떻게 하면 좋을지 고민해봐
+
+- `15:07` 도구: Fetch A-46 and H2H logs and verify checksums
+
+- `15:08` 도구: Check car connectivity and fetched files
+
+- `15:09` 도구: Retry fetching both logs with checksums
+
+- `15:11` 도구: Wait for the log fetch to finish
+
+- `15:13` 도구: Launch the 502 session
+
+### 15:15 Claude
+502 창을 띄우는 중입니다. 차 Wi-Fi가 느려서 접속이 늦어지고 있습니다(핑 80~100 ms).
+
+- `15:15` 도구: Check launch progress and car ping
+
+- `15:15` 도구: Check fetch status and running rsync
+
+### 15:15 Claude
+My log download is hogging the slow car Wi-Fi; stopping it (resume later) so the window can open.
+
+- `15:15` 도구: Stop my rsync and reconnect to the car
+
+- `15:15` 도구: Launch the 502 session again
+
+- `15:16` 도구: Verify 502 session, car nodes, bag and battery
+
+- `15:17` 도구: Look at how H2H detection separates walls from cars
+
+- `15:17` 도구: Read the detection pipeline description
+
+- `15:17` 도구: Check existing global relocalization support
+
+### 15:17 Claude
+502 is running; writing the race-rule proposal (P9) into the doc for the lab PC now.
+
+- `15:17` 도구: Write and push the race-rule proposal P9
+
+### 15:17 Claude
+502 창을 다시 띄웠습니다. 출발하셔도 됩니다.
+
+**502 창 (`run_1216_1516`)**
+- 처음에는 제가 받던 로그 다운로드가 느린 차 Wi-Fi를 차지해서 접속이 3번 다 실패했습니다. 다운로드를 멈추고 다시 띄웠습니다.
+- 점검: 탭 7개, 설정 `preview_race502g_finL_vg`, VESC·라이다·워치독 3개 정상, 로그 녹화 중
+- 배터리 15.80 V, VESC 고장 0입니다. 10 % 알림 기준(14.8 V)까지는 여유가 있지만, 순서표 권장(16.0 V)보다는 낮습니다.
+- 이번 502에는 연구실 PC의 위치 방향 보정 수정이 켜져 있습니다.
+- TELEOP `s` → 위치 창 초록 확인 → agent Enter → `r`
+
+**업로드:** 대회 규정 대응 제안(P9)은 문서로 먼저 올렸습니다(`a6786f4b`). A-46과 5번 로그(1458, 1501)는 Wi-Fi 때문에 멈춰 두었고, 이 주행이 끝나면 같이 올리겠습니다.
+
+## 벽을 앞차로 오인하지 않으려면
+- **라이다는 색을 못 봅니다.** 벽이 회색인지는 상관없고, 벽이든 차든 "거리 점"일 뿐입니다.
+- **지금 검출 방식:** 지도를 기준으로 구분합니다. 점 덩어리가 지도상의 벽에서 0.2 m 넘게 떨어져 있고, 트랙 안쪽에 있고, 크기가 0.6 m 이하일 때만 "차"로 봅니다.
+- **벽을 차로 본 경우:** 오늘은 **충돌 뒤 위치가 틀어졌을 때**뿐이었습니다. 위치가 틀어지면 실제 벽이 지도상의 벽과 어긋나서 "트랙 안의 물체"로 보입니다.
+- **해결 방향**
+  - **위치가 무효이거나 지도 정렬이 실패하면 검출을 믿지 않기:** 가장 효과가 큽니다.
+  - **벽에 붙은 덩어리는 재출발 직후 정지 판단에서 제외하기**
+- **대회 상대 차 박스 크기가 다양한 점:** 지금 크기 상한(0.6 m, 길이 0.85 m)이 큰 상대 차를 옆이나 대각선에서 볼 때 놓칠 수 있습니다. 그래서 필터를 좁히는 쪽보다 위의 위치 기준으로 거르는 쪽이 낫습니다.
+
+## 규정 고민: 출발 때 `r` 한 번만 누를 수 있다
+충돌 후 진행 요원이 차 방향만 바꿔 놓으면 **스스로 다시 출발해야** 합니다. 지금 이걸 막는 것과 해결 제안입니다. 연구실 PC에 P9로 보냈습니다.
+
+| 막는 것 (오늘 로그 근거) | 제안 |
+|---|---|
+| 충돌 뒤 차가 벽을 계속 밉니다 (0.6~1.6 m/s, 13~30 A, 4~40초) | **충돌 감지 → 즉시 정지·대기.** 모터와 VESC도 보호되고 요원이 들기 쉬워짐 |
+| 충돌 뒤 위치를 끝까지 못 찾습니다 (5개 주행 모두, `loc_gui` 클릭으로만 복구) | **대기 중 자동 위치 재탐색.** 지도와 잘 맞고, 트랙 방향을 보고, 1초 정지(내려놓음)일 때만 인정 |
+| H2H가 벽을 앞차로 봐서 안 움직입니다 | **재출발 전에 추적과 이력 모두 초기화.** 위치가 무효이면 검출을 끔 |
+| 워치독이 10초 안에 두 번 걸리면 잠깁니다 | **결선 모드에서는 잠그지 않기** (자동 해제 조건은 유지) |
+
+**실차 시험 방법 (키보드 없이)**
+1. 달리는 차를 손으로 세웁니다.
+2. 들어서 2 m 앞 직선에 방향을 맞춰 놓고 물러납니다.
+3. 2초 안에 스스로 출발하는지 봅니다.
+
+워치독을 통째로 끄는 대신, 이렇게 "자동으로 일어서는" 쪽으로 가는 게 안전하면서 규정도 맞출 수 있다고 봅니다.
+
+### 15:18 사용자
+창 다시 띄워줘
+
+- `15:18` 도구: Close local session tabs
+
+- `15:18` 도구: Stop the session and check the last bag
+
+- `15:18` 도구: Relaunch the 502 session
+
+- `15:19` 도구: Verify car nodes, agent and bag
+
+### 15:19 Claude
+502 창을 다시 띄웠습니다. 출발하셔도 됩니다.
+
+**점검 결과**
+- **창:** 탭 7개, 설정 `preview_race502g_finL_vg`
+- **차:** VESC·라이다·워치독 3개와 agent 모두 실행 중
+- **로그 녹화:** `run_1216_1518`
+
+**바로 전 창(`run_1216_1516`):** 로그를 보니 agent 쪽 기록(주행 명령과 위치)이 하나도 없습니다. agent가 출발 대기 상태에서 넘어가지 않았던 것 같습니다. 이번 창에서는 agent 탭에서 **Enter를 누른 뒤** `r`을 눌러 주세요.
+
+**출발 순서:** TELEOP `s` → 위치 창 초록 확인 → agent 탭 Enter → `r`
+
+**확인해 볼 것:** 차 CPU를 보니 시스템 권한 관리 프로그램(`polkitd`)이 CPU를 69 %나 쓰고 있습니다. 위치 추정이 쓸 CPU를 빼앗을 수 있습니다. 관리자 권한이 필요해서 제가 끌 수는 없습니다. 주행 중에 위치가 끊기면 차를 한 번 재부팅하는 게 좋겠습니다.
+
+### 15:21 사용자
+주행끝 근데 vesc 함 꺼진듯
+
+- `15:22` 도구: Close local session tabs
+
+- `15:22` 도구: Stop session, check VESC device, start extraction
+
+- `15:23` 도구: Check car uptime and the last run's bag
+
+- `15:24` 도구: Read stop and car status outputs
+
+- `15:24` 도구: Wait for car and check the 1518 bag
+
+- `15:27` 도구: Check car wait output and ping
+
+### 15:27 Claude
+차가 다시 켜지는 중이라 아직 네트워크 응답이 없습니다. 연결되면 바로 로그를 받아 분석하고 올리겠습니다.
+
+- `15:27` 도구: Wait for the car to answer
+
+- `15:30` 도구: Check whether the car is on the network
+
+### 15:31 Claude
+로그를 아직 받지 못했습니다. **차가 지금 네트워크에 없습니다.** 약 5분 동안 계속 접속을 시도했는데, 핑도 SSH도 전혀 응답이 없습니다.
+
+**확인 부탁드립니다**
+- 차(Jetson) 전원이 켜져 있는지, 화면이나 LED가 들어와 있는지
+- 차가 공유기 Wi-Fi에 붙었는지. 부팅 직후에는 1~2분 걸리지만, 5분 넘게 안 붙는 건 이상합니다. 공유기 옆에 두거나 한 번 더 껐다 켜 주세요.
+
+**올릴 것 (차가 연결되면 바로 진행)**
+| 로그 | 상태 |
+|---|---|
+| `run_1216_1458` Codex A-46 (8 m/s) | 이 PC에 일부 받음 → 남은 파일과 체크섬 확인 필요 |
+| `run_1216_1501` 437 H2H 앞차 없이 (합격) | 차에서 받아야 함 |
+| `run_1216_1518` 502 (VESC 꺼진 주행) | 차에서 추출·분석 필요. VESC 고장 기록도 확인 |
+| `run_1216_1516` | 주행 기록 없음(agent가 출발 전 상태) → 메모만 |
+
+VESC가 꺼진 것도 차가 연결되면 고장 기록(`fault_code`)과 USB 재연결 여부를 같이 보겠습니다. 차가 켜지면 말씀해 주세요. 바로 받아서 분석하고 올리겠습니다.
+
+### 15:33 사용자
+이제 됐을건데 확인하고 올려줘
+
+- `15:33` 도구: Connect to the car and list today's bags
+
+- `15:34` 도구: Check extraction results for 1518 and 1501
+
+- `15:34` 도구: Retry listing extracted folders
+
+- `15:35` 도구: Analyze run 1518 laps, VESC faults and gaps
+
+- `15:35` 도구: Detail the VESC fault moment in run 1518
+
+### 15:35 Claude
+502 two-run result is notable (10.52 s new best). Now fetching the 3 logs and uploading.
+
+- `15:35` 도구: Fetch three logs from the car and verify checksums
+
+- `15:35` 도구: Add 1501 and 1518 findings to the day doc
+
+- `15:35` 도구: Check fetch progress
+
+- `15:35` 도구: Analyze the Codex A-46 run 1458
+
+- `15:36` 도구: Check fetch progress
+
+- `15:36` 도구: Add A-46 findings and training-doc line
+
+### 15:36 Claude
+분석을 마쳤고 문서도 써 뒀습니다. 지금 차에서 마지막 로그(502)를 받는 중이고, 받는 대로 올리겠습니다.
+
+- `15:36` 도구: Wait for log fetch to finish
+
+- `15:36` 도구: Write run_meta files and rebuild the index once
+

@@ -1,4 +1,4 @@
-# 12/16 13:20–15:00 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–15:25 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -16,6 +16,10 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 5 | 1342 437_vgm_h2h (no opponent) | — | **FAILED: 3 crashes, loc rate halved** | 0 | 16.4 |
 | 9 | 1404 437_finS_ptkcar (shortcut 0.6×) | — | **FAILED twice, stuck in the passage at s 29.5–29.9** | 0 | 16.3 |
 | 14 | 1449 502_vg | **11 consecutive laps 11.12–11.56** (11.12 / 11.16 / 11.19 / 11.19 / 11.24×3 / 11.31 / 11.50 / 11.56) | lap 15 **left loop outer wall s 34** | 0 | 16.2 → 15.7 |
+| — | 1458 Codex A-46 cap 8 (shortcut, no tracker) | — | user: "did not work" (see P12) | 0 | 16.0 |
+| 5 | 1501 437_vgm_h2h (14:40 detect process + 14:50 odom_yaw_fit) | **8 laps 11.52–11.87, PASSED** | none (user stopped) | 0 | 15.8 |
+| — | 1516 502 | no driving (agent never published) | — | — | 15.8 |
+| 14 | 1518 502 + odom_yaw_fit | **10.75 / 10.78 / 10.74 / 10.52 (car BEST)** | lap 5: **VESC fault 4 in the S** (3 s cut-out, coasted to a stop) | **151 rows code 4** | 15.6 → 15.1 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -67,6 +71,24 @@ User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was t
 - User: "the line drifts more and more as laps go on". The log shows no monotonic growth (laps not slowing either; battery 16.2 → 15.7 V under load): the loop margin is chronically ~0.1–0.2 m and one lap goes over. Tyre warm-up / dust may add to it — not measurable here.
 - So P2 is THE remaining long-route problem for all three models (437 / 445 / 502): loop entry speed and braking vs ~0.6 g.
 - 1434 (502 first window) has no driving (window closed before start, only /scan + /sensors/core) → not uploaded.
+
+### P10. Step 5 re-test PASSED (1501): detection process + odom_yaw_fit work on the car
+- loc_pose 31 Hz (1342: 17 Hz, solo 33 Hz), loc valid 100 %, pose yaw jumps > 0.3 rad: 7 in 103 s, H2H speed cuts 0, watchdog never tripped, 0 faults.
+- 8 full laps 11.52–11.87 s (median ≈ 11.68) vs 437 solo 1335 median ≈ 11.62 → within 0.1 s.
+- Slide: hairpin s 6–10 out 0.65–0.87 m (more than solo 437), S 0.68–0.90 m, loop 0.42–0.53 m (less than before). User: "the line drifts a bit".
+- `[h2h] detect_proc.py` ran as its own process (checked with pgrep).
+
+### P11. 502 + odom_yaw_fit (1518): 10.52 s, loop fixed?, but VESC fault 4 in the S
+- 4 full laps **10.75 / 10.78 / 10.74 / 10.52 s** (1449 same model without odom_yaw_fit: 11.12–11.56). Loop slide only 0.27–0.39 m (1449: 0.40–0.68), last corner 0.29–0.40 m (1449: 0.56–0.80). Loc valid 100 %.
+- Lap 5, t 161.45, **S complex s 11.3, VESC fault 4 (ABS_OVER_CURRENT), motor current −37 A**: braking 3.4 → cmd 1.33 m/s within ~0.2 s at full right lock (−0.5). Speed 3.4 m/s is ABOVE slew_low_v 3.0, so the low-speed guard did not soften it. Fault lasted 3.0 s (I = 0, coasted 3.4 → 0.5 m/s to s 14.1).
+- Battery sagged 15.6 → 15.1 V under load in this run (pack swapped at 14:15; 16.5 V then).
+- Ask: brake-rate limit in the S for v 3–4 m/s too (extend the guard window or a steer-aware brake limit) — no change to the VESC limits themselves.
+- After this run the car shut down / rebooted (user), Wi-Fi took ~10 min to come back.
+
+### P12. Codex A-46 on the car (1458, cap 8, shortcut line Final1215S_l1207, no passage tracker) — for the Codex side too
+- Config from the Codex terminal (`agent_preview_codex_a46_cap8.yaml`, model `codex_finals_a/46/adapt/eval000262144.pt`, sha256 checked on the car; not in git). Built on the 437 shortcut config, without odom_yaw_fit.
+- First lap only: start ok (7.0–7.8 m/s commanded), hairpin s 7.5–9.2 at 2.2–2.8 m/s, then in the **S complex s ≈ 11.0–11.3** speed went 1.4 → 1.0 → **0** with cmd 2.8–3.6 (contact / stuck, lat −0.22), loc invalid from t 50.4, the car crawled out to lat +1.6 and stood (cmd 0). It never reached the shortcut passage. 0 faults. User: "did not work".
+- So A-46 fails on the part shared with the long route (S), not in the passage. Codex sim physics ≠ car (the lab PC's car-fit sim found 3–4× yaw inertia, slippery floor).
 
 ### P9. RACE RULE (user, 15:10): after the start the team can only press `r` once. After a crash the marshals put the car back (heading changed by hand) and it must go again by itself — no `s`/`r`, no loc_gui click.
 What blocks an unattended restart today (from the logs):

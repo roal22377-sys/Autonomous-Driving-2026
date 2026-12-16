@@ -1,0 +1,16 @@
+{
+ "run": "1216_1458",
+ "model": "preview_codex_a46_cap8",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_codex_a46_cap8.yaml",
+ "checkpoint": "results/codex_finals_a/46/adapt/eval000262144.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215S_l1207.npz  # final map, SHORTCUT line",
+ "car_commit": "6c72557",
+ "notes": "Codex A-46 (codex/finals-ab fastest-solo, 262k steps) shortcut line Final1215S_l1207, cap 8, guard ON, NO passage tracker, no odom_yaw_fit. Config + model copied from the Codex terminal (not in git). First lap: hairpin ok, then stuck in the S complex s 11.0-11.3 (speed 1.4 -> 0 with cmd 2.8-3.6), loc invalid, never reached the passage. 0 faults. User: did not work.",
+ "labels": [
+  "final_map",
+  "shortcut",
+  "codex",
+  "wall_contact",
+  "loc_loss"
+ ]
+}

@@ -1676,6 +1676,108 @@
    "auto_stops": 5,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1449_extracted"
+  },
+  {
+   "run": "1216_1458",
+   "model": "preview_codex_a46_cap8",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_codex_a46_cap8.yaml",
+   "checkpoint": "results/codex_finals_a/46/adapt/eval000262144.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215S_l1207.npz  # final map, SHORTCUT line",
+   "car_commit": "6c72557",
+   "notes": "Codex A-46 (codex/finals-ab fastest-solo, 262k steps) shortcut line Final1215S_l1207, cap 8, guard ON, NO passage tracker, no odom_yaw_fit. Config + model copied from the Codex terminal (not in git). First lap: hairpin ok, then stuck in the S complex s 11.0-11.3 (speed 1.4 -> 0 with cmd 2.8-3.6), loc invalid, never reached the passage. 0 faults. User: did not work.",
+   "labels": [
+    "final_map",
+    "shortcut",
+    "codex",
+    "wall_contact",
+    "loc_loss"
+   ],
+   "laps": [],
+   "sum5": null,
+   "fault_t": [
+    45.5
+   ],
+   "auto_s": 48.4,
+   "battery_v": [
+    15.9,
+    16.0
+   ],
+   "loc_valid_pct": 20.7,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1458_extracted"
+  },
+  {
+   "run": "1216_1501",
+   "model": "preview_race437g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "6c72557",
+   "notes": "Step 5 RE-TEST PASSED: 437 race H2H config, no opponent, with the 14:40 detection process + 14:50 odom_yaw_fit. loc_pose 31 Hz (1342: 17), loc valid 100 %, H2H speed cuts 0, watchdog no trips, 8 laps 11.52-11.87 s (median 11.68 vs solo 11.62), 0 faults. Slide: hairpin 0.65-0.87 m out, S 0.68-0.90, loop 0.42-0.53. h2h_1216_150159.csv in the folder.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "clean_laps",
+    "model_437",
+    "loc_fix"
+   ],
+   "laps": [
+    11.62,
+    11.74,
+    11.62,
+    11.72,
+    11.9,
+    11.7,
+    11.54,
+    11.8
+   ],
+   "sum5": 58.6,
+   "fault_t": [],
+   "auto_s": 103.4,
+   "battery_v": [
+    15.9,
+    15.8
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1501_extracted"
+  },
+  {
+   "run": "1216_1518",
+   "model": "preview_race502g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race502g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/502/adapt/eval63M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "6c72557",
+   "notes": "502 + odom_yaw_fit: 4 full laps 10.75 / 10.78 / 10.74 / 10.52 s (CAR BEST), loc valid 100 %, loop slide 0.27-0.39 m (1449 without the fix: 0.40-0.68). Lap 5: VESC fault 4 (ABS_OVER_CURRENT, -37 A) in the S at s 11.3 braking 3.4 -> 1.33 m/s at full right lock (above slew_low_v 3.0, guard not active); 3 s cut-out, coasted to a stop at s 14.1. Battery 15.6 -> 15.1 V. Car rebooted afterwards.",
+   "labels": [
+    "final_map",
+    "clean_laps",
+    "model_502",
+    "vesc_fault",
+    "loc_fix"
+   ],
+   "laps": [
+    10.78,
+    10.81,
+    10.77,
+    10.54
+   ],
+   "sum5": null,
+   "fault_t": [
+    161.5
+   ],
+   "auto_s": 57.8,
+   "battery_v": [
+    15.7,
+    15.55
+   ],
+   "loc_valid_pct": 97.6,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1518_extracted"
   }
  ]
 }
