@@ -1534,6 +1534,13 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
         res["opp_leave_s"] = round(t_leave, 2)
         behind = True
         res['opp_front_gap'] = round(g_c, 2)
+    if os.environ.get('RC_PASS') and not behind:
+        # (12/17 edge) RC_PASS=gap:d:scale an opponent passes us right after the put-down: gap m BEHIND (negative), d m beside the
+        # line, at scale x the plan speed (its driver does not avoid us)
+        q_ = [float(x) for x in os.environ['RC_PASS'].split(':')]
+        pa.send(dict(cmd='set_opp', gap=-abs(q_[0]), d=q_[1], static=False, scale=q_[2], v=2.0))
+        st = pa.recv()
+        res['rc_pass'] = os.environ['RC_PASS']
     pa.send(dict(cmd='go'))
     pa.recv()
     bx, by, yw = base(st)
