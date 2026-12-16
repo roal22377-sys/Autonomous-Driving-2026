@@ -1,4 +1,4 @@
-# 12/16 17:05 622@100M (5090, chain 601 -> 611 -> 620 -> 622 on the REAL physics, brake_onset_t 0.3): realeval 64/64 10.28 s (615 10.45, 601 10.69); real node 622@38M 0/8 10.35 s
+# 12/16 17:10 622@38M (5090, chain 601 -> 611 -> 620 -> 622 on the REAL physics, brake_onset_t 0.3): real node 0/8 crashes 10.35 s (615 0/8 10.47); 622@100M hit the hairpin wall 1/8 -> not used
 # 12/16 16:30 615@50M (5090, chain 502 -> 601 -> 611 -> 620 -> 615 on the REAL physics, brake_onset_t 0.3): realeval 48/48 10.45 s (601 10.69), real node 0/8 crashes 10.47 s
 # 12/16 15:35 601@100M (5090): re-trained on the physics fitted to the 12/16 afternoon car runs (wheel slip, low grip). sim 64/64, 10.68 s (502 39/48, 10.86 s); H2H settings = race437g_finL_vgm_h2h
 # 12/16 198@24M: trained on the CAR-FIT physics (wider grip range): car-fit simulation 64/64, lap 10.27 s (407 63/64, 11.32 s); real node 0/6 10.19 s
@@ -27,7 +27,7 @@ agent_node:
   ros__parameters:
     name: rma_main1205
     algo_idx: 622
-    rma_ckpt: results/rma_main1205/622/adapt/eval100M.pt
+    rma_ckpt: results/rma_main1205/622/adapt/eval38M.pt
     scan_topic: scan
     drive_topic: drive
     odom_topic: odom

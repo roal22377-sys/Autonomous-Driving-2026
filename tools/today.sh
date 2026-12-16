@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
 N=(x "407 긴 길 5랩" "437 긴 길 5랩" "407 긴 길 5랩 (반복)" "437 긴 길 5랩 (반복)" "437 H2H 켜고 앞차 없이 5랩" "437 H2H 5 m/s, 세운 상자 -> 끄는 상자" "437 H2H 8 m/s, 끄는 상자" "437 결선 리허설 10랩 + 재배치"
-   "지름길 0.6배, 통로 3회" "지름길 0.8배, 통로 3회" "지름길 1.0배, 통로 3회 이상" "예비: 198 긴 길" "선택: 445 긴 길 5랩 (4번까지 깨끗할 때만)" "502 긴 길 5랩 (낮은 접지력에 강한 새 모델)" "601 긴 길 5랩 (오늘 오후 주행에 맞춘 새 물리로 학습, 추천)" "601 H2H 켜고 앞차 없이 5랩" "레이스 모드 손 시험 (601 H2H 3 m/s, 바퀴 띄우고 -> 직선)" "601 H2H 5 m/s, 세운 상자 -> 끄는 상자" "601 H2H 8 m/s, 끄는 상자" "601 결선 리허설 10랩 + 재배치" "615 긴 길 5랩 (601보다 시뮬에서 한 바퀴 0.25초 빠름)" "615 H2H 켜고 앞차 없이 5랩" "622 긴 길 5랩 (가장 새 모델, 시뮬 10.28초)" "622 H2H 켜고 앞차 없이 5랩 (레이스 모드)")
+   "지름길 0.6배, 통로 3회" "지름길 0.8배, 통로 3회" "지름길 1.0배, 통로 3회 이상" "예비: 198 긴 길" "선택: 445 긴 길 5랩 (4번까지 깨끗할 때만)" "502 긴 길 5랩 (낮은 접지력에 강한 새 모델)" "601 긴 길 5랩 (오늘 오후 주행에 맞춘 새 물리로 학습, 추천)" "601 H2H 켜고 앞차 없이 5랩" "레이스 모드 손 시험 (601 H2H 3 m/s, 바퀴 띄우고 -> 직선)" "601 H2H 5 m/s, 세운 상자 -> 끄는 상자" "601 H2H 8 m/s, 끄는 상자" "601 결선 리허설 10랩 + 재배치" "615 긴 길 5랩 (601보다 시뮬에서 한 바퀴 0.25초 빠름)" "615 H2H 켜고 앞차 없이 5랩" "622 긴 길 5랩 (가장 새 모델 38M, 실차 코드 시험 0/8 10.35초)" "622 H2H 켜고 앞차 없이 5랩 (레이스 모드)")
 M=(x race407g_finL_vg race437g_finL_vg race407g_finL_vg race437g_finL_vg race437g_finL_vgm_h2h race437g_finL_vgm_h2h_cap5 race437g_finL_vgm_h2h race437g_finL_vgm_h2h
    race437g_finS_ptkcar race437g_finS_ptkcar_vs08 race437g_finS_ptkcar_vs10 race198g_finL_vg race445g_finL_vg race502g_finL_vg race601g_finL_vg race601g_finL_vgm_h2h race601g_finL_vgm_h2h_racetest race601g_finL_vgm_h2h_cap5 race601g_finL_vgm_h2h race601g_finL_vgm_h2h race615g_finL_vg race615g_finL_vgm_h2h race622g_finL_vg race622g_finL_vgm_h2h)
 case "${1:-}" in
