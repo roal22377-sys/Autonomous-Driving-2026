@@ -690,6 +690,7 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
                  fail=torch.empty(T, N, dtype=torch.bool, device=dev),
                  z=torch.empty(T, N, Z_DIM, dtype=F32, device=dev) if phi is not None else None)
         comp = {}
+        HT = torch.zeros(T, N, dtype=torch.bool, device=dev) if getattr(env, 'HYBRID_TRACKER', '') else None
         ccE = cc_env()                                # collision cost of every env this iteration
         lap_acc = torch.zeros(N, dtype=F64, device=dev)       # laps driven (progress / track length) per env
         crash_acc = torch.zeros(N, dtype=F64, device=dev)
@@ -735,6 +736,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
             disc = torch.where(done, torch.zeros_like(disc), disc)
             B['obs'][t], B['priv'][t], B['ext'][t], B['act'][t], B['logp'][t], B['mean'][t] = obs, priv, e, a, logp, d.mean
             B['rew'][t], B['done'][t], B['fail'][t] = rew, done, fail
+            if HT is not None:
+                HT[t] = env.hyb_mask                 # (12/16 GPT r163) the passage tracker drove this step
             B['nobs'][t], B['npriv'][t] = info['final_obs'], info['final_priv']
             ep_ret = torch.where(done, torch.zeros_like(ep_ret), ep_ret + rew)
             ep_len = torch.where(done, torch.zeros_like(ep_len), ep_len + 1)
@@ -796,7 +799,14 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
             adv = adv - (ccE[None, :].float() / r_scale) * advc
         del Cn
         ADV = adv.reshape(M)
-        ADV = (ADV - ADV.mean()) / (ADV.std() + 1e-8)
+        OWN = (~HT).reshape(M).float() if HT is not None else None     # actor loss / KL only on the steps the policy drove itself
+        if OWN is not None:
+            m1_ = (ADV * OWN).sum() / OWN.sum()
+            ADV = (ADV - m1_) / (((ADV - m1_) ** 2 * OWN).sum() / OWN.sum()).sqrt().add(1e-8) * OWN
+            if it % 10 == 0:
+                print(f'[tracker] drove {100 * float(1 - OWN.mean()):.1f} % of the steps (masked from the actor loss)', flush=True)
+        else:
+            ADV = (ADV - ADV.mean()) / (ADV.std() + 1e-8)
         A, LP, OM = B['act'].reshape(M, 2), B['logp'].reshape(M), B['mean'].reshape(M, 2)
         ZB = B['z'].reshape(M, Z_DIM) if phi is not None else None
         with torch.no_grad():                         # BC teacher = the start policy (sees obs only)
@@ -839,7 +849,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
                 for idx, w_ in zip(chunks, wch):
                     d = base(torch.cat([S[idx], enc(E[idx]) if phi is None else ZB[idx]], -1))
                     ratio = torch.exp(d.log_prob(A[idx]).sum(-1) - LP[idx])
-                    pg = -torch.min(ratio * ADV[idx], torch.clamp(ratio, 1 - args.clip, 1 + args.clip) * ADV[idx]).mean()
+                    pg = -torch.min(ratio * ADV[idx], torch.clamp(ratio, 1 - args.clip, 1 + args.clip) * ADV[idx])
+                    pg = pg.mean() if OWN is None else (pg * OWN[idx]).sum() / OWN[idx].sum().clamp(min=1.0)
                     t_mean = REF[idx]
                     m_ = BCM[idx][:, None] if BCM is not None else 1.0
                     w = 1.0 + args.bc_steer_weight * t_mean[:, 0].clamp(-1, 1) ** 2
@@ -847,7 +858,8 @@ def train_teacher(args, ra, env, evaluator, base, enc, ref, norm, preview_on, de
                     ((pg + bc_w * bc) * w_).backward()
                     with torch.no_grad():
                         ns = d.stddev
-                        kl_t += (torch.log(ns / old_std) + (old_std ** 2 + (OM[idx] - d.mean) ** 2) / (2 * ns ** 2) - 0.5).sum(-1).mean() * w_
+                        kl_ = (torch.log(ns / old_std) + (old_std ** 2 + (OM[idx] - d.mean) ** 2) / (2 * ns ** 2) - 0.5).sum(-1)
+                        kl_t += (kl_.mean() if OWN is None else (kl_ * OWN[idx]).sum() / OWN[idx].sum().clamp(min=1.0)) * w_
                         cf_t += ((ratio - 1).abs() > args.clip).float().mean() * w_
                 nn.utils.clip_grad_norm_(actor_params, 0.5)
                 opt_a.step()

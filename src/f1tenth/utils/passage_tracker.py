@@ -15,7 +15,15 @@ LF, LR, HC, M_, I_ = .19, .15, .074, 3.74, .04712
 LWB = LF + LR
 MU, CSF, CSR, A_ACC, A_BRK, GAIN, FCB, FCD, LXB, G_ = .75, 4.718 * .75, 5.4562, 5.1, 5.3, 3.9, .4, .5, .2, 9.81
 LOCK, KL, KR = .46, 1.05, .90
+RATE, KB0 = 2.65, .195
 DT = .025
+
+
+def set_model(m):
+    '''dynamics of the tables' model (keys of tools/passage_1216/stsim.py in ad_carnext); one model per process'''
+    global MU, CSF, CSR, I_, RATE, KL, KR, LOCK, KB0
+    MU, CSF, CSR, I_, RATE, KL, KR, KB0 = (float(m[k]) for k in ('mu', 'csf', 'csr', 'I', 'rl', 'k_l', 'k_r', 'kb0'))
+    LOCK = .5 * (float(m['lock_l']) + float(m['lock_r']))
 
 
 def wrap(a):
@@ -62,7 +70,7 @@ def model(X, steer, speed, vk=1.0):
     '''one 25 ms step: wheel target, speed target (after the delays); quasi-steady bicycle below vk'''
     v = X[:, 3]
     acc = GAIN * (speed - v)
-    sv = (40 * (steer - X[:, 2])).clamp(-2.65, 2.65)
+    sv = (40 * (steer - X[:, 2])).clamp(-RATE, RATE)
     Xs = X.clone()
     Xs[:, 3] = v.clamp(min=vk)                       # lanes below vk are replaced at the end (keep the RK4 finite there)
     k1 = _dyn(Xs, sv, acc)
@@ -82,7 +90,7 @@ def model(X, steer, speed, vk=1.0):
         return w * torch.tan(d) / (LWB * (1 + (.040 + .27 * d * d) * w * w))
 
     def bf(w, d):
-        return torch.tan(d) * LR / LWB * (1 - (.195 + .17 * d * d) * w * w)
+        return torch.tan(d) * LR / LWB * (1 - (KB0 + .17 * d * d) * w * w)
     r, b = rf(vm, dm), bf(vm, dm)
     c = X[:, 4] + .5 * r * DT + b
     Z = torch.stack([X[:, 0] + vm * torch.cos(c) * DT, X[:, 1] + vm * torch.sin(c) * DT, d1, v1, X[:, 4] + r * DT, rf(v1, d1), bf(v1, d1)], 1)
@@ -96,6 +104,8 @@ class PassageTracker:
 
     def __init__(self, fn, n, device, **o):
         z = np.load(fn)
+        if 'model' in z.files:                       # (12/16 GPT r163) predict with the physics the tables were made for (CB1 or the car fit)
+            set_model(json.loads(str(z['model'])))
         t = lambda k: torch.as_tensor(np.asarray(z[k]), dtype=F, device=device)
         self.path, self.chi, self.refT, self.KT, self.lspr = t('path'), t('chi'), t('ref'), t('K'), t('lspr')
         self.LV = t('Lg_L')
