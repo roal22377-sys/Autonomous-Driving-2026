@@ -360,6 +360,11 @@ class AgentNode(Node):
     self.declare_parameter('h2h_stop_leave_d', 0.4)    # (20:55) ... at once when the gap grew this much since we stopped [m]
     self.declare_parameter('h2h_trail_curv_release', 1.0)   # (12/16 20:30) [s] the trailing curvature ceiling ends this long after TRAIL / the cap ended; 0 = held to the window end
     self.declare_parameter('h2h_urgent_lat', 0.2)
+    self.declare_parameter('h2h_straight_steer', 0.12)   # (12/16 21:10) [rad] steering clamp while trailing / capped on a straight; 0 = off
+    self.declare_parameter('h2h_straight_k', 0.15)       # [1/m] 'straight' = |race-line curvature| below this around the car
+    self.declare_parameter('h2h_straight_v', 3.0)        # [m/s] only above this wheel speed
+    self.declare_parameter('h2h_straight_vs', 1.0)       # [m/s] ... only behind a target moving at least this fast (not a stopped box)
+    self.declare_parameter('h2h_straight_look', 2.0)     # [m] ... over 1 m behind to this far ahead (2002: the loop's k 0.15 at s 29, swerve at s 22.6-26.4)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
     # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
@@ -1301,6 +1306,41 @@ class AgentNode(Node):
         self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1
       except Exception as e:                  # noqa: BLE001 (never stop driving)
         self.get_logger().error(f'[h2h] trail steering failed: {e!r}', throttle_duration_sec=2.0)
+    # (12/16 21:10, car 2002 P26 item 3: a car seen on the straight -> TRAIL cut 7.6 -> 3.8 m/s, the policy steered +0.33 / -0.39 / -0.49
+    # / -0.50 on the STRAIGHT within 0.5 s while the pose jittered 0.3-0.5 m and the H2H cap changed its speed-limit inputs every scan
+    # -> d +0.04 -> +0.53 m, loop-entry wall) while the H2H caps / trails on a straight (|race-line k| < h2h_straight_k from 1 m behind
+    # to h2h_straight_look m ahead, wheels above h2h_straight_v): the policy's steering angle is clamped to the line's own angle +-
+    # h2h_straight_steer rad (0.12 rad at 5 m/s = 9 m/s^2 lateral: every real correction fits, a full-lock swerve does not). Not in OT
+    sst = float(self.get_parameter('h2h_straight_steer').value or 0.0)
+    if self.h2h is not None and self.h2h.active and ((self.h2h.res or {}).get('mode') == 'TRAIL' or self.h2h.v_cap is not None):
+      self.h2h_tc_seen_t = time.monotonic()
+      cb0_ = (self.h2h.res or {}).get('cap_by') or {}
+      self.h2h_tc_vs = float(cb0_.get('vs', 9.0)) if cb0_ else 9.0
+    if sst > 0 and self.h2h is not None and self.h2h.active and not fb_now and lost_for <= 0.5 and self.carpv is not None \
+       and self.carpv.hint is not None and self.odom_speed is not None \
+       and float(self.odom_speed) > float(self.get_parameter('h2h_straight_v').value):
+      try:
+        res_ = self.h2h.res or {}
+        # trailing / capped now or within the last 1 s (a 0.1-0.5 s localization gap drops the H2H mode: 2002 replay, the policy
+        # swung +0.9 / -0.99 of full lock on the straight in exactly that gap); the last race-line index is used for 0.5 s lost
+        # never against a STOPPED / slow obstacle or while braking is urgent (c5 sim: a box at s 29 seen 7.3 m ahead at 7.5 m/s, a
+        # straight-line stop is impossible: clamped -> hit, free -> the policy steered past and stopped 0.42 m beside it)
+        moving_ = float(getattr(self, 'h2h_tc_vs', 9.0)) >= float(self.get_parameter('h2h_straight_vs').value)
+        if res_.get('mode') != 'OT' and time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0 and moving_ \
+           and not getattr(self, 'h2h_urgent', 0):
+          tp_ = self.carpv.tp
+          n_, i_, ds_ = int(tp_.n), int(self.carpv.hint) % int(tp_.n), float(tp_.ds)
+          look_ = float(self.get_parameter('h2h_straight_look').value) + float(self.odom_speed) * max(lost_for, 0.0)   # + the way driven while lost
+          j_ = np.arange(-int(round(1.0 / ds_)), int(round(look_ / ds_)) + 1)
+          kk_ = np.asarray(tp_.k, float)[(i_ + j_) % n_]
+          if float(np.max(np.abs(kk_))) < float(self.get_parameter('h2h_straight_k').value):
+            d0_ = float(np.arctan(0.33 * float(tp_.k[i_])))
+            lo_, hi_ = (d0_ - sst) / pol.args.max_steer, (d0_ + sst) / pol.args.max_steer
+            if not lo_ <= float(action[0]) <= hi_:
+              action[0] = float(np.clip(action[0], lo_, hi_))
+              self.h2h_straight_hits = getattr(self, 'h2h_straight_hits', 0) + 1
+      except Exception as e:                  # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[h2h] straight steering clamp failed: {e!r}', throttle_duration_sec=2.0)
     # transform action
     raw_steer = float(np.clip(action[0], -1.0, 1.0))     # (12/15) policy steering in [-1, 1] for the full-lock floor
     # policy angle [rad] -> servo command: calibration says command = angle * steer_cmd_gain

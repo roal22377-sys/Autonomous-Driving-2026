@@ -1103,7 +1103,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     res.update(first_seen=first_any, first_counted=first_cnt, first_cap=first_cap, stopped=t_stop is not None, stop_gap=stop_gap,
                stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
-               t_restart_after_removal=t_rs, t_reach=t_reach)
+               t_restart_after_removal=t_rs, t_reach=t_reach,
+               node_n={k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'pps_release_n')})
     if os.environ.get('OBST_TRACE') and trc:
         np.save(os.path.join(a.out, f'{a.tag}_obst_trace_run{r}.npy'), np.array(trc, float))
     return res
