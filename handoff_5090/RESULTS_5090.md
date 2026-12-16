@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **04:10 — FAST PICK UPDATED: 738@49M** (results/rma_final/738/adapt/eval49M.pt, pushed) = 730 -> 732 -> 734 -> 736 -> 738 + HAIRPIN wall-margin cost
+  (h2h_scen cc_hpw 20, centre < 0.34 m in s 6.5-10.5; the first try at 0.27 m was in range only 7.5 % of the time) + loop reference 0.05 below 675:
+  **realeval 63/64 50.40 s** (-1.85 s vs 675 = -0.37 s/lap; 730@49M 63/64 50.66); loop entry 6.65 / 5.65 (+0.05 / +0.07); the one lost run is the
+  common early-S1 start (s 11.9 at 3.9 s). Hairpin s 8-10 from the 64-run dumps (body gap min / p1 / p10 / median, passes < 5 cm):
+  | 738@49M | 0.4 / 5.3 / **7.5** / 12.4 cm, **2 / 319** | 730@49M | 0.9 / 4.2 / 6.6 / 9.3 cm, 7 / 320 | 735@49M (safe) | 5.6 / 8.0 / 12.1 / 19.7 cm, 0 / 320 |
+  **Car order: 735@49M (safe, 63/64 50.93, never < 5 cm), 738@49M (fast, 63/64 50.40).** 740 continues 738 with the same costs.
+  (737@49M, safe chain: 62/64 50.75 but both lost runs at the hairpin entry s 6.6 at 5.3-5.5 m/s -> not preferred over 735@49M.)
 - **03:52 — SAFE PICK UPDATED: 735@49M** (results/rma_final/735/adapt/eval49M.pt, pushed) = 731 -> 733 -> 735 (same recipe, lr 1e-5): **realeval 63/64
   50.93 s** (-1.32 s vs 675; 731@25M 63/64 51.10), **hairpin p10 12.8 cm** (the widest of all candidates), loop entry 6.58 / 5.56 (675 6.60 / 5.58),
   s33-34 / 34-35.5 -0.11 / -0.07, s4-17.3 4.27 s; the one lost run is the common early-S1 start (s 11.9 at 3.9 s). Other gates of this chain:
