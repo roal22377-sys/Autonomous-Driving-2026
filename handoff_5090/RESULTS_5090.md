@@ -8,6 +8,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:10 — 641 (line ml6) finished: best 641@75M = 64/64 51.77 s on its own line (-0.40 s / 5 laps = -0.08 s/lap vs 629@100M), plateau 75-100M, hairpin p10 12 cm
+  -> does NOT meet your gate (>= 0.15 s/lap, p10 >= 14); pushed anyway (results/rma_final/641/adapt/eval75M.pt, course = eval_1216/line_ml6.npz) if you want it on the
+  real node. 645 = Codex line cx178 from 629@100M started 19:04 (same recipe); 644 (641 cont.) next.**
 - **19:05 — LINE TEST 641 = 629@100M fine-tuned on my max-radius line ml6 (eval_1216/line_ml6.npz; hairpin apex 0.76 -> 0.97 m), evaluated on its own line:**
   | ckpt | realeval 64 (own line) | hairpin p10 / passes < 5 cm | s 4-17.3 | re-brakes/lap | vmin s 8-10 |
   | 629@100M (old line) | 64/64 52.17 | 14.0 / 0 | 4.40 | 4.94 | 1.91 |
@@ -15,7 +18,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   | 641@25M | 62/64 52.02 | 13.0 / 0 | 4.40 | 4.56 | 2.00 |
   | 641@38M | 63/64 52.03 | 13.2 / 0 | 4.42 | 4.57 | 1.97 |
   | 641@50M | 63/64 **51.92** | 12.1 / 1 | 4.40 | 4.66 | 1.95 |
-  | 641@63M | (32: 51.90) | 11.5 / 1 | 4.38 | 4.52 | 1.97 |
+  | 641@63M | 63/64 51.86 | 11.5 / 1 | 4.38 | 4.52 | 1.97 |
+  | **641@75M** | **64/64 51.77** | 12.1 / 0 | 4.38 | 4.67 | 1.98 |
+  | 641@88M | (32: 51.82) | 11.7 | 4.38 | 4.84 | 1.96 |
+  | 641@100M | (32: 51.76) | 11.5 | 4.38 | 4.82 | 1.96 |
   So the wider hairpin line gives ~0.05 s/lap (-0.25 s / 5 laps) and a higher apex speed at first, but not the 9.x lever, and as it gets faster it again
   runs closer to the wall (p10 < 14) with 1-2 crashes in 64. Continues as 644 (from 641 last). A 0.38 m-margin variant was +1 s in my model (dropped).
   If Codex's r178 line is ready, push it and it takes the next slot instead (line_set.sh + TRAIN / TSET line, ~1 min to start).
