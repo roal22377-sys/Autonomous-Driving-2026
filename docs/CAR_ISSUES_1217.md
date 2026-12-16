@@ -1,0 +1,38 @@
+# Car problems 12/17 night (00:20 – 01:50 runs) — FOR LAB PC + 5090
+
+All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
+
+## Lap times (5 laps from a standing start, H2H active)
+| run | # | model / rule | laps | 5 laps | VESC cuts |
+|---|---|---|---|---|---|
+| 1217_0130 | **53** | 675 + fast release (race default) | **10.84 / 9.77 / 9.87 / 10.00 / 9.92** | **50.40 (best)** | 0 |
+| 1217_0135 | 55 | 53 + grip guard ON | 12.22 / 9.95 / 10.04 / 10.32 / 10.09 | 52.62 | 0 |
+| 1217_0139 | 56 | 703@25M | 9.99 – 10.79 (flying 10.23–10.31) | – | 2 |
+| 1217_0024 | 53 | 675 + fast release (first try) | 12.30 / 9.86 / 9.94 / 10.17 / 10.22 | – | 2 (obstacle laps) |
+| 1217_0027 | 42 | hairpin H | 10.17–10.47 | – | 1 |
+| 1217_0031 | 43 | hairpin V | 10.14–10.44 | – | 1 |
+| 1217_0034 | 47 | hairpin+S controller C | 10.76–10.99 | – | 0 |
+
+## Problems (most costly first)
+1. **Recovery after a crash is bad (user: "박았을 때 헤딩 돌려도 회복이 잘 안 됨")** — 1217_0139:
+   - RESTART took **14.0 s and 11.2 s** (target 1–4 s; the v17 4 s fix was not in this build).
+   - After a VESC cut the car started from 0 with **full right lock and cmd 3.2–3.6** at the hairpin exit (s 10.3) → slid out to the S1 wall (s 11.2).
+   - After RESTART 1 the car stood 0.14–0.18 m from the S1 wall, started at full lock and **hit the same wall again 2 s later** (s 12.4).
+   - Then it **pushed the wall at 30 A with the wheels at 1.15 m/s (cmd 4.7)** → VESC cut.
+   - Ask: limit speed / lock after a restart until wall clearance > ~0.3 m; detect "pushing the wall" (30 A, slow wheels, scan not moving) and stop; grip guard really ON for restarts; restart ≤ 4 s.
+2. **VESC fault-4 still happens (6 cuts tonight)** — always a sudden command drop at low speed or full lock:
+   - full lock at the hairpin exit, cmd 2.60 → 0.97 at 3.3 m/s (0139);
+   - H2H following: v_cap drops 2.9 → 0.7 / 3.06 → 0.62 (0024, 0031);
+   - H2H static object: v_cap flickers 0 → 1.09 → 0.1 → 0.3 → 1.05 (0024);
+   - last corner: new object seen only at 1.45 m at 6 m/s, cmd 5.77 → 0.55 (0027);
+   - pushing a wall at 30 A (0139).
+3. **H2H swerve toward the wall** (0024, straight s 18–21.6): the car went left d +0.13 → +0.85 with full lock and stopped **0.35 m from the wall** (side −1 chosen).
+4. **x≈15 (S1→S2) sliding** (user, 0024–0034): the 47 controller's reference table does not match the car's real line there (ed 0.13–0.17 m → hands back); clearance down to 0.25 m. Check the table / map / localization offset in s 4.8–16.9 before 48.
+5. **Start: lap 1 is ~0.9–1.0 s slower than flying laps** (53: 10.84 vs 9.77–10.0). 55 lost 1.4 s more at the start: "standing with the localization lost: no start until the pose is back".
+6. **Lap-to-lap spread** 9.77–10.00 in 53 → matching the best every lap = −0.4 s → 50.0 s.
+7. **703 (56) slower on the car than 675** (loop 1.26 vs 1.07 s, flying laps +0.3–0.5 s) even though the sim said 51.69 vs 52.25.
+8. **Grip guard (55) never fired** on clean laps (0 CUT) → no lap gain; it only matters for restarts / slides (it WOULD have cut 4 times before the 0139 crash, logged as shadow).
+9. **Hairpin rules 42 / 43 / 47:** no clear gain; 47 hands back after 1–10 steps and is 0.6–0.8 s/lap slower → don't run 48 yet.
+
+## Race choice right now
+**53 = 675 + fast release + H2H active, fresh pack ≥ 16.4 V (16.6 best), 30 s wait / `[ready] OK to release` before `r`.**
