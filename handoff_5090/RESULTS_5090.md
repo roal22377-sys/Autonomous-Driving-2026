@@ -14,6 +14,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:05 — job 5 RESTART pass (NEWS 04:56; handoff_5090/h2h_suite_job5_restart.md; 32 runs each, seed 71): wrong pose / not restarted / restart med (p90) s / crash after restart**
+  | scenario | c53 | v17b | rs | sg_rs | rs_wb0 (race_wall_block_t 0) |
+  | rc_hand | 5 / 0 / 1.54 (7.66) / 3 | 0 / 2 / 0.97 (2.51) / 3 | **0 / 4 / 0.54 (0.86) / 1** | 1 / 1 / 0.57 (0.88) / 6 | - |
+  | rc_nearwall | 3 / 0 / 1.89 (4.50) / 10 | 1 / 1 / 0.97 (3.70) / 5 | 0 / 3 / 0.67 (1.09) / 9 | 3 / 0 / 0.71 (2.47) / 5 | 0 / 0 / 0.62 (0.79) / 2 (8 runs so far) |
+  | rc_spin | 7 / 6 / 3.31 (31.25) / 4 | 2 / 6 / 1.01 (3.20) / 5 | **10 / 1 / 1.10 (3.02) / 13** | 9 / 4 / 0.80 (3.46) / 7 | - |
+  -> rs restarts 2-3x faster with 0 wrong poses after hand / near-wall put-downs, but on rc_spin (turned put-downs) it has the most wrong poses (10) and crashes
+  after the restart (13 vs c53 4); 3-4 runs per scenario are "not restarted" with rs. No contacts / wall crashes in any (opponent-free scenarios).
+  Next on the CPUs: v18 / v17f / c53 on hardbrake / static / slowlead / dyn / solo + v18sp on static (04:50), then job 6 (deformed tracks).
+- **755 (hybrid distillation 675 -> 738 in s 4.8-17.3) progress:** s 4-17.3 median 4.45 (675) -> 4.42 / 4.38 / 4.35 s at 13 / 25 / 38M (738 4.18), re-brakes
+  5.0 -> 4.2 / lap, apex v 1.78 -> 1.94; realeval 64/64 52.05 / 64/64 51.92 / 63/64 51.79; loop entry 6.52 / 5.47 (675-like). 757 continues it at lr 2e-5 and BC
+  weight 4 (faster convergence); 756 (738 only on the first lap s 0-19; note: in training that window is 29 % of the steps, because most episodes end before
+  lap 2 - so it acts on first-lap passes generally, not only standing starts) is running.
 - **06:00 — SAFE-LINE CANDIDATE UPDATED: 753@38M** (results/rma_final/753/adapt/eval38M.pt, pushed; chain 675@50M -> 721 -> ... -> 735@49M -> 747 (safety recipe)
   -> 750 -> 753, all with the loop constraint + inside bound; 747 onward with the sector clearance, stale previews, standing / turned starts and the slower car):
   | ckpt | realeval 64 | stressed 64 | lost | s 5-8 | s 8.6-13 | s 33-41 | last corner | loop entry s29-31 / 31-32 | lap-1 s 6-8 |
