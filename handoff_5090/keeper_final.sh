@@ -61,7 +61,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
   # (5090 12/16 11:20, NEWS 08:25 / 09:30) CB0 no longer ranks models (yaw inertia 4x too small): car-fit eval when the code tree has it
   local L5=$H5/tools/lap5_traj_lock.py PN=
   if [ -f $CODE/handoff_5090/cfg/CAR_p50.yaml ] && [ -f $CODE/handoff_5090/tools/lap5_traj_lock.py ]; then y=$CODE/handoff_5090/cfg/CAR_p50.yaml; L5=$CODE/handoff_5090/tools/lap5_traj_lock.py; PN=0.05,0.01,0.03,0.1,0.2; fi
-  for ck in $(ls $R/*/adapt/eval*M.pt 2>/dev/null); do
+  for ck in $(ls -t $R/*/adapt/eval*M.pt 2>/dev/null); do   # (5090 12/16 15:08) newest checkpoint first: live runs before leftovers of finished runs
     local tag=$(basename $(dirname $(dirname $ck)))_$(basename $ck .pt); grep -q "^$tag " $EV && continue
     [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
