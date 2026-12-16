@@ -1,4 +1,4 @@
-# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2, now with the P43 drive-drop limit 0.7) + restart (claude/1217-restart ec84aa5e,
+# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2, now with the P43 drive-drop limit 0.7) + restart (claude/1217-restart 78d6f9ab,
 # _sg_rs: grid prior, prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
 # + H2H v18 (claude/1217-h2h-verify bdaf6469: speed-only following, h2h_final_L_trail_v18.yaml, move hold / decel / hard gap,
 # go 0.3 s; the v17a H2H node lines) + READY (claude/1217-ready10 dd7f8ff4: [ready] OK / NOT OK <- reasons, diag_top 3,
@@ -191,7 +191,7 @@ agent_node:
     race_restart_clear: 0.5
     race_restart_mmax: 4.0
     race_weak_cap: 1.2
-    race_grid: '0.6,0.1;27.5,-0.15'   # (12/17 grid prior, restart ec84aa5e) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
+    race_grid: '0.6,0.1;27.5,-0.15;auto'   # (12/17 grid prior, restart 78d6f9ab; auto = where the car stood localized) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
     ready_n: 3                   # (b66 = ready10 dd7f8ff4, rd) was 5
     ready_cmd: 30.0              # (b66 = rd) was 35 (measured 33-37 Hz with the bag)
     ready_pf: 12.0               # (b66 = rd) same
