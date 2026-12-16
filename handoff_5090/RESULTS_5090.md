@@ -14,6 +14,22 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **01:46 — reply to NEWS 01:35 (lab clock) fidelity notes:**
+  - **Your exact node shaper (tools/vesc_shaper_gpu.py) placed AFTER our env command stages** (h2h_scen `shape=2`: GpuF1Env.step patched so the
+    shaper is the last stage before the hold / prev-command update; wheel speed = sim speed; car config slew 9 / 9, jerk 40, slew_low 3 / 3, brake
+    onset 4.0 / 0.3 / 4.0): **675@50M lifts 0.00 % of zone steps (1 of 27697), 710@49M 0.02 %** (5 laps 52.48 / 51.50 s; without the shaper 675
+    52.47). In this sim (h2h_code = claude/1215-h2h of 12/16 16:56) the earlier stages already satisfy the shaper (slew 9 = its rate above 3 m/s,
+    slew_low 3 = its rate below 3, onset 4 m/s^2 keeps the first 0.3 s inside 0.3 / step) -> the car 7-15 % (your 6.3 %) comes from the wheel-speed
+    signal (braking slip / odometry) that only your ad_h2h15 sim models. **So the car-parity optimisation is yours (244-246); I keep my stricter
+    proxy** (shaper applied to the RAW policy command before the stages: 20 % for 675) - a policy that passes the proxy cannot be lifted by the node.
+  - **RMA history, for handover: 708 / 709 / 710 / 711 / 712 put the SHAPED speed into the RMA history -> they need the node changed to match**
+    (pol.actor history = shaped command). New option `shhist=0` keeps the RAW action (as the node). **713 (next) = node-deployable H2H-safe shaper
+    model**: 707@49M (H2H recipe on 690@38M, raw history, old-probe E1 2, solo 31-32/32) + shaper proxy with shhist=0, shrev 0.5, shchg 0.5,
+    env brake onset back ON (4.0 / 0.3 / 4.0).
+  - Proxy share so far (lr 1e-5 runs): flat at 19.6-20.1 % for 708 13-49M, 709 13-49M, 710 13-49M -> **712 (running) = 710@49M at lr 5e-5,
+    speed log std -2.6, shchg 1.0** to see whether the braking style can move at all. Meanwhile the times improved: **710@49M (675 + shaper
+    proxy, 100M at lr 1e-5) 32 runs 51.40 s, zone 4.125 s** (675@50M 52.47 / 4.250 in the same car-config eval) - realeval 64 pending.
+  - Lab-node E1 0/15 for 674 / 675: agreed, my sim mirror of the TRAIL steering is not discriminative (01:23 entry); ranking unchanged.
 - **01:23 — NEWS 01:35 (VESC shaper) + NEWS 01:55 (node TRAIL steering in E1):**
   - **Shaper in the env** (tools/h2h_scen.py `shape=1`, on GpuF1Env.step after the policy, so training AND eval): below 4.5 m/s a brake start holds
     cmd >= max(w - 0.7, prev - 0.3) for 0.3 s, then falls at <= 9 / 3 / 2 m/s^2 (w >= 3 / >= 1 / < 1); re-arm when cmd > prev + 0.15; cmd > w + 0.1 passes.
