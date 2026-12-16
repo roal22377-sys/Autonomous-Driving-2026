@@ -2469,6 +2469,76 @@
    "auto_stops": 3,
    "c0_wall_x": [],
    "dir": "logs/run_1216_2204_extracted"
+  },
+  {
+   "run": "1216_2305",
+   "model": "preview_race674g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race674g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/674/adapt/eval100M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "cf5f1dba",
+   "notes": "Run 36 = 674@100M (622 + H2H / re-placement / hold robustness), 23:30 build, no box, 16.5 V. Laps 10.75 (standing) / 10.12 / 10.22 / 10.29 / 10.11 / 10.24; 5 laps from the start = 51.49 s; 0 VESC faults, 0 holds, no crash.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_674",
+    "candidate"
+   ],
+   "laps": [
+    10.77,
+    10.14,
+    10.24,
+    10.32,
+    10.14,
+    10.27
+   ],
+   "sum5": 51.61,
+   "fault_t": [],
+   "auto_s": 72.0,
+   "battery_v": [
+    16.4,
+    16.1
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2305_extracted"
+  },
+  {
+   "run": "1216_2312",
+   "model": "preview_race675g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "cf5f1dba",
+   "notes": "Run 37 = 675@50M (622 + solo robustness), 23:30 build, no box, 16.3 V. Laps 11.05 (standing) / 10.14 / 10.05 / 10.14 / 10.06 / 10.34 / 10.37; 5 laps from the start = 51.44 s; 10.05 = best flying lap on the long route today; 0 VESC faults, no crash.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_675",
+    "candidate"
+   ],
+   "laps": [
+    10.16,
+    10.07,
+    10.17,
+    10.09,
+    10.36,
+    10.39
+   ],
+   "sum5": 50.85,
+   "fault_t": [],
+   "auto_s": 82.1,
+   "battery_v": [
+    16.2,
+    16.0
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2312_extracted"
   }
  ]
 }
