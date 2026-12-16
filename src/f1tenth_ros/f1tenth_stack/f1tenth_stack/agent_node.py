@@ -428,6 +428,10 @@ class AgentNode(Node):
     # Only for the real car: the closed-loop simulator's odometry is exact.
     self.declare_parameter('odom_yaw_fit', '')
     self.declare_parameter('loc_max_age', 0.25)
+    # (12/17 P39) standing exception to loc_max_age: an accepted PF result up to loc_still_age s old stays valid while the wheel odometry
+    # moved <= loc_still_m m (and <= 3 deg) since its scan (no drift to bound). 0 = off (the plain age gate)
+    self.declare_parameter('loc_still_m', 0.0)
+    self.declare_parameter('loc_still_age', 1.0)
     # localization lost longer than this [s] -> speed 0 (brake, the model keeps steering) until it is valid again.
     # The 11/25 preview model drives poorly on LiDAR alone (IL 13 r3, whole run without localization: 9 % of the
     # eval tracks at cap 8, 53 % of the short courses). <= 0: keep driving
@@ -492,6 +496,7 @@ class AgentNode(Node):
     #  Body gap: k-th (grip_kth) smallest distance of the scan points (grip_rmin..grip_rmax m) to the rectangle grip_fp
     #  'x_back:x_front:half_width' [m] in the vehicle frame, laser at grip_laser_x (Codex r188 footprint). Log: '[grip]' lines + ctl csv
     self.declare_parameter('grip_guard', 0)
+    self.declare_parameter('grip_rules', 'RLHT')     # (12/17 P39) the rules that may act (shadow logs only these too)
     self.declare_parameter('grip_laser_x', 0.17)
     self.declare_parameter('grip_fp', '-0.31:0.29:0.15')
     self.declare_parameter('grip_rmin', 0.045)
@@ -514,6 +519,12 @@ class AgentNode(Node):
     self.declare_parameter('grip_h_steer', 0.35)
     self.declare_parameter('grip_h_win', 0.25)
     self.declare_parameter('grip_h_ceil', 2.50)
+    # (12/17 P39) H is armed by ANY standstill (wheels < grip_h_stand_v for grip_h_stand s) once the car has driven (>= 1 m/s), not only
+    # by a race restart: 0139 stood 3 s at s 10.3 after a VESC cut, started at full right lock with 3.2-3.6 m/s asked -> S1 wall. The
+    # window starts when the wheels turn again (>= grip_h_stand_v) with a positive command. The grid start (never driven) is exempt
+    self.declare_parameter('grip_h_any', True)
+    self.declare_parameter('grip_h_stand', 0.5)
+    self.declare_parameter('grip_h_stand_v', 0.3)
     self.declare_parameter('grip_t_wheel', '3.0:4.5')
     self.declare_parameter('grip_t_ceil', 3.00)
     self.declare_parameter('grip_allow_min', 0.10)
@@ -2803,7 +2814,7 @@ class AgentNode(Node):
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
     gg_ = getattr(self, 'gg', None)
     if gg_ is not None and gg_.get('drove'):  # (12/17 grip guard H) an automatic restart after driving (not the `r` launch)
-      gg_['h_arm'], gg_['h_t0'], gg_['sw'] = True, None, deque()
+      gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'] = True, None, deque(), 'race restart'
     R.lost_slow_v0 = None
     R.lr = None
     if (R.rel.last or {}).get('tier') == 'last resort':
@@ -3767,8 +3778,10 @@ class AgentNode(Node):
       self.get_logger().warn(f"[grip] grip guard {'SHADOW (log only)' if self.gg_mode == 1 else 'ON'}: R right exit steer <= "
                              f"{float(P('grip_r_steer')):.2f}, u >= {float(P('grip_r_u')):.2f}, wheel {P('grip_r_wheel')}, right gap <= "
                              f"{float(P('grip_r_gap')):.2f} -> {float(P('grip_r_ceil')):.2f}; L -> {float(P('grip_l_ceil')):.2f}; H restart "
-                             f"{float(P('grip_h_t')):.1f} s -> {float(P('grip_h_ceil')):.2f}; T 2 invalid -> {float(P('grip_t_ceil')):.2f} m/s "
-                             f"(never below wheel + max({float(P('grip_allow_min')):.2f}, {float(P('grip_allow_k')):.1f} x odom age))")
+                             f"{float(P('grip_h_t')):.1f} s (also after any standstill: {bool(P('grip_h_any'))}, wheels >= "
+                             f"{float(P('grip_h_wheel')):.1f}) -> {float(P('grip_h_ceil')):.2f}; T 2 invalid -> {float(P('grip_t_ceil')):.2f} m/s "
+                             f"(never below wheel + max({float(P('grip_allow_min')):.2f}, {float(P('grip_allow_k')):.1f} x odom age)); "
+                             f"rules on: {str(P('grip_rules') or '-').upper()}; standing PF age exception {float(P('loc_still_m')):.2f} m")
 
   def fpGap(self, ranges, angles, side):
     '''k-th smallest distance [m] of the scan points on one side (-1 right, +1 left, 0 both) to the nominal body rectangle (grip_fp)'''
@@ -3802,15 +3815,23 @@ class AgentNode(Node):
     u = float(self.policy_to_car_speed(float(action[1])))
     wheel = abs(float(self.odom_speed or 0.0))
     odom_age = (time.monotonic() - self.odom_time) if self.odom_time is not None else float('inf')
+    stv_ = float(P('grip_h_stand_v'))
+    if wheel < stv_:                               # (12/17 P39) any standstill after the car has driven arms H (not the grid start)
+      if G.get('st0') is None:
+        G['st0'] = now_t
+      elif G['drove'] and bool(P('grip_h_any')) and not G['h_arm'] and now_t - G['st0'] >= float(P('grip_h_stand')):
+        G['h_arm'], G['h_t0'], G['h_why'] = True, None, f"standstill {float(P('grip_h_stand')):.1f} s"
+    else:
+      G['st0'] = None
     if teleop_active:
       G['sw'].clear()
       self.gg_row = None
       return
     if wheel >= 1.0:
       G['drove'] = True
-    if G['h_arm'] and u > 0.05:                    # the first positive command after an automatic restart
-      G['h_arm'], G['h_t0'] = False, now_t
-      self.get_logger().warn(f"[grip] restart window H starts ({float(P('grip_h_t')):.1f} s)")
+    if G['h_arm'] and u > 0.05 and wheel >= stv_:  # the car moves again after a restart / standstill: the H window starts
+      G['h_arm'], G['h_t0'] = False, now_t         # (a VESC fault-4 cut stands ~3 s with a positive command: count from the motion)
+      self.get_logger().warn(f"[grip] restart window H starts ({float(P('grip_h_t')):.1f} s, after {G.get('h_why', 'a restart')})")
     win_ = max(float(P('grip_l_win')), float(P('grip_h_win')))
     sw = G['sw']
     sw.append((now_t, steer))
@@ -3826,19 +3847,20 @@ class AgentNode(Node):
       if gap <= float(P('grip_r_gap')):
         G['r_t'] = now_t
     ceil, why = float('inf'), []
-    if now_t - G['r_t'] <= float(P('grip_r_hold')) + 1e-6 and steer <= float(P('grip_r_keep')):
+    on_ = str(P('grip_rules') or '').upper()       # which of R / L / H / T may set the ceiling
+    if 'R' in on_ and now_t - G['r_t'] <= float(P('grip_r_hold')) + 1e-6 and steer <= float(P('grip_r_keep')):
       ceil = min(ceil, float(P('grip_r_ceil'))); why.append('R')
-    if steer >= float(P('grip_l_steer')) and wheel >= float(P('grip_l_wheel')) and l_min <= float(P('grip_l_prev')):
+    if 'L' in on_ and steer >= float(P('grip_l_steer')) and wheel >= float(P('grip_l_wheel')) and l_min <= float(P('grip_l_prev')):
       ceil = min(ceil, float(P('grip_l_ceil'))); why.append('L')
     if G['h_t0'] is not None:
       if now_t - G['h_t0'] < float(P('grip_h_t')):
-        if wheel >= float(P('grip_h_wheel')) and h_max >= float(P('grip_h_steer')):
+        if 'H' in on_ and wheel >= float(P('grip_h_wheel')) and h_max >= float(P('grip_h_steer')):
           ceil = min(ceil, float(P('grip_h_ceil'))); why.append('H')
       else:
         G['h_t0'] = None
     tw0, tw1 = (float(q) for q in str(P('grip_t_wheel')).split(':'))
     v_ = self.gg_vals
-    if v_[2] is not None and abs(v_[2] - now_t) < 1e-4 and v_[0] is False and v_[1] is False and tw0 <= wheel <= tw1:
+    if 'T' in on_ and v_[2] is not None and abs(v_[2] - now_t) < 1e-4 and v_[0] is False and v_[1] is False and tw0 <= wheel <= tw1:
       ceil = min(ceil, float(P('grip_t_ceil'))); why.append('T')
     lim, cut = float('nan'), 0.0
     if why and odom_age <= float(P('grip_odom_max')):
@@ -4321,6 +4343,23 @@ class AgentNode(Node):
     info = dict(info)
     age = stamp - stamp_then
     info['age'] = age
+    age_ok = age <= self.loc_max_age
+    still_ok = False
+    if not age_ok and valid and pose is not None:
+      # (12/17 P39, 1217_0135 lap 1 +1.4 s) the age gate bounds the odometry drift over the age; a car that has not moved since that
+      # scan has none: an accepted PF pose up to loc_still_age old counts as fresh while the odometry moved <= loc_still_m and
+      # <= 3 deg since (the start-up CPU shortage made 300-380 ms results 'lost while standing' -> the race start was held)
+      try:
+        sm_ = float(self.get_parameter('loc_still_m').value or 0.0)
+        if sm_ > 0 and odom_then is not None and self.odom_pose is not None \
+           and age <= float(self.get_parameter('loc_still_age').value):
+          o0_, o1_ = odom_then, self.odom_pose
+          dyw_ = abs((float(o1_[2]) - float(o0_[2]) + np.pi) % (2 * np.pi) - np.pi)
+          if float(np.hypot(float(o1_[0]) - float(o0_[0]), float(o1_[1]) - float(o0_[1]))) <= sm_ and dyw_ <= np.radians(3.0):
+            still_ok = True
+            self.loc_still_n = getattr(self, 'loc_still_n', 0) + 1
+      except Exception:                  # noqa: BLE001
+        still_ok = False
     try:                                 # (12/17 Codex r190 C5) per-scan PF diagnostics for the ctl log: why a preview is invalid
       why_ = ''
       if pose is None:
@@ -4328,8 +4367,8 @@ class AgentNode(Node):
       elif not valid:
         why_ = ('gate' if 'gate_reject' in info else 'refind' if 'rejected_refind' in info else 'ms_lost' if info.get('ms_lost')
                 else 'confirm' if info.get('confirming') else 'pf')
-      elif age > self.loc_max_age:
-        why_ = 'age'
+      elif not age_ok:
+        why_ = 'age_still' if still_ok else 'age'   # age_still: accepted (the car has not moved since that scan)
       self.loc_diag = (age, int(bool(valid)), float(info.get('pf_sxy', float('nan'))), float(info.get('pf_syaw', float('nan'))),
                        float(info.get('explained', float('nan'))), why_, stamp)
     except Exception:                    # noqa: BLE001
@@ -4337,7 +4376,7 @@ class AgentNode(Node):
     if pose is None:
       return None, False, info, step_dt
     pose = self.carpv.propagate(pose, odom_then, self.odom_pose)
-    return pose, bool(valid) and age <= self.loc_max_age, info, step_dt
+    return pose, bool(valid) and (age_ok or still_ok), info, step_dt
 
   def locWorker(self):
     '''localization thread: newest scan only (older waiting scans are dropped), one step at a time'''
