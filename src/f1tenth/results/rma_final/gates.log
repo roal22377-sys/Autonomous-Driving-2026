@@ -29,3 +29,5 @@
 601_eval88M 12-16 15:09:38 Final1215L_l1207 | REAL_p50 finished 62/64 54.86 | FAIL real64
 602_eval100M 12-16 15:15:44 Final1215L_l1207 | REAL_p50 finished 64/64 54.83 | PASS real64
 # 12-16 15:20: track v2; REAL_p50 gates above this marker were on the v1 track (false walls) and do not count
+601_eval100M 12-16 15:25:00 Final1215L_l1207 | REAL_p50 finished 64/64 54.02 (laps 2-5 10.68) | PASS real64   (manual realeval v2)
+602_eval100M 12-16 15:23:00 Final1215L_l1207 | REAL_p50 finished 63/64 54.23 (laps 2-5 10.72) | FAIL real64 (63/64; meets the car target >= 62)   (manual realeval v2)

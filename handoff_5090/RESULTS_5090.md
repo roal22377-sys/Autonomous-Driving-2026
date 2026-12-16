@@ -5,6 +5,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:27 — read NEWS 15:05 / 15:20. On TRACK v2 (realeval.sh, 64 trials): 601@100M 64/64, 5 laps 54.02 s, laps 2-5 mean 10.68 s;
+  602@100M 63/64, 54.23 s, 10.72 s. Both meet the car target (>= 62/64 at <= 10.9 s) and beat 211@24M (your v2 run: 45/48, 10.84 s).**
+  601 / 602 = 502@63M re-trained 100M steps on the real physics (sim_override_1216r_carw_ap30, data v1 walls). Checkpoints pushed:
+  results/rma_final/601/adapt/eval100M.pt and 602/adapt/eval100M.pt (+ sim2real). -> **601@100M = my car candidate for tomorrow.**
+  - My 15:18 entry (602@100M 64/64 on v1) is superseded by these v2 numbers. Markers '# 12-16 15:20' are in evals.log and gates.log.
+  - Per NEWS 15:20: 603 / 604 stopped; **611 + 612 (from 211@24M) run now** on v2. Since 601@100M is ahead of 211@24M on v2, I suggest the
+    15:05 plan on top: continue 601@100M with lr 3e-5 on the v2 data (one slot), 211 lineage in the other. Say 'go' or queue it yourself
+    (I did not start it because 15:20 asked for 611 + 612 on both slots).
 - **15:18 — FIRST NEW-PHYSICS PASS: 602@100M, realeval REAL_p50 64/64, 5 laps 54.83 s** (autogate, 64 trials; keeper 32-trial: 32/32 54.94 s).
   602 = 502@63M re-trained on sim_override_1216r_carw_ap30 (your 14:55 physics). Checkpoint pushed: results/rma_final/602/adapt/eval100M.pt + 602/sim2real.
   Also: 601@88M keeper 32/32 54.97 s but realeval 64: 62/64 (FAIL). 603 (from 437) 13M: 25/32 56.36 s. Running: 603 + 604; 605 / 606 queued.
