@@ -2,6 +2,19 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## CORRECTION (04:25, user): clearance margin must NOT cost lap time — measured first, don't add a blanket 0.15–0.20 m margin
+User: "여유를 강제하면 랩타임 엄청 안 좋아질 것 같은데, 지금 극한으로 깎아서 이 정도인 것 같은데."
+Measured on 7 runs today (0130 0135 0139 0236 0240 0352 0358, ~60 passes per sector, observational): **passes closer to the boundary were NOT faster.**
+| sector | tight third (clearance) | wide third | time tight vs wide |
+|---|---|---|---|
+| hairpin exit s 8.6–11 | < 0.22 m | > 0.25 m | **1.285 vs 1.178 s (tight 0.11 s SLOWER)** |
+| loop s 33–37.9 | < 0.20 m | > 0.27 m | **1.238 vs 1.149 s (tight 0.09 s SLOWER)** |
+| hairpin entry s 4–8.6 | < 0.32 m | > 0.36 m | 1.181 vs 1.189 (same) |
+| straight s 17.3–29 | < 0.15 m | > 0.18 m | 1.724 vs 1.733 (same) |
+| last corner s 41.6–47.6 | < 0.05 m | > 0.07 m | 0.964 vs 0.884 (tight slower; linear fit says the opposite, ≤ 0.08 s / 0.15 m → inconclusive) |
+→ Near-boundary passes in the hairpin exit and loop are **slides / corrections**, not a faster line. The race line already keeps 0.35 m (centre); it IS the lap-time-optimal line.
+**Ask, revised:** (1) margin only where tight = slower or crashes (hairpin exit, S1, loop), and only if sim/replay shows **0 lap loss vs 53 (50.21 s)** — per USER RULE no lap-time loss; (2) last corner: keep the cut unless curb/cone contact is penalized or unsafe — check the cone positions vs the map and the race rules; (3) report the lap-time value of each change.
+
 ## ★★ USER RULE (03:00): VESC protection must NOT cost lap time ★★
 User: "VESC 꺼짐을 막기 위해서 랩타임 손해를 봐서는 안 됨. 이번에도 속도를 너무 줄여서 VESC가 꺼진 거다."
 - The log agrees: **every VESC fault-4 tonight happened at LOW speed (≈ 1–4 m/s)** after the car had slowed too much, when the command stepped back up or down sharply (0240 t 132.6: hairpin exit at 2 m/s, cmd 1.32 → 3.31, +23 A → −5 A; 0139: 3.3 m/s full lock cmd 2.60 → 0.97; H2H cuts: v_cap drops at 2.4–2.9 m/s). **No fault ever happened at speed.**
