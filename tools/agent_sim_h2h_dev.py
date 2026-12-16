@@ -184,8 +184,30 @@ def sim_worker(conn, scenario, seed, laps):
     dev = torch.device('cpu')
     bank = GpuTrackBank([TRACK], get_obs_config(args)['preview'], None, dev, workers=1, verbose=False)
 
+    ghost = os.environ.get('SP_GHOST') == '1'       # (12/17 P46) the opponent is seen by the LiDAR but has no body: overlaps are counted
+
     class Env(GpuH2HEnv):
         def _sim_step(self, idx, steer, speed):
+            if ghost and bool(self.o_on[idx].any()):
+                on_ = self.o_on[idx].clone()
+                self.o_on[idx] = False
+                try:
+                    scan, coll = super()._sim_step(idx, steer, speed)
+                finally:
+                    self.o_on[idx] = on_
+                st_ = self.state[idx]
+                yw_ = st_[:, 4]
+                lx_ = st_[:, 0] + self.P['lidar_pos_offset'] * torch.cos(yw_)
+                ly_ = st_[:, 1] + self.P['lidar_pos_offset'] * torch.sin(yw_)
+                scan = torch.minimum(scan, self._opp_ranges(idx, lx_, ly_, yw_))
+                ov_, fd_ = self._rect_overlap(st_[:, 0], st_[:, 1], yw_, self.o_x[idx], self.o_y[idx], self.o_yaw[idx])
+                self.contact[idx] = ov_ & on_
+                self.free_d[idx] = fd_
+                self.raw_scan = scan.clone()
+                sc = getattr(self, 'step_contact', None)
+                self.step_contact = self.contact.clone() if sc is None else (sc | self.contact)
+                self.step_coll = coll.clone()
+                return scan, coll
             scan, coll = super()._sim_step(idx, steer, speed)
             self.raw_scan = scan.clone()
             sc = getattr(self, 'step_contact', None)      # sticky until read: the auto-reset's own _sim_step must not clear it
@@ -209,7 +231,96 @@ def sim_worker(conn, scenario, seed, laps):
     freeze = [True]
     pin = [False]                  # (12/16 obst) a pinned object never moves (no pull-back off the walls, keeps its yaw)
     orig_adv = env._opp_advance
-    env._opp_advance = lambda: None if (freeze[0] or pin[0]) else orig_adv()
+    sp = [None]                    # (12/17 P46 sidepass) a scripted car that keeps 0.6-0.9 m beside OUR path and never rams us
+
+    def sp_feasible(tid, op, d, m=0.06):
+        x, y, h, _ = env._line_pose(tid, op)
+        px, py = x - d * torch.sin(h), y + d * torch.cos(h)
+        cs, sn = torch.cos(h), torch.sin(h)
+        hl, hw = 0.5 * float(env.o_bl[0]), 0.5 * float(env.o_bw[0])
+        for u, w in ((hl, hw), (hl, -hw), (-hl, hw), (-hl, -hw), (0.0, hw), (0.0, -hw)):
+            if float(env.bank.dt_lookup(tid, px + u * cs - w * sn, py + u * sn + w * cs)[0]) < m:
+                return False
+        return True
+
+    def sp_advance():
+        '''mode pass: target speed scale x plan speed; beside us (gap -5..+3 m) it holds d = ey + side x sep (sep_hi, shrinking to sep_lo
+        at the walls; the other side if this one has no room), ahead > 3 m it merges back to the line; it never closes in on our rear
+        when it cannot get sep_lo beside us (speed <= 0.8 x ours within 1.5 m). mode lead: constant speed vc at d_line from the line
+        (clamped at the walls), keeps >= sep_lo from us when we come alongside'''
+        c = sp[0]
+        idx = torch.arange(1)
+        tid = env.tid[idx]
+        _, _, _, i0 = env._line_pose(tid, env.o_p[idx])
+        vt = float(c['vc']) if c['mode'] == 'lead' else float(c['scale']) * float(ln['v'][tid, i0][0])
+        g = float(env.gap[0])                       # + = it is ahead of us
+        ey = float(env.ey_line(idx)[0])
+        ve = float(env.state[0, 3])
+        od = float(env.o_d[0])
+        lo, hi = c['sep']
+        side = float(c['side'])
+        near = -5.0 < g < 3.0
+        if c['mode'] == 'lead':
+            tgt = side * float(c['d_line'])
+            if -2.0 < g < 1.5 and side * (tgt - ey) < lo:
+                tgt = ey + side * lo
+        else:
+            tgt = ey + side * hi if near else (0.0 if g >= 3.0 else ey + side * hi)
+        best = None
+        for sd in ((side, -side) if (c['mode'] == 'pass' and near) else (side,)):
+            for k in range(13):                     # from the target toward our path / the line, first footprint clear of the walls
+                if c['mode'] == 'pass' and near:
+                    sep_ = hi - k * (hi - lo) / 6.0 if k <= 6 else None
+                    if sep_ is None:
+                        break
+                    d_ = ey + sd * sep_
+                else:
+                    d_ = tgt * (1.0 - k / 12.0)
+                if sp_feasible(tid, env.o_p[idx], torch.tensor([d_], dtype=F64)):
+                    best = d_
+                    break
+            if best is not None:
+                if sd != side and c.get('switch', True):
+                    c['side'] = sd
+                break
+        roomy = best is not None
+        if best is None:                            # no room for sep_lo: the widest gap to us the walls allow on its side (>= 0.30)
+            side = float(c['side'])
+            best = od
+            for k in range(13):
+                sep_ = lo - k * (lo - 0.30) / 12.0
+                d_ = ey + side * sep_
+                if sp_feasible(tid, env.o_p[idx], torch.tensor([d_], dtype=F64), m=0.03):
+                    best = d_
+                    break
+            else:
+                for k in range(13):
+                    d_ = od * (1.0 - k / 12.0)
+                    if sp_feasible(tid, env.o_p[idx], torch.tensor([d_], dtype=F64)):
+                        best = d_
+                        break
+        sep_now = abs(od - ey)
+        if c['mode'] == 'pass':                     # room for sep_lo beside us over the next 2 m (its side)?
+            ahead_ok = roomy and all(sp_feasible(tid, env.o_p[idx] + du / float(ln['ds'][tid][0]),
+                                                 torch.tensor([ey + float(c['side']) * lo], dtype=F64), m=0.03) for du in (0.6, 1.2, 1.8, 2.4))
+            if g < 0.9 and not ahead_ok:            # it does not fit beside us here: drop back / hold behind, never squeeze
+                vt = min(vt, (0.6 if g > -0.7 else 0.95 if g > -1.3 else 1.1) * ve)
+                c['held'] = c.get('held', 0) + 1
+            elif g < 0.0 and sep_now < 0.40:
+                vt = min(vt, 0.8 * ve)              # behind and overlapping: never rams our rear
+            if g < 0.0 and sep_now < 0.40:
+                vt = min(vt, max(0.0, ve + 2.0 * (-g - 1.2)))   # overlapping behind: keeps 1.2 m
+        if c['mode'] == 'pass' and -0.9 < g < 0.9 and not roomy:
+            c['squeezed'] = c.get('squeezed', 0) + 1
+        dv = max(-6.0 * env.dt, min(float(c.get('acc', 4.0)) * env.dt, vt - float(env.o_v[0])))
+        env.o_v[0] = max(0.0, float(env.o_v[0]) + dv)
+        env.o_p[0] = env.o_p[0] + float(env.o_v[0]) * env.dt / float(ln['ds'][tid][0])
+        step = float(c.get('rate', 1.2)) * env.dt
+        env.o_d[0] = od + max(-step, min(step, best - od))
+        env.o_dt[0] = best
+        env._opp_pose_update(idx)
+
+    env._opp_advance = lambda: None if (freeze[0] or pin[0]) else (sp_advance() if sp[0] is not None else orig_adv())
 
     def read_contact():
         sc = getattr(env, 'step_contact', None)
@@ -224,7 +335,7 @@ def sim_worker(conn, scenario, seed, laps):
         env.e_i[:1] = env._ego_index(torch.arange(1), full=False) if env.o_on[0] else env._ego_index(torch.arange(1), full=True)
         e_i = int(env.e_i[0])
         o = dict(on=bool(env.o_on[0]), x=float(env.o_x[0]), y=float(env.o_y[0]), yaw=float(env.o_yaw[0]), v=float(env.o_v[0]),
-                 d=float(env.o_d[0]), static=bool(env.o_static[0]), p=float(env.o_p[0]))
+                 d=float(env.o_d[0]), static=bool(env.o_static[0]), p=float(env.o_p[0]), fd=float(env.free_d[0]))
         hit = None
         if o['on'] and pin[0]:                    # (12/16 obst) beams that hit the object (to blank them: car-like dropouts)
             yw = torch.tensor([st[4]], dtype=F64)
@@ -312,6 +423,11 @@ def sim_worker(conn, scenario, seed, laps):
                 env.o_bl[0], env.o_bw[0] = float(msg['bl']), float(msg['bw'])
             env.o_yaw[0] = env.o_yaw[0] + math.radians(float(msg.get('yaw_deg', 0.0)))
             conn.send(state())
+        elif cmd == 'sp_set':                                       # (12/17 P46) side-pass opponent behaviour (None = the old one)
+            sp[0] = msg.get('cfg')
+            conn.send(dict(ok=True))
+        elif cmd == 'sp_get':
+            conn.send(dict(sp=None if sp[0] is None else dict(sp[0])))
         elif cmd == 'opp_mod':                                      # (12/16) change the scripted opponent mid-run
             if 'on' in msg:
                 env.o_on[0] = bool(msg['on'])
@@ -739,7 +855,8 @@ def run_sit(a):
             oy_ = [float(q) for q in (os.environ.get('OFF_YAW') or '0').split(',')]
             s0, d_spawn = os_[r % len(os_)], od_[(r // len(os_)) % len(od_)]      # every place x every offset
             y_spawn = oy_[(r // (len(os_) * len(od_))) % len(oy_)]
-        s_spawn = s0 if sc_ in ('rearstart', 'grid', 'obst', 'slowlead', 'person', 'dropin', 'grid2', 'strail', 'offstart') else float(rng.uniform(0, L))
+        s_spawn = s0 if (sc_ in ('rearstart', 'grid', 'obst', 'slowlead', 'person', 'dropin', 'grid2', 'strail', 'offstart')
+                         or (sc_ == 'passby' and os.environ.get('SP_MODE'))) else float(rng.uniform(0, L))
         if sc_ == 'racecrash' and os.environ.get('RC_CRASH_S'):      # (12/16 21:00) crash inside a window: spawn 6-10 m before it
             w_ = [tuple(float(q) for q in x.split(':')) for x in os.environ['RC_CRASH_S'].split(',')][r % len(os.environ['RC_CRASH_S'].split(','))]
             s_spawn = (w_[0] - float(rng.uniform(6.0, 10.0))) % L
@@ -836,8 +953,24 @@ def run_sit(a):
             pbd_ = float(os.environ.get('PB_D', '0.5') or 0.5)
             pbs_ = os.environ.get('PB_SCALE')
             pbk_ = dict(d_target=pbd_ * (1 if r % 2 == 0 else -1)) if os.environ.get('PB_KEEP') else {}   # PB_KEEP=1: it keeps that offset
-            pa.send(dict(cmd='set_opp', gap=-3.0, d=pbd_ * (1 if r % 2 == 0 else -1),
-                         scale=float(pbs_) if pbs_ else float(rng.uniform(1.2, 1.4)), v=2.0, **pbk_))
+            spm_ = os.environ.get('SP_MODE')        # (12/17 P46) 'pass' / 'lead': the side-pass opponent (sp_advance)
+            if spm_:
+                sep_ = tuple(float(q) for q in (os.environ.get('SP_SEP') or '0.6:0.9').split(':'))
+                sdl_ = [float(q) for q in (os.environ.get('SP_SIDES') or '1,-1').split(',')]
+                spc_ = dict(mode=spm_, sep=sep_, side=sdl_[r % len(sdl_)], scale=float(os.environ.get('SP_SCALE', '1.3')),
+                            vc=float(os.environ.get('SP_VC', '2.5')), d_line=float(os.environ.get('SP_DLINE', '0.75')),
+                            rate=float(os.environ.get('SP_RATE', '1.2')), acc=float(os.environ.get('SP_ACC', '4.0')))
+                pa.send(dict(cmd='sp_set', cfg=spc_))
+                pa.recv()
+                g0_ = float(os.environ.get('SP_GAP', '-3.0' if spm_ == 'pass' else '5.0'))
+                pa.send(dict(cmd='set_opp', gap=g0_, d=spc_['side'] * (sep_[1] if spm_ == 'pass' else spc_['d_line']),
+                             scale=1.0, v=float(os.environ.get('SP_V0', '2.0'))))
+                events.append(('sidepass', spc_))
+            else:
+                pa.send(dict(cmd='sp_set', cfg=None))
+                pa.recv()
+                pa.send(dict(cmd='set_opp', gap=-3.0, d=pbd_ * (1 if r % 2 == 0 else -1),
+                             scale=float(pbs_) if pbs_ else float(rng.uniform(1.2, 1.4)), v=2.0, **pbk_))
             st = pa.recv()
             if os.environ.get('PB_OFF'):
                 pa.send(dict(cmd='opp_mod', on=False))
@@ -948,7 +1081,8 @@ def run_sit(a):
                       {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1), row.get('v_cap') if row.get('v_cap') is not None else np.nan,
                       float(bool(getattr(node.carpv, 'was_valid', False))), int(st['contact']), st['opp']['d'] if st['opp']['on'] else np.nan,
                       *pose_err(node, st), *trk_n(node, st), st['opp']['v'] if st['opp']['on'] else np.nan,
-                      float(bool(getattr(getattr(node, 'h2h', None), 'follow_on', False)))))
+                      float(bool(getattr(getattr(node, 'h2h', None), 'follow_on', False))),
+                      float(st['opp'].get('fd', np.nan)) if st['opp']['on'] else np.nan))     # last: footprint free distance to the opponent
             if st['done']:
                 done = True
                 crash = not st['success']
