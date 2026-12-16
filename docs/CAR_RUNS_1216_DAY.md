@@ -169,6 +169,8 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P29. (21:20) USER: do not freeze 622 as the final model — keep cutting lap time (9.x); candidate queue on top of RUN_TODAY → `docs/HANDOFF_1216_2100.md` §0
+
 ### P28. (21:00) run 2046 (645, cx178 line) + FULL HANDOFF → `docs/HANDOFF_1216_2100.md` (all car problems in one list, user: "지금으로는 안 돼, 트래킹·H2H 더 발전, 랩타임 9초대"; the 9.x team used the shortcut)
 
 ### P27. URGENT (20:30): run 2018 — stopped for a person on the straight and NEVER restarted (user: "이번에도 안 가네, 사람 지났는데 안 가, 진짜 이러면 안 된다고")
