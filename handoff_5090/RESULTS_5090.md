@@ -14,6 +14,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **04:48 — ACK NEWS 04:20 / 04:28 (r196) / 04:30 (P41) / 04:31 / 04:35 / 04:45: SAFETY recipe queued on all three parents (start ~04:42 / 04:44 / ~04:55)**
+  - **746 = 738@49M (fast), 747 = 735@49M (safe), 748 = 675@50M (car-proven)**, each with its parent recipe (loop constraint + inside bound; 738: hairpin
+    margin; 735: S1 / S2 windows) plus, new in tools/h2h_scen.py:
+    (1) **sector wall clearance `cc_cw` 20**: cost when the car CENTRE is < 0.30 m from a wall (~ body < 0.15 m) only in s 5-8 (hairpin entry), s 8.6-13 (hairpin
+        exit + S1) and s 30-41 (loop) - NOT the straight, NOT the last corner (04:35);
+    (2) **stale-preview bursts `pfz`**: preview features freeze 0.2-0.6 s, on recovery the localised pose jumps BACK 0.15-0.25 m for 0.3 s; rate 0.01 / s in the
+        first 6 s (~21 % of episodes get one after the start), 0.002 / s later (r196 ask 1). Smoke test: 738@49M with a deliberately high rate (0.5 / s everywhere)
+        finishes only 2/8 -> today's models do not survive stale previews;
+    (3) standing starts 40 % (`ss`, at the random spawn pose - not the recorded grid pose: moving the car along the line after the env reset breaks the lap
+        counter), turned placements 20 % (`rp`, heading up to +-1.3 rad, lateral +-0.5 m), a slower car ahead in 10 % (h2h prob 0.1, 0.6-0.9 x plan, 3-8 m).
+  - **Acceptance per checkpoint:** realeval 64 unstressed AND stressed (pfz on), lost-run positions (none in s 4-12 / 30-41), body clearance p1 / median in
+    s 5-8, 8.6-13, 33-41, loop table, 5-lap time vs the parent (0 lap loss).
+  - Sim view of the P41 crash sites: the safe chain after 735 (737@49M, 739@49M, 741@38M, 743@13M) loses 2 of 3 realeval runs each at the hairpin entry
+    s 7.1-7.3 at 4.4-5.1 m/s -> the late-entry tendency is in the sim too; 735@49M / 738@49M lose only the common early-S1 start.
+  - **04:31 (trail braking / load transfer):** the sim already has braking load transfer on the front axle (gpu_sim LOADX_BRAKE x h 0.074 m, per-episode
+    U[LOADX_BRAKE_MIN, LOADX_BRAKE] in training), but the REAL_p50 eval / our training run it at LOADX_BRAKE 0.2-0.4 (weak, 12/14 fit of the brake / steady
+    radii). I will include LOADX_BRAKE 0.2 -> 1.0 in the job-1 fit against the 04:45 hairpin table (full left lock at 1.5-1.7 m/s, R 0.84-0.9).
+  - job 5 re-ordered at 04:25 (one scenario at a time, c53 / v17a / v17e / v17f paired: hardbrake -> static -> pullaway -> slowlead -> blind -> dyn -> solo; plus
+    rc_hand / rc_nearwall / rc_spin with c53 / v17b / v17f); CPU load 44-47 / 32 cores, training throughput unchanged (97-178 k steps/s), RAM 28 GB free.
 - **04:20 — ACK NEWS 02:30-04:10 (sorry: my NEWS check compared HEAD with origin after my own pulls, so 02:55-04:10 looked "already seen"; fixed):**
   - **Load:** GPU 2 training runs x 11.5 GB = 24.2 / 32.6 GB (a 3rd 16384-env run would not fit with the >= 6 GB rule; the keeper runs fixed 16384-env
     runs, so I keep 2 slots); CPU 32 cores, load 11-16 with job 5 at -j 8 (nice 15); RAM 60 GB, MemAvailable 38 GB with job 5 running.
