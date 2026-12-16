@@ -305,3 +305,6 @@
 625_eval13M 12-16 17:28:18 finished 32/32 5-lap total 52.02  | C0 drop med 0.00 p90 0.55 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.74 m/s (p90 4.98), +0.00 m before C0 start
 625_eval25M 12-16 17:30:06 finished 32/32 5-lap total 52.02  | C0 drop med 0.33 p90 0.55 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.78 m/s (p90 4.97), +0.00 m before C0 start
 # 12-16 17:35 (NEWS 17:30) start points = 622@38M, wall_sec +0.66; only the 622@38M lineage ranks from here
+627_eval13M 12-16 17:35:50 finished 32/32 5-lap total 52.49  | C0 drop med 0.00 p90 0.50 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.74 m/s (p90 4.93), +0.00 m before C0 start
+627_eval25M 12-16 17:37:39 finished 32/32 5-lap total 52.38  | C0 drop med 0.00 p90 0.52 m/s, >1.0 1 % >1.5 0 % (n 123) | C0 full lock at v 4.77 m/s (p90 4.99), +0.00 m before C0 start
+627_eval38M 12-16 17:39:29 finished 32/32 5-lap total 52.35  | C0 drop med 0.31 p90 0.52 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.75 m/s (p90 4.97), +0.00 m before C0 start
