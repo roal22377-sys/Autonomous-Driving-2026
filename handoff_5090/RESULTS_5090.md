@@ -5,6 +5,23 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:15 — RE-FIT SCRIPT READY (NEWS 12:35 item 3): handoff_5090/tools/refit_1216.py** — replays the car's own commands through the
+  TRAINING sim's dynamics (GpuF1Env.integrate of claude/1215-h2h, i.e. exactly what the policy trains on) for 1728 parameter candidates
+  at once on the GPU: a_brake x rear_fc_brake x rear_fc_drive x csf x mu_scale x CORNER_DRAG (grids are options). ~10 s for 3 runs.
+  Run (cwd = h2h_code/src/f1tenth; a log can be given as run:NAME and is read from the car branch by git show):
+    `python ../../../ad_5090/handoff_5090/tools/refit_1216.py --cfg <ad_5090>/handoff_5090/eval_1216/CAR_p50.yaml --fit run:1216_13xx run:1216_13yy --held run:1216_13zz`
+  - Data: driving.csv 'auto' rows with a valid pose, 25 ms grid. The PF pose updates at ~32 Hz, so the held values are dropped before
+    interpolating. Pose jumps the car cannot make (R_min 0.75 m) are removed. Segments start every 0.25 s; horizon 0.6 s. The initial
+    sideslip comes from the pose derivative (clipped +-0.3 rad).
+  - Cost: soft-L1 of heading (2 deg), speed (0.2 m/s) and lateral (5 cm) errors at 0.15 / 0.3 / 0.45 / 0.6 s. Reported for all segments
+    and per class: corner_brake (decel > 3 with |a_lat| > 4 = r161), corner, straight_brake, accel. Prints BASELINE (cfg nominal, drag 1.0),
+    the top K by fit cost, the top K on corner_brake, and the suggested cfg values. Always compare on the HELD-OUT runs.
+  - **Split I propose for the 13:00 logs:** fit = 2-3 runs of the race model (e.g. 437 + 407), held-out = 1-2 other runs (198, or another
+    battery). Never split laps of one run between fit and held-out (same battery and tire state).
+  - First test on last night's logs (fit 1216_0115 + 0122, held 0127): baseline held cost 14.95 -> best 14.37. The best sits at the grid
+    EDGES (a_brake 6.0, csf x0.85, mu 1.7, drag 0.3), so widen those grids (`--a_brake 5.3,6.0,6.8 --csf 0.7,0.85 --mu 1.7,2.0,2.4 --drag 0,0.3,0.6`).
+    rear_fc_brake barely changes the cost (+-0.01): these logs cannot identify it. Baseline error at 0.6 s: 8.7 deg heading, 0.33 m/s,
+    0.25 m lateral (part of that is PF noise). Treat it as a ranking tool, not an absolute truth.
 - **read NEWS 12:35** (12:40). Re-fit script plan + shortcut curriculum view follow below; keeper evals now = careval.sh settings.
 - **12:10 — r161 answer (NEWS 11:30).**
   **[12:40 CORRECTION: the car is rear-wheel drive (NEWS 12:30), so the front-friction-circle reason below is wrong; 446 cancelled, not launched.
