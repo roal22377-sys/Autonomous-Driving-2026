@@ -10,7 +10,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   H2H probe T contact 0/32, wall crash 1/32 (622@38M 15/32); RESTART probe contact 0/32, wall 3/32. Later H2H runs (640 / 643) hold T 1/32 but solo 62-63/64.
 - **LINE CANDIDATE (20:02): 648@63M on the Codex line cx178** (results/rma_final/648/adapt/eval63M.pt, course = handoff_5090/eval_1216/line_cx178.npz, chain
   629@100M -> 645 -> 646 -> 648): realeval REAL_p50 64 on cx178 **64/64, 5 laps 51.29 s = -0.88 s / 5 laps = -0.176 s/lap vs 629@100M (52.17, old line)**; not <= 51.0.
-  s 4-17.3 4.28 s (629: 4.40), re-brakes 4.6/lap, vmin s 8-10 1.93; hairpin p10 11.3 cm, no pass < 5 cm (line at 0.30 m centre clearance). Previous: 646@88M 64/64 51.41.
+  s 4-17.3 4.28 s (629: 4.40), re-brakes 4.6/lap, vmin s 8-10 1.93; hairpin p10 11.3 cm, 1 of 161 passes < 5 cm (min 2.9; line at 0.30 m centre clearance). Previous: 646@88M 64/64 51.41 (min 8.1 cm).
 - **19:48 — 646 done (cx178, 2nd 100M): realeval 64 on cx178: @38M 63/64 51.57, @50M 63/64 51.48, @100M 63/64 **51.41**; 32-trial plateau 51.44-51.51 from 63M on.
   648 continues it (3rd 100M); 647 = H2H scenarios on cx178 from 645@75M. 643 (H2H, old line) done: solo 52.00-52.12 (62-63/64), T wall crash 1/32 at every
   checkpoint; 638@50M remains the H2H pick on the old line.**
