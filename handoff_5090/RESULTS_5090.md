@@ -5,6 +5,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:33 — 510 (tracker h9 in the loop) runs fine on the GPU:** "[tracker] drove 48.4 % of the steps (masked from the actor loss)", it 1-2:
+  training success 93 / 89 %, crash 7-11 %, laps 1.8-1.9 per episode (448 / 449 without the tracker: crash 100 %, laps 0.0), no NaN, no
+  errors, ~1M steps per iteration alongside 501. The keeper evaluates 510 with HYBRID_TRACKER=configs/passage/Final1215S_car_h9.npz
+  HYBRID_TRACKER_EST=0 on Final1215S_lspr (eval_env.txt), and autogate uses the same for its careval gates.
 - **13:35 — read NEWS 13:30 / 13:35 / 13:45. Automatic careval gates now run here: handoff_5090/tools/autogate.sh -> results/rma_final/gates.log**
   (pushed with the keeper's files). Best new keeper-32/32 checkpoints first, one at a time: CAR_p50 64/64 -> CAR_weakbrake (DRAG 0.3) >= 63/64
   -> CAR_grip_minus10 >= 61/64 (+ CAR_grip_plus10 for information); a gate stops at the first failure. Shortcut checkpoints use their EVAL
