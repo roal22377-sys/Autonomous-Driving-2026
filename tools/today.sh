@@ -58,6 +58,7 @@ case "${1:-}" in
     done
     git add -f logs/run_1216_2*_extracted logs/run_1217_*_extracted 2>/dev/null || true
     git add -f logs/h2h_*121[67]*.csv logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv logs/h2h_hp_*.csv 2>/dev/null || true
+    git add -f logs/cpu_1217_*.txt 2>/dev/null || true
     [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
     git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
