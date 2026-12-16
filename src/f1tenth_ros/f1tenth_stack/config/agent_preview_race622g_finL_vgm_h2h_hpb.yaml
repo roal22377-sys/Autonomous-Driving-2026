@@ -2,6 +2,11 @@
 # (course s 7.4-10.2, blend back to the policy over 9.6-10.2): delay-compensated Stanley on the race line, ONE held apex speed
 # 2.30 m/s over s 7.8-9.2 (no brake-pivot dip / re-brakes), controlled exit 2.7-2.8 m/s, then 622 drives S1 / S2.
 # Apex sweep: hpa 2.15 (sim-validated) / hpb 2.30 / hpc 2.45 m/s; only passage_vtab differs between the three.
+# SIM 12/16 20:40 (real node, REAL_p50 physics, l1207 walls, solo 8 runs x 3 laps seed 71; 622 race config w/o rule = 0/8, lap 10.40,
+#   s4-17.3 4.59 s, hairpin vmin 1.75, 4.0 re-brakes/lap): hpa 0/8 10.60 4.81 s vmin 2.11 2.5 re-brakes | hpb 0/8 10.57 4.77 s 2.11 2.3 |
+#   hpc 1/8 CRASH (s 9.9, 2.4 m/s) 10.60. The sim does NOT show a gain (its full-lock drag caps the apex at ~2.1 and 622 drives S1 slower
+#   after the hand-back); the car test asks whether the held apex beats the car's 1.1-1.7 m/s brake-pivot dip. Clearance s 7-9 >= 0.125 m.
+#   H2H (hpb): dyn 0/8 contacts (policy 0/8), lap 13.07 vs 13.75; obst corner 5/8 contacts vs 4/8 (extra: box at s 7.0 seen at 2.45 m, 6.2 m/s)
 # H2H: passage_h2h keeps the controller steering while trailing; h2hClamp caps its speed (STOP / RSS / ramp) as for the policy.
 # 12/16 17:10 622@38M (5090, chain 601 -> 611 -> 620 -> 622 on the REAL physics, brake_onset_t 0.3): real node 0/8 crashes 10.35 s (615 0/8 10.47); 622@100M hit the hairpin wall 1/8 -> not used
 # 12/16 16:30 615@50M (5090, chain 502 -> 601 -> 611 -> 620 -> 615 on the REAL physics, brake_onset_t 0.3): realeval 48/48 10.45 s (601 10.69), real node 0/8 crashes 10.47 s
