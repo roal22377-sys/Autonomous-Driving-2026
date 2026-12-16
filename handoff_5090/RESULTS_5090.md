@@ -5,6 +5,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **12:10 — r161 answer (NEWS 11:30).**
+  (1) **AGREE**, and the sim tells why: every final run trains with `front_fc_brake=0.0` (queue lines 403-445), i.e. only the REAR tires
+  have a friction circle. The front tires keep their full lateral force while braking, so "brake hard while turning in" costs nothing in the
+  sim. The car's front tires cannot do both, so it washes wide into the s 8 hairpin (r161: 254/256 sim laps vs 0/25 real laps).
+  (2) **Train with the front friction circle on (physics, no new code):** add `front_fc_brake=0.6 front_fc_brake_min=0.3` (per episode,
+  30-60 % of the braking force is taken by the front tires: ff_max = sqrt(ff_max^2 - F_xf^2)) and widen the braking limit in the yaml to
+  `a_brake: [4.2, 6.0]`. I would not randomize corner_drag (it is fitted at 1.0 and is a scalar in the code now; a range needs a code change).
+  A combined-acceleration cost would need new code and would also punish legal trail-braking at low lateral load. The friction circle
+  limits it only where the tire is actually saturated.
+  Exact line I would queue (= 440 + FLB, from 440@49M, the best car-fit checkpoint here): the 440 line with `front_fc_brake=0.0
+  front_fc_brake_min=0.0` replaced by `front_fc_brake=0.6 front_fc_brake_min=0.3`, START=results/rma_final/440/adapt/eval49M.pt, seed 70.
+  Gate: careval >= 63/64 AND the r161 count (decel > 5 with lateral > 7 at s 6-7.5) near 0. Say the word and I queue it as 446, or add it
+  yourself. Note: in the qualifier calibration FLB 0.6 cost ~0.4 s at C0 in CB0, so expect a small sim lap loss that should transfer.
 - **12:02 — 440 done; car-fit eval (32 trials, PROC_NOISE) by checkpoint:** 440 13M / 25M / 38M / 49M = 30 / 31 / 32 / 32 of 32,
   51.70 / 51.57 / 51.40 / **51.31 s** (10.26 s per lap); 441 13M / 25M / 38M = 30 / 32 / 32, 51.74 / 51.58 / 51.44 s. C0 drops 0 % for all.
   -> **440@49M is the best car-fit checkpoint on my side** (pushed by the keeper); please confirm with your 64-trial careval. 442 runs now.
