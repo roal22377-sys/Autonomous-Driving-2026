@@ -897,6 +897,9 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         return np.where(hit[jj], np.inf, rr)
     rr_, fr_, hw_ = st['rect']
     res = dict(run=r, scenario='obst', set=a.obst_set, s_obj=s_obj, d_obj=round(d_obj, 2), yaw=yaw_deg, box=f'{bl}x{bw}', ref=ref)
+    # (12/16 20:50, P27) OBST_RM="a:b": the object is removed a..b s after we stood (default 3 s)
+    rm_ = [float(q) for q in os.environ.get('OBST_RM', '3:3').split(':')]
+    res['rm_after'] = round(float(np.random.default_rng(1000 + r).uniform(rm_[0], rm_[-1])), 1)
     t0, wall0 = t, time.perf_counter()
     cmd, d = (0.0, 0.0), None
     first_any = first_cnt = first_cap = None
@@ -956,7 +959,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                     t_stop, stop_clear, stop_gap = tt, round(cg, 3), round(gap_true, 2)
             else:
                 still = 0.0
-            if t_stop is not None and t_rm is None and tt - t_stop >= 3.0:
+            if t_stop is not None and t_rm is None and tt - t_stop >= res['rm_after']:
                 pa.send(dict(cmd='opp_mod', on=False))
                 st = dict(pa.recv(), done=st['done'], success=st['success'])
                 t_rm = tt
@@ -1212,6 +1215,7 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
         pa.send(dict(cmd='set_opp', gap=g_c, d=float(d_t), static=True))
         st = pa.recv()
         t_leave = float(rng.uniform(2.0, 6.0))
+        res["opp_leave_s"] = round(t_leave, 2)
         behind = True
         res['opp_front_gap'] = round(g_c, 2)
     pa.send(dict(cmd='go'))

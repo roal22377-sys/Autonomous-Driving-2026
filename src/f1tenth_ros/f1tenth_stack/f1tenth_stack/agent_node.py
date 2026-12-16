@@ -392,7 +392,7 @@ class AgentNode(Node):
     # race_start_obj_max: in race mode the start gate holds an OBJECT at most this long [s] (start_clear_obj_max otherwise)
     self.declare_parameter('hold_log_s', 2.0)
     self.declare_parameter('lost_stop_max', 5.0)
-    self.declare_parameter('race_start_obj_max', 8.0)
+    self.declare_parameter('race_start_obj_max', 15.0)
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
@@ -1444,13 +1444,15 @@ class AgentNode(Node):
           action[1] = 0.0                              # (12/16) cleared only just now: wait start_clear_go
           self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
           self.zero_why.append('start gate (cleared just now)')
-        elif blocked and now_g - self.start_block_t0 < lim_:
+        elif blocked and now_g - min(self.start_block_t0, getattr(self, 'start_block_first', None) or self.start_block_t0) < lim_:
+          # (12/16 20:45, P27) the limit counts from the FIRST block of this standstill: a flickering block (one clear scan reset
+          # start_block_t0) held the car without end
           # (bounded: a moved wall board > 0.15 m off the map must not keep the car standing forever; the H2H cap still
           # holds the car behind a confirmed car after this)
           action[1] = 0.0
           self.start_hold_hits = getattr(self, 'start_hold_hits', 0) + 1
           self.zero_why.append(f"start gate ({'object' if getattr(self, 'start_block_obj', False) else 'not a mapped wall'} "
-                               f"within {scm:.1f} m ahead, {now_g - self.start_block_t0:.1f} of {lim_:.0f} s)")
+                               f"within {scm:.1f} m ahead, {now_g - (getattr(self, 'start_block_first', None) or now_g):.1f} of {lim_:.0f} s)")
         elif blocked and not getattr(self, 'start_block_warned', False):
           self.start_block_warned = True
           self.get_logger().warning(f'[speed] start gate blocked > {lim_:.0f} s: released '

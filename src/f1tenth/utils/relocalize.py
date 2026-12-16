@@ -201,7 +201,11 @@ class Relocator:
                still_near=0.7, n_near=2, t_near=0.1, local=False, win_extra=1.0,
                crash=1.0, crash_r=1.5, crash_grow=0.5, crash_rmax=3.0, crash_share=0.88, crash_through=0.05,
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
-               crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10)
+               crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
+               give_s=15.0, give_lead=0.02)
+    # (12/16 20:55, lead: the race hold must end by itself) standing >= give_s: the full-course tiers need only give_lead (the
+    #   same best place in n_ok agreeing full passes, fit limits unchanged; a scan that closes < open_min still holds). This
+    #   takes a look-alike half of the time where the course repeats (loop / straight); the restart is gentle. 0 = off.
     # (12/16 20:45, P27 user: any hold must end by itself) standing >= relax_s without an accept: the full-course tiers need only
     #   relax_lead (instead of lead_min / lead_far; agreement / fit limits unchanged). Lead's sim racecrash seed 71 'anywhere':
     #   lead 0.14-0.17 far from the crash place for 40 s. The race restart is gentle (agent_node race_restart_cap).
@@ -283,7 +287,13 @@ class Relocator:
         if cw is not None and not self.c['local']:
             lv = self.last or {}
             # (12/16 21:00) crash tier: two window passes (fast, ~1/3 of a full pass), then a full one (the other tiers), ...
+            # ... after relax_s standing (the crash place did not fit so far) one window pass per three full ones
             k = getattr(self, 'n_win', 0)
+            late = (self.still_since is not None and lv.get('t') is not None and self.c['relax_s'] > 0
+                    and lv['t'] - self.still_since >= self.c['relax_s'])
+            if late:
+                self.n_late = getattr(self, 'n_late', 0) + 1
+                return cw if self.n_late % 4 == 0 else None
             if not lv or lv.get('kind') == 'global' or lv.get('t', -1e9) < (self.still_since or 1e9):
                 k = 0
             if k < 2:
@@ -327,9 +337,10 @@ class Relocator:
     def verdict(self, hyps, open_share=1.0, local=False, relaxed=False):
         '''one search -> (pose or None, why); local: the hypotheses come from the window around the prior only'''
         c = self.c
-        if relaxed:                     # (12/16 20:45) long standing: lower lead limits (see relax_s)
-            c = dict(c, lead_min=min(c['lead_min'], c['relax_lead']), lead_far=min(c['lead_far'], c['relax_lead']),
-                     lead_away=min(c['lead_away'], c['relax_lead']))
+        if relaxed:                     # (12/16 20:45) long standing: lower lead limits (see relax_s / give_s)
+            lr = c['give_lead'] if relaxed == 'give' else c['relax_lead']
+            c = dict(c, lead_min=min(c['lead_min'], lr), lead_far=min(c['lead_far'], lr), lead_away=min(c['lead_away'], lr),
+                     open_far=min(c['open_far'], c['open_min']))
         if open_share < c['open_min']:
             return None, f'closed scan ({open_share:.2f} beyond {c["open_m"]:.1f} m)'
         if not hyps:
@@ -423,9 +434,11 @@ class Relocator:
                              kind=kind)
             return None                 # a crash-window pass feeds only the crash tier
         relaxed = c['relax_s'] > 0 and standing and ts - self.still_since >= c['relax_s']
+        if relaxed and c['give_s'] > 0 and ts - self.still_since >= c['give_s']:
+            relaxed = 'give'
         p, why = self.verdict(hyps, open_share, local=local, relaxed=relaxed)
         if relaxed and p is not None:
-            why = 'ok (relaxed lead)'
+            why = 'ok (hold timeout: best place taken)' if relaxed == 'give' else 'ok (relaxed lead)'
         if p is not None and cfits and c['crash'] and self.anchors:
             # a hypothesis at the crash place fits: the older tiers may not take another place unless it is clearly better
             A = np.array(self.anchors)
@@ -453,7 +466,7 @@ class Relocator:
             return None
         g = [e for e in h if e[2] == 'global']
         if len(g) >= c['n_ok'] and g[-1][0] - g[0][0] >= c['t_ok'] and ts - self.still_since >= c['still_s']:
-            self.last['tier'] = 'far'
+            self.last['tier'] = 'far' if not relaxed else ('hold timeout' if relaxed == 'give' else 'far relaxed')
             return h[-1][1]
         return None
         if self.ok_hist:
