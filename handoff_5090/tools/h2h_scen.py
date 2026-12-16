@@ -593,7 +593,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
                 assert src.count(a_) == 1, 'h2h_scen shbc: trainer line changed: ' + a_[:50]
                 src = src.replace(a_, b_)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc'])}
-        print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if S['shape'] > 0 else ''), flush=True)
+        print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
     elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and 0 < S['shape'] < 2 and S['shhist'] > 0:
         # (01:40) eval: the history entry of this step gets the shaped command after env.step (the car node feeds the shaped command back)
