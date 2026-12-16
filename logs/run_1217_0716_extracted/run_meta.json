@@ -1,0 +1,19 @@
+{
+ "run": "1217_0716",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b70_755",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b70_755.yaml",
+ "checkpoint": "results/rma_main1205/755/adapt/eval49M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "06c9e9f2",
+ "notes": "Run 73 (b70 + 755), solo, H2H on, LOW pack 16.0 V (min 15.4). 10 laps: 10.45 / 9.77 / 9.89 / 9.94 / 10.24 / 9.87 / 10.54 / 10.84 / 9.89 / 10.34. Standing 5 laps (1-5) = 50.29 s; best window laps 2-6 = 49.71 s. 0 VESC, 0 crashes. Ready: first [ready] OK at node log +25.0 s (9 s after the first command; cmd < 30 Hz and 60 ms gaps for the first 5 s); r at +35.4 -> wheels +103 ms. Ghost caps reduced but still there: 3x at the straight end s 26.2-27.2 (cap 4.95 / 5.77 / 6.67 at 8.4 m/s, kind new, n_obs 1); cap active 0.8 % (0610: 2.2 %). 18 'localization lost' msgs. topH_1217_0716.txt = thread record (started before the node).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_755",
+  "b70",
+  "solo",
+  "low_battery",
+  "h2h_ghost_cap"
+ ]
+}

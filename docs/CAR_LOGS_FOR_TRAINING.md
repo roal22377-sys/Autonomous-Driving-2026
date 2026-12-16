@@ -81,3 +81,4 @@
 - 04:54~05:02 (1217_0454 65번 출발 관문+셰이퍼 v2: 5랩 50.95 깨끗, 1217_0458 67번 738: 51.24·루프 안쪽 충돌, H2H에서 나란히 달리다 루프 입구 벽 충돌·회피 조향 4번·VESC 2번). P43.
 - 05:34~05:42 (1217_0534 66번 혼자: 출발 4.1초 늦음(CPU 정체), 랩 10.02~10.42 / 1217_0537 66번 상자 시험: 피하는 조향 없음, VESC 5번(2번은 5 m/s 이상)). P44.
 - 12/17 06:10 / 06:15: run_1217_0610 (71, 755, 13 laps, best window 49.79 s, H2H ghost caps), run_1217_0615 (72, 753, 56.25 s, 1 VESC, 1 crash, ghost caps); disk-IO files in the extracted dirs.
+- 12/17 07:16 / 07:20: run_1217_0716 (73, b70 + 755, 10 laps, 50.29 standing / 49.71 best window, low pack, topH thread record), run_1217_0720 (70, b70 + 675, 52.23, low pack, H2H object test: loop-exit contact, HOLD x2).
