@@ -371,6 +371,7 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_kus', 0.0)
     self.declare_parameter('h2h_trail_pp_sec', '')
     self.declare_parameter('h2h_trail_pp_sec_v', 6.0)
+    self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
     self.declare_parameter('h2h_trail_curv_sec', '5.5:18.0')
@@ -1209,10 +1210,20 @@ class AgentNode(Node):
        and self.odom_speed is not None:
       s_now = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
       in_sec = any(float(w.split(':')[0]) <= s_now <= float(w.split(':')[1]) for w in sec_s.split(',') if ':' in w)
+      now_p = time.monotonic()
+      if (self.h2h.res or {}).get('mode') == 'TRAIL' or self.h2h.v_cap is not None:
+        self.pps_trail_t = now_p
       if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None:
         self.pps_latch = True
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         self.pps_latch = False
+      prl_ = float(self.get_parameter('h2h_trail_pp_release').value or 0.0)
+      if prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_:
+        # (12/16 21:20, sim dyn run 0 on the 21:15 merge: TRAIL stop in the hairpin, the opponent left, GB, but the latch kept the race-line
+        # Stanley steering through the whole S at 1-3 m/s (sec_v 6.0) -> handed back to the policy at 3.2 m/s at s 16.4 -> wall) released
+        # prl_ s after TRAIL and the H2H cap ended, like the curvature ceiling (h2h_trail_curv_release)
+        self.pps_latch = False
+        self.pps_release_n = getattr(self, 'pps_release_n', 0) + 1
       sec_ok = bool(getattr(self, 'pps_latch', False))
     if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:

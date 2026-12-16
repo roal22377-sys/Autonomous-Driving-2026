@@ -477,6 +477,8 @@ def run(a):
         ca = Counter(str(rw.get('reason') or 'none') for rw in rows if rw.get('mode') == 'TRAIL')
         res['trail_reasons_upper'] = dict(cu.most_common(6))
         res['trail_reasons_all'] = dict(ca.most_common(6))
+        res['node_n'] = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'h2h_stop_gentle_n',
+                                                                         'h2h_mid_release_n', 'tc_release_n', 'pps_release_n')}
         res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
                                                                modes={str(kk): int(v) for kk, v in node.h2h.stats['modes'].items()}),
                    loc_valid=float(node.carpv.n_valid / max(node.carpv.n, 1)))
