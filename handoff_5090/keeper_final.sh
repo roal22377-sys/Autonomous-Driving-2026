@@ -135,6 +135,9 @@ while [ ! -f $R/keeper.stop ]; do
         launch "$idx" "$ov" "$seed" "$set" "$envs" && { started=1; break; }
       done < $Q
       [ $started = 1 ] && break
+      # (5090 12/16 13:10) no queue line for the uncovered route -> continue that route's best model (fallback is per route) before
+      # giving the slot to a second run of the covered route
+      if [ $pass = route ] && [ "$(nrun)" -lt "$MAXRUN" ] && [ -n "$runc" ] && fallback; then started=1; break; fi
     done
     [ $started = 0 ] && [ "$(nrun)" -lt "$MAXRUN" ] && fallback && started=1
     [ $started = 1 ] && { [ "$DRY" = 1 ] && break; sleep 120; continue; }
