@@ -53,6 +53,9 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
   local y=$R/cb0.yaml
   [ -f $y ] || sed -e "s/^  steer_right_max_nominal: .*/  steer_right_max_nominal: 0.46/" -e "s/^  steer_left_max_nominal: .*/  steer_left_max_nominal: 0.46/" \
       -e "s/^  csf_scale_nominal: .*/  csf_scale_nominal: 0.67/" -e "s/^  a_brake_nominal: .*/  a_brake_nominal: 5.3/" $F/configs/task/sim_eval_car1211b_brk50.yaml > $y
+  # (5090 12/16 11:20, NEWS 08:25 / 09:30) CB0 no longer ranks models (yaw inertia 4x too small): car-fit eval when the code tree has it
+  local L5=$H5/tools/lap5_traj_lock.py PN=
+  if [ -f $CODE/handoff_5090/cfg/CAR_p50.yaml ] && [ -f $CODE/handoff_5090/tools/lap5_traj_lock.py ]; then y=$CODE/handoff_5090/cfg/CAR_p50.yaml; L5=$CODE/handoff_5090/tools/lap5_traj_lock.py; PN=0.05,0.01,0.03,0.1,0.2; fi
   for ck in $(ls $R/*/adapt/eval*M.pt 2>/dev/null); do
     local tag=$(basename $(dirname $(dirname $ck)))_$(basename $ck .pt); grep -q "^$tag " $EV && continue
     [ $(( $(date +%s) - $(stat -c %Y $ck) )) -lt 60 ] && continue
@@ -60,7 +63,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
     (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 START_FREE_CHECK=1 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
-       timeout 1800 $PY $H5/tools/lap5_traj_lock.py $TSET $y $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
+       PROC_NOISE=$PN timeout 1800 $PY $L5 $TSET $y $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
     local fr=$(cd $H5/tools && COURSE=$CRS timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
     rm -f $R/traj_${tag}_*.npz
