@@ -641,7 +641,7 @@ class AgentNode(Node):
     # and the per-message step.
     # Log: logs/vesc_*.csv (requested vs sent command, publication interval, scan / odom age, cap, urgency, onset state)
     self.declare_parameter('vesc_shape', True)
-    self.declare_parameter('vesc_shape_vmax', 5.0)    # (12/17 v2) end of the taper: full shaping below vmax - vesc_shape_taper = 4.5 (as before), none above 5.0; was a cliff at 4.5
+    self.declare_parameter('vesc_shape_vmax', 4.5)    # (12/17 v2: kept at 4.5, see vesc_shape_taper)
     self.declare_parameter('vesc_shape_on_rate', 0.0)        # [m/s^2] brake start rate limit (0 = off: on_err / step instead)
     self.declare_parameter('vesc_shape_on_err', 0.7)         # [m/s] brake start: command >= wheel - on_err
     self.declare_parameter('vesc_shape_step', 0.3)           # [m/s] brake start: fall per message
@@ -658,8 +658,10 @@ class AgentNode(Node):
     # + 0.2 (2204 t 142.8: crawl behind a person, cap 0.40 -> 1.0 -> 0.46 in 0.25 s = drive +10 A then brake -31 A, fault 4)
     self.declare_parameter('vesc_shape_crawl_hold', 0.4)
     # (12/17 01:20, Codex r191 #5 + car P38: 4 fault-4 cuts in H2H TRAIL with the shaper on) SHAPER v2:
-    # - taper: full shaping below vesc_shape_vmax - vesc_shape_taper (4.5, as before), none at vesc_shape_vmax (5.0), linear
-    #   between (was a cliff at 4.5: wheel 4.49 -> floor 3.49, 4.51 -> 0). Only adds shaping (4.5-5.0), never removes any
+    # - taper (OPTION, default 0 = the old cliff at vesc_shape_vmax): full shaping below vesc_shape_vmax - vesc_shape_taper,
+    #   none at vesc_shape_vmax, linear between. Tested: vmax 5.0 + taper 0.5 (adds shaping 4.5-5.0 only): sim solo 8x3 +0.006 s
+    #   per lap (noise), but on the 0130 car laps (50.40 s) it raises 60 hairpin-entry commands (s 6-8) by +0.14-0.27 m/s =
+    #   later braking into the hairpin (12/16 P23: braking delayed there -> drifted out, +0.2 s / lap) -> not the default
     # - stale wheel: a wheel reading older than vesc_shape_stale_t (receipt, monotonic) or unchanged that long keeps no
     #   wheel-based floor: only the per-message step from the last output remains (a stale / repeated / spinning-in-the-air
     #   reading cannot hold propulsion against a zero request)
@@ -677,7 +679,7 @@ class AgentNode(Node):
     #   A/B config ..._fastrel_vstep
     # - ownership: teleop, a /drive gap > vesc_shape_gap (the watchdog had the car) -> brake state reset; urgency counts only
     #   when the H2H clamp set it this scan (race HOLD skips the clamp: a stale level 2 removed the rate limits)
-    self.declare_parameter('vesc_shape_taper', 0.5)
+    self.declare_parameter('vesc_shape_taper', 0.0)          # [m/s] 0 = cliff at vmax (as the 12/17 01:20 car build)
     self.declare_parameter('vesc_shape_stale_t', 0.15)
     self.declare_parameter('vesc_shape_coast_t', 0.0)        # [s] 0 = off (default; was 0.25 in the first v2 draft)
     self.declare_parameter('vesc_shape_coast_v', 4.0)

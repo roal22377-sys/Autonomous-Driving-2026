@@ -139,10 +139,11 @@ def main():
     print(f'    wheel {vw:.2f}: first 8 {np.round(outs[:8], 2).tolist()}  -> 0 after {tz} s')
     check(f'wheel {vw}: reaches 0 within 0.6 s (no sustained propulsion)', tz is not None and tz <= 0.6, f'{tz}')
 
-  print('B. continuity across the old 4.5 cliff: first output for a zero request (no urgency) vs wheel')
+  print('B. taper OPTION (vesc_shape_vmax 5.0, vesc_shape_taper 0.5; default = the 4.5 cliff): first output for a zero request vs wheel')
+  Dt = dict(D, vesc_shape_vmax=5.0, vesc_shape_taper=0.5)
   firsts = []
   for vw in np.arange(3.9, 5.11, 0.05):
-    n = make(ns, clock, D)
+    n = make(ns, clock, Dt)
     t = 0.0
     for k in range(8):
       t += 0.025
