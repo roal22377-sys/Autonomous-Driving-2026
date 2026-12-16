@@ -3409,6 +3409,93 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0615_extracted"
+  },
+  {
+   "run": "1217_0716",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b70_755",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b70_755.yaml",
+   "checkpoint": "results/rma_main1205/755/adapt/eval49M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "06c9e9f2",
+   "notes": "Run 73 (b70 + 755), solo, H2H on, LOW pack 16.0 V (min 15.4). 10 laps: 10.45 / 9.77 / 9.89 / 9.94 / 10.24 / 9.87 / 10.54 / 10.84 / 9.89 / 10.34. Standing 5 laps (1-5) = 50.29 s; best window laps 2-6 = 49.71 s. 0 VESC, 0 crashes. Ready: first [ready] OK at node log +25.0 s (9 s after the first command; cmd < 30 Hz and 60 ms gaps for the first 5 s); r at +35.4 -> wheels +103 ms. Ghost caps reduced but still there: 3x at the straight end s 26.2-27.2 (cap 4.95 / 5.77 / 6.67 at 8.4 m/s, kind new, n_obs 1); cap active 0.8 % (0610: 2.2 %). 18 'localization lost' msgs. topH_1217_0716.txt = thread record (started before the node).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_755",
+    "b70",
+    "solo",
+    "low_battery",
+    "h2h_ghost_cap"
+   ],
+   "laps": [
+    10.47,
+    9.79,
+    9.91,
+    9.97,
+    10.26,
+    9.89,
+    10.56,
+    10.87,
+    9.92,
+    10.37
+   ],
+   "sum5": 50.4,
+   "fault_t": [],
+   "auto_s": 113.0,
+   "battery_v": [
+    16.0,
+    15.7
+   ],
+   "loc_valid_pct": 98.5,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0716_extracted"
+  },
+  {
+   "run": "1217_0720",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b70",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b70.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "06c9e9f2",
+   "notes": "Run 70 (b70 + 675), VERY LOW pack 15.9 V (min 15.1). Laps 1-8 solo: 10.22 / 10.07 / 11.15 / 10.37 / 10.42 / 10.45 / 10.47 / 10.82 (5 laps 1-5 = 52.23); then H2H object test by the user (laps 12.42 / 12.97 / 10.82 / 21.66 / 10.47 / 19.06). Ready never OK in the first 14 s (cmd 17-26 Hz, up to 9 gaps > 60 ms); r at +135.5 -> wheels +103 ms. 0 VESC. Object test: t 247.5 loop exit s 41.9 object first seen at 1.52 m at 5.2 m/s -> contact (min gap -0.46, cap 0 95 %); t 260.6 s 40.8 seen at 2.40 m at 5.2 m/s (needed 6.7 m/s2) -> min gap 0.37; following episodes t 275-360 OK (gap median 2.7-5.9 m, no contact, cap 0 share 0-21 %). HOLD 1 t 291.4 'wheels turn, scan frozen' at (8.84, 5.98) -> RESTART after 3.2 s; HOLD 2 t 342.9 at (9.33, 8.05). One solo ghost cap t 140.2 s 26.5 (5.07 at 8.5 m/s). 37 'localization lost' msgs.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "b70",
+    "low_battery",
+    "h2h_object_test",
+    "crash",
+    "h2h_ghost_cap"
+   ],
+   "laps": [
+    10.24,
+    10.09,
+    11.17,
+    10.39,
+    10.44,
+    10.47,
+    10.49,
+    10.85,
+    12.44,
+    13.0,
+    10.84,
+    10.49
+   ],
+   "sum5": 52.33,
+   "fault_t": [],
+   "auto_s": 213.9,
+   "battery_v": [
+    15.8,
+    15.6
+   ],
+   "loc_valid_pct": 93.6,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0720_extracted"
   }
  ]
 }
