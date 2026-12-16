@@ -988,6 +988,14 @@ class GpuF1Env:
             dl, dh = (float(q) for q in self.s2r.get('weak_drag', (0.1, 0.5)))
             self.a_brake[idx] = torch.where(wk, self.a_brake[idx] * (lo + (hi - lo) * self._u(n)), self.a_brake[idx])
             self.cdrag[idx] = torch.where(wk, dl + (dh - dl) * self._u(n), torch.ones_like(self.cdrag[idx]))
+        lg_ = float(self.s2r.get('low_grip_ep_prob', 0.0) or 0.0) if self.mode == 'train' else 0.0
+        if lg_ > 0:                                              # (12/16, 5090) DUSTY days: grip and front stiffness drop together (no draw when off)
+            g_ = self._u(n) < lg_
+            lo, hi = (float(q) for q in self.s2r.get('low_grip', (0.85, 0.95)))
+            k_ = torch.where(g_, lo + (hi - lo) * self._u(n), torch.ones(n, dtype=F64, device=self.device))
+            self.mu[idx] = self.mu[idx] * k_
+            self.C_Sf[idx] = self.C_Sf[idx] * k_
+            self.C_Sf_L[idx] = self.C_Sf_L[idx] * k_
         self.steer_q[idx] = 0.0
         self.speed_q[idx] = 0.0
         self.q_pos[idx] = 0
