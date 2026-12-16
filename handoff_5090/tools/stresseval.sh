@@ -6,12 +6,12 @@ D=${OUTD:-/tmp/stresseval_$$}; mkdir -p $D; CRS=$E/tset16/maps_real/Final1215L_l
 for tag in "$@"; do
   run=${tag%%_*}; ck=$R/$run/adapt/${tag#*_}.pt
   out=$(cd $W/../h2h_code/src/f1tenth && H2H_SCEN=pfz=$P TRAJ_DUMP=$D/${tag}_p$P PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 \
-    LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=6 PYTHONDONTWRITEBYTECODE=1 timeout 2400 nice -n 15 $PY -c "
+    LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 CUDA_VISIBLE_DEVICES=${DEV:+0} OMP_NUM_THREADS=6 PYTHONDONTWRITEBYTECODE=1 timeout 2400 nice -n 15 $PY -c "
 import os, sys, runpy
 sys.path.insert(0, os.getcwd())
 sys.argv = ['scen'] + sys.argv[1:]
 runpy.run_path('$W/handoff_5090/tools/h2h_scen.py', run_name='__main__')
-" $W/handoff_5090/tools/lap5_traj_lock.py $E/tset16 $E/REAL_p50.yaml $ck --tracks Final1215L_l1207 --n 64 --seed 41 2>&1)
+" $W/handoff_5090/tools/lap5_traj_lock.py $E/tset16 $E/REAL_p50.yaml $ck --tracks Final1215L_l1207 --n 64 --seed 41 ${DEV:+--device $DEV} 2>&1)
   f=$(echo "$out" | grep -m1 forward | sed -E 's/^ +//; s/forward: finished ([0-9]+\/[0-9]+)[^|]*\| 5-lap total ([0-9.]+) s.*/\1 \2 s/'); dmp=$(ls $D/${tag}_p${P}_*.npz 2>/dev/null | head -1)
   lost=$($PY - $dmp $CRS <<'PYE'
 import sys, numpy as np

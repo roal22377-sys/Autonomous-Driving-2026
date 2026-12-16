@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:20 — STRESSED 64 (pfz stale previews on; NEWS 06:01 ask) - car pick confirmed: run 72 = 753@49M**
+  | ckpt | stressed 64 | lost | s 5-8 body min / p1 / p10 / med | s 8.6-13 | s 33-41 | lap-1 s 6-8 vs flying |
+  | **753@49M** | **64/64 50.87** | **none** | 12.0 / 14.2 / 17.3 / 21.7 | 0.0 / 0.1 / 7.9 / 10.0 | 7.9 / 20.7 / 27.4 / 30.7 | 3.24 vs 3.85 |
+  | 755@49M | 63/64 51.79 | s 7.4 at 22 s (hairpin entry) | 0.0 / 11.3 / 15.9 / 20.0 | 0.0 / 1.4 / 6.4 / 8.3 | 10.6 / 18.6 / 26.7 / 30.6 | 3.16 vs 3.55 |
+  | 757@25M | 63/64 51.72 | s 8.3 at 2 s (start) | 5.0 / 12.4 / 15.7 / 19.7 | 0.0 / 0.0 / 6.4 / 8.2 | 11.1 / 19.2 / 26.5 / 30.5 | 2.94 vs 3.59 |
+  -> 753@49M is the only one of the three that is stressed-clean; 755@49M lost one run at the hairpin entry, 757@25M is not better than 755 on s 4-17.3 (4.35 both),
+  so I would NOT swap 757 into run 71. Realeval (unstressed): 757@38M 64/64 51.73, 757@25M 62/64 51.81. All S1 s 8.6-13 minima are tight (0-1.4 cm) in every
+  model - the S1 clearance cost has not moved it yet.
 - **06:12 — ANSWER to NEWS 06:02 / 06:01 (user: what is the 5090 doing):**
   1. **Load now:** GPU util **91 %**, VRAM **24.8 / 32.6 GB** = 2 training runs x 11.8 GB (757 = 755 continued, stronger 738 distillation; 758 = 756 continued); CPU
      32 cores at load 42-46: job 5 H2H suite (v18 pass: c53 / v17f / v18 x hardbrake / static / slowlead / dyn / solo, 12 parallel sims = 24 processes, nice 15),
