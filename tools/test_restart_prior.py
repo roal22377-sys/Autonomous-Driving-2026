@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+'''(12/17 restart) offline tests of the restart prior tier (utils/relocalize pt_*) and the node / config keys.
+   ~/venv/f1tenth/bin/python tools/test_restart_prior.py        (no ROS; numpy + scipy)
+Synthetic standing scans are ray-cast on the race map (maps/run_1216_1335) at chosen poses of the final course:
+1. pt off (default): next_window() is the old crash window / full pass (no prior pass)
+2. a turned put-down (40 deg off the race direction, 0.5 m from the crash place) is accepted by the prior tier, right pose
+3. a car put down REVERSED (clockwise) is never accepted (prior tier and weak start)
+4. the crash place 2.2 m behind the true place: no accept at the window rim, the window grows, right pose
+5. weak start (pt_weak_s): a scan that fits poorly (half the beams blocked) -> 'prior weak' only after pt_weak_s, near the truth
+6. node: every new key defaults to off; the _rs config = the 53 config + only the documented keys'''
+import os
+import re
+import sys
+
+import numpy as np
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, 'src', 'f1tenth'))
+from utils.localizer import wrap                      # noqa: E402
+from utils.localizer_pf import ParticleLocalizer      # noqa: E402
+from utils.relocalize import GlobalSearch, Relocator  # noqa: E402
+
+MAP = os.path.join(REPO, 'maps/run_1216_1335')
+COURSE = os.path.join(REPO, 'src/f1tenth/installation/maps_real/Final1216L_l1207.npz')
+CFG = os.path.join(REPO, 'src/f1tenth_ros/f1tenth_stack/config')
+NODE = os.path.join(REPO, 'src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py')
+RS = 'crash_relax_s=2.0,crash_loose_s=8.0,last_window=1,crash_head=1.309,win_yaw_max=1.484,win_top=8,win_iters=6,' \
+     'win_per_full=4,win_rev=3,crash_loose_behind=0.15,pt=1,pt_rmax=2.5,pt_grow_s=1.5'
+ANG = np.linspace(-0.75 * np.pi, 0.75 * np.pi, 1081)
+fails = []
+
+
+def check(name, cond, info=''):
+    print(f"  {'PASS' if cond else 'FAIL'}  {name}" + (f'   ({info})' if info else ''), flush=True)
+    if not cond:
+        fails.append(name)
+
+
+def kv(txt):
+    return {k.strip(): float(v) for k, v in (x.split('=', 1) for x in txt.split(',') if '=' in x)}
+
+
+L = ParticleLocalizer(MAP, laser_x=0.13)
+CL = np.load(COURSE)['centerline']
+
+
+def scan_at(pose, block=0.0, seed=0):
+    e, ok = L._expected(np.asarray(pose, float)[None], ANG)
+    r = e[0].astype(float) * L.gres
+    r[r >= L.pf['max_range'] - 0.05] = np.inf
+    rng = np.random.default_rng(seed)
+    r = r + rng.normal(0, 0.01, len(r))
+    if block > 0:                                       # people / a box: a block of beams cut short
+        n = int(block * len(r))
+        i0 = len(r) // 2 - n // 2
+        r[i0:i0 + n] = np.minimum(r[i0:i0 + n], 0.35)
+    return r
+
+
+def place(gs, s, d=0.0, dyaw=0.0):
+    '''pose at course progress s, d m left of the centerline, heading dyaw from the race direction'''
+    i = int(np.searchsorted(gs.cl_s, s % gs.cl_L)) % len(gs.cl)
+    h = gs.cl_h[i]
+    p = gs.cl[i] + d * np.array([-np.sin(h), np.cos(h)])
+    return np.array([p[0], p[1], wrap(h + dyaw)])
+
+
+def run_hold(gs, ov, truth, anchor, t_max=8.0, block=0.0, dt_scan=0.025, dt_search=0.3):
+    '''the node's hold loop on a car standing at truth (scan every dt_scan, a search every dt_search) -> (t, pose, tier)'''
+    rel = Relocator(gs, **ov)
+    now = [0.0]
+    rel.clock = lambda: now[0]
+    rel.reset(prior=anchor[:2], anchors=[np.asarray(anchor[:2], float)])
+    busy = None
+    for k in range(int(t_max / dt_scan)):
+        t = k * dt_scan
+        now[0] = t
+        r = scan_at(truth, block=block, seed=k)
+        rel.still(t, r, 0.0, ANG)
+        if busy is not None and t >= busy[0]:
+            pose = rel.add(t, busy[1], busy[2], open_share=rel.open_share(r), local=busy[3])
+            busy = None
+            if pose is not None:
+                return t, pose, (rel.last or {}).get('tier')
+        if busy is None and rel.due(t):
+            w = rel.next_window()
+            busy = (t + dt_search, gs.search(r, ANG, window=w), t, w is not None)
+    return None, None, (rel.last or {}).get('why')
+
+
+def err(p, q):
+    return float(np.hypot(*(np.asarray(p[:2]) - q[:2]))), float(np.degrees(abs(wrap(p[2] - q[2]))))
+
+
+def main():
+    gs0 = GlobalSearch(L, CL)
+    print('1. pt off by default')
+    rel = Relocator(gs0)
+    rel.reset(prior=(0.3, 0.6), anchors=[np.array((0.3, 0.6))])
+    w = rel.next_window()
+    check('default next_window is the old crash window (3 values, no prior pass)', w is not None and len(w) == 3, str(w))
+    check('Relocator.CFG pt = 0, pt_weak_s = 0', Relocator.CFG['pt'] == 0 and Relocator.CFG['pt_weak_s'] == 0)
+
+    ov = kv(RS)
+    gs = GlobalSearch(L, CL, **ov)
+    print('2. turned put-down near the crash place')
+    for s_, d_, yaw_ in ((9.9, -0.2, 40.0), (33.2, 0.2, -35.0), (24.0, 0.0, 30.0), (44.0, 0.1, 20.0)):
+        tr = place(gs, s_, d_, np.radians(yaw_))
+        an = place(gs, s_ + 0.4, 0.0)
+        t, p, tier = run_hold(gs, ov, tr, an)
+        e = err(p, tr) if p is not None else (9, 99)
+        check(f's {s_} d {d_} yaw {yaw_:+.0f}: accepted <= 2 s, right pose', t is not None and t <= 2.0 and e[0] < 0.2 and e[1] < 5,
+              f't {t}, tier {tier}, err {e[0]:.2f} m / {e[1]:.0f} deg')
+
+    print('3. reversed (clockwise) put-down is never accepted')
+    for s_ in (9.9, 33.2, 24.0):
+        tr = place(gs, s_, 0.0, np.pi)
+        an = place(gs, s_, 0.0)
+        for name, o in (('prior', ov), ('prior + weak', dict(ov, pt_weak_s=1.0))):
+            t, p, tier = run_hold(gs, o, tr, an, t_max=7.0)
+            bad = p is not None and abs(wrap(p[2] - tr[2])) < np.radians(60)
+            check(f's {s_} reversed, {name}: no pose with the car\'s (reversed) heading', not bad,
+                  f'accepted {None if p is None else np.round(p, 2)} tier {tier}')
+
+    print('4. crash place 2.2 m behind the true place (lost hold)')
+    tr = place(gs, 33.2, 0.1, np.radians(-10))
+    an = place(gs, 33.2 - 2.2, 0.0)
+    t, p, tier = run_hold(gs, ov, tr, an)
+    e = err(p, tr) if p is not None else (9, 99)
+    check('accepted, right pose (not a rim place)', t is not None and e[0] < 0.2 and e[1] < 5, f't {t}, tier {tier}, err {e[0]:.2f} / {e[1]:.0f}')
+
+    print('5. weak start')
+    tr = place(gs, 20.0, 0.0, np.radians(20))
+    an = place(gs, 20.3, 0.0)
+    ow = dict(ov, pt_weak_s=2.5, pt_share=0.97, pt_fast_share=0.99)       # strict fit: only the weak start can take it
+    t, p, tier = run_hold(gs, ow, tr, an, block=0.25)
+    e = err(p, tr) if p is not None else (9, 99)
+    check('poor fit -> prior weak after >= 2.5 s, near the truth', t is not None and t >= 2.5 and tier == 'prior weak' and e[0] < 0.5,
+          f't {t}, tier {tier}, err {e[0]:.2f} / {e[1]:.0f}')
+    t2, p2, tier2 = run_hold(gs, dict(ow, pt_weak_s=0.0), tr, an, block=0.25, t_max=5.0)
+    check('... and never without pt_weak_s (before pt_full_s)', p2 is None, f'{tier2}')
+
+    print('6. node defaults and the _rs config')
+    src = open(NODE).read()
+    for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0')):
+        m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
+        check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
+
+    def params(p):
+        out, cur = {}, None
+        for ln in open(p):
+            ln = ln.split(' #')[0].rstrip()
+            m = re.match(r'^\s{4}(\w+):\s*(.*)$', ln)
+            if m:
+                out[m.group(1)] = m.group(2).strip()
+        return out
+    a = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel.yaml'))
+    b = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_rs.yaml'))
+    allowed = {'race_reloc', 'race_stuck', 'race_wall_clear', 'race_restart_clear', 'race_restart_mmax', 'race_weak_cap',
+               'race_retry_clear_s', 'race_lock_dir'}
+    diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    check('_rs = 53 + only the restart keys', diff <= allowed, str(sorted(diff - allowed)))
+    check('_rs race_reloc = the replayed rs string + weak start', b.get('race_reloc', '').strip("'\"") == RS + ',pt_weak_s=2.5',
+          b.get('race_reloc'))
+    print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASS')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
