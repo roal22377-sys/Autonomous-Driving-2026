@@ -1842,3 +1842,71 @@ Checking the conversation record: it looks like it hasn't been updating since an
 
 - `05:52` 도구: Find which transcript file the record script reads
 
+- `05:52` 도구: Generate the 12/17 conversation record
+
+- `05:52` 도구: Escalate start-wait fix as urgent; push 12/17 conversation record
+
+### 05:52 Claude
+Everything is on GitHub (commit **1d1e0297**).
+
+## Uploads
+- **Driving logs:** all 17 of tonight's (12/17) runs, from 0024 through 0537, are up.
+  - The one missing, `run_1217_0126`, is the window I opened at 01:26 and closed right away for the battery swap. There's no driving in it.
+- **Conversation record:** while checking I found that today's conversation hadn't been going up at all.
+  - The record script only collected 12/16, so everything after midnight was left out.
+  - I've created `docs/sessions/conversation_2026-12-17.md` and uploaded it: 00:00–05:55, 43 of your messages. Email addresses were checked and there are none.
+
+## "50 s after node start is too long. Why wasn't it fixed?"
+You're right. **It isn't fixed yet.**
+- At 05:15 I sent the request to the lab PC: "be ready within 10 s".
+- Build 66 that came after that only added lines showing *why* it isn't ready, and lines showing the CPU culprits. The stall itself was not removed.
+- The code does **not** force you to wait 50 s. You can press `r` any time. But if you press it during the stall at roughly 30–45 s after node start, the start gate holds it for up to 4 s while it waits for a position. Waiting 50 s was my workaround to avoid that. It isn't a fix.
+- **What we know so far:**
+  - The CPU culprits during the stall were the agent node (~100%), tab 4 LIVE status (30–40%), and the watchdog (~30%). Tab 4 is now closed every time.
+  - The full-course start position search running repeatedly while the car stood still was also a cause.
+
+**I've just escalated this to the lab PC at the very top of the handoff, marked URGENT, as the second request:**
+1. Find what the agent node does 30–45 s after start and move it before the start, or remove it.
+2. Limit the model to 2–3 CPU cores (right now it uses all 6).
+3. If the car hasn't moved, start immediately with the last correct position (no hold at the start gate).
+4. **Pass criteria:** 5 starts on the real car; from node start to `[ready] OK` within **10 s**; after `r`, wheels turning within **0.2 s**.
+
+I'll tell you as soon as the build arrives. Until then, the safe way to start is still to place the car at the START mark and press `r` after the stall has passed.
+
+### 05:52 사용자
+한글로 ㄱ
+
+### 05:53 Claude
+전부 GitHub에 올렸습니다(커밋 **1d1e0297**).
+
+## 올린 것
+- **주행 로그:** 오늘 밤(12/17) 17개 주행, 0024부터 0537까지 전부 올라가 있습니다.
+  - 빠진 `run_1217_0126`은 01:26에 창을 띄웠다가 배터리 교체 때문에 바로 닫은 것이라 주행이 없습니다.
+- **대화 기록:** 확인하다가 오늘 대화가 하나도 안 올라가고 있던 걸 발견했습니다.
+  - 기록 스크립트가 12/16 날짜만 모으고 있어서, 자정 이후 대화가 빠져 있었습니다.
+  - `docs/sessions/conversation_2026-12-17.md`를 새로 만들어 올렸습니다. 00:00~05:55, 사용자 메시지 43개이고 이메일이 없는 것도 확인했습니다.
+
+## "노드 켜고 50초는 너무 길다, 왜 안 고쳤냐"
+맞습니다. **아직 안 고쳐졌습니다.**
+- 05:15에 학습 PC에 "10초 안에 준비되게 해 달라"고 요청했습니다.
+- 그 뒤 나온 빌드 66은 "왜 준비가 안 됐는지"와 "CPU를 누가 많이 쓰는지"를 보여 주는 줄만 추가했고, 멈춤 자체는 그대로입니다.
+- **코드가 50초를 기다리게 하는 건 아닙니다.** `r`은 언제든 눌러도 됩니다.
+  - 다만 노드를 켜고 30~45초쯤 CPU가 멈추는 구간에 누르면, 출발 관문이 위치를 기다리느라 최대 4초까지 붙잡습니다.
+  - 50초를 기다리라고 한 건 그 구간을 피하려는 제 임시 방법이었고, 해결책이 아니었습니다.
+- **지금까지 알아낸 것:**
+  - 멈춤 구간에 CPU를 쓴 건 모델 노드(약 100%), 4번 LIVE status 탭(30~40%), 워치독(약 30%)입니다. 4번 탭은 이제 매번 닫습니다.
+  - 차가 서 있는 동안 출발 위치를 코스 전체에서 계속 다시 찾은 것도 원인이었습니다.
+
+**방금 학습 PC 인수인계 맨 위에 "긴급, 두 번째 요청"으로 다시 올렸습니다.**
+1. 모델 노드가 30~45초쯤 무엇을 하는지 찾아서, 출발 전으로 옮기거나 없앨 것
+2. 모델이 쓰는 CPU를 2~3개로 제한할 것 (지금은 6개 전부)
+3. 차가 안 움직였으면 마지막으로 맞았던 위치로 바로 출발할 것 (출발 관문이 붙잡지 않게)
+4. **통과 기준:** 실차에서 5번 출발해서, 노드를 켜고 `[ready] OK`까지 **10초 안**, `r` 누르고 바퀴가 돌기까지 **0.2초 안**
+
+빌드가 올라오면 바로 확인해서 알려드리겠습니다. 그 전까지는 차를 START 표시에 놓고, 멈춤 구간이 지난 뒤 `r`을 누르는 게 안전합니다.
+
+### 05:53 사용자
+ㅇㅋㅇㅋ 일단 우리가 대화했던거랑랑 주행로그는다 넘겼잖아 맞지?
+
+- `05:53` 도구: Push the latest conversation record and verify logs on GitHub
+
