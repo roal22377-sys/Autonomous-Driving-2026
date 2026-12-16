@@ -13,6 +13,7 @@
 #     decel cap from the first sighting of an on-path object, positive down to 1.2 m, held 1 s through new-track flicker), follow_gap_slow
 #     [1.5, 1.7], follow_cont_vmin 0.3; side latch r198 (no yield when overtaken, USER 06:00; code, also in 69).
 #     P45 ghost caps (mitigation B, config only): detect.far_view 11 -> 0, track.view_fwd 11.5 -> 8.0 (the v17 view range).
+#     P45 hairpin cuts: lost_hold_stale 0.3 / lost_hold_expl 0.85 (restart eba9f442).
 # CHECKS (lab 06:30): tests 8/8, colcon; real-node solo 2x2 (car phys, seed 71) 70 10.37/10.35, 10.45/10.37 = 69 10.35/10.32,
 # 10.43/10.35; 71 (755) 10.25/10.17, 72 (753) 10.32/10.02 (1x1 load smoke); obst straight 4/4 stopped, 0 contacts (69 4/4, 0), restart
 # after the box is removed 1.6 s (69 0.6 s: the 1 s stop_curve hold); hardbrake 8 (unpaired): 70 contacts 2 (0.23 / 0.99 m/s) + the
@@ -179,6 +180,9 @@ agent_node:
     race_start_gate_max: 10.0    # (sg)
     loc_still_m: 0.03            # (b70 = restart 03865b26, P44) standing exception to the loc_max_age gate (scan-checked)
     race_start_gate_still: true  # (b70 = restart 03865b26) the start gate honours it (0534: 5.1 -> 0.06 s hold)
+    lost_hold_stale: 0.3         # (b70 = restart eba9f442, P45) one stale-but-good PF result (age <= 0.3 s, explained >= lost_hold_expl)
+    #                              is not a loss for the lost hold: 0610 / 0615 hairpin cuts 2.90 -> 1.60 m/s (4 / 2 ticks -> 0)
+    lost_hold_expl: 0.85         # (b70) 0358 lap-1 weak match (explained 0.75-0.79) stays protected (11 -> 8 ticks, same 1.28 max cut)
     lost_hold_win: '4.5:8.0'     # (sg) was '' (off)
     lost_hold_age: 0.25          # (sg)
     lost_hold_t: 0.3             # (sg)
