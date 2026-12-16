@@ -1,0 +1,42 @@
+# 차 컴퓨터(Jetson Xavier NX) 자율주행용 최적화 — 12/16
+
+차에 달린 Jetson을 자율주행에 맞게 설정한 내용이다. 학습 PC, 5090, 주행 PC 어디서 보든 같은 기준으로 차 상태를 판단할 수 있게 정리했다.
+**원칙: 이 컴퓨터는 자율주행 전용이다. 와이파이는 Ruckus만, CPU는 주행에만 쓴다.** 무거운 작업(학습, 큰 분석, 긴 시뮬레이션)은 PC에서 한다.
+
+## 1. 적용한 설정
+
+| 항목 | 이전 | 지금 | 유지 방식 |
+|---|---|---|---|
+| 전원 모드 | 10 W (MODE_10W_DESKTOP), **CPU 4코어** | **20 W 6코어 (MODE_20W_6CORE, `nvpmodel -m 8`)** | 재부팅해도 유지 |
+| 클럭 | 상황에 따라 변동 | **CPU 6코어 1.42 GHz, GPU 1.11 GHz로 고정 (`jetson_clocks`)** | 부팅 때 자동 실행: `jetson-clocks-boot.service` (nvpmodel, nvfancontrol 다음) |
+| 와이파이 | 4개 네트워크 자동 연결 | **Ruckus-Wireless 1만 자동 연결 (우선순위 100)** | NetworkManager 설정 |
+| 와이파이 절전 | 켜짐 (PC↔차 통신이 가끔 수십~수백 ms 늦어짐) | **꺼짐** | `/etc/NetworkManager/conf.d/default-wifi-powersave-on.conf` (`wifi.powersave = 2`) + Ruckus 프로필 |
+| 팬 | quiet | **cool** | `/etc/nvfancontrol.conf` (원본 `.bak`) |
+| 업데이트·색인 | gnome-software, update-notifier, tracker 실행 중 | 멈춤 + 자동 업데이트·색인 끔 (gsettings) | 사용자 설정 |
+
+- 결과: 쉬는 상태에서 CPU 여유가 36–62 %(4코어) → 약 80 %(6코어).
+- 남은 가장 큰 CPU 사용은 **VS Code**(Pylance 포함, 코어 1개의 약 35 %). **주행할 때는 VS Code를 닫고 일반 터미널을 쓴다.**
+- 아직 켜져 있는 서비스: docker, containerd, bluetooth, ModemManager, apport. 주행 스택은 도커를 쓰지 않는다(`/opt/ros/foxy` 직접 설치). 끄려면 `sudo tools/car_optimize.sh`를 다시 실행해 4번에서 `y`.
+
+## 2. 다시 설정하거나 확인하기
+
+```bash
+sudo nvpmodel -m 8            # 20 W 6코어 (한 번만, 유지됨)
+sudo tools/car_optimize.sh    # 부팅 때 jetson_clocks, 와이파이 절전 끄기, 팬 cool, 서비스 끄기(하나씩 y/n)
+```
+확인 (sudo 필요 없음):
+```bash
+nvpmodel -q | head -1                                     # MODE_20W_6CORE
+cat /sys/devices/system/cpu/online                         # 0-5
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_{min,max}_freq   # 둘 다 1420800이면 고정됨
+iw dev wlan0 get power_save                               # off
+nmcli -t -f NAME,DEVICE connection show --active          # Ruckus-Wireless 1:wlan0
+```
+- **클럭이 풀렸으면**(min < max): `sudo systemctl restart jetson-clocks-boot` 또는 `sudo jetson_clocks`. 팬 서비스를 재시작하면 고정이 풀린다(12/16 확인).
+- 되돌리기: `sudo systemctl disable jetson-clocks-boot`, `sudo cp /etc/nvfancontrol.conf.bak /etc/nvfancontrol.conf`, `sudo systemctl enable --now <서비스>`.
+
+## 3. 주의
+
+- 20 W + 클럭 고정은 NVIDIA 공식 모드라 상시 사용해도 된다. 다만 전력을 몇 W 더 쓰고 열이 더 난다 → 팬 동작 확인, **배터리 전압이 낮을 때는 컴퓨터가 꺼질 수 있으니 충분히 충전**.
+- sudo는 `!` 명령으로는 비밀번호를 못 받는다. 차 모니터의 터미널이나 PC에서 `ssh -t`로 실행한다.
+- `agent_preview_codex_a46_cap8.yaml`: 12/16 15:34에 차에서 만들어진 설정(커밋 안 된 상태였음)을 이 커밋에 같이 올렸다. 내용은 파일 머리말 참고.
