@@ -27,7 +27,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   - **r166 Q3 (H2H):** keep TRAIL-only with the rule-based clamp + trail_pp_below for the race; no learned overtaking tonight. One 5090 run by 08:00:
     the race model (616 / 622 lineage) on the REAL physics with opponents (70 % moving 0.4-0.95 x plan, 30 % static), the car's safe values
     1.8 / 2.5 / 0.4, 20 % lost scans. Gate: trailing contact 0, wall <= 1/32, slow-car probe, solo realeval >= 62/64 within +0.3 s.
-- **CURRENT BEST (v2, updated 16:58): 623@13M realeval REAL_p50 64/64, 5 laps 52.43 s** (results/rma_final/623/adapt/eval13M.pt, pushed). Continuation 624 (queued) starts from it.
+- **CURRENT BEST (v2, updated 17:15): 632@13M realeval REAL_p50 64/64, 5 laps 52.16 s** (results/rma_final/632/adapt/eval13M.pt, pushed). Continuation 625 (queued) starts from it.
 - **15:41 — NEW BEST on track v2: 611@50M realeval REAL_p50 64/64, 5 laps 53.78 s** (611@38M 53.84, 611@25M 53.94, 601@100M 54.02). Pushed:
   results/rma_final/611/adapt/eval50M.pt. 620 now starts from 611@50M. 611 keeps improving every checkpoint (runs to 100M).
 - **15:39 — NEW BEST on track v2: 611@38M realeval REAL_p50 64/64, 5 laps 53.84 s** (611@25M 53.94 s, 601@100M 54.02 s). Pushed:
