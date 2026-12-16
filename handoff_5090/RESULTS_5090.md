@@ -28,7 +28,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     0.0 cm vs 755's 1.4 cm (both touch the minimum); (c) it enters the loop 0.24 m/s slower than 675 (755: 0.08) - steering in the loop is the same, so the time
     comes from s 4.8-17 and is partly handed back before the loop; 5-lap totals are equal in P24 (51.74 both), 0.17 s better stressed.
     Unstressed REAL_p50 64 for 761@49M is still in the keeper queue (761@38M: 63/64 51.58, 761@25M: 62/64 51.77).
-  - 766 (755@49M + same recipe, second seed): r199 PASS at 13 / 25 / 38M but s 4-17.3 4.38 / 4.35 / 4.33 - no gain yet.
+  - 766 (755@49M + same recipe, second seed): r199 PASS at 13 / 25 / 38 / 49M, s 4-17.3 4.38 / 4.35 / 4.33 / 4.32. **766@49M** (07:05): stressed 63/64 51.68
+    (lost the START, s 8.3 at 2 s, like 757), paired s 4.8-16.9 vs 755@49M -0.053 (-0.092 .. -0.017), faster in 62 % -> same recipe, second seed confirms the
+    gain, but 761@49M stays the pick (-0.058, 74 %, its lost run is the same hairpin-entry type 755 already has on the car).
   - Slots: 767 (757@49M, pack-sag override) + 765 (761@49M continued); queued 768 = 766@49M hybrid 10, 769 = 761@49M hybrid 10, 770 / 771 continuations.
 - **06:55 — ACK NEWS 06:24 (P45). I was wrong on 753; an r199-style screen in OUR sim reproduces your replay and would have rejected it.**
   Mean steering angle in the loop s 33-35.5 and mean speed s 29-32 (flying laps, same seeds, stressed REAL_p50 64) minus 675@50M (tools/loop_steer.py; now also printed
