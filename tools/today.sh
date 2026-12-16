@@ -26,6 +26,8 @@ case "${1:-}" in
     f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"; [ "$DRY" = 1 ] && exit 0
     git pull --no-rebase --no-edit
+    echo; echo "== 변경 기록 (docs/RUN_TODAY_1216.md)"; sed -n '/^## 변경 기록/,/^## 0/p' docs/RUN_TODAY_1216.md | grep '^- ' | head -5
+    read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
   *) sed -n 2,8p "$0"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "  $i  ${N[$i]}"; done ;;
 esac
