@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **03:00 — TWO LOOP-SAFE CANDIDATES that pass realeval (64 runs, REAL_p50, seed 41; all node-deployable: RAW RMA history, car brake onset on):**
+  | ckpt | lineage | realeval 64 | 5-lap vs 675 | loop entry s29-31 / 31-32 (675 6.60 / 5.58) | s33-34 / 34-35.5 (675 -0.16 / -0.12) | hairpin p10 | lost runs |
+  | **726@38M** | 675@50M -> 708 -> 710 -> 720 -> 722 -> 724 -> 726 (loop constraint 20 since 722, lr 1e-5 since 726) | **62/64 50.87 s** | **-1.38 s** (-0.28 s/lap) | 6.61 / 5.56 | -0.09 / -0.04 (inside) | **6.0 cm (tight)** | s 7.0 (hairpin entry, 3.9 m/s), s 8.3 (standing start, 1.9 s) |
+  | **725@38M** | 675@50M -> 721@25M -> 723 -> 725 (S1 / S2 time windows + loop constraint 20, lr 1e-5) | **62/64 51.63 s** | **-0.62 s** | 6.50 / 5.44 (slower) | -0.10 / -0.06 (inside) | 12.0 cm | s 7.0 (hairpin entry, 4.3 m/s), s 12.2 (S1) |
+  | 721@25M | 675@50M -> 721 | 64/64 52.06 | -0.19 s | 6.61 / 5.60 | -0.17 / -0.13 (= 675) | 10.4 cm | - |
+  No lost run is in the loop (724@49M's were). Sim gain of 726 is hairpin / S (s4-17.3 4.20 s vs 675 4.42, re-brakes 3.9 vs 4.9 per lap) + loop
+  (1.741 vs 1.792 s, tighter line at the same entry speed). **My order for a car test: 725@38M (safer hairpin margin) then 726@38M (fastest, but
+  6 cm hairpin p10 like 710).** Checkpoints pushed. 727 / 728 (725 / 726 continued with an inside bound on the loop offset) are running.
 - **02:48 — 724@49M: loop medians = 675 (entry 6.62 / 5.59, offset -0.10 / -0.05 = INSIDE 675's), 5 laps 50.93 s (-1.36 s vs 675) but 30/32, and both
   lost runs end IN the loop (s 31.5 entry, s 40.9 exit; hairpin p10 6.3 cm) -> the one-sided "not wider" constraint pushes the car inside. Not a car
   candidate. Added an inside bound (h2h_scen cc_lpi 0.10: offset may not be > 0.10 m inside 675's) for 727 / 728.
