@@ -25,8 +25,12 @@ N[45]="39번 순서 반대 (기준/켬/끔/끔/켬)"; M[45]=race675g_finL_vgm_h2
 N[46]="40번 순서 반대 (기준/켬/끔/끔/켬)"; M[46]=race675g_finL_vgm_h2h_s2c_baab
 N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시뮬 5랩 52.33 = 622 수준)"; M[36]=race674g_finL_vgm_h2h
 N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
-N[42]="675 + 헤어핀 H 5랩, 한 주행 안 A/B -ABBA (1랩 기준, 2~5랩 끔/켬/켬/끔; 켬: s7.15~9.15 속도 명령에 최대 +0.20 m/s 더함, 조향은 정책 그대로)"; M[42]=race675g_finL_vgm_h2h_hph
+N[42]="675 + 헤어핀 H 5랩, 한 주행 안 A/B -ABBA (1랩 기준, 2~5랩 규칙 뺌/넣음/넣음/뺌 (H2H는 항상 켜짐); 켬: s7.15~9.15 속도 명령에 최대 +0.20 m/s 더함, 조향은 정책 그대로)"; M[42]=race675g_finL_vgm_h2h_hph
 N[43]="675 + 헤어핀 V 5랩, -ABBA (켬: s6.2~9.85 속도 명령을 V 표 쪽으로 최대 +-0.25 m/s, 최저점 s8.95, 탈출은 올리기만; 조향 그대로)"; M[43]=race675g_finL_vgm_h2h_hpv
+N[49]="675 + 구간 바닥 속도 Z 0.85, -ABBA (켬: s6.5~16.5 속도 명령이 레이스라인 속도의 85 % 아래로 안 떨어지게 최대 +0.40 m/s, 올리기만; 조향 정책; 바깥 10 cm·방향 15°·벽 20 cm면 해제)"; M[49]=race675g_finL_vgm_h2h_zf85
+N[50]="675 + 구간 바닥 속도 Z 0.75, -ABBA (49번보다 약하게: 레이스라인 속도의 75 %)"; M[50]=race675g_finL_vgm_h2h_zf75
+N[53]="675 + 빠른 출발 넘김 (fast release, H2H 켬): r 누르면 mux가 곧바로 에이전트로 넘김 (0.2초 기다림 없음). 37번과 같은 정책·규칙. 먼저 바퀴 띄우고 s/r 10번"; M[53]=race675g_finL_vgm_h2h_fastrel
+N[54]="53 + 출발 슬립 제한 약하게 (첫 출발만: launch_hold_t 0.45, 바퀴+0.42; r에서 무장, 로그 [launch]/[rule] launch_test 확인), 53번과 번갈아 출발 3번씩"; M[54]=race675g_finL_vgm_h2h_fastrel_lb2
 case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
@@ -42,7 +46,9 @@ case "${1:-}" in
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
-    echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"; [ "$DRY" = 1 ] && exit 0
+    echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"
+    if grep -qE "^ *h2h_mode: *'?active'?" "$f"; then echo "[h2h] 이 설정은 H2H 켜짐 (active) — 결선과 같음"; else echo "[경고] 이 설정은 H2H가 active가 아님! 결선은 H2H 켜고 달림 -> 랩 Claude에 알리기 (계속하려면 Enter, 그만은 Ctrl+C)"; read -r _; fi
+    [ "$DRY" = 1 ] && exit 0
     git pull --no-rebase --no-edit
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "

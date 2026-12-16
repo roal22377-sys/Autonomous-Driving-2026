@@ -63,6 +63,9 @@ ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" "set -e
   if [ $BUILD = 1 ]; then
     source /opt/ros/foxy/setup.bash
     cd $CAR_WS && colcon build --symlink-install --packages-select f1tenth_stack
+    # (12/17 fast release) the mux's explicit teleop release (C++). A failed build keeps the old mux binary = the old 0.2 s
+    # teleop timeout (fast_release then only logs); key_teleop is Python (symlink install: no build needed)
+    colcon build --symlink-install --packages-select ackermann_mux || echo '[warn] ackermann_mux build FAILED: fast release inactive (old 0.2 s handover), driving otherwise unchanged'
   fi"
 
 if [ -n "$LAUNCH" ]; then
