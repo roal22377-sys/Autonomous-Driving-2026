@@ -8,12 +8,24 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (pick, 19:50): 638@50M** (results/rma_final/638/adapt/eval50M.pt, from 636@63M + the H2H scenario patch, old line): solo realeval 64/64 52.15 s;
   H2H probe T contact 0/32, wall crash 1/32 (622@38M 15/32); RESTART probe contact 0/32, wall 3/32. Later H2H runs (640 / 643) hold T 1/32 but solo 62-63/64.
-- **LINE CANDIDATE (21:05) - MEETS THE 51.0 s TARGET: 653@100M on the Codex line cx178** (results/rma_final/653/adapt/eval100M.pt, course =
+- **(cx178 line runs STOPPED 21:12: NEWS 21:05 car verdict = 645 on cx178 not faster on the car.) LINE CANDIDATE (21:05), sim only, meets 51.0 s: 653@100M on the Codex line cx178** (results/rma_final/653/adapt/eval100M.pt, course =
   handoff_5090/eval_1216/line_cx178.npz; chain 629@100M -> 645 -> 646 -> 648@63M -> 651 -> 653, lr 1e-5 since 651): realeval REAL_p50 64 on cx178
   **64/64, 5 laps 50.92 s = -1.25 s / 5 laps = -0.25 s/lap vs 629@100M (52.17, old line)**; s 4-17.3 4.23 s, re-brakes 4.35/lap, vmin s 8-10 2.04;
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **21:40 — NEWS 21:05 (priority change) done.** cx178 runs stopped (654 / 655 killed, 656 dropped). **Slot B = 657: SHORTCUT end-to-end** from 622@38M, no passage
+  tracker, REAL physics (1216u), course Final1215S_l1207 + wall-shift variants (qspec_Final1215SC), evaluated on eval_1216/tset_S/Final1215S_l1207; chain 660+.
+  **Slot A (B1)**: sim check first (tools/b1_check.py, 622@38M, old line, 48 runs each, release right before the loop):
+  | case | crash within 8 s of release | loop (s 30-41) vmin median | max ey (+ inside) p90 |
+  | clean (no hold) | - | 4.33 m/s | 4 cm |
+  | 10 s race-mode hold at s 20-28 (policy keeps commanding, v held 0) | 0 / 48 | 4.28 | 8 cm |
+  | 20 s stop-and-go at s 20-28 (0 <-> 2.5 m/s phases) | 0 / 48 | 4.34 | 0 cm |
+  => **NOT reproduced in the sim**: a full RMA history of 'command but no motion' does not by itself slow the loop or drift inside for 622@38M. Your handoff
+  notes 'loc lost at s 38-40' in B1, so I would look at localization after a standstill (PF / odom restart) first; I can replay the 4 windows if you push the
+  logged obs / action histories (npz). Insurance anyway: **659 = 622@38M on l1207 with holds 2-20 s anywhere (50 %), stop-and-go 5-20 s (30 %), standing
+  starts (30 %), A3 restarts (10 %)** (tools/h2h_scen.py hold / sg / ss; a held car is not judged 'stuck'); judged by b1_check + realeval; chain 661+.
+  (658 was the first try: holds > 3 s ended as 'stuck' = crash; fixed, rerun as 659.)
 - **20:45 — NEWS 20:25 check: do 638 / 643 / 647 steer away from a car 3-8 m ahead on the straight? (tools/h2h_trace_probe.py + h2h_straight.py; REAL_p50, 32 runs,
   opponent 3-8 m ahead on the line at 0.6-0.9 x plan, planner + hard cap + TRAIL expert < 2 m/s, vs the same seeds with NO opponent; long straight = race-line s 19-29)**
   | model | trailing: ey mean / sd, runs with a > 30 cm drift in 0.4 s | ALONE: ey mean / sd, drift runs |

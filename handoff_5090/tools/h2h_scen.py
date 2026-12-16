@@ -13,6 +13,12 @@
                 removed after a3_hold (1-3 s) -> restart; held at v 0 while it is there (the car's race mode)  -> A3 / A4
   ws=0.02       cost per step x |steer| / lock while v < 0.3 m/s (keep the wheels straight while stopped, A4)
   yr=0.01       cost per step x |yaw rate| [rad/s] while v < 1.0 m/s (do not rotate when braking to 0, NEWS 17:55 c)
+  (21:15, NEWS 21:05 B1: loop inside-wall crashes right after a standstill / stop-and-go / standing start on the car)
+  hold=0.5      share of episodes with ONE race-mode hold: when the car first enters race-line s hold_s (20-28 = straight before the loop) it is held at
+                v 0 for hold_len (2-20) s while the policy keeps commanding (= 'command but no motion' in the RMA history), then released
+  sg=0.3        share of episodes with ONE stop-and-go stretch at sg_s: sg_len (5-20) s of alternating 0.8-2.5 s phases held at v 0 / capped at sg_cap (2.5)
+  ss=0.2        share of episode starts at standstill (v 0, wherever the start put the car, incl. mid-straight before the loop)
+  every env has s_rel = time since its last release (-1 = none) for 'crash in the corners after a hold' metrics
 Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
 Usage: python h2h_scen.py -u train_rma_gpu.py ...  (or any script that builds GpuH2HEnv, e.g. h2h_probe_final.py); keeper: ENV WRAP=<this> SCEN=<H2H_SCEN>'''
 import os
@@ -28,12 +34,13 @@ from utils.gpu_sim import F64                   # noqa: E402
 E = gpu_h2h.GpuH2HEnv
 S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_a=6.0, b3_hold=(0.5, 2.0),
          b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
-         a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0)
+         a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
+         hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
     S[k] = tuple(float(q) for q in v.split(':')) if ':' in v else float(v)
-CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, steps=0)
+CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, steps=0)
 print(f'[scen] H2H scenarios (run-time patch): {S}', flush=True)
 
 _init, _spawn, _adv, _reset, _step, _rew, _pose = E.__init__, E._spawn, E._opp_advance, E.reset, E.step, E._reward, E._opp_pose_update
@@ -47,6 +54,9 @@ def __init__(self, *a, **k):
     z = lambda: torch.zeros(N, dtype=F64, device=dev)          # noqa: E731
     self.s_yoff, self.s_brk, self.s_poff, self.s_rm = z(), z(), z(), z()
     self.s_pass = torch.zeros(N, dtype=torch.bool, device=dev)
+    self.s_hold, self.s_hlen, self.s_sg, self.s_sglen, self.s_ph, self.s_rel = z(), z(), z(), z(), z(), z() - 1.0
+    self.s_harm = torch.zeros(N, dtype=torch.bool, device=dev); self.s_sgarm = torch.zeros(N, dtype=torch.bool, device=dev)
+    self.s_stop = torch.zeros(N, dtype=torch.bool, device=dev)
     self.s_ok = True
 
 
@@ -152,14 +162,38 @@ def _free(self, tid, x, y, yaw, margin=0.05):
     return ok
 
 
+def _arm(self, idx):
+    """(21:15) per-episode hold / stop-and-go arming and standing starts"""
+    n = idx.numel()
+    self.s_hold[idx] = 0.0; self.s_sg[idx] = 0.0; self.s_rel[idx] = -1.0; self.s_stop[idx] = False
+    self.s_harm[idx] = self._u(n) < S['hold']; self.s_hlen[idx] = self._u(n, *S['hold_len'])
+    self.s_sgarm[idx] = self._u(n) < S['sg']; self.s_sglen[idx] = self._u(n, *S['sg_len'])
+    if S['ss'] > 0:
+        c = self._u(n) < S['ss']
+        if bool(c.any()):
+            j = idx[c]
+            self.state[j, 3] = 0.0; self.state[j, 5] = 0.0; self.state[j, 6] = 0.0
+            self.prev_speed_cmd[j] = 0.0; self.has_prev_speed[j] = False; self.prev_speed_out[j] = 0.0
+            if hasattr(self, 'speed_q'):
+                self.speed_q[j] = 0.0
+            CNT['ss'] += int(c.sum())
+
+
+def _line_s(self):
+    return self.e_i.to(F64) * self.line['ds'][self.tid]
+
+
 def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     out = _reset(self, idx, tracks=tracks, poses=poses, start_modes=start_modes)
-    if not getattr(self, 's_ok', False) or S['a3'] <= 0:
+    if not getattr(self, 's_ok', False):
         return out
     if idx is None:
         idx = torch.arange(self.N, device=self.device)
     n = idx.numel()
     if n == 0:
+        return out
+    _arm(self, idx)
+    if S['a3'] <= 0:
         return out
     c3 = self._u(n) < S['a3']
     if not bool(c3.any()):
@@ -217,10 +251,30 @@ def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
 
 
 def step_p(self, action):
-    hold = None
+    hold = None; cap = None
     if getattr(self, 's_ok', False):
         t = self.s_rm > 0
         hold = t.clone() if bool(t.any()) else None    # A3: the car's race mode holds it (v_cap 0) while the obstacle is there
+        if S['hold'] > 0 or S['sg'] > 0:              # (21:15) B1 holds / stop-and-go at race-line s windows
+            dt = self.dt; ls = _line_s(self)
+            th = self.s_harm & (ls >= S['hold_s'][0]) & (ls < S['hold_s'][1])
+            if bool(th.any()):
+                self.s_hold = torch.where(th, self.s_hlen, self.s_hold); self.s_harm = self.s_harm & ~th; CNT['hold'] += int(th.sum())
+            tg = self.s_sgarm & (ls >= S['sg_s'][0]) & (ls < S['sg_s'][1])
+            if bool(tg.any()):
+                self.s_sg = torch.where(tg, self.s_sglen, self.s_sg); self.s_sgarm = self.s_sgarm & ~tg; CNT['sg'] += int(tg.sum())
+                self.s_ph = torch.where(tg, torch.zeros_like(self.s_ph), self.s_ph); self.s_stop = self.s_stop | tg
+            hh = self.s_hold > 0
+            ph_end = (self.s_sg > 0) & (self.s_ph <= 0)
+            self.s_stop = torch.where(ph_end, ~self.s_stop, self.s_stop)
+            self.s_ph = torch.where(ph_end, self._u(self.N, 0.8, 2.5), self.s_ph - dt)
+            sgo = self.s_sg > 0
+            rel = ((self.s_hold > 0) & (self.s_hold - dt <= 0)) | ((self.s_sg > 0) & (self.s_sg - dt <= 0))
+            self.s_hold = (self.s_hold - dt).clamp(min=0.0); self.s_sg = (self.s_sg - dt).clamp(min=0.0)
+            self.s_rel = torch.where(rel, torch.zeros_like(self.s_rel), torch.where(self.s_rel >= 0, self.s_rel + dt, self.s_rel))
+            hs = hh | (sgo & self.s_stop)
+            hold = hs if hold is None else (hold | hs)
+            cap = sgo & ~self.s_stop
         if bool(t.any()):
             self.s_rm = torch.where(t, self.s_rm - self.dt, self.s_rm)
             gone = t & (self.s_rm <= 0)
@@ -233,6 +287,10 @@ def step_p(self, action):
     if hold is not None:                                # the sim's speed floor would creep into the obstacle; the car stands still
         self.state[:, 3] = torch.where(hold, torch.zeros_like(self.state[:, 3]), self.state[:, 3])
         self.state[:, 5] = torch.where(hold, torch.zeros_like(self.state[:, 5]), self.state[:, 5])
+        if hasattr(self, 'stuck_t'):                    # (21:35) a held car is not 'stuck' (stuck_time 3 s would end the episode as a crash)
+            self.stuck_t = torch.where(hold, self.elapsed.to(self.stuck_t.dtype), self.stuck_t)
+    if cap is not None and bool(cap.any()):             # stop-and-go 'go' phase: capped like the H2H cap
+        self.state[:, 3] = torch.where(cap, self.state[:, 3].clamp(max=float(S['sg_cap'])), self.state[:, 3])
     return out
 
 

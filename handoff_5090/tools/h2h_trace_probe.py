@@ -101,7 +101,7 @@ def main():
                passes=torch.zeros(N), trail=torch.zeros(N), mind=torch.full((N,), 9.0), succ=torch.zeros(N, dtype=torch.bool),
                laps=torch.zeros(N), t_ot=torch.zeros(N), t_tr=torch.zeros(N), time=torch.full((N,), float('nan')))
     dt = env.dt
-    tr_keys = ('gap', 'free', 'v', 'ov', 'mode', 'otd', 'od', 'ey', 'live', 'contact', 'te', 'succ', 'stuck', 's', 'x', 'y', 'act_steer', 'steer')
+    tr_keys = ('gap', 'free', 'v', 'ov', 'mode', 'otd', 'od', 'ey', 'live', 'contact', 'te', 'succ', 'stuck', 's', 'x', 'y', 'act_steer', 'steer', 'srel')
     trace = {k: [] for k in tr_keys}
     for t in range(a.steps):
         with torch.no_grad():
@@ -130,7 +130,8 @@ def main():
                          ('mode', info['h2h_mode']), ('otd', env.ot_d), ('od', env.o_d),
                          ('ey', env.ey_line(torch.arange(N, device=dev))), ('live', live), ('contact', info['h2h_contact']),
                          ('te', te), ('succ', info['success']), ('stuck', info['stuck']), ('s', env.progress),
-                         ('x', env.state[:, 0]), ('y', env.state[:, 1]), ('act_steer', act[:, 0]), ('steer', env.state[:, 2])):   # (5090 20:35) + pose / steering
+                         ('x', env.state[:, 0]), ('y', env.state[:, 1]), ('act_steer', act[:, 0]), ('steer', env.state[:, 2]),
+                         ('srel', getattr(env, 's_rel', env.state[:, 3] * 0 - 1))):   # (21:20) time since a scenario hold release   # (5090 20:35) + pose / steering
                 trace[k].append(v.detach().cpu().float().numpy().copy())
         done |= te | tr
         if bool(done.all()):
