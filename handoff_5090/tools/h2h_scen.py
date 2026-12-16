@@ -30,6 +30,8 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  shhist=0      (01:45, NEWS 01:35) with shape=1: the RMA history keeps the RAW policy action (as the car node; deployable without a node change)
+  shape=2       (01:40, NEWS 01:35) CAR-PARITY: the team's exact node shaper AFTER the env's slew / brake-onset stages, RMA history = raw action
   shape=1       (01:20, NEWS 01:25 / 01:35) the car node's VESC fault-4 SHAPER on the speed command after the policy (GpuF1Env.step, so training AND
                 evaluation): below 4.5 m/s wheel (= true speed here) a brake starts when cmd < wheel - 0.05 (re-armed if cmd rises 0.15); for 0.3 s cmd >=
                 wheel - 0.7 and falls <= 0.3 m/s per step; then decel <= 9 / 3 (< 3 m/s) / 2 (< 1 m/s) m/s^2; any cmd above wheel + 0.1 passes at once. The
@@ -60,7 +62,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
-         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0)
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -438,6 +440,48 @@ def _reward_p(self, idx, cmd, lap_done):
 
 from utils.gpu_sim import GpuF1Env as _F                       # noqa: E402
 _fstep, _frew = _F.step, _F._reward
+if S['shape'] >= 2:
+    # (01:40, NEWS 01:35 lab fidelity notes) CAR-PARITY shaper: the team's exact port of the node vescShape (tools/vesc_shaper_gpu.py) placed where
+    # the node has it = AFTER the env's own slew_low / brake onset / push stages (GpuF1Env.step patched at run time), wheel speed = state v;
+    # the RMA history keeps the RAW policy action (as the node today); costs: shchg x lift [m/s] per step, shrev per drive->brake reversal step
+    import inspect, textwrap                                     # noqa: E401,E402
+    from utils import gpu_sim as _gs                             # noqa: E402
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from vesc_shaper_gpu import VescShaper                       # noqa: E402
+
+    def _vesc_hook(self, speed, hold):
+        if getattr(self, 'vsh', None) is None:
+            self.vsh = VescShaper(self.N, self.device)
+            self.vsh_el = torch.zeros(self.N, dtype=F64, device=self.device) - 1.0
+            self.vsh_drv = torch.zeros(self.N, dtype=F64, device=self.device) + 9.0
+        el = self.elapsed.to(F64)
+        vw = self.state[:, 3].to(F64)
+        new = el <= self.vsh_el
+        if bool(new.any()):
+            ii = torch.nonzero(new).squeeze(1)
+            self.vsh.reset(ii)
+            mv = ii[vw[ii] > 0.15]
+            if mv.numel() > 0:
+                self.vsh.start_moving(mv, vw[mv])
+        self.vsh_el = el.clone()
+        req = speed.to(F64)
+        out = self.vsh(req, vw, el, hold)
+        low = (vw >= 0.15) & (vw < 4.5) & ~hold
+        drv = torch.where((req > vw + 0.1) & (vw < 4.0), torch.zeros_like(vw), self.vsh_drv + self.dt)
+        self.sh_rev = ((drv < 0.3) & (req < vw - 0.7) & (vw < 4.0)).to(F64)
+        self.vsh_drv = drv
+        self.sh_diff = self.vsh.dv.clone()
+        CNT['sh_low'] += int(low.sum()); CNT['sh_chg'] += int((low & (self.vsh.dv > 0.02)).sum()); CNT['sh_rev'] += int(self.sh_rev.sum())
+        return out.to(speed.dtype)
+
+    _src = textwrap.dedent(inspect.getsource(_F.step))
+    _a = "    new_rate = torch.where(self.has_prev_speed, (speed - self.prev_speed_cmd) / self.dt, torch.zeros_like(speed))\n"
+    assert _src.count(_a) == 1, 'h2h_scen shape=2: GpuF1Env.step changed'
+    _src = _src.replace(_a, "    speed = _VESC_HOOK(self, speed, hold)\n" + _a)
+    _gs._VESC_HOOK = _vesc_hook
+    exec(compile(_src, _gs.__file__, 'exec'), _gs.__dict__)
+    _fstep = _gs.__dict__['step']
+    print('[scen] shape=2: car-parity VESC shaper after the env command stages (tools/vesc_shaper_gpu.py), RMA history = raw policy action', flush=True)
 
 
 def _shape(self, action):
@@ -481,7 +525,7 @@ def _shape(self, action):
 
 
 def _fstep_p(self, action):
-    if S['shape'] > 0:
+    if 0 < S['shape'] < 2:
         action = _shape(self, action)
     return _fstep(self, action)
 
@@ -506,12 +550,12 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         args = args[1:]
         sys.stdout.reconfigure(line_buffering=True)
     sys.argv = args
-    if os.path.basename(args[0]) == 'train_rma_gpu.py' and (S['freeze'] > 0 or S['shape'] > 0):
+    if os.path.basename(args[0]) == 'train_rma_gpu.py' and (S['freeze'] > 0 or (0 < S['shape'] < 2 and S['shhist'] > 0)):
         # (22:20) rma_hold_freeze: steps the scenario patch held at v 0 do not enter the RMA adaptation history (as the car node now does)
         src = open(args[0]).read()
         a_ = "                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), torch.clamp(a, -1, 1)], 1)[:, None]], 1)\n"
         assert src.count(a_) == 1, 'h2h_scen: train_rma_gpu.py history line changed'
-        if S['shape'] > 0:      # (01:40) the SHAPED command (env.s_act_hist, after the node shaper) enters the RMA history, as on the car
+        if 0 < S['shape'] < 2 and S['shhist'] > 0:  # (01:40) the SHAPED command (env.s_act_hist, after the node shaper) enters the RMA history, as on the car
             b_ = a_.replace("torch.clamp(a, -1, 1)], 1)[:, None]", "(env.s_act_hist.to(a.dtype) if getattr(env, 's_act_hist', None) is not None else torch.clamp(a, -1, 1))], 1)[:, None]")
             assert b_ != a_
             e_ = "torch.cat([act_fn.norm(obs), a], 1)"
@@ -525,7 +569,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if S['shape'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
-    elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and S['shape'] > 0:
+    elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and 0 < S['shape'] < 2 and S['shhist'] > 0:
         # (01:40) eval: the history entry of this step gets the shaped command after env.step (the car node feeds the shaped command back)
         src = open(args[0]).read()
         a_ = "                obs, _, _, te, tr, info = env.step(act)\n"
@@ -535,6 +579,16 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
         sys.path.insert(0, os.path.dirname(os.path.abspath(args[0])))
         print('[scen] lap5_traj_lock.py patched: SHAPED command into the RMA history', flush=True)
+        exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
+    elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and S['shape'] >= 2:
+        # (01:45) eval with the car-parity shaper: the dump rows get the shaper lift [m/s] as an extra column (shaper_zone.py reads it)
+        src = open(args[0]).read()
+        a_ = "act.float().clamp(-1, 1)], 1).cpu().numpy())"
+        assert src.count(a_) == 1, 'h2h_scen: lap5_traj_lock.py TR line changed'
+        src = src.replace(a_, "act.float().clamp(-1, 1), env.sh_diff.float()[:, None]], 1).cpu().numpy())")
+        g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
+        sys.path.insert(0, os.path.dirname(os.path.abspath(args[0])))
+        print('[scen] lap5_traj_lock.py patched: shaper lift column in the dump', flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
     else:
         runpy.run_path(args[0], run_name='__main__')

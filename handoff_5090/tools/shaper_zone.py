@@ -45,6 +45,9 @@ for e in range(tr.shape[1]):
         prev = sh
         ch = abs(sh - cmd) > 0.02
         inz = z0 <= si[i] < z1
+        if q.shape[1] >= 10:            # (01:45) car-parity shaper (h2h_scen shape=2): the in-sim lift column replaces the replay
+            ch = float(q[i, 9]) > 0.02
+            low = 0.15 <= w < 4.5
         nz += inz; nzc += inz and ch; nlow += low; nlowc += low and ch; nrev += rev and inz
         nzt += inz
 print(f'shaper (offline replay): zone s {z0:g}-{z1:g} steps changed {100.0 * nzc / max(nz, 1):.2f} % ({nzc}/{nz}) | all steps < 4.5 m/s changed '
