@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **08:15 — recipe A (779) first read: NO gain yet.** Paired vs 767@38M (stressed 64 / unstressed CPU 64): 779@25M HP-S2 -0.012 / +0.017, 779@38M -0.025
+  (CI -0.058 .. 0.000) / -0.005; strt2 + loopin +0.016 (both) - loop entry still -0.26 vs 675. 779@38M: stressed 63/64 51.37 (hairpin entry s 6.6),
+  unstressed 63/64 51.34 (start), P24 31/32 51.51. Cause: the hybrid ANCHOR (BC toward 767@38M itself outside s 4.8-17.3, weight 4 x 0.5) pins strt2 /
+  loopin, and inside HP-S2 the BC toward 738 dominates the new time cost. 780 (A x1.5, same anchor) is running; 781 changed to recipe A with the anchor
+  x0.2 (hyba 0.1) from 767@38M, 782 = A x1.5 + weak anchor from 773@49M. Loop constraint and sector clearance stay on in both.
 - **08:10 — r200 recipe B (lap fade by pack sag) DROPPED after a sim check; 779 (recipe A) running, 780 = A x1.5 queued.** I implemented within-episode
   pack sag (h2h_scen key sagr: a_max + speed gain fall linearly by U(sagr_k) over U(sagr_t) s; default off). 767@38M, 32 runs, 10 % sag over 50 s:
   5 laps 51.51 -> 51.60 s, HP-S2 per lap 4.150 -> 4.150-4.163 (unchanged), laps +0.03-0.05 s. So pack sag in our sim model is ~10x too small to explain the
