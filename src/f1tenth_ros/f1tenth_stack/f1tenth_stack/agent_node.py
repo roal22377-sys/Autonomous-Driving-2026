@@ -374,6 +374,45 @@ class AgentNode(Node):
     # The 11/25 preview model drives poorly on LiDAR alone (IL 13 r3, whole run without localization: 9 % of the
     # eval tracks at cap 8, 53 % of the short courses). <= 0: keep driving
     self.declare_parameter('lost_stop', 0.3)
+    # (12/17 00:30, Codex r187 2.3 / 2.4) HAIRPIN SPEED RULES H and V, both off by default. The policy's STEERING is never touched (the
+    # 12/16 hpa rule held a constant apex speed with its own steering and lost 0.13 s on the exit); only the speed command, right after
+    # the unnormalization and BEFORE H2H and every VESC guard (slew +6/-9, low-speed -3, brake onset, final cap / stop act on the result).
+    # s = course race-line s [m] (as s2_trim / section_cap). Left hairpin: outward = to the right (preview e_y falling).
+    #   H: u = u_pol + du(s) (hp_h_table) while the policy steers left > hp_h_steer, wheels in hp_h_v, |ey| / |epsi| small, fresh pose /
+    #      scan / control step (<= hp_age) and solo-clear; suppressed while the wheels are > hp_h_vfast above the good trajectory
+    #      (hp_h_vref = 2122 F1/F2 wheel speed) or the car drifts outward (ey falling faster than hp_out_rate)
+    #   V: u = u_pol + w(s) clip(u_tab(s) - u_pol, -hp_v_dmax, +hp_v_dmax), w = 0 -> 1 -> 1 -> 0 over hp_v_blend; the table minimum
+    #      (8.95 in hp_v_table) is moved to hp_v_release. Raising needs a fresh pose / scan and no outward drift
+    # A closing gate (not intervened) fades the correction at hp_taper [m/s^2] (no new brake step); H2H / restart / lost / start-stop
+    # -> 0 at once (that stage shapes the command). ab_pattern (in-run A/B, see the pace rules): the rule acts only in arm B.
+    self.declare_parameter('hp_h', False)
+    self.declare_parameter('hp_h_table', '7.15:0,7.45:0.08,7.75:0.16,8.00:0.20,8.30:0.18,8.60:0.14,8.90:0.05,9.15:0')   # [m:m/s]
+    self.declare_parameter('hp_h_steer', 0.42)       # [rad] policy steering angle left above this
+    self.declare_parameter('hp_h_v', '1.8:3.4')      # [m/s] wheel speed (odom)
+    self.declare_parameter('hp_h_ey', 0.12)          # [m] |e_y| at most
+    self.declare_parameter('hp_h_epsi', 18.0)        # [deg] |e_psi| at most
+    self.declare_parameter('hp_h_vref', '7.15:2.94,7.45:2.61,7.75:2.72,8.00:2.72,8.30:2.55,8.60:2.49,8.90:2.07,9.15:1.83')
+    self.declare_parameter('hp_h_vfast', 0.15)       # [m/s] suppress while the wheels are this much above hp_h_vref(s)
+    self.declare_parameter('hp_v', False)
+    self.declare_parameter('hp_v_table', '6.20:3.80,6.70:3.35,7.20:2.77,7.55:2.55,8.00:2.33,8.35:2.05,8.65:1.80,8.95:1.60,'
+                                         '9.20:2.05,9.45:2.65,9.70:3.25,10.10:3.45')   # [m : car m/s] speed COMMANDS
+    self.declare_parameter('hp_v_blend', '6.2:6.7:9.45:9.85')   # [m] w = 0 -> 1 -> 1 -> 0
+    self.declare_parameter('hp_v_dmax', 0.25)        # [m/s] largest change of the policy's command
+    self.declare_parameter('hp_v_release', 8.95)     # [m] s of the table minimum (arms 8.85 / 9.05)
+    self.declare_parameter('hp_v_exit_raise', True)  # after the release only raise (never hold back the policy's exit acceleration:
+                                                     # Codex r187 5: the hpa exit table restricting the recovery was one of its 3 faults)
+    self.declare_parameter('hp_v_ey', 0.15)          # [m] |e_y| at most (V)
+    self.declare_parameter('hp_v_epsi', 25.0)        # [deg] |e_psi| at most (V)
+    self.declare_parameter('hp_out_rate', 0.30)      # [m/s] outward drift: e_y falling faster than this over ~0.1 s -> no raise
+    self.declare_parameter('hp_age', 0.06)           # [s] max scan age (car clock) and control step for a raise
+    self.declare_parameter('hp_taper', 1.5)          # [m/s^2] fade of the correction when the gate closes
+    self.declare_parameter('hp_hist', True)          # the RMA history records the speed actually sent on rule steps
+    self.declare_parameter('hp_log', '')             # per-step CSV in the hairpin: '' = logs/h2h_hp_<date>_<time>.csv, 'none' = off
+    try:                                             # in-run A/B: declared by the pace rules (abUpdate / abOn) when they are in
+      self.get_parameter('ab_pattern')
+    except Exception:                                # noqa: BLE001 (rclpy ParameterNotDeclaredException / replay KeyError)
+      self.declare_parameter('ab_pattern', '')       # '-ABBA': segment k between crossings of ab_gate uses pattern[k]; B = rule on
+      self.declare_parameter('ab_gate', 20.0)        # [m] course s on the long straight
     # (12/02) speed command slew limit [m/s per s], 0 = off: a sudden command step jumps the VESC current to its
     # limit (battery-checker alarm on straights with any battery, fault 4 at accel -> brake). Same as utils/env.py.
     self.declare_parameter('speed_slew_up', 0.0)
@@ -713,6 +752,7 @@ class AgentNode(Node):
     self.nobrake_below = float(self.get_parameter('nobrake_below').value)     # (12/13)
     self.nobrake_min_cmd = float(self.get_parameter('nobrake_min_cmd').value)
     self.nobrake_hits = 0
+    self.hpInit()                         # (12/17 r187 2.3 / 2.4) hairpin speed rules H / V (off by default)
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
     # (12/16 shortcut) PASSAGE TRACKER (utils/passage_tracker.py, docs/SHORTCUT_TRACKER_1216.md): an optimized trajectory through the
     # shortcut + delay-aware tracking drives while the car is inside passage_track_win ('s0:s1' [m] of the tables' line coordinate, past
@@ -1720,6 +1760,14 @@ class AgentNode(Node):
     if lt_on and not self.loop_on:
       self.loop_trim_n += 1
     self.loop_on = lt_on
+
+    self.hp_now, self.hp_row = False, None
+    if self.hp is not None:
+      try:                                # (12/17 r187 2.3 / 2.4) hairpin speed rule H / V (speed only, before H2H and the guards)
+        self.hpRule(action, preview, fb_now, teleop_active, lost_for, scan_msg, raw_steer, pol)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.hp['d'], self.hp_now, self.hp_row = 0.0, False, None
+        self.get_logger().error(f'[rule] hairpin {self.hp["mode"]} failed: {e!r}', throttle_duration_sec=2.0)
     if self.h2h is not None:
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
@@ -2110,6 +2158,9 @@ class AgentNode(Node):
       if held:
         pol.actor.undo_last()
         self.rma_hold_n = getattr(self, 'rma_hold_n', 0) + 1
+
+    if self.hp is not None:               # (12/17 r187 2.3 / 2.4) hairpin rule: transmitted speed -> RMA history + per-step log
+      self.hpAfter(action, pol, fb_now, teleop_active, float(msg.drive.speed))
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
@@ -2677,6 +2728,228 @@ class AgentNode(Node):
       g = pol.cmd_gain[0] if angle_cmd > 0 else pol.cmd_gain[1]
       pol.history.push([angle_cmd / (pol.args.max_steer * g),
                         normalize_speed(speed, pol.args.min_speed, pol.args.max_speed)])
+
+  # ------------------------------------------------------------------ (12/17 00:30, Codex r187 2.3 / 2.4) hairpin speed rules H / V
+  @staticmethod
+  def _hpTab(txt):
+    q = np.array([[float(v) for v in p.split(':')] for p in str(txt).split(',') if p.strip()], float)
+    return q[np.argsort(q[:, 0])]
+
+  def hpInit(self):
+    '''parse the hp_* parameters once; self.hp = None when both rules are off'''
+    P = lambda k: self.get_parameter(k).value      # noqa: E731
+    on_h, on_v = bool(P('hp_h')), bool(P('hp_v'))
+    self.hp, self.hp_now, self.hp_row, self.hp_hits, self.hp_n = None, False, None, 0, 0
+    if not (on_h or on_v):
+      return
+    if on_h and on_v:
+      self.get_logger().error('[rule] hp_h and hp_v both on: only V acts')
+    H = dict(mode='V' if on_v else 'H', d=0.0, t=None, eyh=deque(maxlen=12), on=False, n=0, steps=0, dmin=0.0, dmax=0.0, blk={},
+             ab_seg=0, ab_prev=None, ab_arm='-', f=None, log=str(P('hp_log') or '').strip(), why='')
+    if on_v:
+      tab = self._hpTab(P('hp_v_table'))
+      k = int(np.argmin(tab[:, 1]))
+      rel = float(P('hp_v_release'))
+      lo_, hi_ = (tab[k - 1, 0] if k > 0 else -1e9), (tab[k + 1, 0] if k + 1 < len(tab) else 1e9)
+      if not lo_ + 0.02 <= rel <= hi_ - 0.02:
+        self.get_logger().error(f'[rule] hp_v_release {rel:.2f} outside ({lo_:.2f}, {hi_:.2f}): clipped')
+        rel = float(np.clip(rel, lo_ + 0.02, hi_ - 0.02))
+      tab[k, 0] = rel                              # the minimum (release) moves, the other points stay
+      H.update(tab=tab, rel=rel, blend=[float(q) for q in str(P('hp_v_blend')).split(':')])
+      H['win'] = (H['blend'][0], H['blend'][3])
+    else:
+      tab = self._hpTab(P('hp_h_table'))
+      H.update(tab=tab, vref=self._hpTab(P('hp_h_vref')), win=(float(tab[0, 0]), float(tab[-1, 0])))
+    self.hp = H
+    self.get_logger().warn(f"[rule] hairpin {H['mode']} ON (r187 test rule): s {H['win'][0]:.2f}-{H['win'][1]:.2f}, table "
+                           + ' '.join(f'{a:.2f}:{b:+.2f}' if H['mode'] == 'H' else f'{a:.2f}:{b:.2f}' for a, b in H['tab'])
+                           + (f", A/B '{P('ab_pattern')}' gate s {float(P('ab_gate')):.1f}" if P('ab_pattern') else ', no A/B'))
+
+  def hpAbOn(self, lost_for):
+    '''in-run A/B arm (ab_pattern): the pace rules' abUpdate / abOn when present (shared state), else the same semantics here:
+    segment k = between the k-th and k+1-th forward crossing of ab_gate (valid pose), arm = pattern[k] ('A' after it); B = on'''
+    if callable(getattr(self, 'abOn', None)) and callable(getattr(self, 'abUpdate', None)):
+      return bool(self.abOn())
+    pat = str(self.get_parameter('ab_pattern').value or '')
+    if not pat:
+      return True
+    H = self.hp
+    if self.carpv is not None and self.carpv.hint is not None and lost_for <= 0.0:
+      s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+      g_ = float(self.get_parameter('ab_gate').value)
+      ps_, H['ab_prev'] = H['ab_prev'], s_c
+      if ps_ is not None and ps_ < g_ <= s_c and s_c - ps_ < 2.0:
+        H['ab_seg'] += 1
+        H['ab_arm'] = pat[H['ab_seg']] if H['ab_seg'] < len(pat) else 'A'
+        self.get_logger().warn(f"[ab] gate s {g_:.1f} crossed: segment {H['ab_seg']} -> arm {H['ab_arm']} "
+                               f"({'rule ON' if H['ab_arm'] == 'B' else 'base'}); hairpin {H['mode']} so far {self.hp_hits} steps / "
+                               f'{self.hp_n} passes')
+      elif H['ab_seg'] == 0:
+        H['ab_arm'] = pat[0]
+    return H['ab_arm'] == 'B'
+
+  def hpClear(self, preview, fb_now, teleop_active, lost_for):
+    '''solo-clear (as s2_trim): (clear, reasons) -- nothing else intervenes (H2H cap / trail / recent trail, trackers, restart,
+    race hold / restart, start / stop stages), pose valid, not lost / fallback / teleop'''
+    blk = []
+    hh = getattr(self, 'h2h', None)
+    R_ = getattr(self, 'race', None)
+    clear = not fb_now and not teleop_active and lost_for <= 0.0 and self.carpv is not None and self.carpv.hint is not None \
+        and preview is not None and float(preview[-1]) > 0.5 and self.odom_speed is not None
+    if not clear:
+      blk.append('unsafe')
+    if clear and hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT')):
+      clear = False; blk.append('h2h')
+    if clear and (getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None
+                  or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0):
+      clear = False; blk.append('h2h recent')
+    if clear and (self.hold_pp_w > 0.0 or getattr(self, 'ptk_on', False) or getattr(self, 'pc_steer_on', False)):
+      clear = False; blk.append('tracker')
+    if clear and float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
+       and float(self.get_parameter('restart_pp_below').value or 0.0) > 0:
+      clear = False; blk.append('restart')
+    if clear and R_ is not None and (R_.state != 'drive' or R_.get('rs_odom') is not None or R_.get('lr') is not None):
+      clear = False; blk.append('race restart')
+    if clear and (getattr(self, 'zero_why', None) or getattr(self, 'start_block_t0', None) is not None):
+      clear = False; blk.append('start/stop')
+    return clear, blk
+
+  def hpRule(self, action, preview, fb_now, teleop_active, lost_for, scan_msg, raw_steer, pol):
+    '''(12/17 r187) action[1] (policy speed, after the unnormalization, before H2H / guards): H u_pol + du(s), V the bounded blend
+    toward the command table. d = the applied change; a closing gate fades d at hp_taper, an intervention drops it at once.'''
+    H = self.hp
+    P = lambda k: self.get_parameter(k).value      # noqa: E731
+    st_ = scan_msg.header.stamp
+    now_t = float(st_) if isinstance(st_, (int, float)) else st_.sec + 1e-9 * st_.nanosec
+    dtc = min(max(now_t - H['t'], 0.0), 0.1) if H['t'] is not None else 0.025
+    H['t'] = now_t
+    u_pol = float(action[1])
+    ab_on = self.hpAbOn(lost_for)
+    clear, blk = self.hpClear(preview, fb_now, teleop_active, lost_for)
+    if not ab_on:
+      clear = False; blk.append('ab A')
+    s_c = None
+    if self.carpv is not None and self.carpv.hint is not None and lost_for <= 0.0:
+      s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    ey = float(preview[0]) if preview is not None else 0.0
+    ep = float(preview[1]) if preview is not None else 0.0
+    vo = float(self.odom_speed or 0.0)
+    if clear:
+      H['eyh'].append((now_t, ey))
+    else:
+      H['eyh'].clear()
+    a0_, a1_ = H['win']
+    in_win = clear and s_c is not None and a0_ <= s_c <= a1_
+    if not (s_c is not None and a0_ - 0.3 <= s_c <= a1_ + 0.3) and abs(H['d']) < 1e-6:
+      if H['on']:                                  # pass over: one summary line
+        H['on'] = False
+        self.get_logger().info(f"[rule] hairpin {H['mode']} pass (arm {'B' if ab_on else 'A'}): {H['steps']} steps changed, "
+                               f"{H['dmin']:+.2f}..{H['dmax']:+.2f} m/s; gate closed (steps): {H['blk']}")
+        H['steps'], H['dmin'], H['dmax'], H['blk'] = 0, 0.0, 0.0, {}
+      return
+    H['on'] = True
+    # freshness (raise) and outward drift
+    age = 0.0
+    if not isinstance(st_, (int, float)):          # the car: scan age on the node clock (sim / replay stamps are floats)
+      try:
+        age = self.get_clock().now().nanoseconds * 1e-9 - now_t
+        if not -0.02 <= age <= 1.0:
+          age = 0.0
+      except Exception:                            # noqa: BLE001
+        age = 0.0
+    dt_raw = (now_t - self.prev_cmd_time) if self.prev_cmd_time is not None else 1e9
+    fresh = age <= float(P('hp_age')) and dt_raw <= float(P('hp_age'))
+    old = [(t_, e_) for (t_, e_) in H['eyh'] if now_t - 0.15 <= t_ <= now_t - 0.08]     # e_y ~0.1 s ago
+    ey_rate = (ey - old[-1][1]) / max(now_t - old[-1][0], 0.05) if old else 0.0
+    outward = ey_rate < -float(P('hp_out_rate'))  # left hairpin: outward = right = e_y falling
+    why = [] if clear else list(blk)
+    d_t = None                                     # eligible target change (None: fade)
+    if in_win:
+      if H['mode'] == 'H':
+        tab = H['tab']
+        du = float(np.interp(s_c, tab[:, 0], tab[:, 1]))
+        v0_, v1_ = (float(q) for q in str(P('hp_h_v')).split(':'))
+        vref = float(np.interp(s_c, H['vref'][:, 0], H['vref'][:, 1]))
+        for k_, ok_ in (('steer', float(raw_steer) * float(pol.args.max_steer) > float(P('hp_h_steer'))), ('v', v0_ <= vo <= v1_),
+                        ('ey', abs(ey) <= float(P('hp_h_ey'))), ('epsi', abs(ep) <= np.radians(float(P('hp_h_epsi')))),
+                        ('stale', fresh), ('fast', vo <= vref + float(P('hp_h_vfast'))), ('outward', not outward)):
+          if not ok_:
+            why.append(k_)
+        if not why:
+          d_t = max(du, 0.0)
+      else:
+        b_ = H['blend']
+        w = float(np.interp(s_c, b_, [0.0, 1.0, 1.0, 0.0]))
+        u_tab = float(self.car_to_policy_speed(float(np.interp(s_c, H['tab'][:, 0], H['tab'][:, 1]))))
+        dm_ = float(P('hp_v_dmax'))
+        dv = w * float(np.clip(u_tab - u_pol, -dm_, dm_))
+        if s_c > H['rel'] and bool(P('hp_v_exit_raise')):
+          dv = max(dv, 0.0)
+        for k_, ok_ in (('ey', abs(ey) <= float(P('hp_v_ey'))), ('epsi', abs(ep) <= np.radians(float(P('hp_v_epsi')))),
+                        ('v', vo >= 0.5)):
+          if not ok_:
+            why.append(k_)
+        if dv > 0.0 and not why:
+          for k_, ok_ in (('stale', fresh), ('outward', not outward), ('ey raise', abs(ey) <= float(P('hp_h_ey')))):   # as H
+            if not ok_:
+              why.append(k_)
+        if not why:
+          d_t = dv
+    if d_t is not None:
+      d = d_t
+    elif clear:                                    # gate closed by the rule's own conditions: fade (no step)
+      tp_ = float(P('hp_taper')) * dtc
+      d = float(np.clip(0.0, H['d'] - tp_, H['d'] + tp_))
+    else:                                          # something else intervenes / lost: that stage shapes the command
+      d = 0.0
+    if s_c is not None and in_win:
+      for k_ in why:
+        H['blk'][k_] = H['blk'].get(k_, 0) + 1
+    H['d'] = d
+    u = max(u_pol + d, 0.0) if u_pol > 0.0 else u_pol
+    if abs(u - u_pol) > 1e-4:
+      action[1] = u
+      self.hp_now = True
+      self.hp_hits += 1
+      if H['steps'] == 0:
+        H['n'] += 1
+        self.hp_n += 1
+      H['steps'] += 1
+      H['dmin'], H['dmax'] = min(H['dmin'], u - u_pol), max(H['dmax'], u - u_pol)
+    H['why'] = '|'.join(why)
+    if s_c is not None and a0_ - 0.5 <= s_c <= a1_ + 0.8:
+      self.hp_row = (now_t, int(getattr(self, 'ab_seg', H['ab_seg'])), 'B' if ab_on else 'A', H['mode'] if self.hp_now else '-', s_c,
+                     ey, float(np.degrees(ep)), vo, float(raw_steer) * float(pol.args.max_steer), float(self.policy_to_car_speed(u_pol)),
+                     float(self.policy_to_car_speed(float(action[1]))), d, ey_rate, H['why'] or ('' if clear else '|'.join(blk)))
+
+  def hpAfter(self, action, pol, fb_now, teleop_active, v_sent):
+    '''after the publish: the RMA history gets the transmitted speed on a rule step (not after a held step's undo_last: rma_hold_freeze),
+    and the per-step CSV row (policy / candidate / final speed, rule id) is written'''
+    try:
+      if self.hp_now and not fb_now and not teleop_active and bool(self.get_parameter('hp_hist').value) \
+         and hasattr(pol.actor, 'override_last') and getattr(pol.actor, 'prev_hist', None) is not None:
+        a_h = pol.actor.hist[0, -1, pol.actor.obs_dim:].cpu().numpy().copy()
+        a_h[1] = float(normalize_speed(float(action[1]), pol.args.min_speed, pol.args.max_speed))
+        pol.actor.override_last(a_h)
+    except Exception as e:                         # noqa: BLE001
+      self.get_logger().error(f'[rule] hairpin history failed: {e!r}', throttle_duration_sec=5.0)
+    H, row = self.hp, self.hp_row
+    if row is None or H['log'].lower() == 'none':
+      return
+    try:
+      if H['f'] is None:
+        path = H['log'] or os.path.join('logs', time.strftime('h2h_hp_%m%d_%H%M%S.csv'))
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        new_ = not os.path.exists(path)
+        H['f'] = open(path, 'a', buffering=1)
+        if new_:
+          H['f'].write('t,ab_seg,arm,rule,s,ey,epsi_deg,v_odom,steer_pol,u_pol,u_cand,u_final,d,ey_rate,why\n')
+        self.get_logger().info(f'[rule] hairpin {H["mode"]} log {path}')
+      fmt = [f'{x:.4f}' if isinstance(x, float) else str(x) for x in row]
+      H['f'].write(','.join(fmt[:11] + [f'{v_sent:.4f}'] + fmt[11:]) + '\n')
+    except Exception as e:                         # noqa: BLE001
+      H['log'] = 'none'
+      self.get_logger().error(f'[rule] hairpin log failed: {e!r} (log off)')
 
   def policy_to_car_speed(self, v):
     '''policy [min_speed, cap] -> car [speed_min, cap], linear; identity when the remap is off'''
