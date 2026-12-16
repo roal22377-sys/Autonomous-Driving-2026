@@ -62,8 +62,13 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
+    if [ -f $H5/eval_1216/careval.sh ]; then   # (5090 12/16 12:40, NEWS 12:35) exactly the 5060's careval.sh settings (CORNER_DRAG 1.0, eval_1216 cfg + tset), 32 trials
+      (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.05,0.01,0.03,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=1.0 \
+         CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $H5/eval_1216/tset $H5/eval_1216/CAR_p50.yaml $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
+    else
     (cd $CODE/src/f1tenth && TRAJ_DUMP=$R/traj_$tag SLEW_LOW_DOWN=3.0 SLEW_LOW_V=3.0 BRAKE_ONSET_RATE=4.0 BRAKE_ONSET_T=0.15 BRAKE_ONSET_VMAX=4.0 START_FREE_CHECK=1 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 \
        PROC_NOISE=$PN timeout 1800 $PY $L5 $TSET $y $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
+    fi
     local fr=$(cd $H5/tools && COURSE=$CRS timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
     rm -f $R/traj_${tag}_*.npz

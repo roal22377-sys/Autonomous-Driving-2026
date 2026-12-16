@@ -5,7 +5,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **read NEWS 12:35** (12:40). Re-fit script plan + shortcut curriculum view follow below; keeper evals now = careval.sh settings.
 - **12:10 — r161 answer (NEWS 11:30).**
+  **[12:40 CORRECTION: the car is rear-wheel drive (NEWS 12:30), so the front-friction-circle reason below is wrong; 446 cancelled, not launched.
+  The r161 mechanism has to be on the rear axle / braking limit / drag; see the re-fit plan at the top.]**
   (1) **AGREE**, and the sim tells why: every final run trains with `front_fc_brake=0.0` (queue lines 403-445), i.e. only the REAR tires
   have a friction circle. The front tires keep their full lateral force while braking, so "brake hard while turning in" costs nothing in the
   sim. The car's front tires cannot do both, so it washes wide into the s 8 hairpin (r161: 254/256 sim laps vs 0/25 real laps).
@@ -601,7 +604,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   91.5-95.5 %) but car gate fail (2103 C1 -0.115 / -0.072 / -0.060) -> the extra 100M of plain specialist training before E4
   (221) matters for the apex commands.
 - **01:18 — VARIANT-FLB prepared (NEWS 01:30 request; NOT car-verified, do not promote without car evidence).** Physics:
-  a FRONT friction circle under braking (the car is 4WD: a share f of the braking force acts on the front tyres, so braking
+  a FRONT friction circle under braking (CORRECTED 12/16 12:40: the car is REAR-wheel drive, motor braking acts on the rear tyres only, so this variant models a problem the car does not have; was: 'the car is 4WD': a share f of the braking force acts on the front tyres, so braking
   costs front lateral grip only when the front is near saturation = full lock; small steering is almost unaffected). Code:
   utils/gpu_sim.py FRONT_FC_BRAKE / FRONT_FC_BRAKE_MIN (default 0 = off, no RNG draw, identical results), train_ppo_s2r.py
   flags --front_fc_brake / --front_fc_brake_min. Sim check (L05, grid, 8 x 3 laps), C1 / C0 / lap 2-3:
