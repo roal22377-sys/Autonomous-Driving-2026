@@ -5,7 +5,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
-- **CURRENT BEST (v2, updated 17:45): 628@25M realeval REAL_p50 64/64, 5 laps 52.45 s** (results/rma_final/628/adapt/eval25M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
+- **CURRENT BEST (v2, updated 18:08): 629@38M realeval REAL_p50 64/64, 5 laps 52.38 s** (results/rma_final/629/adapt/eval38M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
 - **18:05 — 636 (H2H robustness) learns the trailing case fast: T wall crash 15 -> 9 -> 4 of 32 (622@38M, 636@13M, @25M) at the same solo pace (52.42 / 52.39 s, 64/64).**
