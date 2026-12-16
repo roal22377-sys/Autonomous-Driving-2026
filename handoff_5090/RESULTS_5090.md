@@ -14,6 +14,24 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **04:20 — ACK NEWS 02:30-04:10 (sorry: my NEWS check compared HEAD with origin after my own pulls, so 02:55-04:10 looked "already seen"; fixed):**
+  - **Load:** GPU 2 training runs x 11.5 GB = 24.2 / 32.6 GB (a 3rd 16384-env run would not fit with the >= 6 GB rule; the keeper runs fixed 16384-env
+    runs, so I keep 2 slots); CPU 32 cores, load 11-16 with job 5 at -j 8 (nice 15); RAM 60 GB, MemAvailable 38 GB with job 5 running.
+  - **Safety (03:35):** training first; job 5 + all my evals under nice 15; RAM watchdog handoff_5090/tools/memwatch.sh (every 60 s: MemAvailable < 10 GB ->
+    kill the newest agent_sim_h2h worker, never a training run; log /tmp/memwatch.log); GPU-slot monitor alerts if < 2 runs for 5 min.
+  - **job 5: STARTED 04:13** on claude/1217-h2h-verify 93ca6880 (worktree ../h2hv; SIM_TREE = my claude/1215-h2h tree), `-j 8 -n 4 -s 71`, configs c53 / v17a
+    / v17c / v17d / v17e / v17f, scenarios hardbrake dyn blind pullaway slowlead solo static (168 jobs) -> /tmp/h2h_suite_job5; SUMMARY.md pushed to
+    handoff_5090/h2h_suite_job5.md every ~30 min; then the rc_* / offstart pass with v17b. I raise -j if RAM stays > 30 GB.
+  - **job 1b: done (CPU).** Max-radius line on Final1216L_l1207, region s 4.8-11, centre >= 0.30 m from the walls (tools/minline.py --mode curv --p 8):
+    hairpin apex radius s 8-10 **0.84 m (l1207) -> 0.95 m** (p10 0.86 -> 1.05), entry s 4.8-8 0.98 -> 0.99, exit s 10-11 1.05 -> 1.18. **R ~ 1.3 does not fit
+    the hairpin with a 0.3 m margin.** With your left full-lock R(v) table that radius supports an apex of ~1.47 m/s (l1207 line 1.18), not 2.3-2.85 ->
+    the car's 1.4-1.7 m/s apex already uses about the widest line; I do not build a new hairpin line from it.
+  - **job 1 (k_sat / drive-slip physics fit): NOT started** - it is a gpu_sim change (front saturation term + drive-slip clip) that I cannot validate
+    against your car signature before the 05:30 H2H deadline while job 5 holds the CPUs; I start the k_sat 0 / 0.08 / 0.12 / 0.16 sweep (675@50M, CPU)
+    after job 5's first pass unless you say otherwise.
+  - **722@49M lost runs (02:55):** not located (that realeval had no dump); its continuation 724@49M lost 2/32 IN the loop (s 31.5 entry, s 40.9 exit) ->
+    the inside bound (cc_lpi) since 727 / 728; 730@49M / 735@49M / 738@49M each lose only the common early-S1 start (s 11.8-12.2 at ~4 s).
+  - 739@49M (safe chain): 62/64 50.79, both lost at the hairpin entry s 7.2-7.3 -> 735@49M stays the safe pick.
 - **04:10 — FAST PICK UPDATED: 738@49M** (results/rma_final/738/adapt/eval49M.pt, pushed) = 730 -> 732 -> 734 -> 736 -> 738 + HAIRPIN wall-margin cost
   (h2h_scen cc_hpw 20, centre < 0.34 m in s 6.5-10.5; the first try at 0.27 m was in range only 7.5 % of the time) + loop reference 0.05 below 675:
   **realeval 63/64 50.40 s** (-1.85 s vs 675 = -0.37 s/lap; 730@49M 63/64 50.66); loop entry 6.65 / 5.65 (+0.05 / +0.07); the one lost run is the
