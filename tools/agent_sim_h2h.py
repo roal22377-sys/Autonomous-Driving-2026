@@ -39,6 +39,57 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM_TREE = '/home/daehyeok/projects/ad_h2h15/src/f1tenth'
 CB1 = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CB1_p50.yaml'
 CAR = os.environ.get('SIM_CFG', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/REAL_p50.yaml')   # (12/16 15:10) REAL = fit on the afternoon car runs (wheel slip, low grip); was CAR_p50     # (12/16 r159) fit on the car logs
+# (12/16 22:30 r185) SIM_PHYS=car2 (EXPERIMENTAL, does NOT yet rank the models as the car): REAL_p50 + the r185 calibration candidate
+# (steer delay 0.025 s / rate 2.6 / yaw inertia 3.2 / csf 0.80 x left 0.875 / speed gain 5, accel 3.3, brake 6 / LOADX 0 / 0.3) + 2 steps
+# of sensing latency + the LiDAR sweep skew + brake slip 0.03. Config tools/sim_cfg/CAR2_p50.yaml (SIM_CFG2 overrides); env
+# CAR2_SET='k=v,...' overrides single values (UPPER = simulator class constants such as LOADX_ACC, lower = sim2real keys such as
+# steer_delay_nominal, wspin_* / node_* / lon_* / spool_* = the options below). 'car' is unchanged. Metrics: tools/hair_l1207.py.
+# 12/16 22:00-22:36 closed loop vs the car (s4-17.3 in l1207 coordinates, PF poses: 622 4.36-4.47 / 228 4.48 / 645 4.47 / 651 4.71,
+# 0 crashes): the candidate alone (no latency) crashes 6/6 at the hairpin exit. These defaults, 6 runs x 3 laps: 622 4.59 / 228 4.56 /
+# 645 4.53 / 651 4.41 s (the car order REVERSED) with 2 / 1 / 3 / 4 of 6 runs crashing, mostly at the S1 inner corner (s 10.6-11.1).
+# No variant gives the car's hairpin re-brake or its cx178 slow-down (car 645 / 651 s8.6-11 1.18 / 1.21 vs 622 1.01-1.05), tried
+# (4 runs each): LOADX_ACC 1-2, right csf 0.65, steer rate 1.8, rear brake circle 0.05, lon_on, wspin, spool_k 4 (8/8 crashes),
+# node_rot 1.5. Use 'car2' for diagnosis only, not to rank models.
+CAR2 = os.environ.get('SIM_CFG2', os.path.join(REPO, 'tools', 'sim_cfg', 'CAR2_p50.yaml'))
+CAR2_DEF = dict(LOADX_BRAKE=0.0, LOADX_ACC=0.3,
+                # wheel-speed observation (car2): the RWD car's rear wheels SPIN in powered turns (r185: wheel - body +0.76 m/s in the
+                # powered S2 exit s 15.5-16.5, sim +0.11): vo += v * min(wspin_max, wspin_k * a+ * |wheel angle| / 0.42), a+ = body
+                # acceleration [m/s^2] (filtered, wspin_tau)
+                wspin_k=0.0, wspin_max=0.2, wspin_tau=0.05,
+                # SENSING LATENCY (car2): the node gets the scan / odometry of node_lat steps (25 ms) ago. The car publishes /drive 38 ms
+                # (median, p10-p90 25-54 ms; logs 1940 / 2018 / 2046) after its scan reached the bag, plus the scan's own sweep / transport;
+                # the r185 steer_delay 0.025 s is command -> wheel only (the sim node otherwise answers a scan in zero time)
+                node_lat=2,
+                # SPEED LOOP by speed (car2, lon_on 1): the car's VESC brakes weakly at low speed (regen) and pulls weakly below 2 m/s.
+                # Car logs 1709 / 1940 / 2018 / 2046, wheel dv/dt over 0.15 s vs command - wheel: braking at 2-3 m/s -1.8 / -2.5 / -3.0
+                # m/s^2 for deficits 0.45 / 0.8 / 1.5 m/s, at 6-8 m/s -4.8 / -6.7 / -7.3; driving at 1-2 m/s +1.2 / +1.8 / +2.0, 2-3 m/s
+                # +2.0 / +2.9 / +3.5. Per step: braking gain / limit and driving limit interpolated at the body speed (tables LON_*)
+                lon_on=0.0, lon_brake=1.0,
+                # POWERED YAW DAMPING (car2, spool_k > 0): while the motor drives (speed-loop accel a > 0) the yaw acceleration gets
+                # -spool_k x min(1, a / spool_a) x yaw rate (a locked rear axle resists turning under power). Car logs: after the hairpin-
+                # exit steering reversal (s 9.6, +30 A) the car builds right yaw at ~6 rad/s^2 (yaw rate -0.2 / -1.1 at s 10.0 / 10.4,
+                # all 5 runs); the sims at 9-11 rad/s^2 (-1.0 / -2.0) and cut 15 cm inside into the S1 inner corner
+                spool_k=0.0, spool_a=1.0,
+                # LiDAR SWEEP SKEW (car2, node_skew 1): the node gets every beam from the pose of its own sweep time (run(): feed)
+                node_skew=1.0,
+                # SCAN HEADING NOISE (car2, node_rot [deg per rad/s] > 0): the whole scan turned by N(0, node_rot x |yaw rate|) deg.
+                # Car PF heading jitter (yaw - its 0.2 s smooth) in the hairpin s 7-9.6: 1.06 / 1.09 / 1.09 deg (2018 / 2046 / 2122);
+                # the sim node's 0.24 deg (12/16 22:20, skew on)
+                node_rot=0.0)
+LON_V = (1.5, 2.5, 3.75, 5.25, 7.0)
+LON_BRAKE_GAIN = (4.0, 4.0, 4.5, 6.0, 9.0)     # [1/s]
+LON_BRAKE_MAX = (2.5, 3.0, 4.0, 5.0, 6.0)      # [m/s^2]
+LON_ACC_MAX = (2.0, 3.3, 3.8, 4.0, 4.0)        # [m/s^2]
+
+
+def car2_settings():
+    c = dict(CAR2_DEF)
+    for kv in filter(None, os.environ.get('CAR2_SET', '').split(',')):
+        k, v = kv.split('=', 1)
+        c[k.strip()] = float(v)
+    return c
+
+
 TRACK = os.environ.get('SIM_TRACK', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/tset16/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
 CAR_A0, CAR_INC, CAR_N = -0.75 * np.pi, np.radians(0.25), 1081      # UST-10LX layout the node checks
 UPPER = (16.9, 29.3)                                                # upper straight of Final1215L_l1207 [m]
@@ -129,8 +180,11 @@ def sim_worker(conn, scenario, seed, laps):
     from train_ppo_s2r import merge_sim_override
     tmp = f'/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/cfg_{os.getpid()}'
     os.makedirs(tmp, exist_ok=True)
-    car = os.environ.get('SIM_PHYS', 'car') == 'car'
-    os.environ['F1_TASK_CONFIG'] = merge_sim_override('results/rma/9/backup/f1tenth.yaml', CAR if car else CB1, tmp)
+    phys = os.environ.get('SIM_PHYS', 'car')
+    car = phys in ('car', 'car2')
+    c2 = car2_settings() if phys == 'car2' else {}
+    os.environ['F1_TASK_CONFIG'] = merge_sim_override('results/rma/9/backup/f1tenth.yaml',
+                                                      {'car': CAR, 'car2': CAR2}.get(phys, CB1), tmp)
     import train_il_s2r as IL
     from utils.gpu_sim import GpuTrackBank, F64
     from utils.gpu_h2h import GpuH2HEnv
@@ -150,8 +204,28 @@ def sim_worker(conn, scenario, seed, laps):
 
     h2h = dict(SCENARIOS[scenario], planner=False, respawn=False)
     env = Env(args, {'all': bank.paths}, np.zeros(1, int), 1, dev,
-              reward=dict(CORNER_DRAG=(0.5 if car else 1.0), START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
-                          **(dict(PROC_NOISE=(0.025, 0.005, 0.015, 0.1, 0.2)) if car else {})), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
+              reward=dict(dict(CORNER_DRAG=(0.5 if car else 1.0), START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
+                               **(dict(PROC_NOISE=(0.025, 0.005, 0.015, 0.1, 0.2)) if car else {})),
+                          **{k: v for k, v in c2.items() if k.isupper()}), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
+    if c2:                                                        # (car2) sim2real overrides take effect at the next reset
+        for k, v in c2.items():
+            if k[0].islower() and not k.startswith(('wspin_', 'node_', 'lon_', 'spool_')):
+                env.s2r[k] = v
+        if env.s2r.get('steer_rate_max') is not None:
+            env.P['sv_min'], env.P['sv_max'] = -float(env.s2r['steer_rate_max']), float(env.s2r['steer_rate_max'])
+        print('[sim] car2', {k: c2[k] for k in sorted(c2)}, '| s2r', {k: env.s2r.get(k) for k in (
+            'steer_delay_nominal', 'steer_rate_max', 'yaw_inertia_nominal', 'csf_scale_nominal', 'csf_scale_left_nominal', 'speed_gain_nominal',
+            'a_max_nominal', 'a_brake_nominal', 'speed_delay_nominal', 'slip_brake_nominal', 'slip_drive_nominal', 'mu_scale_nominal')}, flush=True)
+    if c2 and c2.get('spool_k', 0) > 0:
+        _dyn0 = env._dyn
+
+        def _dyn_spool(x, u, prm, _o=_dyn0, k_=float(c2['spool_k']), a_=float(c2['spool_a'])):
+            out = _o(x, u, prm)
+            w = torch.clamp(u[:, 1] / a_, 0.0, 1.0) * (x[:, 3] >= 0.5).to(x.dtype)
+            out[:, 5] = out[:, 5] - k_ * w * x[:, 5]
+            return out
+        env._dyn = _dyn_spool
+    wsp = [0.0, None]                                             # (car2) wheel-spin state: filtered body acceleration, previous v
     # the node applies the command filters: off here (no double slew / guards / kick)
     env.slew, env.kick = None, None
     env.SLEW_LOW_DOWN, env.BRAKE_ONSET_RATE, env.LOCK_VFLOOR, env.PUSH_DV = 0.0, 0.0, 0.0, 0.0
@@ -188,7 +262,10 @@ def sim_worker(conn, scenario, seed, laps):
             ro = env._opp_ranges(torch.arange(1), lx, ly, yw)[0].numpy()
             hit = np.isfinite(ro) & (ro <= env.raw_scan[0].numpy() + 1e-4)
         o.update(bl=float(env.o_bl[0]), bw=float(env.o_bw[0]))
-        return dict(x=st[0], y=st[1], yaw=st[4], v=st[3], vo=st[3] * (1.0 - float(env.kap[0])), steer=st[2],   # vo = wheel speed (slips under braking, REAL physics)
+        vo = st[3] * (1.0 - float(env.kap[0]))
+        if c2 and c2['wspin_k'] > 0:                               # (car2) rear wheel spin in powered turns
+            vo += st[3] * min(c2['wspin_max'], c2['wspin_k'] * max(wsp[0], 0.0) * abs(st[2]) / 0.42)
+        return dict(x=st[0], y=st[1], yaw=st[4], v=st[3], vo=vo, steer=st[2],   # vo = wheel speed (slips under braking, REAL physics)
                     opp_hit=hit, rect=tuple(float(q) for q in env._rect),
                     e_i=e_i, s=e_i * ds_line, gap=float(env.gap[0]),
                     contact=read_contact(), opp=o, scan=env.raw_scan[0].numpy().astype(np.float32),
@@ -206,6 +283,7 @@ def sim_worker(conn, scenario, seed, laps):
             if msg.get('reseed') is not None:            # (12/16 19:00 --paired) the same spawn / opponent behaviour per run index
                 env.gen.manual_seed(int(msg['reseed']))
             env.reset(tracks=torch.zeros(1, dtype=torch.int64), start_modes=torch.zeros(1, dtype=torch.int64))
+            wsp[0], wsp[1] = 0.0, None
             env.fixed_cap[:] = 8.0
             env.laps = laps + 1
             env.max_steps[:] = 10 ** 7
@@ -223,7 +301,22 @@ def sim_worker(conn, scenario, seed, laps):
                 i0_ = int(float(env.o_p[0])) % int(ln['n'][0])
                 env.o_scale[0] = float(msg['o_vc']) / max(float(ln['v'][0, i0_]), 0.3)
             a = torch.tensor([msg['a']], dtype=torch.float32)
+            if c2 and c2.get('lon_on', 0) > 0:                       # (car2) speed loop by speed
+                v_ = float(env.state[0, 3])
+                vc_ = (env.max_speed + env.min_speed) / 2.0 + (env.max_speed - env.min_speed) / 2.0 * float(msg['a'][1])
+                if vc_ < v_ and c2.get('lon_brake', 1) > 0:
+                    env.speed_gain[0] = float(np.interp(v_, LON_V, LON_BRAKE_GAIN))
+                    env.a_brake[0] = float(np.interp(v_, LON_V, LON_BRAKE_MAX))
+                else:
+                    env.speed_gain[0] = float(env.s2r.get('speed_gain_nominal', 5.0))
+                env.a_acc[0] = float(np.interp(v_, LON_V, LON_ACC_MAX))
             _, _, _, te, tr, info = env.step(a)
+            if c2:
+                v_ = float(env.state[0, 3])
+                if wsp[1] is not None:
+                    q_ = math.exp(-float(env.dt) / max(c2['wspin_tau'], 1e-3))
+                    wsp[0] = q_ * wsp[0] + (1.0 - q_) * (v_ - wsp[1]) / float(env.dt)
+                wsp[1] = v_
             out = state()
             out.update(done=bool((te | tr)[0]), success=bool(info['success'][0]), lap_count=float(info['lap_count'][0]),
                        elapsed=float(info['elapsed'][0]), collision=bool(env.collision[0]) if hasattr(env, 'collision') else False,
@@ -241,6 +334,7 @@ def sim_worker(conn, scenario, seed, laps):
             y0 = P[i, 1] + math.cos(hl) * msg.get('d', 0.0)
             pose = torch.tensor([[x0, y0, hl + math.radians(msg.get('dyaw_deg', 0.0))]], dtype=F64)
             env.reset(tracks=torch.zeros(1, dtype=torch.int64), poses=pose, start_modes=torch.zeros(1, dtype=torch.int64))
+            wsp[0], wsp[1] = 0.0, None
             env.fixed_cap[:] = 8.0
             env.laps = laps + 1
             env.max_steps[:] = 10 ** 7
@@ -366,12 +460,25 @@ def run(a):
         odom_cb = node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom'))
         scan_cb = node.subs[params.get('scan_topic', 'scan')]
         drive_pub = node.pubs[params.get('drive_topic', 'drive')]
+        fed = [None, -1.0, 0.0]                                      # (car2 node_skew) previous fed state, its time
+        rot_sd = car2_settings().get('node_rot', 0.0) if a.phys == 'car2' else 0.0
+
+        def node_pose():                                             # the node's localization (base_link, /loc_pose) for the trace
+            lp_ = node.pubs.get('loc_pose')
+            if lp_ is None or not lp_.msgs:
+                return (np.nan, np.nan, np.nan)
+            m_ = lp_.msgs[-1].pose
+            return (m_.position.x, m_.position.y, 2.0 * math.atan2(m_.orientation.z, m_.orientation.w))
+        skew = a.phys == 'car2' and car2_settings().get('node_skew', 0) > 0
         Odom = AR._msg(pose=AR._msg(pose=AR._msg(position=AR._msg(x=0.0, y=0.0, z=0.0), orientation=AR._msg(x=0.0, y=0.0, z=0.0, w=1.0))),
                        twist=AR._msg(twist=AR._msg(linear=AR._msg(x=0.0))))
         Scan = AR._msg(header=AR._msg(stamp=0.0), ranges=None, angle_min=float(CAR_A0), angle_increment=float(CAR_INC), range_max=30.0)
 
         def feed(st, t):
             clock.now, clock.t_call = float(t), time.perf_counter()
+            if fed[0] is not None and abs(float(t) - fed[1]) > 0.06:   # (car2 node_skew) not consecutive states
+                fed[0] = None
+            fed[1] = float(t)
             o = Odom()
             bx, by = st['x'] + LXO * math.cos(st['yaw']), st['y'] + LXO * math.sin(st['yaw'])
             o.pose.pose.position.x, o.pose.pose.position.y = bx, by
@@ -379,8 +486,23 @@ def run(a):
             o.twist.twist.linear.x = float(st.get('vo', st['v']))
             odom_cb(o)
             sim_ang = st['beam0'] + np.arange(len(st['scan'])) * st['inc']
-            j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
-            rr = st['scan'][j].astype(float) + rng.normal(0.0, 0.01, CAR_N)
+            pv = fed[0]
+            if skew and pv is not None:              # (car2 node_skew) the 270 deg sweep takes 18.75 ms: beam i (sweep order) saw the
+                f_ = (1.0 - np.arange(CAR_N) / (CAR_N - 1.0)) * 0.75     # walls from the pose f_ x 25 ms earlier (the sim renders at one pose)
+                dyw = wrap(st['yaw'] - pv['yaw'])
+                ang = car_ang - f_ * dyw                 # that beam's world direction, in the current car frame
+                j = np.clip(np.round((ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
+                ux, uy = np.cos(st['yaw'] + ang), np.sin(st['yaw'] + ang)
+                rr = st['scan'][j].astype(float) + f_ * ((st['x'] - pv['x']) * ux + (st['y'] - pv['y']) * uy) + rng.normal(0.0, 0.01, CAR_N)
+            else:
+                j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
+                rr = st['scan'][j].astype(float) + rng.normal(0.0, 0.01, CAR_N)
+            if rot_sd > 0 and pv is not None:         # (car2 node_rot) heading noise of the scan ~ yaw rate (car PF jitter at full lock)
+                r_ = abs(wrap(st['yaw'] - pv['yaw'])) / max(float(t) - fed[2], 1e-3)
+                k_ = int(round(rng.normal(0.0, rot_sd * r_) / 0.25))
+                if k_:
+                    rr = np.roll(rr, k_)
+            fed[0], fed[2] = st, float(t)
             rr[rr > 10.0] = np.inf                       # UST-10LX: no returns beyond 10 m
             rr[rng.random(CAR_N) < 0.003] = np.inf       # dropouts
             if a.self_returns > 0 and rng.random() < a.self_returns:     # our detection box on the right rear
@@ -419,6 +541,8 @@ def run(a):
         steer_cmd, speed_cmd = 0.0, 0.0
         tr = []
         pcdbg = []
+        lat = int(car2_settings()['node_lat']) if a.phys == 'car2' else 0    # (car2) sensing latency [steps]
+        sth = [st] * (lat + 1)
         k = 0
         t_start = t
         max_t = a.laps * 16.0 + 10.0
@@ -453,7 +577,7 @@ def run(a):
                        row.get('opp_id') if row.get('opp_id') is not None else -1,
                        int(row.get('n_tracks') or 0), int(st['contact']), st['lap_count'],
                        row.get('opp_d') if row.get('opp_d') is not None else np.nan, st['opp']['d'] if st['opp']['on'] else np.nan,
-                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan))
+                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan, st['yaw'], st['vo'], st['steer'], *node_pose()))
             last = st
             if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
                 pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
@@ -466,7 +590,11 @@ def run(a):
             if st['done']:
                 done = True
                 break
-            d = feed(st, t)
+            if lat > 0:
+                sth = sth[1:] + [st]
+                d = feed(sth[0], t)
+            else:
+                d = feed(st, t)
         T = np.array(tr, dtype=float)
         if os.environ.get('PC_DEBUG'):
             np.save(os.path.join(out_dir, f'{a.tag}_pcdbg_run{r}.npy'), np.array(pcdbg, dtype=float))
@@ -1468,7 +1596,7 @@ def install_filters(node, a, dt):
 
 
 COLS = ('t x y v s gap o_v o_x o_y cmd_v cmd_steer mode v_cap act_before act_after trk_vs trk_gap opp_id n_tracks contact '
-        'laps trk_d o_d ego_d').split()
+        'laps trk_d o_d ego_d yaw vo delta nx ny nyaw').split()
 
 
 def summarize(T, last, dt, L, scenario, done):
@@ -1574,7 +1702,7 @@ def main():
     ap.add_argument('--f_prior', type=float, default=0.0, help='filter prototype: new-track speed prior x plan speed')
     ap.add_argument('--f_capslew', type=float, default=0.0, help='filter prototype: cap fall limit [m/s^2] outside the RSS gap')
     ap.add_argument('--f_farconfirm', type=int, default=0, help='filter prototype: measurements needed for a track > 5 m ahead')
-    ap.add_argument('--phys', default=os.environ.get('SIM_PHYS', 'car'), choices=['car', 'cb1'], help='car = fit on the car logs (12/16 r159: CAR_p50 '
+    ap.add_argument('--phys', default=os.environ.get('SIM_PHYS', 'car'), choices=['car', 'car2', 'cb1'], help='car2 = car + the r185 calibration (tools/sim_cfg/CAR2_p50.yaml, CAR2_SET); car = fit on the car logs (12/16 r159: CAR_p50 '
                     '+ process noise + held commands for lost scans), cb1 = the older calibration (yaw inertia ~4x too small)')
     ap.add_argument('--h2h_csv', action='store_true', help='also write the node\'s h2h CSV log')
     ap.add_argument('--paired', action='store_true', help='(12/16 19:00) solo/dyn/static/behind: reseed the simulator and the scan noise per run '
