@@ -4917,8 +4917,10 @@ class AgentNode(Node):
             lim = min(prev, ref_ - float(gp_('vesc_shape_coast_err')))
           elif on_:                                # brake start: at most on_err below the wheels, at most `step` per message
             lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - step_)
-          elif bool(gp_('vesc_shape_step_keep')):  # (Codex r192 C4) mid / low braking: the step bound stays after the onset
-            lim = max(lim, base - step_)
+          elif bool(gp_('vesc_shape_step_keep')) and base - step_ > lim:   # (Codex r192 C4) mid / low braking: the step
+            lim = base - step_                                               # bound stays after the onset
+            self.vs_stage += '+keep'
+            self.vs_keep_n = getattr(self, 'vs_keep_n', 0) + 1
           if urg_ >= 2:
             # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
             # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)
