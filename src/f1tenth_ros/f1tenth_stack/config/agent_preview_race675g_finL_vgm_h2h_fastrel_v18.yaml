@@ -1,6 +1,7 @@
 # 12/17 05:05 FROZEN FOR BUILD 66 (h2h-verify): 53 + v17a node lines + v18 keys. follow_appr OFF (closed-loop sim: no win), no
 # h2h_static_pass (off: 0/6 passes, 4/4 box contacts), no h2h_dr_lost (off). Solo sim 2x4 laps = 53 to 0.03 s, phantom 0.
 # The restart agent's keys are merged on top by the deploy agent.
+# 05:35 + NO SIDE BY SIDE (h2h_final_L_trail_v18.yaml sm.side_hold, P43 crash 2): never alongside a moving car, fall back and follow.
 # 12/17 v18 TEST (r196 minimal speed-only H2H, P41 fix) = run 61 file (53 + v17a node lines) + h2h_cfg h2h_final_L_trail_v18.yaml
 # + h2h_move_hold 1.0 / h2h_move_decel 2.5 / h2h_move_hard_gap 0.8 + h2h_go_time 0.3. Revert: 61 / 53.
 # 12/17 05:30 v17a = RACE CANDIDATE (one file): run 53 (675 + fast release, H2H active, race mode, grip guard 1 = shadow only)

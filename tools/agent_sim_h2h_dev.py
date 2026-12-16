@@ -750,8 +750,10 @@ def run_sit(a):
             st = pa.recv()
         elif sc_ == 'slowlead':
             # SL_GAP: the box's start gap (2.5 m; 'standwalk' runs use ~12 m: we arrive at race speed and stop behind it)
-            pa.send(dict(cmd='set_opp', gap=float(os.environ.get('SL_GAP', '2.5') or 2.5), d=0.0, static=False, scale=0.0, v=0.0,
-                         bl=0.45, bw=0.30))
+            # (12/17 P43) SL_D: the leader's lateral offset [m] from the line (+ left; a slower car OFF our line, side-by-side test)
+            sld_ = float(os.environ.get('SL_D', '0') or 0.0)
+            pa.send(dict(cmd='set_opp', gap=float(os.environ.get('SL_GAP', '2.5') or 2.5), d=sld_, d_target=sld_, static=False, scale=0.0,
+                         v=0.0, bl=float(os.environ.get('SL_BL', '0.45')), bw=float(os.environ.get('SL_BW', '0.30'))))
             st = pa.recv()
         if sc_ == 'hardbrake':                     # (12/16) a moving car 3-6 m ahead (frozen until 'go')
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(3.0, 6.0)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
