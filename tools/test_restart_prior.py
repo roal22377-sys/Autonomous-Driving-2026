@@ -140,9 +140,50 @@ def main():
     t2, p2, tier2 = run_hold(gs, dict(ow, pt_weak_s=0.0), tr, an, block=0.25, t_max=5.0)
     check('... and never without pt_weak_s (before pt_full_s)', p2 is None, f'{tier2}')
 
+    print('7. grid prior (race_grid, node defaults of race_grid_reloc / race_grid_gs)')
+    import copy
+    gg = copy.copy(gs)
+    gg.c = dict(gs.c, win_top=16, win_iters=10)
+    og = dict(Relocator.CFG, **kv('pt=1,pt_r=1.0,pt_rmax=1.5,pt_head=0.6,pt_head_max=0.8,pt_grow_s=1.0,pt_full_s=1e9,pt_still=0.3'))
+    og['every'] = 0.3
+    sys.path.insert(0, os.path.join(REPO, 'tools'))
+    from grid_replay import spots_xy
+    spots = spots_xy(gg, '0.6,0.1;27.5,-0.15')
+
+    def grid_hold(truth, t_max=4.0):
+        rel = Relocator(gg, **og)
+        rel.grid = spots
+        rel.reset(anchors=[np.asarray(q) for q in spots])
+        now = [0.0]
+        rel.clock = lambda: now[0]
+        busy = None
+        for k in range(int(t_max / 0.025)):
+            t = k * 0.025
+            now[0] = t
+            r = scan_at(truth, seed=k)
+            rel.still(t, r, 0.0, ANG)
+            if busy is not None and t >= busy[0]:
+                pose = rel.add(t, busy[1], busy[2], open_share=rel.open_share(r), local=True)
+                busy = None
+                if pose is not None:
+                    return t, pose
+            if busy is None and rel.due(t):
+                busy = (t + 0.4, gg.search(r, ANG, window=rel.next_window()), t)
+        return None, None
+    for s_, d_, yaw_ in ((0.6, 0.1, -10), (51.2, 0.0, 15), (1.3, 0.2, 25), (27.5, -0.15, 10)):
+        tr = place(gs, s_, d_, np.radians(yaw_))
+        t, p = grid_hold(tr)
+        e = err(p, tr) if p is not None else (9, 99)
+        check(f'grid spot s {s_} d {d_} yaw {yaw_:+d}: accepted <= 2 s, right pose', t is not None and t <= 2.0 and e[0] < 0.3 and e[1] < 5,
+              f't {t}, err {e[0]:.2f} m / {e[1]:.0f} deg')
+    tr = place(gs, 0.6, 0.1, np.pi)
+    t, p = grid_hold(tr)
+    check('grid spot reversed: no pose with the reversed heading', p is None or abs(wrap(p[2] - tr[2])) > np.radians(60), f'{p}')
+
     print('6. node defaults and the _rs config')
     src = open(NODE).read()
-    for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0')):
+    for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0'),
+                 ('race_grid', "''")):
         m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
         check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
 
@@ -157,7 +198,7 @@ def main():
     a = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel.yaml'))
     b = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_rs.yaml'))
     allowed = {'race_reloc', 'race_stuck', 'race_wall_clear', 'race_restart_clear', 'race_restart_mmax', 'race_weak_cap',
-               'race_retry_clear_s', 'race_lock_dir', 'race_wall_block_t'}
+               'race_retry_clear_s', 'race_lock_dir', 'race_wall_block_t', 'race_grid'}
     diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
     check('_rs = 53 + only the restart keys', diff <= allowed, str(sorted(diff - allowed)))
     check('_rs race_reloc = the replayed rs string + weak start', b.get('race_reloc', '').strip("'\"") == RS + ',pt_weak_s=2.5',

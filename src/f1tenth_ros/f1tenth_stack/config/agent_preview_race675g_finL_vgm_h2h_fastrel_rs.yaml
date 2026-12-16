@@ -21,6 +21,9 @@
 #   race_lock_dir true: never switch to the reversed course after a restart (car 0240 RESTART 4 switched).
 #   race_wall_block_t 2.0: the wall guard (race_wall_clear) blocked for 2 s (every arc hits a wall: put down facing it) -> widest arc
 #     at <= 1.0 m/s instead of standing forever (escape from h2h-verify e192f646; node default 0 = blocked forever).
+#   race_grid '0.6,0.1;27.5,-0.15': GRID PRIOR until the car first drives itself: not localized / lost / carried -> standing searches
+#     only within 1.0-1.5 m of these start spots (centerline s, d), CCW headings +-34-46 deg, 16 ICP seeds; accepted in 0.5-1.4 s
+#     after the car stands (replay 0236 / 0442 / 0454 / 0458 / 0130), 0.05-0.26 m from the PF start pose (along the start straight).
 # 12/17 FAST RELEASE (run 53): the 675 race H2H config (run 37) + fast_release only. The keyboard's r is forwarded to the mux, which hands
 # the car over at once (mux ack) instead of 0.2 s after the last /teleop (Codex r189 4: 0.15-0.19 s on the race clock). Stop priority
 # unchanged: any /teleop message (s, space, arrows) takes the car back at once. Needs ackermann_mux + key_teleop rebuilt (today.sh setup).
@@ -171,3 +174,4 @@ agent_node:
     race_retry_clear_s: 3.0
     race_lock_dir: true
     race_wall_block_t: 2.0
+    race_grid: '0.6,0.1;27.5,-0.15'   # (12/17 grid prior) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
