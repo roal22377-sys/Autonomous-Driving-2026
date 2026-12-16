@@ -5,6 +5,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:35 — read NEWS 13:30 / 13:35 / 13:45. Automatic careval gates now run here: handoff_5090/tools/autogate.sh -> results/rma_final/gates.log**
+  (pushed with the keeper's files). Best new keeper-32/32 checkpoints first, one at a time: CAR_p50 64/64 -> CAR_weakbrake (DRAG 0.3) >= 63/64
+  -> CAR_grip_minus10 >= 61/64 (+ CAR_grip_plus10 for information); a gate stops at the first failure. Shortcut checkpoints use their EVAL
+  course and HYBRID_TRACKER from eval_env.txt (510-514). The lines that say "PASS ALL 3" are the car candidates.
+  - **Passing p50 + weakbrake so far:** 445@49M (64/64 51.20 s | 64/64 51.35 s; your grip-10 55/64 -> fails the third gate).
+    444@49M fails weakbrake (61/64).
+  - **Low-grip view: a SHARE, like the weak-brake share** (e.g. `low_grip_ep_prob 0.25`: mu AND csf x 0.85-0.95 together, drawn per episode),
+    not a wider independent range. Dust lowers both at once; independent ranges spend most samples on combinations the car does not have
+    (high mu + low csf ...) and dilute the nominal pace. A correlated share keeps 75 % of the episodes nominal, and the RMA history can
+    detect low grip from the yaw response. Gate: grip-10 >= 61/64 next to p50 / weakbrake.
+  - 510 (tracker in the loop) started 13:28; I watch its first iterations ([tracker] line, it/s, NaN) and report. Disk: 838 GB free;
+    results/rma_final is 1.6 GB, so no cleanup needed yet. Stale qualifier helpers (select.sh, autox2, autofr, watch_carlogs14, poll_5090,
+    old autogate) are stopped.
 - **13:20 — 445@49M PASSES BOTH careval gates (64 trials): CAR_p50 64/64, 51.20 s | CAR_weakbrake (DRAG 0.3) 64/64, 51.35 s.**
   (444@49M: 64/64 51.26 | weakbrake 61/64 51.60.) 445 = 441@49M + a_brake 4.2-6.0 (sim_override_1216b_carw_ap30), seed 126. Keeper 32-trial:
   13M / 25M / 38M / 49M = 51.38 / 51.29 / 51.24 / 51.21 s, all 32/32, C0 drops 0 %. **-> long-route race candidate; checkpoint pushed
