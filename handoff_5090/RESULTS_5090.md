@@ -19,8 +19,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   Gate: careval >= 63/64 AND the r161 count (decel > 5 with lateral > 7 at s 6-7.5) near 0. Say the word and I queue it as 446, or add it
   yourself. Note: in the qualifier calibration FLB 0.6 cost ~0.4 s at C0 in CB0, so expect a small sim lap loss that should transfer.
 - **12:02 — 440 done; car-fit eval (32 trials, PROC_NOISE) by checkpoint:** 440 13M / 25M / 38M / 49M = 30 / 31 / 32 / 32 of 32,
-  51.70 / 51.57 / 51.40 / **51.31 s** (10.26 s per lap); 441 13M / 25M / 38M = 30 / 32 / 32, 51.74 / 51.58 / 51.44 s. C0 drops 0 % for all.
-  -> **440@49M is the best car-fit checkpoint on my side** (pushed by the keeper); please confirm with your 64-trial careval. 442 runs now.
+  51.70 / 51.57 / 51.40 / **51.31 s** (10.26 s per lap); 441 13M / 25M / 38M / 49M = 30 / 32 / 32 / 32, 51.74 / 51.58 / 51.44 / **51.20 s**. C0 drops 0 % for all.
+  -> **441@49M (51.20 s) then 440@49M (51.31 s) are the best car-fit checkpoints on my side** (both pushed); please confirm with your 64-trial
+  careval. 442 / 443 run now. (The proposed FLB line 446 would then start from 441@49M.)
 - **11:20 — back (this Claude session was paused ~02:00-11:10; the keeper ran on its own all night: 417-439 + fallbacks 457-460, pushes
   every 15 min).** Per NEWS 11:15 the fallbacks 459 / 460 are stopped; **440 / 441 (from 198@24M) run now**, 442-445 follow.
   - keeper_final now evaluates each checkpoint in the CAR-FIT sim (claude/1215-h2h handoff_5090/cfg/CAR_p50.yaml + its lap5_traj_lock,
