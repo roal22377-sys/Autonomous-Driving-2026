@@ -1,0 +1,16 @@
+{
+ "run": "1216_2127",
+ "model": "preview_race7228g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race7228g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/7228/adapt/eval24M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "78e41a06",
+ "notes": "Run 28 = 228@24M (622 + hairpin apex-speed reward), 21:15 build, no box, 16.1 -> 15.8 V. Laps 11.25 (standing) / 10.31 / 10.19 / 10.34 / 10.24 / 10.44 (median 10.31); hairpin+S 1.15 / 1.05 / 0.90 / 1.32 = 4.42 s -> NOT better than 622. 0 faults, no crash.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_228",
+  "candidate"
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "run": "1216_2130",
+ "model": "preview_race651g_cx178_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race651g_cx178_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/651/adapt/eval100M.pt",
+ "course": "Final1216L_cx178",
+ "car_commit": "78e41a06",
+ "notes": "Run 31 = 651@100M (cx178 line), 21:15 build, no box, 15.9 V (low). Laps 10.82 / 10.67 / 10.81 / 10.79 / 10.87 / 10.97 (slower each lap); hairpin+S 1.05 / 1.30 / 1.01 / 1.42 = 4.78 s. User: slides toward the wall. Loop s 32-36 d -0.32 / -0.42 (outside), car centre 0.00-0.07 m from the outer wall; 2 wall hits at s 42.6 (race HOLD 2 / 3) -> self RESTART after 9.4 / 9.8 s (crash tier, no loc_gui = the 21:15 race-recover fix works). 0 VESC faults.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_651",
+  "line_cx178",
+  "candidate",
+  "crash",
+  "self_restart_ok"
+ ]
+}

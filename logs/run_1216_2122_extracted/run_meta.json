@@ -1,0 +1,16 @@
+{
+ "run": "1216_2122",
+ "model": "preview_race622g_finL_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "78e41a06",
+ "notes": "Run 24 baseline (21:15 build), no box, 16.1 V. 2 full laps 10.14 / 10.17; hairpin+S medians 1.12 / 0.98 / 0.95 / 1.24 = 4.29 s. 0 faults.",
+ "labels": [
+  "final_map",
+  "h2h_active",
+  "race_mode",
+  "model_622",
+  "baseline"
+ ]
+}
