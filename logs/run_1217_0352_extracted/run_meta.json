@@ -1,0 +1,19 @@
+{
+ "run": "1217_0352",
+ "model": "preview_race730g_finL_vgm_h2h_fastrel",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race730g_finL_vgm_h2h_fastrel.yaml",
+ "checkpoint": "results/rma_main1205/730/adapt/eval49M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "d9e8d4e7",
+ "notes": "Run 63 = 5090 730@49M, fresh 16.6 V. Lap-1 crash 3.7 s after r at the hairpin entry (s 6.6-7.8: 4.5-5.2 m/s, cut to the inside d +0.5..+0.7 -> inner boundary). After re-release: laps 9.72 (best ever) / 9.97 / 10.07 / 10.38 / 9.99 / 10.29 / 10.02 / 10.09 / 10.12, 0 VESC faults. 2nd crash: loop s 36.7-38.5 inside (d +0.35..+0.49 at 4.9 m/s). Clearance: hairpin entry 4/13 passes < 0.20 m, loop 3/12 < 0.15 m, last corner 12/12 < 0.15 m (d -0.36).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_730",
+  "crash",
+  "lap1_crash",
+  "best_lap",
+  "curb"
+ ]
+}

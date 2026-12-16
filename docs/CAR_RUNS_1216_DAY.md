@@ -172,6 +172,36 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P41. (04:15) 63 (730) / 60 (apex floor) / 61 (H2H v17a boxes): **lap-1 hairpin crashes in both solo runs, curb/cone riding every lap, 7 VESC cuts (6 in H2H TRAIL), slow restarts** — user: "안전성이 하나도 없음, 하나도 개선되지 않았음"
+| run | # | model | pack | laps | VESC | crashes | restarts |
+|---|---|---|---|---|---|---|---|
+| 1217_0352 | 63 | **730** | 16.6 | 9.72 (best ever) / 9.97 / 10.07 / 10.38 / 9.99 / 10.29 / 10.02 / 10.09 / 10.12 | 0 | **2** (lap-1 hairpin entry, loop) | user re-released |
+| 1217_0358 | 60 | 675 + apex floor | 16.4 | 9.82 / 10.02 / 10.42 / 10.40 / 10.47 / 10.44 / 11.24 / 11.20 / 10.97 | 1 | **4** (lap-1 hairpin, S1 after restart, loop) | 5.8 / 16.3 / 6.7 / **37.4 s** |
+| 1217_0403 | 61 | 675 + H2H v17a | 16.2 | box laps 11.83 / 23.52 / 24.14 / 10.65 / 20.5 | **6** | 2 (stuck at the box, loop-entry wall) | 8.0 / 5.2 s |
+
+**1. Curb / cone riding (user: "연석 ㅈㄴ 밟고 꼬깔콘 밟으면서 감 — 그게 목적이라 그렇게 가는 거냐?")**
+- The race line itself keeps ≥ 0.35 m (car centre → boundary) in every sector.
+- The car does not: **last corner s 41.6–47.6: 0.31–0.36 m inside the line, clearance 0.05 m in 11–12 of 12 passes (every lap, every model incl. 53 0236: 5/6 passes < 0.15)**; straight s 17–29 ~0.15 m every lap (d −0.10). With a ~0.14 m half-width this is the wheels on the curb/cones every lap.
+- 730 also: hairpin entry 4/13 passes < 0.20 m (2 contacts), loop 3/12 < 0.15 m.
+- = **the policy learned to cut the inside because the training objective is lap time and the sim only punishes an actual collision** (or the cones/curb are not in the sim boundary). → Ask: body-clearance margin in training / reward (≥ 0.15–0.20 m from the real boundary incl. cones), check the cone positions vs the map (Final1215L), and report how much lap time the cut is worth.
+
+**2. Lap-1 crashes (user: "처음 랩에서 박을 때도 많았음")** — both solo runs crashed in the first hairpin, 3.7–4.5 s after `r`:
+- 63 (730): s 6.6 at 4.5 m/s (flying median s 6 4.2, s 7 2.7), **cut to the inside d +0.5 → +0.7** → inner boundary at s 7.8. One loc_valid 0 at s 6.6.
+- 60: s 8.3 at **3.37 m/s (line 2.47, flying 2.0)** with full left lock → understeer → **outer wall d −0.74** at s 9.3–9.7. Released while "standing with the localization lost".
+- On lap 1 the car arrives at the hairpin **faster / later on the brakes than on flying laps.** Hypotheses to check: RMA history (240 steps) still holds the standstill + launch on lap 1 → wrong z; pose not settled at release; launch profile. (53 0130/0236 lap 1 did not crash.)
+
+**3. Restarts still slow / restart next to the wall hits again** (60): 5.8 / 16.3 / 6.7 / **37.4 s ("last resort tier", 32 searches)**; RESTART 1 at s 9.9 with wall 0.30 and full right lock → wall again at s 12.4 and then **cmd 5.25 into the wall** (no push-wall stop). 61: "standing with the localization lost" 6×, RESTART "moved 0".
+
+**4. H2H v17a did not fix VESC cuts (6 / 6 in TRAIL)** — v_cap → **0** at gap 0.6–1.4 m **even with the person walking 1.4–2.1 m/s**; v_cap flickers 0 ↔ 1.1–1.7 as the object flips "new" ↔ "dynamic"; the car is at 2–3.5 m/s → hard brake → fault-4. Per USER RULE: the trailing cap must not step to 0 for a moving target; match its speed smoothly.
+
+**5. H2H steering toward the wall (user: "장애물 보고 피하려고 조향 꺾다가 벽에 박을 뻔")**:
+- static box on the straight (t 60.9): went around at **d +0.62 with gap 0.31 m at 1.8 m/s** (no straight stop), stopped next to it, stuck (HOLD 1, RESTART 8.0 s "moved 0");
+- loop entry trailing a person (gap 1.0, t 82.8): moved **d +0.05 → +0.54 into the left wall at s 32.3** (HOLD 2).
+
+**6. Loop inside wall** (63 and 60): s 36–38, d +0.35..+0.45 at 3.3–5.5 m/s → inside wall.
+
+**7. 60 (apex floor) is not faster:** laps 9.82–11.24, worse each lap; hairpin exit 1.16 vs 53 1.06. **730 is the fastest when it stays on the track (9.72)** but has the least clearance.
+
 ### P40. (02:50) 53 again = **5 laps 50.21 s (new best)**; 58 (grip guard v2) = **5 crashes all at the hairpin exit → S1 (map x 13–15)**, 1 VESC cut, restarts still 6–8 s
 | run | # | pack | laps | 5 laps | faults | crashes / holds |
 |---|---|---|---|---|---|---|

@@ -29,6 +29,12 @@ Please answer, each with numbers from the logs:
 | 1217_0031 | 43 | hairpin V | 10.14–10.44 | – | 1 |
 | 1217_0034 | 47 | hairpin+S controller C | 10.76–10.99 | – | 0 |
 
+## UPDATE 04:15 (P41) — user: "안전성이 하나도 없음, 하나도 개선되지 않았음"
+- **Curb/cone riding every lap:** race line keeps ≥ 0.35 m, but the car cuts the last corner 0.31–0.36 m inside (clearance 0.05 m in 11–12/12 passes, every model incl. 53). 730 also at the hairpin entry and loop. = learned inside cut (lap-time reward, sim punishes only a collision). Need a body-clearance margin.
+- **Lap-1 hairpin crashes in both solo runs** (730: inside cut at 4.5 m/s; 60: 3.37 m/s at s 8.3 → outer wall). The car arrives faster on lap 1 than on flying laps.
+- **H2H v17a: 6 VESC cuts, all TRAIL with v_cap → 0 for a walking person (1.4–2.1 m/s)**, v_cap flicker; drove around a static box at gap 0.31 m; moved into the loop-entry wall while trailing.
+- **Restarts 5.8–37.4 s**, restart next to the wall hits again + 5.25 cmd into the wall, "standing with the localization lost" blocks restarts.
+
 ## UPDATE 02:50 (P40)
 - **53 (1217_0236) = 10.56 / 9.76 / 9.89 / 9.89 / 10.11 = 50.21 s** (best; `[ready]` wait helped lap 1 by 0.28 s).
 - **58 (1217_0240): 5 crashes, ALL the same:** hairpin apex at 1.5 m/s full LEFT lock (line speed 2.5–2.8) → steer flips to full RIGHT lock at s 9.6–10 with cmd 1.6 → 3.5–4.2 → slide out to the right wall at s 10.2–12.4 (map x 13–15). **Top priority: the apex-speed / exit-throttle profile through the steering flip** (carry ≥ 2.3 m/s at the apex, ramp the throttle with the flip). Grip guard v2 (42 cuts) did not prevent it.
