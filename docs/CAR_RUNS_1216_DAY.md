@@ -172,6 +172,11 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P42. (04:50) 53 again with the 04:28 start procedure, **low pack 15.9 V**: laps 10.74 / 9.87 / 10.30 / 10.16 / 10.07 / 10.42 → **5 laps 51.14 s**, 0 faults, 0 crashes, 0 holds
+- Pack 15.9 V at start (min 15.3) — below the 16.4 V rule (user warned, ran without a swap). vs 0236 on 16.6 V (50.21 s): +0.93 s; S2 1.34 vs 1.20, hairpin exit 1.11 vs 1.06, last corner 0.91 vs 0.84.
+- Lap 1 10.74 with no hairpin crash (start procedure: node load 0.01 before start, [ready] OK, wheels +81 ms).
+- H2H: no opponent interaction in the log (GB 1227 rows, TRAIL 1 row, v_cap never < 1).
+
 ### P41. (04:15) 63 (730) / 60 (apex floor) / 61 (H2H v17a boxes): **lap-1 hairpin crashes in both solo runs, curb/cone riding every lap, 7 VESC cuts (6 in H2H TRAIL), slow restarts** — user: "안전성이 하나도 없음, 하나도 개선되지 않았음"
 | run | # | model | pack | laps | VESC | crashes | restarts |
 |---|---|---|---|---|---|---|---|

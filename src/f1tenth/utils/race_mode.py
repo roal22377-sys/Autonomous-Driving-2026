@@ -89,6 +89,8 @@ class StuckDetector:
 def scan_moved(a, b, d=0.05):
     '''share of beams (every 4th, < 8 m) that differ by more than d + 1 % between two scans'''
     a, b = np.asarray(a, float)[::4], np.asarray(b, float)[::4]
+    n = min(len(a), len(b))              # (12/17 Codex r191 5) 1081 vs 1080 beams: compare the common part (was a broadcast error)
+    a, b = a[:n], b[:n]
     q = np.isfinite(a) & np.isfinite(b) & (a < 8) & (b < 8) & (a > 0.05) & (b > 0.05)
     if q.sum() < 30:
         return 1.0

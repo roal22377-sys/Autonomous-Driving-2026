@@ -165,11 +165,12 @@ def radius_by_side(P, chord=1.0, ds=0.05):
 #          'table' 's:v,...' rows interpolated along s (first field = s): s must stay increasing (no wrap)
 #          'scalar' one station
 STATION_KEYS = {                     # key: (kind, row separator, field separator), from agent_node.py declare_parameter
-    'h2h_trail_curv_sec': ('wins', ',', ':'), 'h2h_trail_pp_sec': ('wins', ',', ':'), 'section_cap': ('wins', ',', ':'),
+    'h2h_trail_curv_sec': ('wins', ',', ':'), 'h2h_trail_pp_sec': ('wins', ',', ':'), 'section_cap': ('wins', ',', ':'), 'lost_hold_win': ('wins', ',', ':'),
     'section_floor': ('wins', ';', ':'), 'push_sectors': ('wins', ';', ':'), 'passage_ctrl': ('win1', ';', ':'),
     'section_vfloor': ('wins', ',', ':'), 'section_rise': ('wins', ',', ':'),     # (12/17 P40 run 60) 's0:s1:v,...'
     's2_trim_win': ('chain', None, ':'), 'loop_trim': ('chain', None, ':'), 'steer_lead_win': ('chain', None, ':'),
     'hp_v_blend': ('chain', None, ':'), 'hp_z_win': ('chain', None, ':'), 'hsc_win': ('chain', None, ':'),
+    'slip_shape_win': ('chain', None, ':'),
     'hp_h_table': ('table', ',', ':'), 'hp_h_vref': ('table', ',', ':'), 'hp_v_table': ('table', ',', ':'),
     's2_trim_floor': ('table', ',', ':'), 'passage_vtab': ('table', ';', ':'), 'hsc_tab': ('table', ';', ','),
     's2_trim_latch_s': ('scalar', None, None), 'ab_gate': ('scalar', None, None), 'hp_v_release': ('scalar', None, None),
@@ -179,7 +180,8 @@ STATION_KEYS = {                     # key: (kind, row separator, field separato
 STATION_DEFAULTS = (('h2h_trail_curv_alat', ('h2h_trail_curv_sec',)), ('s2_trim', ('s2_trim_win',)),
                     ('s2_trim_latch', ('s2_trim_latch_s',)), ('steer_lead', ('steer_lead_win',)),
                     ('hp_h', ('hp_h_table', 'hp_h_vref')), ('hp_v', ('hp_v_table', 'hp_v_blend', 'hp_v_release')),
-                    ('hp_z', ('hp_z_win',)), ('hsc', ('hsc_win',)), ('ab_pattern', ('ab_gate',)))
+                    ('hp_z', ('hp_z_win',)), ('hsc', ('hsc_win',)), ('ab_pattern', ('ab_gate',)),
+                    ('slip_shape', ('slip_shape_win',)))
 # keys tied to the OLD line / map beyond plain stations: moved where possible, always a PROBLEM (rebuild them)
 LINE_KEYS = {'passage_line': 'a race line npz of the old map (the controller tracks it)',
              'passage_track': 'tracker tables of the old map (passage_track_win / _slow are in their own line coordinate)',

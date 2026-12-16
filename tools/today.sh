@@ -6,6 +6,7 @@
 #   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
 #   tools/today.sh upload     push all of today's logs to GitHub
 #   tools/today.sh freeze     (12/17) 결선 코드 고정 (이후 pull/push 안 함, 차에 이 커밋만) / unfreeze 풀기
+#   tools/today.sh race       (12/17) 결선 설정 agent_preview_race.yaml 로 주행 (= 90번, docs/RACE_DAY_1217.md)
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
@@ -41,13 +42,21 @@ N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) 
 N[58]="53 + 그립 보호 켬 (R 오른쪽 S1 탈출 / L / H 섰다가 출발 2초, 바퀴 1.0부터) - 55에서 정지 중 위치 판정 완화(loc_still)만 뺀 것. 5랩 + 재출발 시험"
 N[59]="5090 새 모델 722@49M (710 = 헤어핀~S 빠름 + 루프를 675처럼 고침) + 53과 같은 설정. 이 PC 실제 노드: 8/8 깨끗, 랩 10.10 (675 10.32), 루프 진입 675와 같음. 혼자 5랩, 53과 비교"
 M[56]=race703g_finL_vgm_h2h_fastrel
+N[57]="53 + 감속 폭 0.3 유지 (step_keep, Codex r192 C4): VESC 셰이퍼가 감속 시작 0.3초 뒤에도 메시지당 0.3 m/s 넘게 안 떨어뜨림 (P38 0024 t123.09 꺼짐: 2.23->1.78->1.51). 나머지 53과 같음. 5랩, 53과 번갈아 비교 (랩, VESC 꺼짐)"; M[57]=race675g_finL_vgm_h2h_fastrel_vstep
+N[90]="결선 (race): 오늘 아침 맵으로 race_day.py가 만든 agent_preview_race.yaml (기준 설정 = RUN_TODAY ★★★ 칸의 번호). tools/today.sh race 와 같음"; M[90]=race
 M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 M[59]=race722g_finL_vgm_h2h_fastrel
 N[60]="53 + 헤어핀 정점 '일찍·부드럽게 가속' (정점 s 8.2~9.6 명령 >= 1.6 m/s, s 8.8~11.2 보내는 명령 오름 <= 5 m/s^2) - 혼자 주행(H2H 제한·재출발·정지 2초 안 아닐 때)만. 로그 [rule] apex floor. 53과 A/B"; M[60]=race675g_finL_vgm_h2h_fastrel_apex
 N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(see 3번), 놓친 앞차 1.5초 기억, 직선 조향 고정, 서 있는 상자 앞 출발 킥 없음, 위치 끊김 때 cap 유지, 재출발 위치 4초/8초 완화. 혼자 랩은 53과 같음(시뮬 짝 비교 +0.001초/랩). 상자 시험 → 5랩 레이스"
 M[61]=race675g_finL_vgm_h2h_fastrel_v17a
+N[62]="53 + VESC 셰이퍼 v2 (vesc_shape_v2: 감속 중 가짜 재시작 없앰, 정지 뒤 출발 계단 없앰, 메시지 간격 0.10초까지 정상 감속률) + 바퀴 튐 감지 그림자 (slip_shape 1, 로그만). 53과의 차이는 이 둘뿐. 차 로그 재생 vs 53: 0130/0236 바뀐 명령 0/7개 (+0.01~0.05 m/s 덜 깊게), 0358 1랩 헤어핀 진입에서 요청보다 +1.27 m/s 붙잡던 것 없앰. 로그에서 grep '\[slip\]'"
+M[62]=race675g_finL_vgm_h2h_fastrel_slip
 N[63]="5090 새 모델 730@49M (722 계열 + 루프 안쪽 제한) + 53과 같은 설정. 이 PC 실제 노드 8/8, 랩 9.96 (675 10.32), 헤어핀~S 3.975 (675 4.300), 루프 675와 같음. 5090 시뮬 63/64, 5랩 50.66 (675 52.29)"
 M[63]=race730g_finL_vgm_h2h_fastrel
+N[65]="53 + 출발 게이트: r 출발 때 위치가 1번이라도 끊기면 1.0초 연속 정상일 때까지 0 (0358 첫 명령 7.18/6.88 m/s 막음), 재출발은 붙잡지 않고 재출발 상한만, 헤어핀 진입 s 4.5~8.0에서 위치 불안정하면 속도 안 올림. 재생: 0130/0236/0352 변화 0. + VESC 셰이퍼 v2 (62와 같음). 출발 게이트 위치 나이 0.35초 (0.2는 0130에서 서 있을 때 정상 나이(중앙 0.13, 최대 0.25초)에 걸려 출발을 최대 1초 늦출 수 있음)"
+M[65]=race675g_finL_vgm_h2h_fastrel_sg
+N[67]="65 + 5090 빠른 모델 738@49M (모델만 다름). 시뮬 랩 9.875 vs 675 10.32, 5090 5랩 50.40. 실차 처음. 부모 730은 실차 최고 9.72였지만 1랩 헤어핀·루프 안쪽 벽 충돌"
+M[67]=race738g_finL_vgm_h2h_fastrel_sg
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
@@ -77,6 +86,7 @@ case "${1:-}" in
     else
       git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림"
     fi ;;
+  race) exec "$0" 90 ;;      # (12/17) 결선: race_day.py가 만든 agent_preview_race.yaml (docs/RACE_DAY_1217.md)
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"
