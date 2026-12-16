@@ -106,7 +106,7 @@ def install_ros_stubs():
         'rclpy.duration': NS(),
         'rclpy.time': NS(Time=object),
         'rclpy.node': NS(Node=_Node),
-        'rclpy.qos': NS(QoSProfile=lambda **k: None, ReliabilityPolicy=NS(BEST_EFFORT=0), HistoryPolicy=NS(KEEP_LAST=0)),
+        'rclpy.qos': NS(QoSProfile=lambda **k: None, ReliabilityPolicy=NS(BEST_EFFORT=0, RELIABLE=1), HistoryPolicy=NS(KEEP_LAST=0)),
         'sensor_msgs': NS(), 'sensor_msgs.msg': NS(LaserScan=object),
         'nav_msgs': NS(), 'nav_msgs.msg': NS(Odometry=object),
         'ackermann_msgs': NS(),

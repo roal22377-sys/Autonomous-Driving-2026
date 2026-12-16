@@ -350,7 +350,20 @@ class AgentNode(Node):
     self.declare_parameter('race_mode', False)
     self.declare_parameter('race_lost_hold', 1.0)      # standing (< 0.3 m/s) with the localization lost this long -> HOLD [s] (0 = off)
     self.declare_parameter('race_min_hold', 2.0)       # a HOLD lasts at least this long [s]
-    self.declare_parameter('race_hold_decel', 2.0)     # (12/16 17:35, P19) the HOLD speed command falls at most this fast [m/s^2]
+    self.declare_parameter('race_hold_decel', 2.0)
+    # (12/16 18:30, P20 box test 1746) STANDSTILL POSE HOLD: wheels still (< 0.05 m/s) for 0.3 s -> the last valid pose is kept
+    # (valid, no scan matching) up to stand_hold_max s: behind a box 0.2 m ahead with people around (700+ of 1081 beams < 1 m)
+    # the PF drifted 0.6 m / 37 deg and went invalid -> race mode HOLD -> no restart for 36 s. Released when the wheels turn or
+    # the wheel odometry moves > 5 cm / 3 deg (PF restarts at the held pose), or when the share of beams that see through the
+    # map walls at the held pose rose by > stand_hold_through over its value when the hold began, for 0.5 s (a coarse carried
+    # check: lifted / carried far; people and boxes only shorten beams) -> invalid. Only a pose after 0.5 s of good matches
+    # (ICP residual < 3 cm) is held, and none whose scan sees through the walls (> 30 %): after the 1746 115.5 s node stall the
+    # PF flickered valid on garbage poses for 0.1 s.
+    self.declare_parameter('stand_hold_max', 60.0)     # 0 = off
+    self.declare_parameter('stand_hold_through', 0.45)   # 1746 box + people: rise up to 0.33 (held pose 0.3 m off along the straight)
+    # (12/16 18:30, P20) speed command 0 and |v| < 0.1 m/s: the steering holds the last steering while moving (>= 0.3 m/s)
+    # instead of the policy's swings behind an obstacle (-0.5 <-> +0.45 in 1746; it set off at full lock)
+    self.declare_parameter('stand_steer_hold', True)     # (12/16 17:35, P19) the HOLD speed command falls at most this fast [m/s^2]
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
@@ -583,6 +596,7 @@ class AgentNode(Node):
       self.loc_max_age = float(self.get_parameter('loc_max_age').value)
       self.loc_lock = threading.Lock()        # carpv.loc: one user at a time (worker / start search)
       self.loc_job, self.loc_result, self.loc_thread = None, None, None
+      self.sh, self.sh_last, self.sh_still0 = None, None, None     # (12/16 P20) standstill pose hold
       self.loc_cv = threading.Condition()
       # RViz "2D Pose Estimate" (or tools/loc_gui.py on a PC without ROS): search the start pose again, near this pose
       self.pose_hint = None
@@ -656,7 +670,11 @@ class AgentNode(Node):
                                                self.teleopCallback, 10)
     self.odom_speed, self.odom_time = None, None
     if self.use_speed or self.obs_cfg['preview']['enabled']:
-      self.odom_sub = self.create_subscription(Odometry, self.odom_topic, self.odomCallback, 10)
+      # (12/16 18:30, Codex r172) newest only: with depth 10 a backlog after an executor stall was processed in a burst and the PF
+      # took the whole accumulated wheel travel as the motion between two recent scans (1648: 0.91 m for 0.20 m real; 1626: 1.88
+      # for 0.67 -> the PF ran 1-2 m ahead at the loop entry). Reliable as before, but only the latest message is kept.
+      odom_qos = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.RELIABLE)
+      self.odom_sub = self.create_subscription(Odometry, self.odom_topic, self.odomCallback, odom_qos)
 
     # publish
     self.drive_pub = self.create_publisher(AckermannDriveStamped, self.drive_topic, 10)
@@ -690,6 +708,11 @@ class AgentNode(Node):
   def odomCallback(self, odom_msg: Odometry):
     self.odom_speed = odom_msg.twist.twist.linear.x
     self.odom_time = time.monotonic()
+    try:
+      so_ = odom_msg.header.stamp
+      self.odom_stamp = float(so_) if isinstance(so_, (int, float)) else so_.sec + 1e-9 * so_.nanosec
+    except Exception:                     # noqa: BLE001 (a message without a header stamp: no age check)
+      self.odom_stamp = None
     if self.carpv is not None:
       q = odom_msg.pose.pose.orientation
       pose = (odom_msg.pose.pose.position.x, odom_msg.pose.pose.position.y,
@@ -717,6 +740,16 @@ class AgentNode(Node):
     return tuple(float(q) for q in self.odom_fit)
 
   def scanCallback(self, scan_msg: LaserScan):
+    now_cb = time.monotonic()                     # (12/16 P20) 1746 115.5 s: no /drive for 1.9 s while the scans kept coming
+    gap_cb, self.cb_last = now_cb - (getattr(self, 'cb_last', None) or now_cb), now_cb
+    if gap_cb > 0.3:
+      self.get_logger().warn(f'[timing] no scan processed for {gap_cb:.2f} s (node stalled; the watchdog stops the car)')
+    os_ = getattr(self, 'odom_stamp', None)
+    if os_ is not None:
+      st_c = scan_msg.header.stamp
+      age_o = (float(st_c) if isinstance(st_c, (int, float)) else st_c.sec + 1e-9 * st_c.nanosec) - os_
+      if abs(age_o) > 0.1:
+        self.get_logger().warn(f'[timing] scan - odom stamp {age_o:+.2f} s', throttle_duration_sec=2.0)
     if self.self_mask:                            # (12/15) ignore our own detection box (see the parameter)
       r_ = np.asarray(scan_msg.ranges, np.float32).copy()
       ang_ = scan_msg.angle_min + np.arange(len(r_)) * scan_msg.angle_increment
@@ -1225,12 +1258,16 @@ class AgentNode(Node):
       # with h2h_keep_guard the cap is enforced down to the guards' ramp only: a cap > 0 keeps the slew_low / brake onset value
       # (v_guard); a STOP (cap 0, those guards are off for it) falls at h2h_stop_decel while the wheels turn above h2h_ramp_above.
       # Below that (or without keep_guard) the cap is a step as before.
+      # (12/16 18:30) never above the wheel speed + 0.3 m/s: cutting a command that is still above the wheel speed asks the VESC
+      # for no braking, and the ramp must not keep accelerating the car toward the obstacle (closed loop: the start kick 2.3 m/s
+      # at 1.5 m/s wheel speed kept pushing 0.25 s after a STOP -> touched a stopped car at 0.25 m/s)
       fl_ = vc_
       if bool(self.get_parameter('h2h_keep_guard').value) and self.prev_speed_cmd is not None and self.odom_speed is not None:
+        vw_ = float(self.car_to_policy_speed(self.odom_speed)) + 0.3
         if vc_ > 0.0:
-          fl_ = max(vc_, min(v_guard, float(action[1])))
-        elif float(self.car_to_policy_speed(self.odom_speed)) > float(self.get_parameter('h2h_ramp_above').value):
-          fl_ = max(vc_, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt, float(action[1])))
+          fl_ = max(vc_, min(v_guard, float(action[1]), vw_))
+        elif vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value):
+          fl_ = max(vc_, min(float(self.prev_speed_cmd) - float(self.get_parameter('h2h_stop_decel').value) * dt, float(action[1]), vw_))
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
@@ -1242,6 +1279,12 @@ class AgentNode(Node):
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
       action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     
+    if bool(self.get_parameter('stand_steer_hold').value) and not teleop_active and self.odom_speed is not None:
+      vo_s = abs(float(self.odom_speed))
+      if vo_s >= 0.3:
+        self.steer_moving = float(action[0])
+      elif float(action[1]) <= 0.01 and vo_s < 0.1:
+        action[0] = float(getattr(self, 'steer_moving', 0.0))   # (12/16 P20) no steering swings while held at 0 m/s
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
     msg.header.stamp = scan_msg.header.stamp
@@ -1430,6 +1473,7 @@ class AgentNode(Node):
       self.carpv.started, self.carpv.was_valid = True, True
       with self.loc_cv:
         self.loc_job, self.loc_result = None, None
+        self.sh, self.sh_last = None, None      # (P20) a held pose from before the restart must not override it
     self.resetHistories()
     self.lost_since, self.pose_hint = None, None
     self.last_valid_pose = (float(pose[0]), float(pose[1]), float(pose[2]))
@@ -1559,6 +1603,7 @@ class AgentNode(Node):
         if ok:
           with self.loc_cv:
             self.loc_job, self.loc_result = None, None              # no pose from before this start
+            self.sh, self.sh_last = None, None
     except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
       ok, msg = False, f'localization: start search failed: {e!r}'
     dt = time.monotonic() - t0
@@ -1824,7 +1869,18 @@ class AgentNode(Node):
         with self.loc_lock:              # stored under the lock: a start search in between clears it, never a stale one
           if not self.carpv.started:
             continue
-          pose, valid, info = self.carpv.loc_step(ranges, angles, odom, stamp)
+          held = self.standHold(ranges, angles, odom)
+          if held is not None:
+            pose, valid, info = held
+          else:
+            pose, valid, info = self.carpv.loc_step(ranges, angles, odom, stamp)
+            st0_, now_l = getattr(self, 'sh_still0', None), time.monotonic()
+            res_l = float(info.get('res', np.nan)) if isinstance(info, dict) else np.nan
+            good_l = bool(valid) and pose is not None and np.isfinite(res_l) and 0.0 <= res_l < 0.03
+            self.sh_vs0 = (getattr(self, 'sh_vs0', None) or now_l) if good_l else None   # start of the good-match streak
+            if good_l and now_l - self.sh_vs0 >= 0.5 and (abs(float(self.odom_speed or 0.0)) >= 0.05 or st0_ is None
+                                                          or now_l - st0_ < 0.3):
+              self.sh_last = (np.array(pose, float), tuple(odom), now_l)   # (P20) only a pose after 0.5 s of good matches
           with self.loc_cv:
             self.loc_result = (None if pose is None else np.array(pose, float), valid, info, odom, stamp,
                                time.monotonic() - t0)
@@ -1836,6 +1892,75 @@ class AgentNode(Node):
           self.h2hDetectSubmit(ranges, angles, pose, stamp)   # (12/16) own thread, latest scan only, rate-limited: the PF loop is not held
         else:
           self.h2hDetect(ranges, angles, pose, stamp)     # (12/10) the scan with its own pose, outside the loc lock
+
+  def standHold(self, ranges, angles, odom):
+    '''(12/16 P20) loc thread, under loc_lock: -> (held pose, True, info) while the car stands, else None (the PF steps)'''
+    hmax = float(self.get_parameter('stand_hold_max').value or 0.0)
+    if hmax <= 0:
+      return None
+    now = time.monotonic()
+    v = abs(float(self.odom_speed or 0.0))
+    if v < 0.05:
+      self.sh_still0 = getattr(self, 'sh_still0', None) or now
+    else:
+      self.sh_still0 = None
+    S = getattr(self, 'sh', None)
+    if S is not None:
+      dxy = float(np.hypot(odom[0] - S['odom'][0], odom[1] - S['odom'][1]))
+      dth = abs(float(np.arctan2(np.sin(odom[2] - S['odom'][2]), np.cos(odom[2] - S['odom'][2]))))
+      why, bad = None, False
+      if v >= 0.05 or dxy > 0.05 or dth > np.radians(3.0):
+        why = 'the wheels moved'
+      elif now - S['t0'] > hmax:
+        why = f'{hmax:.0f} s limit'
+      else:
+        th = self.throughShare(ranges, angles, S['pose'])
+        if th is not None and th > S['th0'] + float(self.get_parameter('stand_hold_through').value):
+          S['bad'] = S['bad'] or now
+          if now - S['bad'] > 0.5:
+            why, bad = f'{th * 100:.0f} % of the beams through the map walls (lifted / carried?)', True
+        else:
+          S['bad'] = None
+      if why is None:
+        return S['pose'].copy(), True, {'frozen': True, 'res': float('nan')}
+      self.sh = None
+      pose = np.asarray(self.carpv.propagate(S['pose'], S['odom'], odom), float)
+      loc = self.carpv.loc
+      loc.reset(pose, tuple(odom))
+      for k_, v_ in (('ms_hist', []), ('ms_path', 0.0), ('ms_bad', 0), ('ms_n', 0), ('rec', None), ('track', [])):
+        if hasattr(loc, k_):
+          setattr(loc, k_, v_)
+      loc.valid = not bad
+      self.sh_last = None if bad else (pose, tuple(odom), now)
+      self.get_logger().warn(f'[loc] standstill hold released after {now - S["t0"]:.1f} s: {why}'
+                             + (' -> pose invalid' if bad else ' -> PF restarts at the held pose'))
+      return None
+    last = getattr(self, 'sh_last', None)
+    if self.sh_still0 is not None and now - self.sh_still0 > 0.3 and last is not None and now - last[2] < 3.0:
+      pose = np.asarray(self.carpv.propagate(last[0], last[1], odom), float)
+      th0 = self.throughShare(ranges, angles, pose)       # the map may differ here already (old map at s 42: 0.2)
+      if th0 is not None and th0 > 0.3:
+        self.sh_last = None                                 # the scan does not fit this pose: no hold (PF / race mode decide)
+        return None
+      self.sh = dict(pose=pose, odom=tuple(odom), t0=now, bad=None, th0=0.0 if th0 is None else th0)
+      self.get_logger().info(f'[loc] standstill hold: pose {pose[0]:.2f} {pose[1]:.2f} {np.degrees(pose[2]):.0f} deg kept while the car stands')
+      return pose.copy(), True, {'frozen': True, 'res': float('nan')}
+    return None
+
+  def throughShare(self, ranges, angles, pose):
+    '''share of the beams (every 8th, 0.2-9 m) longer than the map allows at pose + 0.35 m; None with < 30 beams'''
+    try:
+      L = self.carpv.loc
+      r, a = np.asarray(ranges, float)[::8], np.asarray(angles, float)[::8]
+      q = np.isfinite(r) & (r > 0.2) & (r < 9.0)
+      if q.sum() < 30:
+        return None
+      e, ok = L._expected(np.asarray(pose, float)[None], a[q])
+      if not ok[0]:
+        return 1.0
+      return float((r[q] > e[0] * L.gres + 0.35).mean())
+    except Exception:                    # noqa: BLE001 (a localizer without a range table: no carried check)
+      return None
 
   # ------------------------------------------------------------------ (12/10) head-to-head (docs/H2H_CAR_1210.md)
   def initH2H(self, course):
