@@ -31,7 +31,7 @@ code_setup() {   # training code = branch claude/1215-h2h in its own worktree; i
 }
 nrun() { pgrep -fc "[t]rain_rma_gpu.py .*--name $NAME" || true; }
 launch() {   # IDX OV SEED SET ENV
-  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED= EVAL=
+  local idx=$1 ov=$2 seed=$3 set=$4 envs=$5 START= STEPS=2.5e7 TRAIN=qspec_Final1215SC NEED= EVAL= WRAP= SCEN=
   eval "$envs"
   if [ "$NEED" = sector_gate ] && ! grep -q "ot_sectors" $CODE/src/f1tenth/utils/gpu_h2h.py 2>/dev/null; then say "hold $idx: needs the sector gate in $CODE_BR"; return 1; fi
   local B=$H5/data/$TRAIN T7=$H5/data/installation_1207 CF=$CODE/src/f1tenth
@@ -46,7 +46,8 @@ cmd=\$($PY rma_continue_1205.py --name $NAME --algo_idx $idx --maps $H5/data/map
 family_shares=hall=0.15,style=0.15,real=0.45,short=0.12,regular=0.08,open=0.05 $PACE40 slew_low_down=3.0 slew_low_v=2.5 seed=$seed $set \
 --steps $STEPS --eval_every 50e6 --rotate 0 --map_max 0 --real $REAL) && \
 echo \"\$cmd\" > results/$NAME/cmd_$idx.sh && \
-F1_EVAL_SETS=real F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt setsid nohup bash -c \"\${cmd/python /$PY }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
+F1_EVAL_SETS=real F1_TRACK_DIR=$T7/maps_gen F1_EVAL_ROOT=$B/eval_root F1_BASELINE_CACHE=$CF/results/$NAME/r3cache/base_$idx.pt H2H_SCEN=$SCEN setsid nohup bash -c \"\${cmd/python -u /$PY -u $WRAP }\" > results/$NAME/train_$idx.log 2>&1 < /dev/null &"
+  # (5090 12/16 18:20, NEWS 18:05) ENV WRAP=<script> runs the training through a run-time patch (tools/h2h_scen.py), SCEN -> H2H_SCEN
   [ -n "$EVAL" ] && echo "$idx $EVAL" >> $R/eval_course.txt   # (12/16) per-run evaluation course (ENV EVAL=...)
   # (5090 12/16 13:25) runs trained with the passage tracker in the loop are evaluated with it too (NEWS 13:20), else 0/32
   local ht=$(echo "$set" | grep -oE "hybrid_tracker=[^ ]+" | cut -d= -f2) hte=$(echo "$set" | grep -oE "hybrid_tracker_est=[^ ]+" | cut -d= -f2)

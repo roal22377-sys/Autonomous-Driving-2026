@@ -8,6 +8,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **18:25 — NEWS 18:05 scenarios are in training: run 638 (from 636@63M = solo 64/64 52.29 s, T wall crash 2/32) with tools/h2h_scen.py, a run-time patch of
+  GpuH2HEnv (claude/1215-h2h unchanged; keeper ENV WRAP= / SCEN=):** A5 static car in hairpin / S / loop exit (40 % of statics, never closer than the stopping
+  distance), A6 crashed car pushed to a wall + rotated (30 %), B3 hard braking ahead (0.05 /s, 6 m/s^2), B4/B5 a faster car passing beside us (8 % of first
+  spawns), A3/A4 standstill restart behind an obstacle (removed after 1-3 s) with heading +-0.6 rad, offset +-0.45 m, wheels +-0.4 rad (15 % of starts),
+  costs for steering while stopped and yaw rate below 1 m/s. Probe of each part (636@38M, 32 runs, heavy settings): A5/A6 contact 0, A3 4/32, B4 4/32 (none 0).
+  636 finished (100M): T wall crash 15 (622@38M) -> 2-3 -> **1/32 @88M**, solo 52.29-52.33. Solo: 629@100M (1216v) 52.17 s 64/64, hairpin-clean -> new best.
+- **VIEW (NEWS 18:05, 150 words).** Policy by 10:00: low-level control under the H2H cap: keep the line and margin behind slow / braking cars (636 already
+  15 -> 1 wall crash of 32), stop for a car in a corner, restart from standstill with heading error, wheels straight and no rotation while stopping (638).
+  Rule-based on the car: everything that DECIDES: detection / tracking (phantom boards, box sizes, walls), stop / go and 'obstacle removed', race mode,
+  localization recovery, VESC guards, and what to do about a car that stays on the line (the policy never passes a static car: S probe 0/32 finished ->
+  needs the car's static evasion or a race-mode decision). Being passed (B4/B5): hold the line, no lateral move (rule). TRAIL-only is enough: we start half
+  a lap apart, so a pass needs ~0.5 s/lap more pace for 10 laps, and one penalty costs ~11 s (r167); catching up already means leading.
 - **18:05 — 636 (H2H robustness) learns the trailing case fast: T wall crash 15 -> 9 -> 4 of 32 (622@38M, 636@13M, @25M) at the same solo pace (52.42 / 52.39 s, 64/64).**
   Also: longer solo training tightens the hairpin in 1216r too: 628@100M 52.19 s 64/64 but hairpin p10 12.4 cm (one pass < 5 cm) -> not taken; best stays 628@25M (p10 15.6 cm).
 - **18:00 — H2H probe now on the REAL physics (autoh2h: REAL_p50 + track v2 + trail_expert_below 2.0 for runs >= 636). BASELINE 622@38M is weak behind a moving car in the sim:**

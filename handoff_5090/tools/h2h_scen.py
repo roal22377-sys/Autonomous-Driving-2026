@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+'''(5090 12/16 18:25, NEWS 17:55 / 18:05 = docs/H2H_SCENARIOS_1216.md) H2H SCENARIOS as a RUN-TIME PATCH of utils/gpu_h2h.GpuH2HEnv
+(claude/1215-h2h stays unchanged; the 5090 does not push there). Settings: env H2H_SCEN="k=v,k=lo:hi,..." (everything off by default):
+  a5=0.4        share of STATIC spawns put into a corner window when it is 1.5-20 m ahead (race-line s, a5_win: hairpin 7.5-10.5, S 12-16.5,
+                loop exit 35-38.5)                                                         -> A5 stopped car in the hairpin / S / loop exit
+  a6=0.3        share of STATIC spawns that are a crashed car: pushed toward a wall (offset +-0.65, the env's wall check pulls it back until
+                it fits) and rotated +-0.6 rad                                             -> A6 crashed car against a wall
+  b3=0.08       [1/s] rate of hard-braking events of a moving opponent: target speed 0 at b3_a (6 m/s^2) for b3_hold (0.5-2.0) s -> B3
+  b4=0.1        share of first spawns that come from BEHIND (b4_gap 1.0-2.5 m) faster (b4_scale 1.1-1.3 x plan) on a fixed side offset
+                (b4_off 0.5 m) = a car passing / beside us                                 -> B4 / B5
+  a3=0.15       share of episode starts at STANDSTILL behind a static obstacle (a3_gap 1.2-1.8 m ahead) with heading error +-a3_head (0.6 rad),
+                lateral offset +-a3_lat (0.45 m) and a random steering angle (+-0.4 rad); footprint kept off the walls; the obstacle is
+                removed after a3_hold (1-3 s) -> restart                                   -> A3 / A4
+  ws=0.02       cost per step x |steer| / lock while v < 0.3 m/s (keep the wheels straight while stopped, A4)
+  yr=0.01       cost per step x |yaw rate| [rad/s] while v < 1.0 m/s (do not rotate when braking to 0, NEWS 17:55 c)
+Reward scale for reference: progress 10 per m. Counters are printed as "[scen] ..." every 2000 steps.
+Usage: python h2h_scen.py -u train_rma_gpu.py ...  (or any script that builds GpuH2HEnv, e.g. h2h_probe_final.py); keeper: ENV WRAP=<this> SCEN=<H2H_SCEN>'''
+import os
+import runpy
+import sys
+
+import torch
+
+sys.path.insert(0, os.getcwd())
+from utils import gpu_h2h                       # noqa: E402
+from utils.gpu_sim import F64                   # noqa: E402
+
+E = gpu_h2h.GpuH2HEnv
+S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_a=6.0, b3_hold=(0.5, 2.0),
+         b4=0.0, b4_gap=(1.0, 2.5), b4_scale=(1.1, 1.3), b4_off=0.5,
+         a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0)
+for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
+    k, v = kv.split('=')
+    assert k in S, f'h2h_scen: unknown key {k}'
+    S[k] = tuple(float(q) for q in v.split(':')) if ':' in v else float(v)
+CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, steps=0)
+print(f'[scen] H2H scenarios (run-time patch): {S}', flush=True)
+
+_init, _spawn, _adv, _reset, _step, _rew, _pose = E.__init__, E._spawn, E._opp_advance, E.reset, E.step, E._reward, E._opp_pose_update
+
+
+def __init__(self, *a, **k):
+    N, dev = None, None
+    self.s_ok = False
+    _init(self, *a, **k)
+    N, dev = self.N, self.device
+    z = lambda: torch.zeros(N, dtype=F64, device=dev)          # noqa: E731
+    self.s_yoff, self.s_brk, self.s_poff, self.s_rm = z(), z(), z(), z()
+    self.s_pass = torch.zeros(N, dtype=torch.bool, device=dev)
+    self.s_ok = True
+
+
+def _opp_pose_update(self, idx):
+    _pose(self, idx)
+    if getattr(self, 's_ok', False):
+        self.o_yaw[idx] = self.o_yaw[idx] + self.s_yoff[idx]        # A6: a crashed car stands rotated
+
+
+def _spawn_p(self, idx, respawn=False, gmin=None):
+    _spawn(self, idx, respawn, gmin)
+    if not getattr(self, 's_ok', False):
+        return
+    n, dev, ln, tid = idx.numel(), self.device, self.line, self.tid[idx]
+    self.s_yoff[idx] = 0.0
+    self.s_brk[idx] = 0.0
+    self.s_pass[idx] = False
+    self.s_rm[idx] = 0.0
+    on, st = self.o_on[idx], self.o_static[idx] & self.o_on[idx]
+    ds = ln['ds'][tid]
+    L = ds * ln['n'][tid].to(F64)
+    ei = self.e_i[idx].to(F64)
+    if S['a5'] > 0 and bool(st.any()):
+        w = torch.tensor(S['a5_win'], dtype=F64, device=dev).view(-1, 2)
+        k = torch.randint(0, w.shape[0], (n,), device=dev)
+        s_t = w[k, 0] + self._u(n) * (w[k, 1] - w[k, 0])
+        g = torch.remainder(s_t - ei * ds, L)
+        v = self.state[idx, 3].clamp(min=0.0)                    # never closer than the car can stop (safe caps)
+        c = self.h2h
+        lo = (v * v / (2.0 * float(c['safe_a_ego'])) + v * float(c['safe_t_react']) + float(c['safe_gap'])).clamp(min=1.5)
+        if gmin is not None:
+            lo = torch.maximum(lo, gmin)
+        ok = st & (self._u(n) < S['a5']) & (g >= lo) & (g <= 20.0)
+        if bool(ok.any()):
+            self.o_p[idx] = torch.where(ok, ei + g / ds, self.o_p[idx])
+            self.gap[idx] = torch.where(ok, g, self.gap[idx])
+            CNT['a5'] += int(ok.sum())
+    if S['a6'] > 0 and bool(st.any()):
+        c6 = st & (self._u(n) < S['a6'])
+        if bool(c6.any()):
+            sg = torch.where(self._u(n) < 0.5, -torch.ones(n, dtype=F64, device=dev), torch.ones(n, dtype=F64, device=dev))
+            self.o_d[idx] = torch.where(c6, 0.65 * sg, self.o_d[idx])
+            self.o_dt[idx] = self.o_d[idx]
+            self.s_yoff[idx] = torch.where(c6, self._u(n, -0.6, 0.6), self.s_yoff[idx])
+            CNT['a6'] += int(c6.sum())
+    if S['b4'] > 0 and not respawn:
+        c4 = on & ~self.o_static[idx] & (self._u(n) < S['b4'])
+        if bool(c4.any()):
+            g = -self._u(n, *S['b4_gap'])
+            self.o_p[idx] = torch.where(c4, ei + g / ds, self.o_p[idx])
+            self.gap[idx] = torch.where(c4, g, self.gap[idx])
+            self.o_scale[idx] = torch.where(c4, self._u(n, *S['b4_scale']), self.o_scale[idx])
+            _, _, _, i0 = self._line_pose(tid, self.o_p[idx])
+            self.o_v[idx] = torch.where(c4, torch.maximum(self.state[idx, 3], 0.5 * self.o_scale[idx] * ln['v'][tid, i0]), self.o_v[idx])
+            off = torch.where(self._u(n) < 0.5, -torch.full((n,), S['b4_off'], dtype=F64, device=dev), torch.full((n,), S['b4_off'], dtype=F64, device=dev))
+            self.s_pass[idx] = c4
+            self.s_poff[idx] = torch.where(c4, off, self.s_poff[idx])
+            self.o_d[idx] = torch.where(c4, off, self.o_d[idx])
+            self.o_dt[idx] = self.o_d[idx]
+            CNT['b4'] += int(c4.sum())
+    self._opp_pose_update(idx)
+
+
+def _opp_advance_p(self):
+    if not getattr(self, 's_ok', False):
+        return _adv(self)
+    dt = self.dt
+    br = None
+    if S['b3'] > 0:
+        mv = self.o_on & ~self.o_static & ~self.s_pass
+        start = mv & (self.s_brk <= 0) & (self._u(self.N) < S['b3'] * dt)
+        if bool(start.any()):
+            CNT['b3'] += int(start.sum())
+        self.s_brk = torch.where(start, self._u(self.N, *S['b3_hold']), self.s_brk)
+        br = mv & (self.s_brk > 0)
+        sc = self.o_scale.clone()
+        self.o_scale = torch.where(br, torch.zeros_like(sc), sc)
+    if bool(self.s_pass.any()):
+        self.o_dt = torch.where(self.s_pass, self.s_poff, self.o_dt)          # B4: keep the passing side
+    _adv(self)
+    if br is not None:
+        self.o_scale = torch.where(br, sc, self.o_scale)
+        extra = max(float(S['b3_a']) - float(self.h2h['a_brake']), 0.0) * dt
+        self.o_v = torch.where(br, (self.o_v - extra).clamp(min=0.0), self.o_v)
+        self.s_brk = torch.where(br, self.s_brk - dt, self.s_brk)
+    if bool(self.s_pass.any()):
+        self.o_dt = torch.where(self.s_pass, self.s_poff, self.o_dt)
+        # a passing car that is still behind us and not clear sideways yields at once (scripted car; no rear-end contacts)
+        ey = torch.zeros_like(self.o_d)
+        ii = torch.nonzero(self.s_pass).squeeze(1)
+        ey[ii] = self.ey_line(ii)
+        y_ = self.s_pass & (self.gap < 0.0) & (self.gap > -2.0) & ((self.o_d - ey).abs() < 0.5)
+        self.o_v = torch.where(y_, torch.minimum(self.o_v, 0.7 * self.state[:, 3].clamp(min=0.0)), self.o_v)
+
+
+def _free(self, tid, x, y, yaw, margin=0.05):
+    cs, sn = torch.cos(yaw), torch.sin(yaw)
+    ok = torch.ones_like(x, dtype=torch.bool)
+    for u, v in zip(self.fp_u.tolist(), self.fp_v.tolist()):
+        u2 = u + (margin if u > 0 else -margin if u < 0 else 0.0)
+        v2 = v + (margin if v > 0 else -margin if v < 0 else 0.0)
+        ok &= self.bank.free_cell(tid, x + u2 * cs - v2 * sn, y + u2 * sn + v2 * cs)
+    return ok
+
+
+def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
+    out = _reset(self, idx, tracks=tracks, poses=poses, start_modes=start_modes)
+    if not getattr(self, 's_ok', False) or S['a3'] <= 0:
+        return out
+    if idx is None:
+        idx = torch.arange(self.N, device=self.device)
+    n = idx.numel()
+    if n == 0:
+        return out
+    c3 = self._u(n) < S['a3']
+    if not bool(c3.any()):
+        return out
+    j = idx[c3]
+    m, dev, tid = j.numel(), self.device, self.tid[j]
+    st = self.state[j].clone()
+    dh, dl = self._u(m, -S['a3_head'], S['a3_head']), self._u(m, -S['a3_lat'], S['a3_lat'])
+    sa = self._u(m, -0.4, 0.4)
+    for it in range(5):
+        if it == 4:
+            dh, dl = torch.where(ok, dh, torch.zeros_like(dh)), torch.where(ok, dl, torch.zeros_like(dl))
+        x = st[:, 0] - dl * torch.sin(st[:, 4])
+        y = st[:, 1] + dl * torch.cos(st[:, 4])
+        ok = _free(self, tid, x, y, st[:, 4] + dh)
+        if bool(ok.all()) or it == 4:
+            break
+        dh, dl = torch.where(ok, dh, 0.5 * dh), torch.where(ok, dl, 0.5 * dl)
+    st[:, 0], st[:, 1], st[:, 4] = x, y, st[:, 4] + dh
+    st[:, 2], st[:, 3], st[:, 5], st[:, 6] = sa, 0.0, 0.0, 0.0
+    self.state[j] = st
+    self.prev_speed_cmd[j] = 0.0
+    self.has_prev_speed[j] = False
+    self.prev_speed_out[j] = 0.0
+    self.prev_steer_out[j] = sa
+    if hasattr(self, 'speed_q'):
+        self.speed_q[j] = 0.0
+        self.steer_q[j] = sa[:, None].to(self.steer_q.dtype)
+    ns = (0.0 - (self.max_speed + self.min_speed) / 2.0) / ((self.max_speed - self.min_speed) / 2.0)
+    if torch.is_tensor(ns) and ns.numel() == self.N:
+        ns = ns[j]
+    ns = torch.as_tensor(ns, dtype=F64, device=dev).expand(m)
+    if getattr(self, 'H_hist', 0) > 0:
+        self.hist[j, :, 1] = ns.to(self.hist.dtype)[:, None]
+    self.last_action[j, 1] = ns.to(self.last_action.dtype)
+    # the obstacle right ahead (static, on the car's side of the line), removed after a3_hold
+    ln = self.line
+    self.e_i[j] = self._ego_index(j, full=True)
+    g = self._u(m, *S['a3_gap'])
+    self.o_on[j] = True
+    self.o_static[j] = True
+    self.o_scale[j] = 0.0
+    self.o_v[j] = 0.0
+    self.o_p[j] = self.e_i[j].to(F64) + g / ln['ds'][tid]
+    self.o_d[j] = dl.clamp(-0.3, 0.3)
+    self.o_dt[j] = self.o_d[j]
+    self.s_yoff[j] = 0.0
+    self.s_pass[j] = False
+    self.s_brk[j] = 0.0
+    self.gap[j] = g
+    self.s_rm[j] = self._u(m, *S['a3_hold'])
+    self._opp_pose_update(j)
+    CNT['a3'] += m
+    return out
+
+
+def step_p(self, action):
+    if getattr(self, 's_ok', False):
+        t = self.s_rm > 0
+        if bool(t.any()):
+            self.s_rm = torch.where(t, self.s_rm - self.dt, self.s_rm)
+            gone = t & (self.s_rm <= 0)
+            if bool(gone.any()):
+                self.o_on = self.o_on & ~gone                  # A3: the obstacle is taken away -> restart from standstill
+        CNT['steps'] += 1
+        if CNT['steps'] % 2000 == 0:
+            print('[scen] ' + ' '.join(f'{k} {v}' for k, v in CNT.items()), flush=True)
+    return _step(self, action)
+
+
+def _reward_p(self, idx, cmd, lap_done):
+    rew, comps = _rew(self, idx, cmd, lap_done)
+    if S['ws'] > 0 or S['yr'] > 0:
+        v = self.state[idx, 3].abs()
+        if S['ws'] > 0:
+            lock = torch.where(self.state[idx, 2] > 0, self.steer_left_max[idx], self.steer_right_max[idx]).clamp(min=0.1)
+            rew = rew - S['ws'] * (self.state[idx, 2].abs() / lock).clamp(max=1.0) * (v < 0.3).to(F64)
+        if S['yr'] > 0:
+            rew = rew - S['yr'] * self.state[idx, 5].abs() * (v < 1.0).to(F64)
+    return rew, comps
+
+
+E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
+    __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
+
+args = sys.argv[1:]
+if args and args[0] == '-u':
+    args = args[1:]
+    sys.stdout.reconfigure(line_buffering=True)
+sys.argv = args
+runpy.run_path(args[0], run_name='__main__')
