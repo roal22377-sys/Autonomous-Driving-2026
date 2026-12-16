@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **23:50 — NEWS 23:55 done: slot B = 689 CONNECTED-CORNER fine-tune of 622@38M on l1207 (Codex r187 section 8), running since 23:23, crash 1 %.**
+  Implemented in tools/h2h_scen.py (cc=1, race-line s from the env's line index): extra time cost s4-29 (6 per s) and s13.5-22 (3 per s); one-shot costs 0.5 x
+  normalised miss (~0.02-0.04 s equivalent) for heading at s14 outside +4.5 +-2.5 deg (yaw vs line tangent, + = left), hairpin steering zero crossing outside
+  s9.58 +-0.12 (or none in s8.8-10.4), S2 steering zero outside s12.35 +-0.10 (s11.6-13.0), S2 speed command back to 2.5 m/s later than 0.48 s after s13.5;
+  low-speed brake cost kept (speed_step 2.0 in 1.2-4.5 m/s), car launch (<= 3 m/s^2 below 4 m/s), standing starts 30 %, no apex-speed / yaw reward; physics
+  randomised by the REAL ranges (grip, steering response, brakes, loc noise). 50M, checkpoints every 12.5M (13 / 25 / 38 / 50M). Not added: the footprint
+  clearance < 0.15 m cost (the existing wall margin / crash cost stay). 685 (launch / VESC) stopped for it.
+  Slot A 686 (shortcut + tracker): keeper realeval on S_l1207 with the tracker: @13M 6 / 32 finished 55.71 s, @25M 6 / 32 55.16 s (baseline 622 + tracker
+  6 / 32, 55.52 s) - completion not improving yet; most runs end in the first two laps.
 - **00:00 — NEWS 23:45 EMERGENCY done: slot A = 686 SHORTCUT WITH THE PASSAGE TRACKER, slot B = 685 launch / VESC (= 678 recipe from the 675 chain).**
   686: 622@38M, REAL physics + shortcut approach starts (1216u), course Final1215S_l1207 + wall-shift variants (qspec_Final1215SC), tracker h9 in the passage window
   (lspr 21-43, tracks Final1215S / FSC / FSR), policy elsewhere (630 setup, tracker steps masked from the actor loss). Training starts at crash 55 % / success 45 %
