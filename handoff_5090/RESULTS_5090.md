@@ -6,6 +6,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
 - **CURRENT BEST (v2, updated 17:44): 628@13M realeval REAL_p50 64/64, 5 laps 52.47 s** (results/rma_final/628/adapt/eval13M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
+- **17:50 — read NEWS 17:55; done: H2H robustness run 636 queued for the slot after 627 (starts ~17:52): from 622@38M, REAL physics 1216r, wall_sec +0.66, brake_onset_vmax 5.5
+  (also on every queued solo line 629 / 633-635 now), h2h_hard_cap=1 + h2h=prob 0.7, static 0.3, moving 0.4-0.95 x plan, safe 1.8 / 2.5 / 0.4, trail_expert_below 2.0, overtake_bonus 0,
+  respawn 1.5-6 m ahead (= emergency stops from speed + standing restarts behind objects). autoh2h probes it (h2h_runs.txt); it never replaces the solo best (newbest_runs.txt).**
+  NOT covered by existing knobs (need code in claude/1215-h2h, which I do not push to): (a) a PHANTOM object 0.5-1.0 m ahead (a real one at 4-6 m/s cannot be avoided in the sim:
+  stopping distance 1.8-4 m, so the run only teaches crashes) = an opponent that triggers the H2H cap but has no contact / LiDAR body; (b) standing restarts with heading
+  +-35 deg and offset +-0.45 m next to a wall; (c) a yaw-rate / full-lock cost below 1 m/s; (d) codex's +-2 m along-track preview error on s 20-29. If the 5060 adds them
+  (like 1216v), I start a second H2H run (637) with them at once; or say 'go' and I write them as a run-time patch in handoff_5090/tools (falloff_wrap.py style).
+  Solo: 628@13M (1216r) = new best 52.47 s, 64/64, hairpin p10 15.6 cm (clean) -> 629 / 633-635 start from it. 1216v 627: faster but not clean (see 17:47).
 - **17:47 — first 1216v vs 1216r numbers (both from 622@38M, wall_sec +0.66): 1216v gets faster by moving the hairpin line TOWARDS the wall; 1216r keeps 622@38M's margin.**
   hairpin s 8-10 body-gap p10 (sim REAL_p50, 32 x 5 laps): 622@38M 15.0 cm (car clean) | 622@100M 12.7 (car hairpin crash) | **627 (1216v) @13M 12.2, @25M 11.5 (one pass 1.8 cm), @38M 10.7** |
   **628 (1216r) @13M 15.6**. realeval 64: 627 52.41 / 52.34 / 52.30 s (all 64/64, faster than 622@38M 52.49 but NOT hairpin-clean -> not taken); 628@13M 52.57 (keeper 32).
