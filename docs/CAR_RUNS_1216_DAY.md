@@ -172,6 +172,28 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
 
+### P44. (05:45) build 66: **start delay 4.1 s (r pressed inside the CPU stall)**; solo laps 10.02–10.42 (slower than 65); box test: **no steering around (v18 OK)** but **5 VESC cuts incl. 2 at 5+ m/s**
+| run | what | pack | laps | VESC | restarts |
+|---|---|---|---|---|---|
+| 1217_0534 | 66 solo | 16.6 | **16.03 (incl. 4.1 s start delay)** / 10.12 / 10.02 / 10.42 / 10.17 / 10.29 | 0 | – |
+| 1217_0537 | 66 box tests | 16.5 | box laps | **5** | 3.0 / 7.0 s |
+
+**USER (05:45): "출발 키 눌러도 바로 출발 안 함, 문제 있는 것 같음."** — 0534 timeline (node start = 0):
+- +21 s grid prior "no start spot fits" → **course-wide start search** (repeated 6×, car at s 0.0–0.1, pose s flipping 0.0 ↔ 51.4 = right on the lap boundary).
+- **+33…38 s CPU stall:** PF 6–9 Hz, cmd 8–15 Hz, 2–6 invalid poses/s, 8–14 gaps, load 5–7. `[diag]` top: **agent_node ~100 %, live_status.py (the new PLACE helper, tab 4) 29–42 %, drive_watchdog 28–38 %**.
+- **+39.0 s `r`** (in the stall) → start gate: pose lost → held 0.2 s, then "standing with the localization lost" → held 3.4 s → again 1.1 s → **wheels +4121 ms**.
+- 0537: `r` at +34.8 s, gate held 0.4 s → wheels +552 ms (still 0.5 s lost).
+→ Ask: (1) find / kill the stall (live_status.py PLACE helper at 30–40 % CPU during the start → run it only while placing, or make it light; the course-wide search while standing); (2) the start gate must not hold > ~0.2 s when the car has not moved since a good pose (hold the last good pose instead of 'lost'); (3) start-spot prior must accept s 0.0 / the lap wrap.
+
+**Solo laps (0534) 10.02–10.42 vs 65 9.89–10.13** (S1 0.88 vs 0.82, S2 1.35 vs 1.30); PF during driving 8–11 steps/s (p95 147–167 ms) — check whether the CPU load (live_status) costs lap time.
+
+**Box tests (0537), H2H v18:** the evasion path was never used (path 0 in all 4418 rows) → **no steering around the box ✓**. But **5 VESC fault-4**:
+- **2 at high speed (new):** straight s 18–20 at 4.6–5.8 m/s when the box is first detected at gap 3.3–5.0 m → v_cap 2.7–4.2 → cmd 5.78 → 4.18 / 5.25 → 2.72 in one step.
+- 2 braking for a static object at 1.5–3.5 m/s (cmd 2.03 → 0.21; v_cap 0 at gap 1.6 m in the last corner).
+- 1 restarting from 0 when the object moved (v_cap 0 → 2.24, cmd 0 → 1.49).
+→ The speed cap must **ramp** (constant deceleration from the first detection, and ramped release), never step — per USER RULE fix by smoothing, not by slowing the clean laps.
+- Restarts 3.0 s (no motion) / 7.0 s (pushing a wall detected ✓) — better than 6–37 s before.
+
 ### P43. (05:10) 65 (53 + start gate + shaper v2) = **50.95 s, clean**; 67 (738) = 51.24 s solo, loop-inside crash, then **H2H: crash side by side at the loop entry, evasion path still steering, 2 VESC cuts**
 | run | # | model | pack | laps | 5 laps | VESC | crashes | restarts |
 |---|---|---|---|---|---|---|---|---|

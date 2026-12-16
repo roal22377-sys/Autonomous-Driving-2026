@@ -3240,6 +3240,92 @@
    "auto_stops": 0,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0458_extracted"
+  },
+  {
+   "run": "1217_0534",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b66",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "2228e111",
+   "notes": "Run 66 solo 5 laps (65 + H2H v18 + restart/grid prior + ready/diag), 16.6 V. START DELAY: r at +39.0 s after node start, inside the CPU stall (PF 6-9 Hz, cmd 8-15 Hz, invalid poses at +33..38 s, load 5-7) -> start gate held 0.2 + 3.4 + 1.1 s, 'standing with the localization lost' -> wheels +4121 ms. Car stood at s 0.0-0.1 (pose s flips 0.0 <-> 51.4); grid prior 'no start spot fits' -> course-wide search x6. [diag] top: agent_node ~100 %, live_status.py (PLACE helper tab) 29-42 %, drive_watchdog 28-38 %. Laps 16.03 (incl. start delay) / 10.12 / 10.02 / 10.42 / 10.17 / 10.29 (65: 9.89-10.13). 0 VESC faults.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "b66",
+    "start_delay",
+    "cpu_stall",
+    "slow"
+   ],
+   "laps": [
+    10.14,
+    10.04,
+    10.44,
+    10.2,
+    10.31
+   ],
+   "sum5": 51.13,
+   "fault_t": [],
+   "auto_s": 77.0,
+   "battery_v": [
+    16.6,
+    16.3
+   ],
+   "loc_valid_pct": 95.6,
+   "auto_stops": 3,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0534_extracted"
+  },
+  {
+   "run": "1217_0537",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b66",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "2228e111",
+   "notes": "Run 66 box tests (H2H v18), 16.5 V. Evasion path never used (path 0 in 4418 rows) - no steering around the box. Start: r at +34.8 s, gate held 0.4 s, wheels +552 ms. 5 VESC fault-4: (1) t 136.8 and t 261.8 at 4.6-5.8 m/s on the straight s 18-20 when the box is first seen at gap 3.3-5.0 m (cmd 5.78 -> 4.18, 5.25 -> 2.72) = HIGH-SPEED cuts; (2) t 150.4 static box gap 2.1 m at 3.5 m/s (cmd 2.03 -> 0.21); (3) t 188.6 last corner, object at gap 1.6 m, v_cap 0 at 1.5-2.8 m/s; (4) t 95.9 restart from 0 when the object moved (v_cap 0 -> 2.24, cmd 0 -> 1.49). HOLD 1 (no motion) RESTART 3.0 s; HOLD 2 (pushing a wall detected) RESTART 7.0 s.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "b66",
+    "box_test",
+    "h2h_v18",
+    "vesc_fault",
+    "no_evasion"
+   ],
+   "laps": [
+    13.13,
+    10.94,
+    15.0,
+    12.72,
+    10.99,
+    15.03,
+    15.47,
+    18.08,
+    18.05,
+    12.12
+   ],
+   "sum5": 62.78,
+   "fault_t": [
+    95.9,
+    136.8,
+    150.4,
+    188.6,
+    261.8
+   ],
+   "auto_s": 249.3,
+   "battery_v": [
+    16.5,
+    16.2
+   ],
+   "loc_valid_pct": 90.6,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0537_extracted"
   }
  ]
 }

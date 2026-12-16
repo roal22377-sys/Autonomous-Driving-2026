@@ -2,6 +2,12 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## UPDATE 05:45 (P44, build 66)
+- **Start delay 4.1 s:** `r` pressed inside the CPU stall (+33–38 s: PF 6–9 Hz, invalid poses); start gate held 3.4 + 1.1 s. `[diag]`: agent_node ~100 %, **live_status.py (PLACE helper) 29–42 %**, drive_watchdog 28–38 %. Car at s 0.0 (lap wrap) → course-wide start search ×6.
+- Solo laps 10.02–10.42 (65: 9.89–10.13).
+- **H2H v18: no steering around ✓**, but **5 VESC cuts in the box test, 2 at 5+ m/s** (cap steps when a box is first seen at 3–5 m). Cap must ramp, never step.
+- Restarts 3.0 / 7.0 s (better).
+
 ## ★ USER REQUEST (05:15): the start wait must be ~10 s, not 30+ s
 User: "출발 위치 잡고 대기하는데 30초나 걸리던데 너무 길다. 대회에서는 10초 정도만 기다려 줄 것 같음."
 From the logs (node start = 0 s):
