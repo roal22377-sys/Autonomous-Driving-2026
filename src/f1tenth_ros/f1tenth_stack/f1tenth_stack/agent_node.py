@@ -898,6 +898,13 @@ class AgentNode(Node):
     # TRAIL again restart it; no pose = not ok) and the ramp starts at EVERY return to the policy (latch release, leaving the
     # section, curvature ceiling release). False = the 12/17 v17 behaviour
     self.declare_parameter('h2h_handback_fix', False)
+    # (12/17 P46, car 0716 lap 7/8) a ONE-STEP TRAIL (ghost) latched the curvature ceiling (alat 4.2: the loop at 3.3 m/s instead of
+    # 4.5-5) and the hand-back gate (h2h_handback: on the line +-0.15 m) kept it 2.7 s, then the ramp started at the WHEEL speed.
+    # h2h_blip_release 'trail_max,quiet,dur': a latch whose TRAIL / cap episode lasted <= trail_max s, with no target now (no cap,
+    # no TRAIL, no object the planner counts 0-8 m ahead) for quiet s, is released WITHOUT the hand-back gate and the speed returns to the policy within
+    # dur s from the last OUTPUT ('' = old). h2h_handback_from_out: every hand-back ramp starts at max(wheel, last output) (old: wheel)
+    self.declare_parameter('h2h_blip_release', '')
+    self.declare_parameter('h2h_handback_from_out', False)
     # (12/17 v17b, Codex r194 6.7) [m] the start kick after a standing hold timed out needs the corridor this far ahead of the bumper
     # free of scan returns (raceFrontClear; 0 = old: no check)
     self.declare_parameter('h2h_kick_clear', 0.0)
@@ -915,6 +922,13 @@ class AgentNode(Node):
     # steer 0.36-0.95 off the no-opponent run). Never a car ahead in our corridor, never without a valid pose; H2H / PF keep the
     # raw scan. False = old
     self.declare_parameter('h2h_mask_side', False)
+    # (12/17 P48 tests, car 0720 HOLD 1 / 2 + 0458: the policy steered toward a wall while H2H slowed / stopped it for an object ahead)
+    # h2h_mask_trail [m]: while TRAIL / a cap / the STOP latch binds, the policy input also loses every tracked object <= this far
+    # ahead that the cap can stop for (v^2 / 6 + 0.3 < gap) (0 = off). h2h_trail_pp_guard [m/s]: the race-line Stanley steering
+    # (h2h_trail_pp_gains) also while TRAIL / a cap binds with its target <= 8 m ahead, or the STOP latch, below this speed (blend
+    # to the policy over +0.5 m/s), anywhere on the track (0 = off: only TRAIL < h2h_trail_pp_below or the section latch)
+    self.declare_parameter('h2h_mask_trail', 0.0)
+    self.declare_parameter('h2h_trail_pp_guard', 0.0)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
@@ -1297,6 +1311,7 @@ class AgentNode(Node):
         self.self_mask.append((np.radians(lo_), np.radians(hi_), rm_))
     self.self_mask_hits = 0
     self.mask_side_on = bool(self.get_parameter('h2h_mask_side').value)    # (P46) policy-input opponent masking
+    self.mask_trail = float(self.get_parameter('h2h_mask_trail').value or 0.0)    # (P48)
     if self.self_mask:
       self.get_logger().warn(f'[scan] SELF-MASK {self.get_parameter("self_mask").value}: own-box returns ignored')
     self.lock_cmd = float(self.get_parameter('lock_cmd').value)
@@ -2109,7 +2124,7 @@ class AgentNode(Node):
     else:
       self.cb_sec = 'obs'
       pol_scan = raw_scan
-      if self.mask_side_on:
+      if self.mask_side_on or self.mask_trail > 0:
         try:
           pol_scan = self.maskSide(raw_scan, scan_msg)
         except Exception as e:      # noqa: BLE001 (the raw scan then)
@@ -2293,6 +2308,18 @@ class AgentNode(Node):
     pp_pose_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
     trail_ok = tpb > 0 and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
        and (self.h2h.res or {}).get('path') is None and self.odom_speed is not None and self.odom_speed < tpb + 0.5
+    gv_ = float(self.get_parameter('h2h_trail_pp_guard').value or 0.0)
+    if gv_ > 0 and not trail_ok and self.h2h is not None and self.h2h.active and self.odom_speed is not None \
+       and (self.h2h.res or {}).get('path') is None and float(self.odom_speed) < gv_ + 0.5:
+      md_g = (self.h2h.res or {}).get('mode')
+      cb_g = (self.h2h.res or {}).get('cap_by') or {}
+      try:
+        near_g = 0.0 < float(cb_g.get('gap', 99.0)) <= 8.0
+      except Exception:                    # noqa: BLE001
+        near_g = False
+      if ((md_g == 'TRAIL' or self.h2h.v_cap is not None) and near_g) or getattr(self, 'h2h_stopped', False):
+        trail_ok, tpb = True, gv_          # (P48 h2h_trail_pp_guard) the line steering while H2H slows / stops us for a target
+        self.pp_guard_n = getattr(self, 'pp_guard_n', 0) + 1
     sec_ok = False
     sec_s = str(self.get_parameter('h2h_trail_pp_sec').value or '')
     if sec_s and self.h2h is not None and self.h2h.active and self.carpv is not None and self.carpv.hint is not None \
@@ -2301,6 +2328,8 @@ class AgentNode(Node):
       in_sec = any(float(w.split(':')[0]) <= s_now <= float(w.split(':')[1]) for w in sec_s.split(',') if ':' in w)
       now_p = time.monotonic()
       if (self.h2h.res or {}).get('mode') == 'TRAIL' or self.h2h.v_cap is not None:
+        if now_p - getattr(self, 'pps_trail_t', -1e9) > 0.3:
+          self.pps_ep_t0 = now_p             # (P46 h2h_blip_release) start of this TRAIL / cap episode
         self.pps_trail_t = now_p
       if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None:
         self.pps_latch = True
@@ -2332,7 +2361,13 @@ class AgentNode(Node):
           self.hb_ok = self.hb_n >= hn_
         except Exception as e:               # noqa: BLE001
           self.get_logger().error(f'[h2h] hand-back check failed: {e!r}', throttle_duration_sec=5.0)
-      if prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_ and not self.hb_ok:
+      bl_ = self.blipRelease(getattr(self, 'pps_ep_t0', None), getattr(self, 'pps_trail_t', None), now_p) \
+        if getattr(self, 'pps_latch', False) else False
+      if bl_:                                # (P46) a ghost blip: Stanley handed back without the line / alignment gate
+        self.pps_latch = False
+        self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
+        self.hbRampStart(now_p, blip=True)
+      elif prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_ and not self.hb_ok:
         self.hb_hold_n = getattr(self, 'hb_hold_n', 0) + 1
       elif prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_:
         self.hbRampStart(now_p)
@@ -5678,13 +5713,17 @@ class AgentNode(Node):
     n = len(raw_scan)
     ang = float(scan_msg.angle_min) + np.arange(n) * float(scan_msg.angle_increment)
     out = None
+    mt_ = float(getattr(self, 'mask_trail', 0.0) or 0.0)
+    bind_ = mt_ > 0 and h.active and ((h.res or {}).get('mode') == 'TRAIL' or h.v_cap is not None or getattr(self, 'h2h_stopped', False))
     for o in obs:
-      if not o.get('dyn') or o.get('kind') == 'static':
-        continue
       g = float(o['gap']) + (float(o['vs']) - v) * dt
       dd = abs(float(o['d']) - float(d_e))
-      if not (-2.0 <= g <= 0.5 or (0.5 < g <= 6.0 and dd > 0.6)):
-        continue                         # a car ahead in our corridor stays (H2H handles it)
+      trail_m_ = bind_ and 0.0 < g <= mt_ and v * v / 6.0 + 0.3 < g     # (P48 h2h_mask_trail) the cap stops us before it
+      if not trail_m_:
+        if not self.mask_side_on or not o.get('dyn') or o.get('kind') == 'static':
+          continue
+        if not (-2.0 <= g <= 0.5 or (0.5 < g <= 6.0 and dd > 0.6)):
+          continue                       # a car ahead in our corridor stays (H2H handles it)
       x, y = lf.xy_at(float(o['s']) + float(o['vs']) * dt, float(o['d']))
       x, y = float(x), float(y)
       D = float(np.hypot(x - lx, y - ly))
@@ -5898,8 +5937,18 @@ class AgentNode(Node):
       self.tc_latch = False
       return None
     if (h.res or {}).get('mode') == 'TRAIL':
+      if not getattr(self, 'tc_latch', False) or now_ - getattr(self, 'tc_trail_t', -1e9) > 0.3:
+        self.tc_ep_t0 = now_                 # (P46 h2h_blip_release) start of this TRAIL episode
       self.tc_latch = True
       self.tc_trail_t = now_
+    if h.v_cap is not None and getattr(self, 'tc_latch', False):
+      self.tc_cap_t = now_                   # the cap episode keeps the latch's episode alive (no blip release while capped)
+    if getattr(self, 'tc_latch', False) and self.blipRelease(getattr(self, 'tc_ep_t0', None),
+                                                             max(getattr(self, 'tc_trail_t', -1e9), getattr(self, 'tc_cap_t', -1e9)), now_):
+      self.tc_latch = False                  # (P46) a ghost blip: released without the hand-back gate, ramp from the last output
+      self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
+      self.hbRampStart(now_, blip=True)
+      return None
     rel_ = float(self.get_parameter('h2h_trail_curv_release').value or 0.0)
     if rel_ > 0 and getattr(self, 'tc_latch', False) and h.v_cap is None and now_ - getattr(self, 'tc_trail_t', now_) > rel_ \
        and getattr(self, 'hb_ok', True):           # (12/17 h2h_handback) not while the car is still off the line / misaligned
@@ -6097,20 +6146,59 @@ class AgentNode(Node):
     rp_ = float(self.get_parameter('h2h_handback_ramp').value or 0.0)
     if rp_ > 0 and getattr(self, 'hb_ramp', None) is not None:
       el_ = time.monotonic() - self.hb_ramp[0]
-      if el_ > 1.5:
+      dur_ = self.hb_ramp[2] if len(self.hb_ramp) > 2 and self.hb_ramp[2] is not None else None
+      if el_ > (1.5 if dur_ is None else dur_):
         self.hb_ramp = None
       else:                                  # (12/17) after the hand-back: the speed rises at most rp_ m/s^2 for 1.5 s
-        ce_ = float(self.car_to_policy_speed(max(self.hb_ramp[1], 1.0) + rp_ * el_))
+        rt_ = rp_
+        if dur_ is not None:                 # (P46 blip) to the policy within dur_ s (>= rp_ m/s^2)
+          rt_ = max(rp_, (float(self.policy_to_car_speed(float(action[1]))) - max(self.hb_ramp[1], 1.0)) / max(dur_, 0.05))
+        ce_ = float(self.car_to_policy_speed(max(self.hb_ramp[1], 1.0) + rt_ * el_))
         if float(action[1]) > ce_:
           action[1] = ce_
           applied = True
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
+    self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
     h.write_log(before, float(action[1]), applied)
 
-  def hbRampStart(self, now_t):
-    '''(12/17) the hand-back ramp (h2h_handback_ramp) starts from the wheel speed now'''
+  def hbRampStart(self, now_t, blip=False):
+    '''(12/17) the hand-back ramp (h2h_handback_ramp) starts from the wheel speed now; (P46) h2h_handback_from_out: from max(wheel,
+    the last H2H output); blip (h2h_blip_release): back to the policy within its dur s'''
     if float(self.get_parameter('h2h_handback_ramp').value or 0.0) > 0 and self.odom_speed is not None:
-      self.hb_ramp = (time.monotonic(), float(self.odom_speed))
+      v0_ = float(self.odom_speed)
+      lo_ = getattr(self, 'h2h_out_last', None)
+      if (blip or bool(self.get_parameter('h2h_handback_from_out').value)) and lo_ is not None and time.monotonic() - lo_[0] < 0.3:
+        v0_ = max(v0_, float(self.policy_to_car_speed(lo_[1])))
+      dur_ = None
+      if blip:
+        try:
+          dur_ = float(str(self.get_parameter('h2h_blip_release').value).split(',')[2])
+        except Exception:                  # noqa: BLE001
+          dur_ = 0.5
+      self.hb_ramp = (time.monotonic(), v0_, dur_)
+
+  def blipRelease(self, t0, t_last, now_):
+    '''(12/17 P46, h2h_blip_release 'trail_max,quiet,dur') True: the latch came from a TRAIL / cap episode <= trail_max s long and there
+    has been no target (no cap, no TRAIL, no counted object 0-8 m ahead) for quiet s'''
+    bs_ = str(self.get_parameter('h2h_blip_release').value or '')
+    h = self.h2h
+    if not bs_ or t0 is None or t_last is None or h is None:
+      return False
+    try:
+      tmax_, quiet_ = (float(q) for q in bs_.split(',')[:2])
+    except Exception:                      # noqa: BLE001
+      return False
+    if t_last - t0 > tmax_ or now_ - t_last < quiet_:
+      return False
+    if h.v_cap is not None or (h.res or {}).get('mode') == 'TRAIL':
+      return False
+    try:                                   # no object the planner counts (after sm.cap_confirm / ghost_zone) 0-8 m ahead
+      ol_ = getattr(h, 'obs_last', None)
+      if ol_ is None or any(0.0 < float(o.get('gap', 99.0)) <= 8.0 for o in ol_[1]):
+        return False
+    except Exception:                      # noqa: BLE001
+      return False
+    return True
 
   def h2hRamp(self, cmd, cut):
     '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above

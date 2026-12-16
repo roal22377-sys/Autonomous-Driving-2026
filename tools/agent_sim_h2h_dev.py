@@ -524,6 +524,7 @@ def run(a):
             _o(before, after, applied)
         node.h2h.write_log = wl
         install_filters(node, a, dt)
+        install_ghost(node)
         hs = install_hold(node, a, clock, mod)          # (12/16 B1) --hold: one injected hold / stop-and-go (None = off)
         zt = install_ztrace(node) if a.ztrace else None
         odom_cb = node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom'))
@@ -749,6 +750,7 @@ def run_sit(a):
                     _o(before, after, applied)
                 node.h2h.write_log = wl
             install_filters(node, a, dt)
+            install_ghost(node)
             ctx_.update(node=node, rows=rows, odom_cb=node.subs.get('odom') or node.subs.get(params.get('odom_topic', 'odom')),
                         scan_cb=node.subs[params.get('scan_topic', 'scan')], drive_pub=node.pubs[params.get('drive_topic', 'drive')])
 
@@ -1261,7 +1263,7 @@ def node_counts(node):
                                                           'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
                                                           'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
                                                           'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'race_wall_esc_n', 'h2h_kick_block_n',
-                                                          'mask_n', 'mask_beams')}
+                                                          'mask_n', 'mask_beams', 'ghost_inj', 'blip_rel_n', 'tc_release_n', 'hb_hold_n')}
     hh_ = getattr(node, 'h2h', None)
     if hh_ is not None and getattr(hh_, 'trk', None) is not None:
         out['see_del'] = int(getattr(hh_.trk, 'n_see', 0) or 0)       # (12/17 A19) see-through deletions
@@ -2174,6 +2176,47 @@ def install_filters(node, a, dt):
                 h.v_cap = vc
             return _o(action, fb_now, preview)
         node.h2hClamp = clamp
+
+
+GHOST_NODE = [None]
+
+
+def install_ghost(node):
+    """(12/17 P46) SIM_GHOST='s_lo:s_hi:cap[:v_min]': once per lap, the first H2H step with our s in [s_lo, s_hi] and v > v_min becomes a
+    ONE-STEP TRAIL with v_cap = cap (a single-scan ghost as car 0716 lap 7: TRAIL trail_only, kind new, cap 4.95 at 8.45 m/s).
+    Wraps the H2H class (the node creates its H2H after the course is loaded)"""
+    spec = os.environ.get('SIM_GHOST')
+    if not spec:
+        return
+    GHOST_NODE[0] = node
+    from utils.h2h import H2H
+    if getattr(H2H, '_ghost_wrapped', False):
+        return
+    q = [float(x) for x in spec.split(':')]
+    s_lo, s_hi, cap = q[:3]
+    vmin = q[3] if len(q) > 3 else 6.0
+    orig = H2H.step
+    st = dict(armed=True)
+
+    def step(self, *args, **kw):
+        out = orig(self, *args, **kw)
+        try:
+            nd = GHOST_NODE[0]
+            s_e = float((getattr(self, 'row', None) or {}).get('ego_s', np.nan))
+            v = float((nd.odom_speed if nd is not None else 0.0) or 0.0)
+            if np.isfinite(s_e) and s_lo <= s_e <= s_hi and v > vmin and st['armed']:
+                st['armed'] = False
+                self.res = dict(self.res or {}, mode='TRAIL', reason='trail_only')
+                self.v_cap = float(cap)
+                if nd is not None:
+                    nd.ghost_inj = int(getattr(nd, 'ghost_inj', 0)) + 1
+            elif np.isfinite(s_e) and not (s_lo - 5.0 <= s_e <= s_hi + 1.0):
+                st['armed'] = True
+        except Exception as e:      # noqa: BLE001
+            print('[ghost] inject failed', repr(e), flush=True)
+        return out
+    H2H.step = step
+    H2H._ghost_wrapped = True
 
 
 def install_hold(node, a, clock, mod):

@@ -791,6 +791,27 @@ class H2H:
                     continue                 # (12/16) else: near fast path, see TRACK_DEFAULT near_n
                 self.stats['near'] = self.stats.get('near', 0) + 1
             s, d, vs, vd, kind = tr.report(t, lf.L)
+            cc_ = self.sm.cfg.get('cap_confirm')
+            if cc_:
+                # (12/17 USER RULE 07:45, P46: 'no rule may slow the car unless a real car is confirmed in front of it') sm.cap_confirm
+                # [t_min, size_min]: an object counts (cap, trail, side latch, stop curve) only as a CONFIRMED track seen >= t_min s,
+                # >= size_min m, voted (not 'new'); the near fast path for unconfirmed tracks is off; never-moving objects off the line
+                # stay out by static_line_tol as before. Third value 0: a confirmed track not voted yet ('new') counts too
+                strict_ = len(cc_) < 3 or bool(cc_[2])
+                if not tr.confirmed or (strict_ and kind == 'new') or t - float(tr.t_first) < float(cc_[0]) or float(tr.size) < float(cc_[1]):
+                    self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
+                    continue
+            gz_ = self.sm.cfg.get('ghost_zone')
+            if gz_ and not tr.ever_dynamic and kind in ('new', 'static'):
+                # (12/17 P46, sm.ghost_zone [[s_lo, s_hi, |d| max, gap_min, v_min], ...]) a FIXED floor return on this map: the loop entry
+                # s 32.5-33.6 seen from the straight's end (s 25-28) at 5.5-7.6 m and > 7.7 m/s, 2-4 scans, never closer (cars 0537 / 0610
+                # / 0615 / 0716 / 0720: 15 ghost caps 4.6-6.9 m/s at 8.4 m/s). A never-moving object there counts once it is within gap_min
+                # or we are slower than v_min (a real box there: capped from gap_min on); 'dynamic' tracks always count
+                g0_ = float(lf.gap(s, s_e))
+                if any((float(z[0]) <= float(s) % lf.L <= float(z[1])) and abs(float(d)) <= float(z[2]) and g0_ > float(z[3])
+                       and v > float(z[4]) for z in gz_):
+                    self.stats['ghost_zone'] = self.stats.get('ghost_zone', 0) + 1
+                    continue
             tol = self.sm.cfg.get('static_line_tol')
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
                 # (12/17 h2h-verify, GPT r191 #8 / person walking in) still counted when it is in front of the car where it IS
