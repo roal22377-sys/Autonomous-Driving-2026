@@ -2916,6 +2916,83 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0139_extracted"
+  },
+  {
+   "run": "1217_0236",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "934129af",
+   "notes": "Run 53 (race default), 934129af, fresh pack 16.6 V, r after [ready] OK. Laps 10.56 / 9.76 / 9.89 / 9.89 / 10.11 -> 5 laps 50.21 s (new best, lap 1 -0.28 vs 0130). 0 faults, 0 holds, 0 grip cuts. Wheels +94 ms after r.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "fast_release",
+    "best_5lap"
+   ],
+   "laps": [
+    9.79,
+    9.92,
+    9.91,
+    10.14
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 59.8,
+   "battery_v": [
+    16.5,
+    16.3
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0236_extracted"
+  },
+  {
+   "run": "1217_0240",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_grip2",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_grip2.yaml",
+   "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "934129af",
+   "notes": "Run 58 (53 + grip guard v2 ON), 16.5 V. Laps 11.02 / 11.02 / 10.02 / 10.03 / 10.27 / 10.04 / 10.11 / 10.14, then 5 crashes in the hairpin exit -> S1 (s 10.2-12.4, map x 13-15) + restart tests. All crashes: hairpin apex at 1.5 m/s full left lock, steer flips to full right lock at s 9.6-10 with cmd 3.5-4.2 -> slides out d -0.1 -> -0.48 -> right wall. 1 VESC fault-4 (t 132.6, +23 A -> -5 A at 2 m/s) right before crash 1 (car coasted into the wall). Restarts 8.1 / 6.4 / 8.0 / 6.9 / 8.0 s; restart next to the wall hit it again (crash 2 at s 11.4 1.3 s after RESTART 1). Grip CUT 42 (R 22, H 20) did not prevent the slides. Restart test: localization lost while standing after the user re-placed the car (HOLD 6).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_675",
+    "fast_release",
+    "grip_guard",
+    "crash",
+    "vesc_fault",
+    "slow_restart",
+    "restart_test"
+   ],
+   "laps": [
+    11.04,
+    10.05,
+    10.06,
+    10.29,
+    10.07,
+    10.14,
+    10.16
+   ],
+   "sum5": 51.51,
+   "fault_t": [
+    132.6
+   ],
+   "auto_s": 194.7,
+   "battery_v": [
+    16.4,
+    16.3
+   ],
+   "loc_valid_pct": 66.7,
+   "auto_stops": 3,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0240_extracted"
   }
  ]
 }
