@@ -124,11 +124,18 @@ while [ ! -f $R/keeper.stop ]; do
   fi
   if [ "$(nrun)" -lt "$MAXRUN" ]; then
     started=0
-    while IFS='|' read idx ov seed set envs; do
-      [ -z "$idx" ] && continue; case $idx in \#*) continue;; esac
-      grep -qx "$idx" $ST && continue
-      launch "$idx" "$ov" "$seed" "$set" "$envs" && { started=1; break; }
-    done < $Q
+    # (5090 12/16 13:00) one slot per route: first pass = only queue lines whose EVAL course no running training covers, then any line
+    runc=""; for i in $(pgrep -af "[t]rain_rma_gpu.py .*--name $NAME" | grep -oE "algo_idx [0-9]+" | awk '{print $2}'); do
+      runc="$runc $(awk -v r=$i '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null)"; done
+    for pass in route any; do
+      while IFS='|' read idx ov seed set envs; do
+        [ -z "$idx" ] && continue; case $idx in \#*) continue;; esac
+        grep -qx "$idx" $ST && continue
+        if [ $pass = route ]; then ec=$(echo "$envs" | grep -oE "EVAL=[^ ]+" | cut -d= -f2); case " $runc " in *" ${ec:-$COURSE} "*) continue;; esac; fi
+        launch "$idx" "$ov" "$seed" "$set" "$envs" && { started=1; break; }
+      done < $Q
+      [ $started = 1 ] && break
+    done
     [ $started = 0 ] && [ "$(nrun)" -lt "$MAXRUN" ] && fallback && started=1
     [ $started = 1 ] && { [ "$DRY" = 1 ] && break; sleep 120; continue; }
   fi
