@@ -170,3 +170,4 @@ agent_node:
     race_retry_clear_s: 3.0
     race_lock_dir: true
     race_wall_block_t: 2.0
+    race_grid: '0.6,0.1;27.5,-0.15'   # (12/17 grid prior) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)

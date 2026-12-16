@@ -938,6 +938,19 @@ class AgentNode(Node):
     # not moved, hold reason 'driving command, no motion' (not a wall push): restart already after race_retry_clear_s [s] when the
     # corridor ahead of the bumper is free (raceFrontClear). 0 = off
     self.declare_parameter('race_retry_clear_s', 0.0)
+    # (12/17 user 05:15: ready <= 10 s after the car is put on the grid; the node is started at the pit and the car carried) GRID
+    # PRIOR, race mode, until the car first drove itself (>= 1 m/s, keyboard released): while the pose is not found / lost / the car
+    # was carried (scan changed with the wheels still), standing searches look only around the start spots race_grid
+    # 's,d;s,d' (centerline progress s [m], d [m] left of the centerline of the course), counter-clockwise headings
+    # (utils/relocalize prior tier, race_grid_reloc overrides), at most one every race_grid_every s. An accepted pose resets the
+    # localization (or confirms a valid PF pose within 0.3 m / 11 deg). '' = off
+    self.declare_parameter('race_grid', '')
+    self.declare_parameter('race_grid_reloc', 'pt=1,pt_r=1.0,pt_rmax=1.5,pt_head=0.6,pt_head_max=0.8,pt_grow_s=1.0,pt_full_s=1e9,'
+                                              'pt_still=0.3,win_top=8,win_iters=6')
+    self.declare_parameter('race_grid_every', 0.3)
+    # GlobalSearch overrides of the grid passes (12/17 grid replay 0130: 8 ICP seeds x 6 iterations took a place 0.6 m along the start
+    # straight; 16 x 10: 0.05-0.26 m from the PF / course-wide start pose in 0130 / 0236 / 0442 / 0454 / 0458)
+    self.declare_parameter('race_grid_gs', 'win_top=16,win_iters=10')
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
     self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
     # (12/17 h2h-verify, car 0139 run 56) 'pushing a wall' test (race_stuck push_gap > 0): a return within race_push_r [m] in the front
@@ -2888,6 +2901,107 @@ class AgentNode(Node):
                          last_steer=0.0, out=0.0, last_t=None, searches=0, log_t=0.0)
     self.get_logger().warn(f'[race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself '
                            f'({len(gs.grid)} search poses, {time.monotonic() - t0:.1f} s)')
+    self.race.grid = self.raceGridInit()
+
+  def raceGridInit(self):
+    '''(12/17) grid prior state (see race_grid); None = off'''
+    txt = str(self.get_parameter('race_grid').value or '').strip()
+    if not txt:
+      return None
+    import copy
+    from utils.relocalize import Relocator
+    R = self.race
+    gs = copy.copy(R.rel.gs)              # shares the search grid / map; own ICP effort (race_grid_gs)
+    gs.c = dict(gs.c, **self._kv(self.get_parameter('race_grid_gs').value))
+    spots = []
+    for it in txt.split(';'):
+      s_, d_ = (float(q) for q in it.split(','))
+      i = int(np.searchsorted(gs.cl_s, s_ % gs.cl_L, side='right') - 1) % len(gs.cl)
+      h = float(gs.cl_h[i])
+      spots.append((float(gs.cl[i, 0] - d_ * np.sin(h)), float(gs.cl[i, 1] + d_ * np.cos(h)), s_))
+    ov = dict(R.rel.c)
+    ov.update(self._kv(self.get_parameter('race_grid_reloc').value))
+    ov['every'] = float(self.get_parameter('race_grid_every').value)
+    rel = Relocator(gs, **ov)
+    rel.grid = [q[:2] for q in spots]
+    rel.reset(anchors=[np.asarray(q[:2]) for q in spots])
+    self.get_logger().warn('[race] GRID PRIOR until the first drive: start spots ' + ', '.join(f's {q[2]:.1f} (x {q[0]:.2f} y {q[1]:.2f})' for q in spots)
+                           + f', radius {ov["pt_r"]:.1f}-{ov["pt_rmax"]:.1f} m, heading +-{np.degrees(ov["pt_head"]):.0f}-{np.degrees(ov["pt_head_max"]):.0f} deg CCW')
+    return EasyDict(rel=rel, spots=spots, thread=None, acc=None, acc_t=None, carried=False, launched=False, n_acc=0, lock=threading.Lock())
+
+  def raceGridStep(self, scan_msg, teleop_active, now, ranges, v):
+    '''(12/17) grid prior, every scan until the car first drove itself (see race_grid)'''
+    G = self.race.get('grid')
+    if G is None or G.launched:
+      return
+    if not teleop_active and abs(v) >= 1.0:
+      G.launched = True
+      self.get_logger().info('[race] grid prior off: the car drives')
+      return
+    angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
+    with G.lock:
+      was = G.rel.still_since
+      st = G.rel.still(now, ranges, v, angles)
+      if was is not None and G.rel.still_since is None and abs(v) < 0.3:
+        G.carried = True                  # the scan changed with the wheels still: lifted / carried
+        G.acc = None
+    need = (not self.carpv.started) or self.lost_since is not None or G.carried
+    if not need or st <= 0.0:
+      return
+    if G.acc is not None and G.rel.still_since is not None and G.acc_t >= G.rel.still_since:
+      pose = G.acc
+      G.acc = None
+      lvp = getattr(self, 'last_valid_pose', None)
+      if self.carpv.started and self.lost_since is None and lvp is not None and \
+         float(np.hypot(lvp[0] - pose[0], lvp[1] - pose[1])) < 0.3 and abs(float(np.arctan2(np.sin(lvp[2] - pose[2]), np.cos(lvp[2] - pose[2])))) < 0.2:
+        G.carried = False
+        self.get_logger().info(f'[race] grid prior: the PF pose is confirmed (x {pose[0]:.2f} y {pose[1]:.2f})')
+        return
+      self.start_gen = getattr(self, 'start_gen', 0) + 1     # a course-wide start search still running is discarded
+      with self.loc_lock:
+        loc = self.carpv.loc
+        loc.reset(np.asarray(pose, float), self.odom_pose)
+        for k_, v_ in (('ms_hist', []), ('ms_path', 0.0), ('ms_bad', 0), ('ms_n', 0), ('rec', None), ('track', [])):
+          if hasattr(loc, k_):
+            setattr(loc, k_, v_)
+        loc.valid = True
+        self.carpv.hyps = None
+        note = self.carpv.orient(self.carpv.ref_pose(pose))
+        self.carpv.started, self.carpv.was_valid = True, True
+        with self.loc_cv:
+          self.loc_job, self.loc_result = None, None
+          self.sh, self.sh_last = None, None
+      self.resetHistories()
+      self.lost_since, self.pose_hint = None, None
+      self.last_valid_pose = (float(pose[0]), float(pose[1]), float(pose[2]))
+      G.carried = False
+      G.n_acc += 1
+      lv = G.rel.last or {}
+      b = lv.get('best') or {}
+      self.get_logger().warn(f"[race] GRID: pose x {pose[0]:.2f} y {pose[1]:.2f} yaw {np.degrees(pose[2]):.0f} deg "
+                             f"(s {G.rel.gs.course_s(pose):.1f}), share {b.get('share', float('nan')):.2f}, {lv.get('tier', '-')} tier, "
+                             f"{G.rel.n_search} searches, standing {st:.1f} s" + (f'; {note}' if note else ''))
+      return
+    with G.lock:
+      due = G.rel.due(now) and (G.thread is None or not G.thread.is_alive())
+    if due:
+      G.thread = threading.Thread(target=self.raceGridSearch, args=(ranges.copy(), angles, now), daemon=True)
+      G.thread.start()
+
+  def raceGridSearch(self, ranges, angles, t_scan):
+    G = self.race.grid
+    try:
+      t0 = time.monotonic()
+      with G.lock:
+        win = G.rel.next_window()
+      op = G.rel.open_share(ranges)
+      hyps = G.rel.gs.search(ranges, angles, window=win, stop=lambda: G.launched) if op >= G.rel.c['open_min'] else []
+      with G.lock:
+        pose = G.rel.add(time.monotonic(), hyps, t_scan, open_share=op, local=win is not None, ms=1e3 * (time.monotonic() - t0))
+        if pose is not None and G.rel.still_since is not None and t_scan >= G.rel.still_since:
+          G.acc, G.acc_t = np.asarray(pose, float), t_scan
+    except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
+      self.get_logger().error(f'[race] grid search failed: {e!r}', throttle_duration_sec=2.0)
 
   def raceStep(self, scan_msg, teleop_active):
     '''race mode, every scan before the policy: True = holding (a zero command was published; skip the policy)'''
@@ -2895,6 +3009,11 @@ class AgentNode(Node):
     now = time.monotonic()
     ranges = np.asarray(scan_msg.ranges, np.float64)
     v = float(self.odom_speed or 0.0)
+    if R.get('grid') is not None and not R.grid.launched and R.state == 'drive':
+      try:
+        self.raceGridStep(scan_msg, teleop_active, now, ranges, v)
+      except Exception as e:              # noqa: BLE001
+        self.get_logger().error(f'[race] grid prior failed: {e!r}', throttle_duration_sec=2.0)
     if R.state == 'drive':
       if self.carpv.started:
         R.armed = True                # the first start pose was found (by the normal start search)

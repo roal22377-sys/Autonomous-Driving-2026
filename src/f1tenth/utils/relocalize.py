@@ -135,6 +135,8 @@ class GlobalSearch:
             # (12/17 restart) PRIOR pass: places within window[2] of (window[0], window[1]) (the crash place), headings within
             # +-window[4] of the race direction there (counter-clockwise only: a reversed heading is never in the grid)
             m_ = np.hypot(self.grid_xy[:, 0] - window[0], self.grid_xy[:, 1] - window[1]) < window[2]
+            for q in (window[5] if len(window) > 5 and window[5] else []):     # (12/17 grid prior) more circles
+                m_ |= np.hypot(self.grid_xy[:, 0] - q[0], self.grid_xy[:, 1] - q[1]) < q[2]
             o = np.arange(-float(window[4]), float(window[4]) + 1e-6, c['grid_yaw'])
             xy_, h_ = self.grid_xy[m_], self.grid_h[m_]
             grid = np.column_stack([np.repeat(xy_, len(o), 0), wrap(np.repeat(h_, len(o)) + np.tile(o, len(xy_)))])
@@ -360,6 +362,7 @@ class Relocator:
 
     def __init__(self, search, **cfg):
         self.gs = search
+        self.grid = None                # (12/17) grid prior: list of (x, y) start spots (prior passes search around them)
         self.c = dict(self.CFG, **{k: v for k, v in cfg.items() if k in self.CFG})
         self.reset()
 
@@ -424,6 +427,12 @@ class Relocator:
         c = self.c
         if not c['pt'] or not self.anchors:
             return None
+        if getattr(self, 'grid', None):
+            # (12/17 grid prior) the start spots: one circle each (pt_r, pt_rmax later), headings as the prior tier
+            late = standing_s >= float(c['pt_grow_s']) or getattr(self, 'pt_wide', False)
+            r = float(c['pt_rmax'] if late else c['pt_r'])
+            G = [(float(q[0]), float(q[1]), r) for q in self.grid]
+            return (G[0][0], G[0][1], r, 'pt', float(c['pt_head_max'] if late else c['pt_head']), G[1:])
         A = np.array(self.anchors)
         m = A.mean(0)
         late = standing_s >= float(c['pt_grow_s']) or getattr(self, 'pt_wide', False)
@@ -664,11 +673,14 @@ class Relocator:
         if pw is None:
             return None, 'off'
         hm = float(pw[4])
+        circ = [(pw[0], pw[1], pw[2])] + list(pw[5] if len(pw) > 5 and pw[5] else [])
+
+        def rim_d(h):                   # distance inside the nearest circle's rim (negative = outside)
+            return max(q[2] - float(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1])) for q in circ)
         near = []
         for h in hyps:
             d, dh = self.gs.course_error(h['pose'])
-            if (abs(dh) <= hm + 1e-6 and d <= c['pt_corr']
-                    and float(np.hypot(h['pose'][0] - pw[0], h['pose'][1] - pw[1])) <= pw[2] + 0.3):
+            if abs(dh) <= hm + 1e-6 and d <= c['pt_corr'] and rim_d(h) >= -0.3:
                 near.append(h)
         rej = getattr(self, 'rejected', [])
         near = [h for h in near if not any(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1]) < c['last_rej_xy']
@@ -677,7 +689,7 @@ class Relocator:
             return None, f'prior: nothing within {pw[2]:.1f} m / {np.degrees(hm):.0f} deg'
         b = max(near, key=lambda h: h['score'])
         self.pt_best = b
-        if float(np.hypot(b['pose'][0] - pw[0], b['pose'][1] - pw[1])) > pw[2] - float(c['pt_edge']):
+        if rim_d(b) < float(c['pt_edge']):
             self.pt_wide = True         # the true place may lie outside: grow the window now
             self.pt_best = None
             return None, f'prior: best place at the window rim ({pw[2]:.1f} m)'
