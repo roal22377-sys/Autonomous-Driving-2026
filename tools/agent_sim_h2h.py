@@ -67,10 +67,40 @@ SCENARIOS = {
     # brakes to a standstill at a_brake 5.4 m/s^2 (the RSS law's safe_a_opp, locked-wheel stop of our hardware), stands 2 s, drives on
     'hardbrake': dict(prob=1.0, static_prob=0.0, gap_half_prob=0.0, gap_near=(3.0, 6.0), speed_scale=(0.6, 0.8),
                       fast_prob=0.0, offset_prob=0.0, offset_max=0.0, a_brake=5.4),
+    # (12/16 20:20, car 1940 P25) a SLOW LEADER (box pulled at walking pace / slow car): constant --lead_v m/s (or 'replay' = the car's
+    # pulled box t 393-414: stands, ~0.9 m/s, stands, ~1.0 m/s, ...) from 2.5 m ahead, box-sized (0.45 x 0.30 m); runs cycle the start
+    # S2 exit -> straight / straight / straight -> loop / loop -> exit
+    'slowlead': dict(prob=0.0, a_brake=3.0),
     'obst': dict(prob=0.0),                        # (12/16 18:30 H2H_SCENARIOS A1/A5/A6/C2/C3/C5) a STOPPED object placed by --obst_set (where / size /
                                                    # yaw / against a wall), approached from 25 m before at race speed; removed 3 s after we stopped
 }
-SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst', 'hardbrake')
+SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst', 'hardbrake', 'slowlead')
+SL_STARTS = [12.0, 17.5, 25.0, 34.0]
+# the car's pulled box (run 1940, t 393-414 from the h2h log): (duration s, speed m/s), cycled
+SL_REPLAY = [(2.0, 0.0), (6.0, 0.9), (3.0, 0.0), (3.5, 1.0), (4.5, 0.0), (6.0, 0.8)]
+
+
+# the real opponent car of run 2002 (t 191-230, 1 s steps from the h2h log): hairpin + S at 0.6-1.3 m/s, straight 1.2-1.8, loop ~2,
+# stops at the loop exit s ~40.5 for 5 s, drives on. Ego starts at s 44.5 with the car 2.3 m ahead (as at t 191)
+SL_REPLAY2002 = [0.7, 0.7, 1.16, 1.11, 1.16, 0.9, 1.15, 1.32, 1.0, 0.76, 0.69, 0.72, 0.79, 0.78, 0.63, 0.56, 0.6, 0.9, 1.31, 1.52, 1.12,
+                 1.24, 1.53, 1.36, 1.44, 1.26, 1.79, 1.85, 1.47, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.66, 1.32, 1.5, 1.5]
+
+
+def lead_speed(spec, te):
+    if spec.startswith('standwalk'):              # (12/16 20:45, car 2018 P27) 'standwalk:T:V': stands T s (a person / marshal), then V m/s away
+        _, t_, v_ = spec.split(':')
+        return 0.0 if te < float(t_) else float(v_)
+    if spec == 'replay2002':
+        return SL_REPLAY2002[min(int(te), len(SL_REPLAY2002) - 1)]
+    if spec != 'replay':
+        return float(spec)
+    T_ = sum(d for d, _ in SL_REPLAY)
+    x = te % T_
+    for d, v in SL_REPLAY:
+        if x < d:
+            return v
+        x -= d
+    return 0.0
 # (12/16 18:30) --obst_set NAME: per run index (cycled) s [m on the line], d [m] ('wl'/'wr' = touching the left / right wall, 'wl5' = 5 cm
 # off it), yaw offset [deg], LiDAR box length x width [m]
 OBST_SETS = {
@@ -189,6 +219,9 @@ def sim_worker(conn, scenario, seed, laps):
             freeze[0] = False
             conn.send(True)
         elif cmd == 'step':
+            if msg.get('o_vc') is not None and bool(env.o_on[0]):     # (12/16 slowlead) a constant-speed leader: scale = v / plan speed there
+                i0_ = int(float(env.o_p[0])) % int(ln['n'][0])
+                env.o_scale[0] = float(msg['o_vc']) / max(float(ln['v'][0, i0_]), 0.3)
             a = torch.tensor([msg['a']], dtype=torch.float32)
             _, _, _, te, tr, info = env.step(a)
             out = state()
@@ -198,6 +231,8 @@ def sim_worker(conn, scenario, seed, laps):
             conn.send(out)
         elif cmd == 'reset_at':                                     # (12/16) episode reset at a pose on / near the line
             freeze[0] = True
+            if msg.get('reseed') is not None:            # (12/16 --paired)
+                env.gen.manual_seed(int(msg['reseed']))
             i = int(round(msg['s'] / ds_line)) % len(P)
             j = (i + 1) % len(P)
             hx, hy = P[j, 0] - P[i, 0], P[j, 1] - P[i, 1]
@@ -492,6 +527,8 @@ def run_sit(a):
     results = []
     for r in range(a.runs):
         ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[])
+        if a.paired:                                # (12/16) run r starts the same in every config
+            rng = np.random.default_rng(a.seed * 1000 + r)
 
         def new_node():
             node = mod.AgentNode()
@@ -583,15 +620,27 @@ def run_sit(a):
         new_node()
         sc_ = a.scenario
         s0 = float(rng.choice(S_LIST))
+        if sc_ == 'slowlead':
+            sls_ = [float(q) for q in os.environ.get('SL_STARTS', '').split(',') if q] or SL_STARTS
+            s0 = 44.5 if a.lead_v == 'replay2002' else sls_[r % len(sls_)]
         if sc_ == 'grid':
             s0 = ((0.0 if r % 2 == 0 else L / 2.0) + float(rng.uniform(-1.0, 1.0))) % L
         if sc_ == 'obst':
             ov_ = OBST_SETS[a.obst_set][obst_pick(a, r)]
             s0 = (ov_[0] - a.obst_run_in) % L
-        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid', 'obst') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
+        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid', 'obst', 'slowlead') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0,
+                     reseed=(a.seed * 1000 + r) if a.paired else None))
         st = pa.recv()
         if sc_ == 'rearstart':
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
+            st = pa.recv()
+        if sc_ == 'slowlead' and a.lead_v == 'replay2002':        # a real car (the simulator's opponent body)
+            pa.send(dict(cmd='set_opp', gap=2.3, d=0.0, static=False, scale=0.0, v=0.0))
+            st = pa.recv()
+        elif sc_ == 'slowlead':
+            # SL_GAP: the box's start gap (2.5 m; 'standwalk' runs use ~12 m: we arrive at race speed and stop behind it)
+            pa.send(dict(cmd='set_opp', gap=float(os.environ.get('SL_GAP', '2.5') or 2.5), d=0.0, static=False, scale=0.0, v=0.0,
+                         bl=0.45, bw=0.30))
             st = pa.recv()
         if sc_ == 'hardbrake':                     # (12/16) a moving car 3-6 m ahead (frozen until 'go')
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(3.0, 6.0)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
@@ -631,7 +680,12 @@ def run_sit(a):
         reloc_info = {}
         events, next_ev = [], 3.0
         dur = {'reloc': ev_t + 2.0 + 14.0 if ev_t else 30.0, 'reloc_fresh': (ev_t or 8.0) + 2.0 + 14.0, 'rearstart': (leave_t or 2) + 20.0,
-               'modesw': 45.0, 'passby': 18.0, 'grid': 25.0, 'hardbrake': 40.0}[sc_]
+               'modesw': 45.0, 'passby': 18.0, 'grid': 25.0, 'hardbrake': 40.0,
+               'slowlead': 42.0 if a.lead_v == 'replay2002' else 30.0}[sc_]
+        sl_rel = float(os.environ.get('SL_RELEASE', '0') or 0.0) if sc_ == 'slowlead' else 0.0
+        if sl_rel > 0:                             # (12/16 P25c) the leader leaves after sl_rel s: free driving for 25 s more
+            dur = sl_rel + 25.0
+        sl_done = False
         if sc_ == 'passby':
             pa.send(dict(cmd='set_opp', gap=-3.0, d=0.5 * (1 if r % 2 == 0 else -1), scale=float(rng.uniform(1.2, 1.4)), v=2.0))
             st = pa.recv()
@@ -692,6 +746,11 @@ def run_sit(a):
                         hb_['state'] = 'run'
                         events.append(('go', round(te, 1)))
                         next_ev = te + 4.0
+            if sl_rel > 0 and not sl_done and te >= sl_rel:
+                pa.send(dict(cmd='opp_mod', on=False))
+                st = pa.recv()
+                sl_done = True
+                events.append(('leader gone', round(te, 1), round(float(st['s']), 1)))
             if sc_ == 'modesw' and te >= next_ev:
                 kind = ['cutin', 'vanish', 'stop_in_S'][len(events) % 3]
                 if kind == 'cutin':
@@ -722,7 +781,7 @@ def run_sit(a):
             x = float(np.clip(steer_cmd / (node.prim.args.max_steer * g * sg), -1.0, 1.0))
             vp = float(node.car_to_policy_speed(speed_cmd))
             s_v = float(np.clip((vp - vmid) / vhalf, -1.0, 1.0))
-            pa.send(dict(cmd='step', a=[x, s_v]))
+            pa.send(dict(cmd='step', a=[x, s_v], o_vc=lead_speed(a.lead_v, te) if sc_ == 'slowlead' else None))
             st = pa.recv()
             t += dt
             rows = ctx_['rows']
@@ -731,7 +790,8 @@ def run_sit(a):
             T.append((t - t_start, st['x'], st['y'], st['v'], st['s'], st['gap'] if st['opp']['on'] else np.nan, speed_cmd, steer_cmd,
                       {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1), row.get('v_cap') if row.get('v_cap') is not None else np.nan,
                       float(bool(getattr(node.carpv, 'was_valid', False))), int(st['contact']), st['opp']['d'] if st['opp']['on'] else np.nan,
-                      *pose_err(node, st), *trk_n(node, st)))
+                      *pose_err(node, st), *trk_n(node, st), st['opp']['v'] if st['opp']['on'] else np.nan,
+                      float(bool(getattr(getattr(node, 'h2h', None), 'follow_on', False)))))
             if st['done']:
                 done = True
                 crash = not st['success']
@@ -790,6 +850,59 @@ def run_sit(a):
                             bm.append(round(float(gap[w_].min()), 2))
                 res['brake_min_gaps'] = bm
                 res['n_brakes'] = len(bm)
+            if sc_ == 'slowlead':                          # (12/16 20:20) following quality behind a slow leader
+                vo_ = T[:, 17]
+                mv = np.isfinite(vo_) & (vo_ > 0.3)
+                stops, was_moving = 0, False
+                for k_ in range(len(T)):
+                    if v[k_] > 0.4:
+                        was_moving = True
+                    elif v[k_] < 0.15 and was_moving:
+                        was_moving = False
+                        if mv[k_]:
+                            stops += 1
+                res['stops_leader_moving'] = stops
+                res['stops_per_min'] = round(stops / max(float(T[-1, 0]), 1e-3) * 60.0, 2)
+                fo = mv & np.isfinite(gap) & (gap > 0) & (gap < 6.0) & (T[:, 0] > 5.0)
+                res['gap_mean'] = round(float(gap[fo].mean()), 2) if fo.any() else None
+                res['gap_std'] = round(float(gap[fo].std()), 2) if fo.any() else None
+                res['dv_rms'] = round(float(np.sqrt(np.mean((v[fo] - vo_[fo]) ** 2))), 2) if fo.any() else None
+                cm_ = T[:, 6]
+                n3 = int(round(0.3 / dt))
+                lsb = 0
+                k_ = 0
+                while k_ < len(T) - n3:          # P22 trigger: command drop >= 1.0 m/s within 0.3 s at 1.5-5.5 m/s (and >= 0.5 at 0.5-3.4)
+                    dd_ = cm_[k_] - cm_[k_ + 1:k_ + n3 + 1].min()
+                    if (dd_ >= 1.0 and 1.5 <= v[k_] <= 5.5) or (dd_ >= 0.5 and 0.5 <= v[k_] <= 3.4):
+                        lsb += 1
+                        k_ += n3
+                    k_ += 1
+                res['low_speed_brakes'] = lsb
+                # (12/16 20:45, P27) restart: the leader starts walking ('standwalk:T:V') or leaves (SL_RELEASE) at t_go; we stood
+                # before it -> seconds until our wheels pass 0.5 m/s again (None = never: the car stood to the end)
+                t_go = sl_rel if sl_rel > 0 else (float(a.lead_v.split(':')[1]) if a.lead_v.startswith('standwalk') else None)
+                if t_go is not None:
+                    stood = (T[:, 0] < t_go + 0.5) & (v < 0.1) & (T[:, 0] > 2.0)
+                    res['stood_before_go'] = bool(stood.any())
+                    w_go = (T[:, 0] >= t_go) & (v > 0.5)
+                    res['restart_delay'] = round(float(T[w_go, 0][0] - t_go), 2) if w_go.any() else None
+                    res['dist_after_go'] = round(float(np.sum(np.hypot(np.diff(T[T[:, 0] >= t_go, 1]), np.diff(T[T[:, 0] >= t_go, 2])))), 1) \
+                        if (T[:, 0] >= t_go).sum() > 1 else 0.0
+                res['follow_share'] = round(float(np.mean(T[fo, 18])), 2) if fo.any() else None
+                stp = (v < 0.1) & np.isfinite(gap) & (gap > 0) & (gap < 4.0)
+                bl_ = float(st['opp'].get('bl', 0.5))
+                res['min_gap_stopped'] = round(float(gap[stp].min()), 2) if stp.any() else None
+                res['min_clear_stopped'] = round(float(gap[stp].min()) - 0.335 - 0.5 * bl_, 2) if stp.any() else None   # body gap (ego front 0.335 m)
+                res['min_clear'] = round(float(gap[ah].min()) - 0.335 - 0.5 * bl_, 2) if ah.any() else None
+                if sl_rel > 0:                             # free driving after the leader left: wall crash, line deviation, speed
+                    af = T[:, 0] >= sl_rel
+                    Pl = np.asarray(line, float)[:, :2]
+                    dmin = np.array([np.min(np.hypot(Pl[:, 0] - x_, Pl[:, 1] - y_)) for x_, y_ in T[af, 1:3]]) if af.any() else np.zeros(0)
+                    res['post_crash'] = bool(crash and len(T) and T[-1, 0] >= sl_rel)
+                    res['post_dmax'] = round(float(dmin.max()), 2) if len(dmin) else None
+                    res['post_dp90'] = round(float(np.percentile(dmin, 90)), 2) if len(dmin) else None
+                    res['post_dist'] = round(float(np.sum(np.hypot(np.diff(T[af, 1]), np.diff(T[af, 2])))), 1) if af.sum() > 1 else 0.0
+                res['dist'] = round(float(np.sum(np.hypot(np.diff(T[:, 1]), np.diff(T[:, 2])))), 1)
             if sc_ == 'passby':
                 od = T[:, 12]
                 res['passed'] = bool(np.isfinite(gap).any() and np.nanmin(gap) < -0.0 and np.nanmax(gap) > 0.5)
@@ -1381,6 +1494,7 @@ def main():
     ap.add_argument('--h2h_csv', action='store_true', help='also write the node\'s h2h CSV log')
     ap.add_argument('--paired', action='store_true', help='(12/16 19:00) solo/dyn/static/behind: reseed the simulator and the scan noise per run '
                     '(seed x 1000 + run): run r starts the same in every config (without it a longer run shifts every later spawn)')
+    ap.add_argument('--lead_v', default='0.8', help="(12/16 20:20) slowlead: the leader's constant speed [m/s] or 'replay' (car 1940 pulled box)")
     ap.add_argument('--obst_set', default='straight', choices=list(OBST_SETS), help='(12/16) obst scenario: which object list')
     ap.add_argument('--obst_run_in', type=float, default=18.0, help='(12/16) obst: ego starts this far [m] before the object')
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')

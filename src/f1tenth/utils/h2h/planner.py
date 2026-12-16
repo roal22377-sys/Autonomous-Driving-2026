@@ -24,7 +24,7 @@ from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
 from utils.h2h.detect_proc import cand_str, csv_row, drops_str
 from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT
 from utils.h2h.spliner import Spliner, SPLINE_DEFAULT
-from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB, follow_gap
+from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB, follow_gap, trailing_speed
 
 H2H_DEFAULT = dict(detect=DETECT_DEFAULT, track=TRACK_DEFAULT, spline=SPLINE_DEFAULT, sm=SM_DEFAULT)
 
@@ -69,6 +69,7 @@ class H2H:
         self.last_det, self.det_used = None, None
         self.v_cap = None
         self.f_state = None                  # (12/16) follow law: (smoothed cap, time, last direction)
+        self.f_hist, self.f_vs, self.f_moving, self.follow_on = deque(maxlen=64), None, False, False   # (12/16 20:20)
         self.res = None
         self.row = None
         self.stats = dict(steps=0, det=0, det_ms=deque(maxlen=20000), step_ms=deque(maxlen=20000), modes={GB: 0},
@@ -139,32 +140,97 @@ class H2H:
         self.sm.reset()
         self.v_cap = None
         self.f_state = None
+        self.f_hist.clear()
+        self.f_vs, self.f_moving, self.follow_on = None, False, False
 
     def follow(self, res, t, v_e):
-        '''(12/16 19:20) gap-holding follow law (sm.follow_k > 0) on top of the RSS cap res['v_trail']: for a MOVING target (cap_by,
-        vs >= follow_vmin) cap = min(RSS, smoothed(vs + k (gap - gap_ref))), gap_ref = max(follow_gap_min, follow_gap(vs) + margin);
-        the smoothed value moves at most follow_up / follow_dn [m/s^2] and reverses only past follow_db (no chatter). Never above the
-        RSS cap; RSS alone for a stopped target / without a target'''
+        '''(12/16 20:20, car run 1940 P25) SPEED-MATCHING FOLLOW LAW (sm.follow_k > 0) for a MOVING target (the obstacle that sets the RSS
+        cap): cap = min(bound, max(follow_vfloor, v_lead + k (gap - gap_ref))), rate-limited (follow_up / follow_dn m/s^2, < the VESC
+        guard 3.0) with a direction deadband; 0 only when gap < follow_stop_gap.
+        - v_lead = ego speed + d(gap)/dt (Theil-Sen slope over follow_win s, EMA follow_tau): immune to pose steps (the gap is relative)
+          and to the KF speed noise (car 1940: opp_vs -0.95 ... +4.5 m/s for a 0.8 m/s box). A gap jump > follow_jump m restarts it.
+        - moving: v_lead > follow_vmin (off again below follow_vmin_off): otherwise the RSS law + stop latch as before.
+        - bound: the RSS law with follow_safe_gap, no stop_below, the opponent speed min(v_lead, KF vs).
+        - gap_ref = max(follow_gap_min, RSS equilibrium gap at v_lead + follow_margin).
+        Before: the RSS cap < stop_below 1.0 -> STOP below ~1.45 m behind a 0.8 m/s leader, restart only at a 2.0 m/s cap (2.4 m):
+        4 full stops in 20 s (each a low-speed brake = the VESC fault trigger).'''
         c = self.sm.cfg
         v_rss, o = res.get('v_trail'), res.get('cap_by')
         k = float(c.get('follow_k') or 0.0)
-        if k <= 0.0 or v_rss is None or o is None or float(o['vs']) < float(c.get('follow_vmin', 0.5)) or o.get('kind') == 'static':
+        self.follow_on = False
+        if k <= 0.0 or o is None:
+            self.f_state, self.f_vs, self.f_moving = None, None, False
+            self.f_hist.clear()
+            return v_rss
+        gap = float(o['gap'])
+        h = self.f_hist
+        # a MEASURED gap of the target (its track updated by the detection used in this step) -> history; KF-predicted gaps carry the
+        # KF speed and are not used
+        fd = getattr(self, 'f_det', None)
+        tr = next((q for q in self.trk.tracks if q.id == o.get('id')), None)
+        if fd is not None and tr is not None and abs(float(tr.t_seen) - fd[0]) < 1e-6 and (not h or fd[0] > h[-1][0]):
+            L_ = fd[2]
+            gm = (float(tr.hs[-1]) - fd[1] + 0.5 * L_) % L_ - 0.5 * L_
+            if h and (abs(gm - h[-1][1]) > float(c.get('follow_jump', 0.6)) or fd[0] - h[-1][0] > 0.5):
+                h.clear()
+                self.f_vs = None
+            h.append((fd[0], gm, float(v_e)))
+        win = float(c.get('follow_win', 0.8))
+        while h and t - h[0][0] > win + 0.5:
+            h.popleft()
+        while len(h) > 2 and h[-1][0] - h[0][0] > win:
+            h.popleft()
+        vkf = 0.0 if o.get('kind') == 'static' else max(float(o['vs']), 0.0)
+        if len(h) >= 5 and h[-1][0] - h[0][0] >= 0.4 * win and t - h[-1][0] < 0.5:
+            a_ = np.asarray(h, float)
+            dt_ = a_[None, :, 0] - a_[:, None, 0]
+            dg_ = a_[None, :, 1] - a_[:, None, 1]
+            m_ = dt_ > 0.05
+            vg = float(np.mean(a_[:, 2]) + np.median(dg_[m_] / dt_[m_]))
+            tau = float(c.get('follow_tau', 0.3))
+            prev_t = getattr(self, 'f_t', t)
+            al = min(max(t - prev_t, 0.0) / max(tau, 1e-3), 1.0)
+            self.f_vs = vg if self.f_vs is None else self.f_vs + al * (vg - self.f_vs)
+        self.f_t = t
+        if h and t - h[-1][0] >= 0.5:          # the target not measured for 0.5 s: no speed estimate (RSS alone)
+            self.f_vs = None
+        vl = self.f_vs
+        if vl is None:
+            self.f_moving = False
+        elif vl > float(c.get('follow_vmin', 0.35)):
+            self.f_moving = True
+        elif vl < float(c.get('follow_vmin_off', 0.2)):
+            self.f_moving = False
+        if not self.f_moving:
             self.f_state = None
             return v_rss
-        vo = max(float(o['vs']), 0.0)
-        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vo, c) + float(c.get('follow_margin', 0.3)))
-        tgt = min(max(vo + k * (float(o['gap']) - gref), 0.0), float(v_rss))
+        vl = max(float(vl), 0.0)
+        cb = getattr(self, 'f_cfg', None)
+        if cb is None or cb[0] is not c:
+            cb = self.f_cfg = (c, dict(c, safe_gap=float(c.get('follow_safe_gap', 0.9)), stop_below=0.0, v_blind=0.0))
+        bound = trailing_speed(gap, min(vl, vkf) if vkf > 0.0 else vl, True, cb[1])
+        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
+        if gap < float(c.get('follow_stop_gap', 0.8)):
+            tgt = 0.0
+        else:
+            tgt = max(vl + k * (gap - gref), float(c.get('follow_vfloor', 0.4)))
+        tgt = min(tgt, bound)
         if self.f_state is None:
-            self.f_state = (min(max(float(v_e), 0.0), float(v_rss)), t, 0)
+            cap0 = float(v_rss) if v_rss is not None else float(v_e)
+            self.f_state = (min(max(float(v_e), 0.0), max(cap0, tgt)), t, 0)
         cur, t0, dn = self.f_state
         dt = min(max(t - t0, 0.0), 0.1)
-        db = float(c.get('follow_db', 0.15))
+        db = float(c.get('follow_db', 0.1))
         if tgt < cur - (db if dn > 0 else 0.0):
-            cur, dn = max(tgt, cur - float(c.get('follow_dn', 4.0)) * dt), -1
+            cur, dn = max(tgt, cur - float(c.get('follow_dn', 2.5)) * dt), -1
         elif tgt > cur + (db if dn < 0 else 0.0):
-            cur, dn = min(tgt, cur + float(c.get('follow_up', 2.0)) * dt), 1
-        cur = min(cur, float(v_rss))
+            cur, dn = min(tgt, cur + float(c.get('follow_up', 1.5)) * dt), 1
+        cur = min(cur, bound)
+        if tgt <= 0.0:
+            cur = 0.0
         self.f_state = (cur, t, dn)
+        self.follow_on = True
+        self.f_gap, self.f_ref = gap, gref
         return cur
 
     def _in_fov(self, lf, pose):
@@ -235,6 +301,10 @@ class H2H:
             dets = gate_(det['obs'])
             soft = gate_(np.asarray(det.get('soft', np.zeros((0, 7))), float).reshape(-1, 7))     # (12/16) hysteresis: update only
             self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']), soft=soft)
+            try:                                 # (12/16 20:20 follow law) the ego's s at this detection: measured gaps for the leader speed
+                self.f_det = (float(det['stamp']), float(lf.ego(det['pose'][0], det['pose'][1], i)[0]), lf.L)
+            except Exception:                    # noqa: BLE001
+                self.f_det = None
             self.stats['det'] += 1
             self.stats['det_ms'].append(det['ms'])
         obs = []

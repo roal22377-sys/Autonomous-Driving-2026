@@ -36,8 +36,25 @@ sm:
   safe_v_low: 3.0    # below slew_low_v 3.0 stays on under a cap > 0), 4.0 above: the law assumed 4.0 everywhere and overshot at low speed.
                      # Car-physics sim (urgent node): stopped box in 8 corners 1/8 contacts (hairpin s 8.5 seen at 4.6 m at 6.5 m/s),
                      # stops 0.29-0.56 m before it (was 0.10-0.38); follow 8 x 3 laps 0 contacts, min gap 1.36 -> 1.53 m (RUN_TODAY 19:40)
-  # follow_k: 0      # (12/16) gap-holding follow law (utils/h2h/planner.H2H.follow): tested 1.0, NOT used (gap std 1.11 -> 1.12 m,
-                     # command reversals 2.17 -> 2.27 /s, speed error vs the opponent 1.22 -> 1.36 m/s in 8 paired runs)
+  # (12/16 20:30, cars 1940 P25 / 2002 P26: stop-and-go behind a box pulled at ~0.8 m/s and behind the slow real car, stopped
+  # 0.07-0.25 m behind it) SPEED-MATCHING FOLLOW LAW (planner.H2H.follow) for a MOVING leader: cap = v_lead + follow_k (gap - gap_ref),
+  # v_lead = wheel speed + d(gap)/dt (measured gaps, Theil-Sen 0.6 s, EMA 0.2 s; not the KF opp_vs: -0.95 ... +4.5 m/s on the car),
+  # gap_ref = max(1.8, RSS equilibrium + 0.5), floor 0.4 m/s while it moves, 0 below 1.1 m, rate 1.5 up / 3.0 down m/s^2 (= the
+  # VESC guard), bound = the RSS law without stop_below; the node skips the stop latch and allows the start kick (gap >= 1.3 m).
+  # Sim (car physics, 622): 0.8 m/s box, 4 starts x 30 s: stops while it moves 9 -> 0 per run, gap std 0.38 -> 0.06 m, low-speed
+  # brakes 19-21 -> 2-3; replay of the 2002 car (hairpin / S 0.6-1.3, straight 1.2-1.8 m/s, stops 5 s in the loop): stops while it
+  # moves 5 -> 0, low-speed brakes 14-18 -> 6, body gap when stopped behind it 0.22-0.38 -> 0.52-0.58 m; 0 contacts
+  follow_k: 1.0
+  follow_vmin: 0.35
+  follow_gap_min: 1.8
+  follow_margin: 0.5
+  follow_up: 1.5
+  follow_dn: 3.0
+  follow_db: 0.1
+  follow_stop_gap: 1.1
+  follow_safe_gap: 1.2
+  follow_tau: 0.2
+  follow_win: 0.6
 # 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
 #   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
 #   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %

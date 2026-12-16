@@ -316,6 +316,18 @@ class AgentNode(Node):
     # otherwise; VESC fault 4 risk accepted). False = E1 behaviour (ramp always)
     self.declare_parameter('h2h_urgent', True)
     self.declare_parameter('h2h_urgent_contact', 0.7)
+    # (12/16 20:20, car 1940 P25 fault #1) a STOP below h2h_ramp_above falls at slew_low_down (3 m/s^2) unless urgency level 2; level 2
+    # needs the obstacle straight ahead (|d_obs - d_ego| < size / 2 + h2h_urgent_lat): the box at d +0.30 that the car passed beside
+    # was a full-rate stop. The latched STOP is released at once when its obstacle was last beside / behind us (gap < 0.3 m)
+    self.declare_parameter('h2h_stop_gentle', True)
+    # (12/16 20:45, P27 "every hold ends by itself") the H2H STOP latch is released after h2h_stop_nocap_max s without any H2H cap
+    # (whatever fallback / preview / mode), and after h2h_stop_mid_max s with a cap between h2h_stop_below and h2h_go_above
+    # (an object 1.5-2.4 m ahead that does not leave); each release and every 5 s of a held STOP is logged. 0 = off
+    self.declare_parameter('h2h_stop_nocap_max', 1.0)
+    self.declare_parameter('h2h_stop_mid_max', 4.0)
+    self.declare_parameter('h2h_stop_leave_d', 0.4)    # (20:55) ... at once when the gap grew this much since we stopped [m]
+    self.declare_parameter('h2h_trail_curv_release', 1.0)   # (12/16 20:30) [s] the trailing curvature ceiling ends this long after TRAIL / the cap ended; 0 = held to the window end
+    self.declare_parameter('h2h_urgent_lat', 0.2)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
     # speed stays the policy's under the cap. The closed-loop sim: trailing a slow car into the S-complex hairpin hit the inner wall in
@@ -1387,6 +1399,12 @@ class AgentNode(Node):
         g_ = v_guard if vc_ > 0.0 else -np.inf
         if vw_ - 0.3 > float(self.get_parameter('h2h_ramp_above').value) and not (vc_ > 0.0 and self.h2hFast()):
           g_ = max(g_, float(self.prev_speed_cmd) - self.h2hDecel() * dt)     # (urgent cap > 0: the step as before r174 E1)
+        elif vc_ <= 0.0 and bool(self.get_parameter('h2h_stop_gentle').value) and self.slew_low_down > 0 and not self.h2hFast():
+          # (12/16 20:20, car 1940 fault #1) a STOP below h2h_ramp_above falls at slew_low_down (3 m/s^2, the VESC guard) like every
+          # other low-speed brake: it was a step (cmd 1.64 -> 0.20 m/s in 0.2 s at 1.5 m/s -> VESC fault 4). Only urgency level 2
+          # (contact otherwise, the obstacle straight ahead: h2hUrgency) keeps the step.
+          g_ = max(g_, float(self.prev_speed_cmd) - self.slew_low_down * dt)
+          self.h2h_stop_gentle_n = getattr(self, 'h2h_stop_gentle_n', 0) + 1
         if np.isfinite(g_):
           fl_ = max(vc_, min(g_, float(action[1]), vw_))
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
@@ -1398,7 +1416,8 @@ class AgentNode(Node):
     if vc_ is not None and float(action[1]) > pre_kick + 1e-3 and float(action[1]) > vc_ + 1e-3:
       # (12/16, r139) only the KICK past the cap is suppressed (standstill), with a tolerance: the float32 command rounding above the
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
-      action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
+      if not self.h2hFollowKick(vc_):     # (12/16 20:20) following a moving leader with room: the short start kick is allowed
+        action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     
     if bool(self.get_parameter('stand_steer_hold').value) and not teleop_active and self.odom_speed is not None:
       if float(action[1]) <= 0.01 and abs(float(self.odom_speed)) < 0.1:
@@ -2225,6 +2244,13 @@ class AgentNode(Node):
       return None
     if (h.res or {}).get('mode') == 'TRAIL':
       self.tc_latch = True
+      self.tc_trail_t = now_
+    rel_ = float(self.get_parameter('h2h_trail_curv_release').value or 0.0)
+    if rel_ > 0 and getattr(self, 'tc_latch', False) and h.v_cap is None and now_ - getattr(self, 'tc_trail_t', now_) > rel_:
+      # (12/16 20:30, car 1940 P25c) the latch held the ceiling (alat 4.2) for the rest of the window after the leader was gone: the
+      # loop at 3.3 m/s instead of the policy's 4-5 m/s in GB, then the loop-exit wall. Released after rel_ s without TRAIL and cap
+      self.tc_latch = False
+      self.tc_release_n = getattr(self, 'tc_release_n', 0) + 1
     if not getattr(self, 'tc_latch', False):
       return None
     j = np.arange(int(round(5.0 / ds)) + 1)
@@ -2273,7 +2299,12 @@ class AgentNode(Node):
       # (12/16 r139) stop/go hysteresis: a cap below h2h_stop_below means STOP (0); restart only after the cap stayed >= h2h_go_above
       # for h2h_go_time s (the cap toggled 0 <-> 1.8-2.0 m/s every 0.1 s in run 0134 -> VESC faults)
       sb, ga, gt = (float(self.get_parameter(k).value or 0.0) for k in ('h2h_stop_below', 'h2h_go_above', 'h2h_go_time'))
-      if sb > 0:
+      if getattr(h, 'follow_on', False):
+        # (12/16 20:20, car 1940 P25) the follow law (sm.follow_k) holds a moving leader's speed at a steady gap: no stop latch
+        # (stop_below 1.0 / go_above 2.0 made 4 full stops in 20 s behind a 0.8 m/s box); 0 only when the law says 0
+        self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
+        self.h2h_follow_n = getattr(self, 'h2h_follow_n', 0) + 1
+      elif sb > 0:
         if vc < sb:
           self.h2h_stopped, self.h2h_go_since = True, None
         elif getattr(self, 'h2h_stopped', False):
@@ -2283,15 +2314,24 @@ class AgentNode(Node):
               self.h2h_stopped = False
           else:
             self.h2h_go_since = None
-        if getattr(self, 'h2h_stopped', False):
-          vc = 0.0
+      if sb > 0:
+        self.h2hMidHold(vc, sb, now_)
+      if getattr(self, 'h2h_stopped', False):
+        self.h2hStopLog(now_)
+        vc = 0.0
       self.h2h_vc_prev = float(vc)
       self.h2h_vc = float(vc)
+      self.h2h_nocap_t0 = None
+      try:
+        self.h2h_last_gap = float(((h.res or {}).get('cap_by') or {}).get('gap', 9.0))
+      except Exception:                  # noqa: BLE001
+        self.h2h_last_gap = 9.0
       if action[1] > vc:
         action[1] = self.h2hRamp(float(action[1]), vc)
         applied = True
         # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
-        if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below']:
+        if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below'] \
+           and not self.h2hFollowKick(vc):
           action[1] = 0.0
     else:
       # no cap now: the next cap starts from the current command (no limit from a stale value)
@@ -2299,6 +2339,23 @@ class AgentNode(Node):
       # (12/16 GPT r149 P0) a latched STOP holds while the cap is missing (detection gap / invalid scan): release only after a
       # continuous h2h_go_time of clear, valid scans (the latch used to drop and the command jumped 0 -> 2 -> 0 m/s)
       sb_, gt_ = float(self.get_parameter('h2h_stop_below').value or 0.0), float(self.get_parameter('h2h_go_time').value or 0.0)
+      if sb_ > 0 and getattr(self, 'h2h_stopped', False) and h.active and getattr(self, 'h2h_last_gap', 9.0) < 0.3 \
+         and (self.odom_speed or 0.0) > 0.3:
+        self.h2h_stopped, self.h2h_go_since = False, None     # (12/16 20:20, car 1940 fault #1) we drove past it: nothing to wait for
+        self.h2h_pass_release_n = getattr(self, 'h2h_pass_release_n', 0) + 1
+      now_nc = time.monotonic()
+      if getattr(self, 'h2h_stopped', False):
+        # (12/16 20:45, P27: every hold ends by itself) no cap at all for h2h_stop_nocap_max s = nothing ahead sets a limit: the latch
+        # is released whatever the localization / fallback / mode state (it waited for 'not fb_now, preview valid, mode GB')
+        nm_ = float(self.get_parameter('h2h_stop_nocap_max').value or 0.0)
+        self.h2h_nocap_t0 = getattr(self, 'h2h_nocap_t0', None) or now_nc
+        if nm_ > 0 and now_nc - self.h2h_nocap_t0 > nm_:
+          self.h2h_stopped, self.h2h_go_since, self.h2h_nocap_t0 = False, None, None
+          self.get_logger().warning(f'[h2h] STOP released: no H2H cap for {nm_:.1f} s (fallback {bool(fb_now)}, preview valid '
+                                    f'{preview is not None and preview[-1] > 0.5}, mode {(h.res or {}).get("mode")}, '
+                                    f'{len(h.trk.tracks)} tracks)')
+      else:
+        self.h2h_nocap_t0 = None
       if sb_ > 0 and getattr(self, 'h2h_stopped', False) and h.active:
         now_ = time.monotonic()
         clear_ = (not fb_now) and preview is not None and preview[-1] > 0.5 and h.res is not None and h.res.get('mode') == 'GB'
@@ -2347,6 +2404,78 @@ class AgentNode(Node):
     self.h2h_cut_ramps = getattr(self, 'h2h_cut_ramps', 0) + int(out > cut + 1e-3)
     return out
 
+  def h2hGapStr(self):
+    o = ((self.h2h.res or {}).get('cap_by') or {}) if self.h2h is not None else {}
+    return f"{float(o['gap']):.2f} m, {o.get('kind')}, vs {float(o['vs']):.2f} m/s" if o else 'no obstacle'
+
+  def h2hStopLog(self, now_):
+    '''(12/16 20:45, P27) a latched H2H STOP that holds the car: one warning after 3 s and every 5 s after that (no silent hold)'''
+    if (self.odom_speed or 0.0) > 0.1:
+      self.h2h_stoplog_t0 = None
+      return
+    if getattr(self, 'h2h_stoplog_t0', None) is None:
+      self.h2h_stoplog_t0, self.h2h_stoplog_last = now_, now_ - 2.0
+    if now_ - self.h2h_stoplog_t0 >= 3.0 and now_ - self.h2h_stoplog_last >= 5.0:
+      self.h2h_stoplog_last = now_
+      self.get_logger().warning(f'[h2h] STOP held {now_ - self.h2h_stoplog_t0:.0f} s: obstacle {self.h2hGapStr()} '
+                                f'(restart when its cap >= h2h_go_above for h2h_go_time, or it leaves)')
+
+  def h2hMidHold(self, vc, sb, now_):
+    '''(12/16 20:45, car 2018 P27 "every hold ends by itself") standing while the H2H cap allows motion (>= h2h_stop_below) but the
+    STOP latch (waits for h2h_go_above 2.0) or the crawl hold (a cap below the start-kick speed 2.0 holds 0 at standstill) keeps the
+    command at 0: an object 1.5-2.4 m ahead that stays (a person standing / walking slowly) held the car until it was 2.4 m away.
+    After h2h_stop_mid_max s the latch is released and the start kick past the cap is allowed for 1.5 s (logged)'''
+    mm_ = float(self.get_parameter('h2h_stop_mid_max').value or 0.0)
+    kb_ = float(self.kick_cfg['speed']) if self.kick_cfg else 0.0
+    ga_ = max(float(self.get_parameter('h2h_go_above').value or 0.0), kb_)
+    standing = abs(float(self.odom_speed or 0.0)) < 0.1
+    if mm_ <= 0 or not standing or vc >= ga_:
+      self.h2h_mid_t0, self.h2h_low_t0 = None, None
+      if not standing:
+        self.h2h_stand_gap0 = None
+      return
+    try:
+      gap_ = float(((self.h2h.res or {}).get('cap_by') or {}).get('gap', np.nan))
+    except Exception:                    # noqa: BLE001
+      gap_ = float('nan')
+    if np.isfinite(gap_):                # the closest gap since we stand (the object leaving = this gap grows)
+      g0_ = getattr(self, 'h2h_stand_gap0', None)
+      self.h2h_stand_gap0 = gap_ if g0_ is None else min(g0_, gap_)
+    if vc < sb:                          # really close (the RSS cap is below the STOP level): a real stop, the timer pauses
+      self.h2h_low_t0 = getattr(self, 'h2h_low_t0', None) or now_
+      if now_ - self.h2h_low_t0 > 0.5:
+        self.h2h_mid_t0 = None
+      return
+    self.h2h_low_t0 = None
+    self.h2h_mid_t0 = getattr(self, 'h2h_mid_t0', None) or now_
+    # (a person walking away slower than the follow law's follow_vmin: the gap grew h2h_stop_leave_d m since we stopped -> go now)
+    lv_ = float(self.get_parameter('h2h_stop_leave_d').value or 0.0)
+    leaving = lv_ > 0 and np.isfinite(gap_) and getattr(self, 'h2h_stand_gap0', None) is not None \
+      and gap_ >= self.h2h_stand_gap0 + lv_
+    if leaving or now_ - self.h2h_mid_t0 > mm_:
+      held_ = now_ - self.h2h_mid_t0
+      self.h2h_stopped, self.h2h_go_since, self.h2h_mid_t0 = False, None, None
+      self.h2h_kick_ok_t = now_
+      self.h2h_mid_release_n = getattr(self, 'h2h_mid_release_n', 0) + 1
+      self.h2h_stand_gap0 = None
+      self.get_logger().warning(f'[h2h] standing hold released after {held_:.1f} s'
+                                f'{" (it moves away)" if leaving else ""}: the cap {float(self.policy_to_car_speed(vc)):.2f} m/s '
+                                f'allows motion but stayed below the restart level {float(self.policy_to_car_speed(ga_)):.1f} m/s '
+                                f'(obstacle {self.h2hGapStr()}) -> start kick allowed')
+
+  def h2hFollowKick(self, vc):
+    '''(12/16 20:20) the start kick past an H2H cap is allowed while the follow law tracks a MOVING leader, the cap is >= sm.follow_kick_min
+    and the gap >= sm.follow_kick_gap (else a crawl cap from standstill holds 0 until the cap reaches the kick speed 2.0 m/s =
+    the old restart at a 2.4 m gap); (20:45, P27) also for 1.5 s after a standing hold timed out (h2hMidHold) while the cap >= the STOP level'''
+    h = self.h2h
+    if vc is not None and time.monotonic() - getattr(self, 'h2h_kick_ok_t', -1e9) < 1.5 \
+       and float(vc) >= float(self.get_parameter('h2h_stop_below').value or 0.0):
+      return True
+    if h is None or not getattr(h, 'follow_on', False) or vc is None:
+      return False
+    c = h.sm.cfg
+    return float(vc) >= float(c.get('follow_kick_min', 0.3)) and float(getattr(h, 'f_gap', 0.0)) >= float(c.get('follow_kick_gap', 1.3))
+
   def h2hFast(self):
     '''(12/16 19:30) urgent braking without the h2h_stop_decel ramp: level 2 (contact otherwise), or level 1 with the wheels at or
     above slew_low_v (below it the gentle braking stays unless contact is certain: VESC fault 4 came at 2-3.4 m/s)'''
@@ -2385,10 +2514,15 @@ class AgentNode(Node):
     gap, vo = float(o['gap']), max(float(o['vs']), 0.0)
     if vw <= trailing_speed(gap, vo, True, cr) + 0.05:
       return 0
+    try:                                 # (12/16 20:20) level 2 only for an obstacle straight ahead (lateral overlap with the car)
+      ed_ = float((h.row or {}).get('ego_d', 0.0) or 0.0)
+      ahead_ = abs(float(o['d']) - ed_) < 0.5 * float(o.get('size', 0.3)) + float(self.get_parameter('h2h_urgent_lat').value)
+    except Exception:                    # noqa: BLE001
+      ahead_ = True
     # level 2: stopping with the guards' braking (slew_low_down below slew_low_v, h2h_stop_decel above) after the reaction time ends
     # closer than h2h_urgent_contact (the opponent's own stop counted as in the RSS law)
     room = gap - float(self.get_parameter('h2h_urgent_contact').value) + vo * vo / (2.0 * float(c['safe_a_opp']))
-    if vw * float(c['safe_t_react']) + ego_stop_dist(vw, cg) > room:
+    if vw * float(c['safe_t_react']) + ego_stop_dist(vw, cg) > room and ahead_:
       return 2
     return 1
 

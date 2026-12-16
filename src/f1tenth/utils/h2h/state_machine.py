@@ -70,11 +70,19 @@ SM_DEFAULT = dict(
     # (12/16 19:20) GAP-HOLDING FOLLOW LAW (planner.H2H, a moving target only): cap = min(RSS, smoothed(v_opp + follow_k (gap - gap_ref))),
     # gap_ref = max(follow_gap_min, RSS equilibrium gap at v_opp + follow_margin); the smoothed value rises at most follow_up and falls
     # at most follow_dn [m/s^2], and changes direction only past follow_db [m/s] (no up / down chatter). 0 = off (RSS alone)
+    # (12/16 20:30 v2, car 1940 P25) the leader speed is wheel speed + d(gap)/dt of MEASURED gaps (Theil-Sen over follow_win s, EMA
+    # follow_tau s; a gap jump > follow_jump m restarts it), moving above follow_vmin (stopped again below follow_vmin_off); the cap
+    # is >= follow_vfloor while it moves, 0 below follow_stop_gap, bounded by the RSS law with follow_safe_gap (no stop_below); the
+    # node allows the start kick past the cap when cap >= follow_kick_min and gap >= follow_kick_gap
     follow_k=0.0,          # [1/s]
     follow_margin=0.3,     # [m]
     follow_gap_min=1.5,    # [m]
-    follow_vmin=0.5,       # [m/s] the target's speed must be above this (a stopped car / object: RSS alone)
-    follow_up=2.0, follow_dn=4.0, follow_db=0.15,
+    follow_vmin=0.35,      # [m/s]
+    follow_vmin_off=0.2,   # [m/s]
+    follow_up=1.5, follow_dn=2.5, follow_db=0.1,
+    follow_win=0.8, follow_tau=0.3, follow_jump=0.6,
+    follow_vfloor=0.4, follow_stop_gap=0.8, follow_safe_gap=0.9,
+    follow_kick_min=0.3, follow_kick_gap=1.3,
 )
 
 
