@@ -622,6 +622,12 @@ class AgentNode(Node):
     self.declare_parameter('h2h_stop_below', 0.0)    # (12/16 r139) stop/go hysteresis (m/s): 0 = off; race: 1.0
     self.declare_parameter('h2h_go_above', 2.0)
     self.declare_parameter('h2h_go_time', 0.25)
+    # (12/17 P41, 6 VESC cuts behind a walking person) a target the follow law tracked as MOVING within h2h_move_hold s: when the
+    # follow law drops out (track flip / no speed estimate) the cap is not latched to STOP; it falls at most h2h_move_decel m/s^2
+    # from the last cap while the target gap >= h2h_move_hard_gap (closer: the old STOP at once). 0 = off (old)
+    self.declare_parameter('h2h_move_hold', 0.0)
+    self.declare_parameter('h2h_move_decel', 2.5)
+    self.declare_parameter('h2h_move_hard_gap', 0.8)
     # (12/16 r139) apply the low-speed slew / braking-onset VESC guard also while H2H trails (default False = old behaviour: skipped)
     self.declare_parameter('h2h_keep_guard', False)
     # (12/16 17:55, P19 / Codex r171) with h2h_keep_guard: an H2H STOP (cap 0) falls at most h2h_stop_decel [m/s^2] while the wheels
@@ -5028,7 +5034,22 @@ class AgentNode(Node):
       # (12/16 r139) stop/go hysteresis: a cap below h2h_stop_below means STOP (0); restart only after the cap stayed >= h2h_go_above
       # for h2h_go_time s (the cap toggled 0 <-> 1.8-2.0 m/s every 0.1 s in run 0134 -> VESC faults)
       sb, ga, gt = (float(self.get_parameter(k).value or 0.0) for k in ('h2h_stop_below', 'h2h_go_above', 'h2h_go_time'))
+      mh_ = float(self.get_parameter('h2h_move_hold').value or 0.0)
       if getattr(h, 'follow_on', False):
+        self.h2h_follow_t = now_
+      try:
+        cg_ = float(((h.res or {}).get('cap_by') or {}).get('gap', 9.0))
+      except Exception:                  # noqa: BLE001
+        cg_ = 9.0
+      mv_hold_ = (mh_ > 0 and not getattr(h, 'follow_on', False) and now_ - getattr(self, 'h2h_follow_t', -1e9) < mh_
+                  and prev is not None and cg_ >= float(self.get_parameter('h2h_move_hard_gap').value) and vc < float(prev)
+                  and (h.res or {}).get('cap_by') is not None and (h.res or {})['cap_by'].get('kind') != 'static'
+                  and float((h.res or {})['cap_by'].get('vs', 0.0)) > 0.5)        # the target still measured moving (not a lead braking to a stop)
+      if mv_hold_:
+        vc = max(vc, float(prev) - float(self.get_parameter('h2h_move_decel').value) * dtc)
+        self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
+        self.h2h_move_hold_n = getattr(self, 'h2h_move_hold_n', 0) + 1
+      elif getattr(h, 'follow_on', False):
         # (12/16 20:20, car 1940 P25) the follow law (sm.follow_k) holds a moving leader's speed at a steady gap: no stop latch
         # (stop_below 1.0 / go_above 2.0 made 4 full stops in 20 s behind a 0.8 m/s box); 0 only when the law says 0
         self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None

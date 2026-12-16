@@ -178,9 +178,22 @@ class H2H:
             # same gap inherited the old leader's speed: follow cap 0.85 m/s + follow kick against an RSS cap of 0); a target classified
             # static gets no moving-leader credit (RSS law + stop latch)
             if getattr(self, 'f_id', None) != o.get('id'):
-                h.clear()
-                self.f_state, self.f_vs, self.f_moving = None, None, False
+                # (12/17 P41, sm.follow_cont) a walking person / a car seen as 2 tracks (legs + box) or re-created under a new id: the
+                # cap target flipped between ids every few frames and each flip restarted the follow law -> RSS + stop latch -> cap 0
+                # at gap 1.0-1.4 m behind a 1.5-2 m/s target (6 VESC cuts). Same object = a non-static target within follow_jump of the
+                # last measured gap, measured < 0.5 s ago: the follow state is kept. Off (old) = restart on every id change
+                same_ = bool(c.get('follow_cont')) and o.get('kind') != 'static' and len(h) > 0 and t - h[-1][0] < 0.5 \
+                    and abs(float(o['gap']) - float(h[-1][1])) < float(c.get('follow_jump', 0.6)) \
+                    and abs(float(o['d']) - float(getattr(self, 'f_d', o['d']))) < float(c.get('follow_cont_dd', 0.5))
+                if same_:
+                    self.f_cont_n = getattr(self, 'f_cont_n', 0) + 1
+                    self.f_state = None      # the speed estimate is kept; the output restarts from min(ego, RSS) (replay 0403 fault 2:
+                    #                          a kept output of 0 from the last stop rose at follow_up while RSS allowed 1.3 m/s)
+                else:
+                    h.clear()
+                    self.f_state, self.f_vs, self.f_moving = None, None, False
             self.f_id = o.get('id')
+            self.f_d = float(o['d'])
             if o.get('kind') == 'static':
                 self.f_state, self.f_vs, self.f_moving = None, None, False
                 return v_rss
@@ -215,6 +228,11 @@ class H2H:
         if h and t - h[-1][0] >= 0.5:          # the target not measured for 0.5 s: no speed estimate (RSS alone)
             self.f_vs = None
         vl = self.f_vs
+        if vl is None and bool(c.get('follow_kf')) and o.get('kind') == 'dynamic' and vkf > float(c.get('follow_vmin', 0.35)):
+            # (12/17 r196 v18, sm.follow_kf) a VOTED dynamic target (never a NEW one) without a gap-slope estimate yet (history reset /
+            # < 5 measurements): its KF speed drives the follow law (replay 0403 t 184.2: dynamic, KF 0.6 m/s, RSS + stop latch -> 0)
+            vl = vkf
+            self.f_kf_n = getattr(self, 'f_kf_n', 0) + 1
         if vl is None:
             self.f_moving = False
         elif vl > float(c.get('follow_vmin', 0.35)):
@@ -228,26 +246,47 @@ class H2H:
         cb = getattr(self, 'f_cfg', None)
         if cb is None or cb[0] is not c:
             cb = self.f_cfg = (c, dict(c, safe_gap=float(c.get('follow_safe_gap', 0.9)), stop_below=0.0, v_blind=0.0))
-        bound = trailing_speed(gap, min(vl, vkf) if vkf > 0.0 else vl, True, cb[1])
-        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
-        if gap < float(c.get('follow_stop_gap', 0.8)):
-            tgt = 0.0
+        ftr_ = float(c.get('follow_t_react') or 0.0)
+        if ftr_ > 0.0:
+            # (12/17 r196 v18) the follow bound's reaction time >= follow_t_react (detection -> /drive age was 0.275 s p95 on the car)
+            # plus the age of the last gap measurement (stale data); 0 = safe_t_react (old)
+            st_ = max(t - float(h[-1][0]), 0.0) if h else 0.0
+            cbx = dict(cb[1], safe_t_react=max(float(c['safe_t_react']), ftr_) + st_)
         else:
-            tgt = max(vl + k * (gap - gref), float(c.get('follow_vfloor', 0.4)))
+            cbx = cb[1]
+        bound = trailing_speed(gap, min(vl, vkf) if vkf > 0.0 else vl, True, cbx)
+        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
+        fhg_ = float(c.get('follow_hard_gap') or 0.0)
+        em_ = False
+        if gap < float(c.get('follow_stop_gap', 0.8)):
+            # (12/17 P41, sm.follow_hard_gap) between follow_hard_gap and follow_stop_gap the follow cap FALLS to 0 at follow_dn
+            # (a moving target 1.0 m ahead stepped the cap 1.5 -> 0 at 2-3 m/s = VESC cut); below follow_hard_gap: 0 at once (old)
+            em_ = fhg_ <= 0.0 or gap < fhg_
+            tgt = 0.0 if em_ else -1.0
+        else:
+            # (v18: follow_vfloor 0 -> a slowing lead's target reaches 0 through the follow_dn ramp, no creeping at the floor)
+            fl_ = float(c.get('follow_vfloor', 0.4))
+            fv_ = float(c.get('follow_floor_v') or 0.0)
+            if fv_ > 0.0 and min(vl, vkf if vkf > 0.0 else vl) <= fv_:
+                fl_ = 0.0                    # (v18, sm.follow_floor_v) the floor only behind a lead still moving > follow_floor_v (KF and slope)
+            tgt = max(vl + k * (gap - gref), fl_, 0.0)
         tgt = min(tgt, bound)
         if self.f_state is None:
             cap0 = float(v_rss) if v_rss is not None else float(v_e)
+            if bool(c.get('follow_init_bound')):
+                cap0 = float(bound)          # (v18) start from the physical bound, not from an RSS + stop_below 0 (a 3.2 -> 0.4 step)
             self.f_state = (min(max(float(v_e), 0.0), max(cap0, tgt)), t, 0)
         cur, t0, dn = self.f_state
         dt = min(max(t - t0, 0.0), 0.1)
         db = float(c.get('follow_db', 0.1))
         if tgt < cur - (db if dn > 0 else 0.0):
-            cur, dn = max(tgt, cur - float(c.get('follow_dn', 2.5)) * dt), -1
+            cur, dn = max(tgt, 0.0, cur - float(c.get('follow_dn', 2.5)) * dt), -1
         elif tgt > cur + (db if dn < 0 else 0.0):
             cur, dn = min(tgt, cur + float(c.get('follow_up', 1.5)) * dt), 1
         cur = min(cur, bound)
-        if tgt <= 0.0:
-            cur = 0.0
+        if em_ or (tgt == 0.0 and float(c.get('follow_vfloor', 0.4)) > 0.0 and not float(c.get('follow_floor_v') or 0.0) > 0.0):
+            cur = 0.0                        # emergency gap (old: also every tgt 0, which only the floor-free v18 law can reach slowly)
+        tgt = max(tgt, 0.0)
         self.f_state = (cur, t, dn)
         self.follow_on = True
         self.f_gap, self.f_ref = gap, gref
@@ -482,6 +521,19 @@ class H2H:
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
                             gap=float(lf.gap(s, s_e))))
+        nr_ = float(self.sm.cfg.get('new_inherit_r') or 0.0)
+        if nr_ > 0:
+            # (12/17 P41, sm.new_inherit_r) new/dynamic hysteresis: a NEW track (not yet voted, KF speed from 0: vs -0.4..-1.0 for a
+            # person walking away at 1.5 m/s) within new_inherit_r m (along and across) of a dynamic track moving > 0.5 m/s is a part
+            # of that object (legs / box): it takes that track's speed. Old: its own KF speed -> RSS cap 0 -> STOP latch
+            mov_ = [o for o in obs if o['kind'] == 'dynamic' and float(o['vs']) > 0.5]
+            for o in obs:
+                if o['kind'] != 'new' or not mov_:
+                    continue
+                nb_ = min(mov_, key=lambda q: abs(q['gap'] - o['gap']))
+                if abs(nb_['gap'] - o['gap']) < nr_ and abs(nb_['d'] - o['d']) < nr_ and float(o['vs']) < float(nb_['vs']):
+                    o['vs'], o['kind'], o['dyn'] = float(nb_['vs']), 'dynamic', True
+                    self.stats['new_inherit'] = self.stats.get('new_inherit', 0) + 1
         if float(self.trk.cfg.get('occl_hold') or 0.0) > 0:
             obs = self._occl(obs, t, lf, s_e)
         prev = self.sm.mode
