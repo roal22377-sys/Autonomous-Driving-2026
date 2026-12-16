@@ -10,3 +10,7 @@
 501_eval75M 12-16 13:57:15 Final1215L_l1207 | p50 finished 64/64 50.93 | weak finished 64/64 50.82 | grip-10 finished 59/64 54.34 | grip+10 finished 56/64 48.50 | pass p50+weak, FAIL grip-10
 502_eval50M 12-16 14:01:35 Final1215L_l1207 | p50 finished 64/64 51.14 | weak finished 64/64 51.10 | grip-10 finished 61/64 54.57 | grip+10 finished 59/64 48.64 | PASS ALL 3
 502_eval63M 12-16 14:05:46 Final1215L_l1207 | p50 finished 64/64 51.08 | weak finished 64/64 51.03 | grip-10 finished 62/64 54.52 | grip+10 finished 59/64 48.58 | PASS ALL 3
+502_eval100M 12-16 14:10:05 Final1215L_l1207 | p50 finished 64/64 51.00 | weak finished 64/64 51.06 | grip-10 finished 64/64 54.50 | grip+10 finished 64/64 48.50 | PASS ALL 3
+502_eval88M 12-16 14:14:33 Final1215L_l1207 | p50 finished 64/64 51.07 | weak finished 64/64 51.14 | grip-10 finished 64/64 54.61 | grip+10 finished 60/64 48.48 | PASS ALL 3
+502_eval75M 12-16 14:19:04 Final1215L_l1207 | p50 finished 64/64 51.07 | weak finished 64/64 51.06 | grip-10 finished 62/64 54.54 | grip+10 finished 60/64 48.45 | PASS ALL 3
+512_eval50M 12-16 14:23:34 Final1215S_lspr | p50 finished 62/64 51.05 | FAIL p50

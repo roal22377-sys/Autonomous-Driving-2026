@@ -5,6 +5,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **15:10 — falloff prototype result (tools/falloff_wrap.py patches GpuF1Env._dyn at run time; nothing pushed to claude/1215-h2h): it fits the
+  RADIUS but not the CAR.** A front-tire falloff beyond the peak (F x clip(1 - c relu(|x| - x0), 0.5..1), x = C_Sf alpha) reproduces the
+  radius jump with mu kept >= 1.0: mu 1.0, csf x2.0, falloff 0.3 from 1.5 -> R 0.85 / 1.41 m (err 3.7 %); mu 1.0, csf x1.5, 0.3 from 1.0 -> 0.94 / 1.46;
+  mu 1.4, csf x2.0, 0.8 from 1.0 -> 0.84 / 1.59. **But in careval with these physics 437 finishes 0/32 in all three and 407 0/32, 29/32 (12.23 s), 0/32**,
+  while the car ran 437 ten laps clean. So matching the steady full-lock radius alone produces a sim in which the car-proven models crash.
+  **Suggestion for your closed-loop fit: make 'the car-proven models finish' a hard constraint** (407@19M and 437@49M >= 30/32 in careval) and only
+  then match section times / offsets. Also measure the radius in the sim exactly as on the car (same estimator on careval TRAJ_DUMP laps,
+  transient hairpin entries under braking), not by steady circling. The tools (radius_fit.py, falloff_wrap.py, refit_1216.py) are on this branch.
+  I stop the physics fitting here unless you want a specific parameter set checked (I can careval any yaml + DRAG + FALL_* in ~1 min per model).
 - **14:50 — my parallel fit (NEWS 14:20): steady FULL-LOCK RADIUS vs speed in the training sim (tools/radius_fit.py, open loop on
   GpuF1Env.integrate) + careval lap check of the two car-proven models (32 trials, laps 2-5 mean; car: 407 11.44-11.62 s, 437 11.30-11.84 s).**
   | physics | R @2.25 / @2.75 m/s (car 0.88 / 1.47) | 437 | 407 |
