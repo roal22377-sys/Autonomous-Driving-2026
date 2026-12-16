@@ -30,6 +30,8 @@
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
   shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
+  cc_lpw=w      (02:15, NEWS 02:15 r194 ask 3, needs cc=1) LOOP constraint: cost w per s x [min(1, (v - vref) / 0.3 m/s) in cc_lpv windows
+                (s 29-31 6.60, 31-32 5.58 = 675@50M) + min(1, (dref - d) / 0.05 m) in cc_lpd windows (s 33-34 -0.16, 34-35.5 -0.12; d + = left)]
   shanc=1       (02:00) with shbc: ANCHORED distillation (needs --set bc_ref=start): speed target = shaped on shaper-changed steps (x5 weight),
                 the frozen START policy's mean elsewhere, steering anchored to the start policy (713: plain shbc drifted, 53.5 s, hairpin +15 cm)
   shbc=w        (01:55) shaper distillation: policy mean pulled toward the shaped speed on shaper-changed steps (weight w, PPO actor loss)
@@ -65,7 +67,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
-         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0)
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
+         cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12))
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -386,6 +389,16 @@ def _cc_cost(self, idx):
         cond = (ls >= a1_) & (ls < b1_) & (st_ < -0.8 * lockr) & (v_ > pv[idx]) & (ey_ < -thr_)
         c = c + float(S['cc_s1w']) * dt * torch.where(cond, ((-ey_ - thr_) / 0.1).clamp(max=1.0), torch.zeros_like(c))
         self.cc_pv[idx] = v_
+    if S['cc_lpw'] > 0:                      # (02:15, NEWS 02:15 r194 ask 3) LOOP CONSTRAINT vs 675@50M (REAL_p50 loop table)
+        v_ = self.state[idx, 3]; ey_ = self.ey_line(idx)
+        ex_ = torch.zeros_like(c); lv_, ld_ = S['cc_lpv'], S['cc_lpd']
+        for k_ in range(0, len(lv_), 3):         # entry speed not above 675's (s 29-31 6.60, s 31-32 5.58 m/s)
+            m_ = (ls >= lv_[k_]) & (ls < lv_[k_ + 1])
+            ex_ = ex_ + torch.where(m_, ((v_ - lv_[k_ + 2]) / 0.3).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+        for k_ in range(0, len(ld_), 3):         # not wider (more negative = outside of the left loop) than 675 (s 33-34 -0.16, s 34-35.5 -0.12 m)
+            m_ = (ls >= ld_[k_]) & (ls < ld_[k_ + 1])
+            ex_ = ex_ + torch.where(m_, ((ld_[k_ + 2] - ey_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+        c = c + float(S['cc_lpw']) * dt * ex_
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
         zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])
