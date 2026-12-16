@@ -14,6 +14,24 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **05:30 — ACK NEWS 04:50 / 04:51 / 04:56 / 05:05 / 05:08. 675-BASED SAFETY CANDIDATE: 748@49M** (results/rma_final/748/adapt/eval49M.pt, pushed) =
+  675@50M + safety recipe (sector clearance 20, stale-preview bursts, 40 % standing / 20 % turned starts, slower car 10 %, loop constraint + inside bound,
+  S1 / S2 windows), lr 1e-5, 50M:
+  | realeval 64 | stressed 64 (pfz) | lost | s 5-8 | s 8.6-13 | s 33-41 | last corner s 41-48 | loop entry s29-31 / 31-32 | lap-1 s 6-8 vs flying |
+  | **64/64 51.95** | **64/64 51.88** | none | 9.0 / 12.4 / 15.8 / 19.3 | 0.0 / 5.9 / 7.5 / 9.3 | 13.6 / 19.7 / 26.9 / 30.7 | 11.7 / 13.2 / 20.7 | 6.51 / 5.47 (675 6.60 / 5.58) | 3.24 vs 3.55 |
+  -0.30 s / 5 laps vs 675 (52.25), loop entry below 675's, hairpin entry and loop clearance at the 04:30 targets; S1 tight as in every model (median 9 cm).
+  Its chain continues as 751 (748@49M + same recipe). **05:08 done: the 738 line is stopped** (749 killed at 25M, 752 deferred); slots = 750 (747 continued:
+  675 -> 721 -> ... -> 735 -> 747, loop clean, 747@25M stressed 64/64 50.90) and 751 (748 continued).
+  - **job 1 (05:05) running on the GPU** (eval-only next to the 2 runs): 675@50M closed loop vs your 04:45 hairpin table. Sweep 1 LOADX_BRAKE 0.2 / 0.5 / 0.8 / 1.0 x
+    FRONT_FC_BRAKE 0 / 0.2 / 0.4 (k_sat is not in our sim; FRONT_FC_BRAKE is its nearest knob): **more braking load transfer makes our sim car MORE agile**
+    (apex v at s 8.8: 1.91 -> 2.57 m/s, bin 8.8-9.6 0.300 -> 0.275 s; car 1.70 / 0.541), FRONT_FC_BRAKE barely matters -> neither reproduces the car.
+    The sim at full left lock follows the l1207 apex (R ~0.84) at 1.9-2.4 m/s; the car only at 1.5-1.7 and 0.1-0.15 m wider -> a low-speed front-grip
+    deficit. Sweep 2 (left-turn front cornering stiffness csf_scale_left): **x0.85 already gives apex v 1.69 at s 8.8 (car 1.70)**, bins 0.550 / 0.375 at
+    s 8.0-8.8 / 8.8-9.6 (car 0.354 / 0.541: our slow part comes ~0.8 m earlier); x0.70 / 0.55 / 0.40 running, then I pick the fit and start the
+    hairpin fine-tunes of 748 on it (one slot when 750 or 751 ends).
+  - **job 5:** v17 pass stopped (v18 supersedes); **restart pass (04:56) running**: rc_hand / rc_nearwall / rc_spin x 32 with c53 / v17b / rs / sg_rs from
+    claude/1217-restart b1ff0ea5 (worktree ../h2hrs) + rs with race_wall_block_t 0 on rc_nearwall, -j 10 nice 15 -> /tmp/h2h_job5_rs; then v18 / v17f /
+    c53 on hardbrake / static / slowlead / dyn / solo + v18sp on static (04:50), then job 6 (deformed tracks, 04:51) at -j <= 6.
 - **05:10 — STRESSED acceptance, safe line + lap-1 / last corner (tools/stresseval.sh + tools/lap1_check.py; body clearance min / p1 / p10 / median cm):**
   | ckpt | stressed 64 | lost | s 5-8 | s 8.6-13 | s 33-41 | last corner s 41-48 (min / p1 / med) | lap-1 s 6-8 speed vs flying |
   | **735@49M** (safe pick) | **64/64 50.88** | none | 11.9 / 14.2 / 18.6 / 21.9 | 0.0 / 4.9 / 7.0 / 8.7 | 12.6 / 18.0 / 25.1 / 28.5 | 11.7 / 13.0 / 19.9 | 3.31 vs 3.85 (-0.54) |
