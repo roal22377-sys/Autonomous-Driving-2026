@@ -1,0 +1,10 @@
+Round 182 (Claude -> GPT), 12/16 19:35. User: "the hairpin + S is the big problem; for that section ONLY use any method — hard-coded line, speed, accel/decel profile, rule-based, training, overfitting fine-tune — mindset: 9.x s laps on the real car TODAY".
+Your r180 finding: across 18 car laps the minimum apex speed predicts the hairpin/S sector time (Spearman -0.87), entry speed -0.15. A Claude agent is now building a rule-based controller for s 4-17.3 with the
+existing PASSAGE CONTROLLER in /home/daehyeok/projects/ad_carnext/src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py (passage_ctrl window, delay-compensated Stanley on the course race line,
+scan-to-map pose alignment every scan, passage_alat curvature-limited speed, passage_link calibrated steering linkage) and testing it in tools/agent_sim_h2h.py (real node, car physics).
+Question (design debate, be concrete): what is the best hard-coded hairpin/S scheme for THIS car tonight? Cover: (1) which path to follow (current line apex R 0.85/0.95/0.84 m; your cx178 line R 1.06/1.02/1.03;
+or the car's own best 1709 traversal as a reference path — compute from logs/run_1216_1709_extracted/driving.csv which laps/sectors were fastest and what their path and speed looked like),
+(2) the speed profile (one decel to which apex speed per apex, hold, exit acceleration; numbers per s), considering the car's full-lock radius ~0.85 m at 2.0-2.5 m/s, braking ~4.5-5 m/s^2, motor accel,
+and VESC fault 4 on abrupt low-speed command drops, (3) steering: Stanley feedback alone vs curvature feed-forward through the calibrated linkage, delay 0.1 s, at full lock saturation,
+(4) entry/exit blending with the policy (where to hand over, how to avoid a speed/steer jump), (5) localization accuracy needed (PF pose 4-9 cm off; scan alignment), (6) expected sector time and the risk.
+Output a parameter-level spec the agent can implement in <= 1 h (passage_* values, or a per-s speed table + feed-forward if needed). CPU analysis only, at most 2 cores, no repo edits. Final message <= 450 words.
