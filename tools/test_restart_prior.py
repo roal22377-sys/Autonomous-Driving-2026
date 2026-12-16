@@ -162,6 +162,11 @@ def main():
     check('_rs = 53 + only the restart keys', diff <= allowed, str(sorted(diff - allowed)))
     check('_rs race_reloc = the replayed rs string + weak start', b.get('race_reloc', '').strip("'\"") == RS + ',pt_weak_s=2.5',
           b.get('race_reloc'))
+    c = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_sg.yaml'))
+    d = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_sg_rs.yaml'))
+    diff2 = {k for k in set(c) | set(d) if c.get(k) != d.get(k)}
+    check('_sg_rs = 65 (sg) + only the restart keys', diff2 <= allowed, str(sorted(diff2 - allowed)))
+    check('_sg_rs restart keys = _rs restart keys', all(d.get(k) == b.get(k) for k in allowed), '')
     print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASS')
     return 1 if fails else 0
 

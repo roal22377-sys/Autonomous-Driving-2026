@@ -33,6 +33,7 @@ from utils.race_mode import scan_moved                # noqa: E402
 from utils.relocalize import GlobalSearch, Relocator  # noqa: E402
 
 MAP = os.path.join(REPO, 'maps/run_1216_1335')
+DET = {}
 COURSES = os.path.join(REPO, 'src/f1tenth/installation/maps_real')
 LOG_RE = re.compile(r'\[(?:INFO|WARN|ERROR)\] \[(\d+\.\d+)\] \[agent_node\]: (.*)')
 
@@ -142,6 +143,35 @@ def truth_at(i, S, ang, gs_truth, centre, cache):
 
 def pose_err(p, tr):
     return float(np.hypot(*(np.asarray(p[:2]) - tr[:2]))), float(np.degrees(abs(wrap(p[2] - tr[2]))))
+
+
+def start_gate(r, ang, pose, det, scm=1.6, cdeg=20.0, match=0.6, obj_d=0.3, laser_x=0.13, align=False):
+    '''agent_node start-clear gate (H2H on, detections ignored) at a standing scan with the accepted pose ->
+    'clear' / 'wall?' (a return 0.15-0.3 m off a mapped wall: start_clear_max) / 'OBJECT' (> 0.3 m: race_start_obj_max)'''
+    cm = det.cmap
+    r = np.asarray(r, float)
+    u = np.isfinite(r[::8]) & (r[::8] > 0.3) & (r[::8] < 8.0) & (np.abs(ang[::8]) > np.radians(25.0))
+    qx = pose[0] + laser_x * np.cos(pose[2]) + r[::8][u] * np.cos(pose[2] + ang[::8][u])
+    qy = pose[1] + laser_x * np.sin(pose[2]) + r[::8][u] * np.sin(pose[2] + ang[::8][u])
+    if not (u.sum() >= 20 and np.mean(np.abs(cm.signed(qx, qy)[0]) < 0.15) >= match):
+        near = np.sum((np.abs(ang) <= np.radians(10.0)) & np.isfinite(r) & (r > 0.05) & (r < 0.45)) >= 5
+        return 'nomatch+near' if near else 'nomatch'
+    ok = (np.abs(ang) <= np.radians(cdeg)) & np.isfinite(r) & (r > 0.05) & (r < scm)
+    if not ok.any():
+        return 'clear'
+    lx, ly, yaw = pose[0] + laser_x * np.cos(pose[2]), pose[1] + laser_x * np.sin(pose[2]), pose[2]
+    if align:
+        ma = np.isfinite(r) & (r > 0.1) & (r < float(det.cfg.get('align_r', 8.0)))
+        ia = np.flatnonzero(ma)[::4]
+        T, aok = det._align(r[ia] * np.cos(ang[ia]), r[ia] * np.sin(ang[ia]), lx, ly, yaw)
+        if aok:
+            lx, ly, yaw = lx + float(T[0]), ly + float(T[1]), yaw + float(T[2])
+    d = cm.dist(lx + r[ok] * np.cos(yaw + ang[ok]), ly + r[ok] * np.sin(yaw + ang[ok]))
+    if int(np.sum(d > obj_d)) >= 3:
+        return 'OBJECT'
+    if int(np.sum(d > 0.15)) >= 3:
+        return 'wall?'
+    return 'clear'
 
 
 def replay(h, D, S, ts, ang, gs, ov, K, t_end, min_hold=2.0, retry_s=8.0, retry_clear=0.0):
@@ -254,6 +284,9 @@ def main():
                     h['anchors'] = [(float(D['lx'][j[-1]]), float(D['ly'][j[-1]]))]
                     h['anchor_from_log'] = False
         gs_t = gs_for(course, dict(win_yaw_max=np.pi, win_top=24, win_iters=10))
+        if course not in DET:
+            from utils.h2h.detect import CourseMap, Detector
+            DET[course] = Detector(CourseMap(os.path.join(COURSES, course + '.npz')), 0.13, {'align_iters': 4})
         for h in holds:
             tag = f'{run[-4:]}:{h["n"]}'
             if a.holds and tag not in a.holds.split(','):
@@ -289,6 +322,9 @@ def main():
                 gs = gs_for(course, ov)
                 res = replay(h, D, S, ts, ang, gs, ov, K, t_end, retry_clear=RETRY_CLEAR.get(name, 0.0))
                 if res['pose'] is not None:
+                    ig_ = int(np.searchsorted(ts, h['t'] + res['t_go']))
+                    res['gate'] = start_gate(S[ig_], ang, res['pose'], DET[course]) + '/' + \
+                        start_gate(S[ig_], ang, res['pose'], DET[course], align=True)
                     ia = res['i_acc'] if scan_moved(S[res['i_acc']], S[ig]) > 0.3 else ig   # same standing as the go: its reference
                     tq, sq, lq = truth_at(ia, S, ang, gs_t, centre, cache)
                     if tq is not None:
@@ -324,7 +360,8 @@ def show(r, cfgs):
             s += f" {n}: > ({str(q.get('crash', ''))[:34]})"
         else:
             pd = q['t_go'] - q['t_put'] if q.get('t_put') is not None else float('nan')
-            s += f" {n}: {q['t_go']:.1f}s (put+{pd:.1f}) {q['tier'][:10]} " + (f"{e[0]:.2f}m/{e[1]:.0f}d" + ('?' if q.get('amb') else '') if e else '?')
+            s += f" {n}: {q['t_go']:.1f}s (put+{pd:.1f}) {q['tier'][:10]} " + (f"{e[0]:.2f}m/{e[1]:.0f}d" + ('?' if q.get('amb') else '') if e else '?') \
+                + f" gate {q.get('gate', '-')}"
         s += ' |'
     tr = r['truth']
     print(s + f"  ref {'-' if tr is None else f'({tr[0]:.2f},{tr[1]:.2f},{np.degrees(tr[2]):.0f})'} {r['truth_why']}", flush=True)
