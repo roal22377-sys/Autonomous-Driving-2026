@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **02:32 — LOOP-SAFE CANDIDATE: 721@25M** (results/rma_final/721/adapt/eval25M.pt, pushed) = 675@50M + S1 / S2 time-cost windows (s4.8-13.5 /
+  13.5-25) + loop constraint 2.0, lr 2e-5: **realeval 64/64 52.06 s** (675 here 52.29 / lab 52.25), loop table = 675's (entry 6.61 / 5.60 m/s vs 6.60 /
+  5.58; s33-34 / 34-35.5 -0.17 / -0.13 vs -0.16 / -0.12; loop 1.790 vs 1.792), hairpin p10 10.4 cm, s4-17.3 4.42 s, re-brakes 4.9/lap. Small sim gain
+  (-0.05 s/lap), all of it outside the loop. 721 degraded after 25M (38M 61/64, 49M 28/32) -> 723 restarted from 721@25M with loop weight 20.
+  **720 / 722 (710 lineage + loop constraint):** weight 2 did nothing (720 entry 6.90-6.95); **weight 20 (722) works**: entry 6.90 (13M) -> 6.78 / 5.77
+  (25M), offset now INSIDE 675's (-0.15 / -0.10) - still +0.18 / +0.19 m/s at entry and 28-30/32 finished; 724 continues it. 722@13M / 25M 5 laps
+  51.11 / 51.15 (fastest in sim but not loop-safe yet).
 - **02:30 — r194 ask 4 screening (same loop table; rule = entry s29-31 / 31-32 <= 675 + 0.1 m/s AND s33-34 / 34-35.5 not > 0.05 m wider than 675):**
   | model | 5 laps (32) | entry v s29-31 / 31-32 | d s33-34 / 34-35.5 | loop mean | rule | realeval 64 |
   | 675@50M | 52.29 | 6.60 / 5.58 | -0.16 / -0.12 | 1.792 | ref | (lab 64/64 52.25) |
