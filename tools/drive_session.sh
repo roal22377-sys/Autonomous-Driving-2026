@@ -37,6 +37,11 @@ CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
 CAR_ENV='export PYTHONPATH=$HOME/venv/torch210/lib/python3.8/site-packages:$PYTHONPATH && source ~/venv/torch210/bin/activate && cd ~/ros2_ws && source /opt/ros/foxy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=6'
+# (12/17 P44 start stall, car 0610 vmstat: at node +39-45 s context switches 20k -> 250-316k/s, sys 50 %, idle 0, run queue 16-25 =
+# a thread spin / yield storm, not IO) the agent node only: OpenMP / BLAS thread pools small and passive (torch_threads in the yaml
+# sets torch's own intra-op pool). AGENT_THREAD_ENV= (empty) = the old launch environment.
+AGENT_THREAD_ENV=${AGENT_THREAD_ENV-export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_WAIT_POLICY=PASSIVE}
+AGENT_PRE=${AGENT_THREAD_ENV:+$AGENT_THREAD_ENV && }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 REACHED=0
@@ -131,7 +136,7 @@ case "$1" in
       echo "[error] agent_node already running on the car"; exit 1
     fi
     read -p "Press s in the TELEOP tab first, then Enter here to start the agent: "
-    exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" ;;
+    exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && ${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" ;;
   --loc)
     # live localization check of the plan-B models in this terminal (read-only; tools/loc_view.py): OK / CHECK /
     # WRONG / LOST + the map around the car with the scan on it. Run in a second PC terminal next to the session.
@@ -191,7 +196,7 @@ elif [ $CIRCLE = 1 ]; then
 else
   LAST="6 agent"
   mktab agent  "echo 'Wait for bringup, press s in the TELEOP tab, put the car on the track,'; read -p 'then press Enter here to start the agent: '" \
-               "ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS"
+               "${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS"
 fi
 
 if ! command -v gnome-terminal >/dev/null 2>&1; then
