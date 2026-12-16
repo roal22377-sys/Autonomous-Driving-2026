@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **13:50 — gate list update (64 trials).** Pass p50 + weakbrake: **501@50M 64/64 51.01 s | 64/64 50.98 s** (fastest so far),
+  501@38M 64/64 51.10 | 64/64 51.14, 501@25M 64/64 51.16 | 64/64 51.22, 445@49M 64/64 51.20 | 64/64 51.35. All fail grip-10 (55-58/64);
+  grip+10 52-58/64. 501@63M: p50 63/64 (50.98 s) -> FAIL p50. Keeper 32-trial: 501 75M / 88M / 100M = 50.91 / 50.88 / 50.81 s (32/32),
+  gates follow. Running: 502 (long, from 445@49M) + 511 (shortcut + tracker h9). Shortcut 510 (keeper, with tracker): 13M / 25M / 38M =
+  51.53 / 51.43 / 51.43 s, 32/32 -> still slower than the long route.
 - **13:40 — CAREVAL GATE LIST (64 trials; autogate -> results/rma_final/gates.log). Pass p50 64/64 + weakbrake >= 63/64:**
   | checkpoint | CAR_p50 | weakbrake (DRAG 0.3) | grip -10 % (>= 61) | grip +10 % |
   | **501@38M** (from 445@49M, a_brake 4.2-6.0) | 64/64 51.10 s | 64/64 51.14 s | 58/64 54.52 s FAIL | 52/64 48.61 s |
