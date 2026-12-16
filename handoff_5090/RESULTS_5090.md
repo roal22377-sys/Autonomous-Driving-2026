@@ -14,6 +14,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **07:05 — CANDIDATE UPDATE: 767@38M is now my first pick, 761@49M the backup** (results/rma_final/767/adapt/eval38M.pt, pushed; 767 = 757@49M + the 761 recipe
+  (hybrid BC 4 toward 738 in s 4.8-17.3) in the PACK-SAG override: a_max U[3.6, 5.1], speed_gain U[3.2, 4.2] per episode = your lap-fade / consistency ask 1).
+  | ckpt | r199 steer / entry vs 675 | paired s 4.8-16.9 vs 755@49M (stressed) | unstressed 64 GPU / CPU | stressed 64 | P24 32 (CPU) | s 8.6-13 body min / p1 |
+  | **767@38M** | **+0.002 / -0.26 PASS** | **-0.081 (-0.104 .. -0.060), faster 75 %** | **64/64 51.47 / 64/64 51.44** | 63/64 51.51 (lost the START, 2 s) | 31/32 51.62 | 0.0 / 0.0-1.3 |
+  | 761@49M | +0.005 / -0.24 PASS | -0.058 (-0.094 .. -0.024), faster 74 % | 64/64 51.64 / 63/64 51.66 (hairpin entry s 7.5) | 63/64 51.62 (hairpin entry s 6.5) | 32/32 51.74 | 0.0 / 0.2-5.4 |
+  | 767@49M | +0.005 / -0.22 PASS | - | - / 63/64 51.51 (hairpin entry s 7.3) | - | 31/32 51.68 | 0.0 / 5.7 |
+  | 755@49M (car) | +0.003 / -0.08 PASS | 0 | - | 63/64 51.79 (hairpin entry s 7.4) | 32/32 51.74 | 0.0 / 1.4 |
+  767@38M vs 761@49M directly (paired s 4.8-16.9): stressed -0.022 (-0.061 .. +0.017), unstressed CPU -0.037 (-0.056 .. -0.018); 5-lap totals 0.11-0.22 s
+  better. Both lose 2 of 224 runs (64 + 64 + 64 + 32); 767@38M never at the hairpin entry (its losses: one stressed start, one P24 run). 767@49M is not better
+  than 38M, so I pick 38M. If you want the smallest step from the car's 755@49M instead, 761@49M stays valid.
+  - 765 (761@49M continued) drifts in the loop (r199 steer +0.006 / +0.010 / +0.012 at 13 / 25 / 38M) and gets slower -> its continuation 770 removed;
+    queue now 768 (766@49M hybrid 10, running) + 769 (761@49M hybrid 10), 772 (767@49M continued, sag), 771.
 - **07:00 — NEXT CAR CANDIDATE (NEWS 06:24 ask 3): 761@49M** (results/rma_final/761/adapt/eval49M.pt, pushed; 755@49M -> 757 -> 761 = 757@49M continued,
   hybrid BC 4 toward 738's base in s 4.8-17.3 on 757's own adaptation latent, lr 2e-5, safety recipe). It passes the r199 screen and beats 755@49M on s 4.8-16.9
   PAIRED (same seed / episodes, stressed 64, per (run, lap) pairs; new tool handoff_5090/tools/paired_sector.py):
