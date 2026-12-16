@@ -1,9 +1,10 @@
 # 12/17 05:15 RUN 68 = BUILD 66 (agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml) with the 5090 fast model 738@49M (as run 67:
 # lab real node 8/8 lap 9.875 vs 675 10.320; NOT car-tested). Only algo_idx / rma_ckpt differ from run 66.
-# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2) + restart (claude/1217-restart ec84aa5e,
+# 12/17 05:15 BUILD 66 (race candidate) = run 65 (53 + start gate + VESC shaper v2, now with the P43 drive-drop limit 0.7) + restart (claude/1217-restart ec84aa5e,
 # _sg_rs: grid prior, prior tier crash-place window, CCW-only headings, weak start, wall guard + escape 2.0 s, push_gap 1, early retry)
 # + H2H v18 (claude/1217-h2h-verify bdaf6469: speed-only following, h2h_final_L_trail_v18.yaml, move hold / decel / hard gap,
-# go 0.3 s; the v17a H2H node lines) + START CLEAR (deploy, deformed-track test): start_clear_align / det_age 0.5 / reset 2.0
+# go 0.3 s; the v17a H2H node lines) + READY (claude/1217-ready10 dd7f8ff4: [ready] OK / NOT OK <- reasons, diag_top 3,
+# ready_n 3 / cmd 30, torch_threads 0 = as on the car) + START CLEAR (deploy, deformed-track test): start_clear_align / det_age 0.5 / reset 2.0
 # (v17a values) and start_clear_max 2.0 = a block that is NOT an object (returns 0.15-0.3 m off the mapped walls: a cone / wall
 # moved by a crash) holds a standing start at most 2 s instead of 15 s (sim cones10: 15.1 s -> 2 s at the last corner); an OBJECT
 # (>= 3 returns > 0.3 m off the walls, or an H2H detection ahead: a stopped car, a person) still holds up to race_start_obj_max.
@@ -193,6 +194,14 @@ agent_node:
     race_restart_mmax: 4.0
     race_weak_cap: 1.2
     race_grid: '0.6,0.1;27.5,-0.15'   # (12/17 grid prior, restart ec84aa5e) start spot (27 starts 12/17: median x 8.86 y 3.20) + half lap (race line s 24.9 = x 5.25 y 6.69)
+    ready_n: 3                   # (b66 = ready10 dd7f8ff4, rd) was 5
+    ready_cmd: 30.0              # (b66 = rd) was 35 (measured 33-37 Hz with the bag)
+    ready_pf: 12.0               # (b66 = rd) same
+    ready_gap: 0.060             # (b66 = rd) same
+    ready_gaps: 0                # (b66 = rd) new key, same as before (0 gaps)
+    ready_min_s: 30.0            # (b66 = rd) same (CPU-starvation window 8-28 s after the first command on 0442 / 0454 / 0458)
+    diag_top: 3                  # (b66 = rd) new: the 3 busiest car processes in [diag] (find what takes the CPU)
+    torch_threads: 0             # (b66) 0 = torch default (all cores) as on every car run so far; rd's 2 is an A/B, never measured on the car
     race_retry_clear_s: 3.0
     race_lock_dir: true
     race_wall_block_t: 2.0
