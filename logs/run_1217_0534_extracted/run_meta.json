@@ -1,0 +1,19 @@
+{
+ "run": "1217_0534",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b66",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "2228e111",
+ "notes": "Run 66 solo 5 laps (65 + H2H v18 + restart/grid prior + ready/diag), 16.6 V. START DELAY: r at +39.0 s after node start, inside the CPU stall (PF 6-9 Hz, cmd 8-15 Hz, invalid poses at +33..38 s, load 5-7) -> start gate held 0.2 + 3.4 + 1.1 s, 'standing with the localization lost' -> wheels +4121 ms. Car stood at s 0.0-0.1 (pose s flips 0.0 <-> 51.4); grid prior 'no start spot fits' -> course-wide search x6. [diag] top: agent_node ~100 %, live_status.py (PLACE helper tab) 29-42 %, drive_watchdog 28-38 %. Laps 16.03 (incl. start delay) / 10.12 / 10.02 / 10.42 / 10.17 / 10.29 (65: 9.89-10.13). 0 VESC faults.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "b66",
+  "start_delay",
+  "cpu_stall",
+  "slow"
+ ]
+}
