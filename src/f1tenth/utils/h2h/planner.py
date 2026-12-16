@@ -146,6 +146,7 @@ class H2H:
         self.idle = False
         self.sm.reset()
         self.v_cap = None
+        self.sd, self.sd_cap = None, None
         self.f_state = None
         self.f_hist.clear()
         self.vs_ema = {}
@@ -311,6 +312,74 @@ class H2H:
             self.f_vl_prev = (t, float(vl), o.get('id'))
         self.follow_on = True
         self.f_gap, self.f_ref = gap, gref
+        return cur
+
+    def _side_rule(self, res, obs, t, v, d_e):
+        '''(12/17 P43, sm.side_hold) NO SIDE BY SIDE: a MOVING car (ever dynamic, not a new / static track) off our path (not the
+        trailing cap's target) within side_lat m across (centres) that we reach (0 < gap <= side_gap) -> a speed cap that falls at
+        <= side_dn m/s^2 to its speed - side_dv and then follows it at side_ref m (vs + side_k (gap - side_ref), never above
+        vs - side_dv closer than side_ref). Latched to that car while it is <= side_gap + 1.5 m ahead or ALONGSIDE (gap down to
+        -side_back, also when it left the front view: the last cap holds side_hold_t s). Released with a rise of <= side_up m/s^2.
+        Car 0458 t 180.5: the opponent at d +1.0 (we -0.3) went from 1.5 m ahead to 1.6 m behind with H2H in GB and no cap at
+        6.4 m/s; the policy then flinched into the loop-entry wall. The r196 doctrine: never pass, stuck behind is acceptable'''
+        c = self.sm.cfg
+        lat, gmax, back = float(c.get('side_lat', 1.4)), float(c.get('side_gap', 10.0)), float(c.get('side_back', 2.0))
+        dv, dn, up = float(c.get('side_dv', 0.3)), float(c.get('side_dn', 2.5)), float(c.get('side_up', 1.5))
+        ref, k, hold = float(c.get('side_ref', 3.0)), float(c.get('side_k', 0.5)), float(c.get('side_hold_t', 1.5))
+        S = getattr(self, 'sd', None)
+        if S is not None and t - S['t'] > 1.0:
+            S = self.sd = None                   # stale (no H2H step for 1 s: idle / lost / restart): forgotten
+        dt = min(max(t - S['t'], 0.0), 0.2) if S else 0.0
+        cb = res.get('cap_by')
+        vmin, tstop = float(c.get('side_vmin', 0.3)), float(c.get('side_stop_t', 2.0))
+        cand = []
+        for o in obs:
+            lat_ = S is not None and S['id'] == o.get('id')
+            if not o.get('dyn') or o.get('kind') in ('new', 'static') and not lat_:
+                continue
+            if float(o['vs']) < -0.5 or abs(float(o['d']) - d_e) >= lat:
+                continue
+            if not lat_ and float(o['vs']) < vmin:
+                continue                         # a car standing off the line is not raced (static rules as before)
+            if lat_ and float(o['vs']) < vmin and t - S.get('t_move', t) > tstop:
+                continue                         # it stopped for side_stop_t s (crashed / parked): released
+            g = float(o['gap'])
+            if cb is not None and g > 0.0 and (cb.get('id') == o.get('id') or (abs(float(cb['gap']) - g) < 0.8
+                                                                              and abs(float(cb['d']) - float(o['d'])) < 0.6)):
+                continue                         # on our path (or a part of that object: legs / box): the trailing cap / follow law has it
+            if 0.0 < g <= gmax or (lat_ and -back < g <= gmax + 1.5):
+                cand.append(o)
+        if cand:
+            o = min(cand, key=lambda q: q['gap'])
+            vs_, g_ = max(float(o['vs']), 0.0), float(o['gap'])
+            if g_ >= ref:                        # far: the speed from which side_dn still ends at its speed side_ref m behind it
+                tr_ = float(c.get('side_t_react', 0.4))
+                tgt = vs_ + float(np.sqrt(2.0 * dn * max(g_ - ref - max(float(v) - vs_, 0.0) * tr_, 0.0)))
+            else:                                # closer than side_ref: fall back (<= its speed - side_dv), then follow at side_ref
+                tgt = max(min(vs_ - dv, vs_ + k * (g_ - ref)), 0.0)
+            if S is None and tgt > float(v) + 1.5:
+                return None                      # not needed yet (nothing latched)
+            if S is None or S.get('rel'):
+                pv_ = getattr(self, 'sd_last', None)
+                cur = float(v) if S is None else float(S['cur'])
+                if pv_ is not None and 0.0 <= t - pv_[0] < 0.3 and pv_[1] is not None:
+                    cur = min(cur, float(pv_[1]))       # continues from the last H2H cap (no step up)
+            else:
+                cur = float(S['cur'])
+            cur = max(tgt, cur - dn * dt) if cur > tgt else min(tgt, cur + up * dt)
+            tm_ = t if (S is None or S['id'] != o.get('id') or vs_ >= vmin) else S.get('t_move', t)
+            self.sd = dict(id=o.get('id'), t=t, t_last=t, cur=cur, rel=False, gap=float(o['gap']), t_move=tm_)
+            return cur
+        if S is None:
+            return None
+        if not S.get('rel') and t - S['t_last'] < hold and S.get('gap', 9.0) <= 0.5:
+            S['t'] = t                           # alongside / just behind and out of view: the last cap holds
+            return float(S['cur'])
+        cur = float(S['cur']) + up * dt          # released: the cap rises at side_up until the policy is below it
+        if cur > float(v) + 1.0:
+            self.sd = None
+            return None
+        S.update(t=t, cur=cur, rel=True)
         return cur
 
     def _static_pass(self, res, obs, t, lf):
@@ -614,10 +683,23 @@ class H2H:
                           f"in_obs {[(round(o['gap'], 2), round(o['d'], 2), o.get('ghost')) for o in ob_]} mode {res.get('mode')} "
                           f"ghosts {[(round(o['gap'], 2), o['id']) for o in obs if o.get('ghost')]}", flush=True)
         v_cap = self.follow(res, t, v)
+        self.sd_cap = None
+        if self.sm.cfg.get('side_hold'):
+            try:
+                sc_ = self._side_rule(res, obs, t, v, d_e)
+            except Exception:                    # noqa: BLE001 (never stop the step)
+                sc_, self.sd = None, None
+            if sc_ is not None and (v_cap is None or sc_ < v_cap):
+                v_cap = sc_
+                self.follow_on = True            # smooth speed matching: no STOP latch in the node (as the follow law)
+                self.stats['side_hold'] = self.stats.get('side_hold', 0) + 1
+            self.sd_cap = sc_
+        self.sd_last = (t, v_cap)
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
                                v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)
         self.v_cap = v_cap
-        self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None
+        self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None \
+            and (v_cap is None or not self.sm.cfg.get('side_hold'))     # (side_hold) its hold / release ramp needs full steps
         st = self.stats
         st['steps'] += 1
         st['modes'][res['mode']] = st['modes'].get(res['mode'], 0) + 1

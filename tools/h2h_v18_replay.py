@@ -1,5 +1,5 @@
 '''(12/17 v18) car-log H2H replay: detect -> track -> plan on the car's own scans and poses + the node's STOP latch / move hold
-emulated. usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML [sm.key=val]  (env PH_ROWS=out.csv)
+emulated. usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML [sm.key=val]  (env PH_ROWS=out.csv, PH_COURSE=course.npz)
 offline H2H pipeline (detect -> track -> plan) on a car log with the car's poses: phantom cap events
 usage: ph_pipe.py RUN_DIR H2H_YAML [key.sub=val ...]   (env PH_ROWS=csv: write per-step rows)
 poses: the car's logged detection pose (h2h csv det_x/det_y/det_yaw minus the logged alignment) where that scan was detected on the
@@ -13,8 +13,8 @@ import yaml as _y
 NP = _y.safe_load(open(nyml))['agent_node']['ros__parameters']
 cfg = load_cfg(yml); cfg['detect']['process'] = False
 for kv in sys.argv[4:]:
-    k, v = kv.split('='); b, kk = k.split('.'); cfg[b][kk] = type(cfg[b][kk])(float(v)) if not isinstance(cfg[b][kk], (tuple, list)) else eval(v)
-CN = '/home/daehyeok/projects/ad_cn_h2hv/src/f1tenth/installation/maps_real/Final1216L_l1207.npz'
+    k, v = kv.split('='); b, kk = k.split('.'); cfg[b][kk] = (type(cfg[b][kk])(float(v)) if not isinstance(cfg[b][kk], (tuple, list)) else eval(v)) if kk in cfg[b] and cfg[b][kk] is not None else eval(v)
+CN = os.environ.get('PH_COURSE', '/home/daehyeok/projects/ad_cn_h2hv/src/f1tenth/installation/maps_real/Final1216L_l1207.npz')
 pl = H2H(CN, mode='active', cfg=cfg, laser_x=0.13)
 tp = TrackPreview(np.load(CN)['raceline'], DEFAULT)
 z = np.load(os.path.join(run, 'scan.npz')); st = z['stamp']; R = z['ranges']; a = float(z['angle_min']) + np.arange(R.shape[1]) * float(z['angle_increment'])
@@ -112,7 +112,8 @@ for k in range(len(st)):
     cb_ = res.get('cap_by') or {}
     out_ = emulate(ts, pl.v_cap, bool(getattr(pl, 'follow_on', False)), float(cb_.get('gap', 9.0)), res.get('mode'), cb_.get('kind') if cb_ else None, float(cb_.get('vs', 0.0)) if cb_ else 0.0)
     rows.append(dict(t=tb, cbk=cb_.get('kind'), cbv=cb_.get('vs'), cbg=cb_.get('ghost'), vtr=res.get('v_trail'), out=out_, gap=cb_.get('gap'), fvs=getattr(pl, 'f_vs', None), fon=bool(getattr(pl, 'follow_on', False)), cid=cb_.get('id'), ovs=cb_.get('vs'), s=tg.get('ego_s'), v=v, cap=pl.v_cap, kind=tg.get('opp_kind'), opp_s=tg.get('opp_s'), opp_d=tg.get('opp_d'),
-                     mode=res.get('mode'), reason=res.get('reason'), ntr=len(pl.trk.tracks)))
+                     mode=res.get('mode'), reason=res.get('reason'), ntr=len(pl.trk.tracks), path=int(res.get('path') is not None), ego_d=tg.get('ego_d'),
+                     sd=getattr(pl, 'sd_cap', None), sdid=(getattr(pl, 'sd', None) or {}).get('id'), sdg=(getattr(pl, 'sd', None) or {}).get('gap')))
 D = pd.DataFrame(rows)
 D.to_csv(os.environ.get('PH_ROWS', '/dev/null'), index=False)
 print(f"{os.path.basename(run)} {os.path.basename(yml)}: steps {len(D)}, cap rows {int(D.cap.notna().sum())}")

@@ -70,6 +70,11 @@ sm:
   follow_init_bound: true  # (v18) the follow output starts from the RSS bound (no step to an RSS+stop_below 0) (old false)
   follow_jump: 0.8         # (v18, P41: legs / box tracks 0.6-0.7 m apart) gap jump that restarts the speed estimate (v17a default 0.6)
   follow_appr: false      # (v18a code, OFF: open-loop log replays cannot rate it; closed-loop sim first) approach profile (old false)
+  # (12/17 P43, car 0458 crash 2: a slower car 1 m off our line at the loop entry, H2H in GB without a cap, we passed it at 6.4 m/s
+  # and the policy flinched into the wall) NO SIDE BY SIDE: a moving car within 1.4 m across that we reach -> cap from the 2.5 m/s^2
+  # stopping profile, fall back to its speed - 0.3 and follow 3 m behind; held alongside / out of view 1.5 s (planner._side_rule)
+  side_hold: true         # (old false)
+  side_gap: 10.0          # [m] zone ahead (the profile only binds when we close in)
   new_inherit_r: 0.0      # (v18) OFF: never give speed credit to a NEW track (r196)
   follow_k: 1.0
   follow_vmin: 0.35
