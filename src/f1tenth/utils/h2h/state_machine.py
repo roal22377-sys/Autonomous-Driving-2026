@@ -40,6 +40,8 @@ SM_DEFAULT = dict(
                                # ot_sectors too (with ot_sectors alone the car waited behind a stopped car outside the sector forever)
     # trailing speed (B2.7): RSS stop distance, simulator DEFAULT_H2H safe_*
     safe_gap=1.0,          # [m] centre-to-centre gap left at standstill
+    safe_gap_static=0.0,   # (12/16 21:15, P27 spec 4) [m] added to safe_gap for a target slower than static_v_gap (a stopped box /
+    static_v_gap=0.3,      # car / person): the STOP + low-speed roll-out left 0.44 m body gap behind a box seen from 12 m
     safe_a_ego=3.0, safe_a_opp=4.5, safe_t_react=0.2,
     safe_range=10.0,       # [m] cap from obstacles up to this far ahead
     safe_lat=0.30,         # [m] ... whose edge is within this of the planned path centre (ego half width + 0.15)
@@ -123,7 +125,8 @@ def trailing_speed(gap, v_opp, visible, cfg=SM_DEFAULT):
     # (12/10) RSS with the EGO's reaction time: v*tr + v^2 / (2 ae) <= gap - safe_gap + vo^2 / (2 ao). The first version
     # subtracted vo*tr (the opponent's speed), so a standing box (vo = 0) had no reaction term and the sim stopped
     # 0.47 m centre-to-centre (4 cm to the box) instead of safe_gap 1.0 m
-    room = max(float(gap) - cfg['safe_gap'], 0.0)
+    sg_ = cfg['safe_gap'] + (float(cfg.get('safe_gap_static', 0.0) or 0.0) if vo < float(cfg.get('static_v_gap', 0.3)) else 0.0)
+    room = max(float(gap) - sg_, 0.0)
     v = max(float(np.sqrt((ae * tr) ** 2 + 2.0 * ae * room + (ae / ao) * vo * vo)) - ae * tr, 0.0)
     al, vl = cfg.get('safe_a_low') or ae, cfg.get('safe_v_low') or 0.0
     if al < ae and vl > 0.0:
