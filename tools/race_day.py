@@ -167,6 +167,7 @@ def radius_by_side(P, chord=1.0, ds=0.05):
 STATION_KEYS = {                     # key: (kind, row separator, field separator), from agent_node.py declare_parameter
     'h2h_trail_curv_sec': ('wins', ',', ':'), 'h2h_trail_pp_sec': ('wins', ',', ':'), 'section_cap': ('wins', ',', ':'),
     'section_floor': ('wins', ';', ':'), 'push_sectors': ('wins', ';', ':'), 'passage_ctrl': ('win1', ';', ':'),
+    'section_vfloor': ('wins', ',', ':'), 'section_rise': ('wins', ',', ':'),     # (12/17 P40 run 60) 's0:s1:v,...'
     's2_trim_win': ('chain', None, ':'), 'loop_trim': ('chain', None, ':'), 'steer_lead_win': ('chain', None, ':'),
     'hp_v_blend': ('chain', None, ':'), 'hp_z_win': ('chain', None, ':'), 'hsc_win': ('chain', None, ':'),
     'hp_h_table': ('table', ',', ':'), 'hp_h_vref': ('table', ',', ':'), 'hp_v_table': ('table', ',', ':'),

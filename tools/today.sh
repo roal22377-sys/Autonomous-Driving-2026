@@ -43,6 +43,7 @@ N[59]="5090 새 모델 722@49M (710 = 헤어핀~S 빠름 + 루프를 675처럼 �
 M[56]=race703g_finL_vgm_h2h_fastrel
 M[58]=race675g_finL_vgm_h2h_fastrel_grip2
 M[59]=race722g_finL_vgm_h2h_fastrel
+N[60]="53 + 헤어핀 정점 '일찍·부드럽게 가속' (정점 s 8.2~9.6 명령 >= 1.6 m/s, s 8.8~11.2 보내는 명령 오름 <= 5 m/s^2) - 혼자 주행(H2H 제한·재출발·정지 2초 안 아닐 때)만. 로그 [rule] apex floor. 53과 A/B"; M[60]=race675g_finL_vgm_h2h_fastrel_apex
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)

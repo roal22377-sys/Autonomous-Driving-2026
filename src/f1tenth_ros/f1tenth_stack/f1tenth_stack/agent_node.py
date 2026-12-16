@@ -335,6 +335,14 @@ class AgentNode(Node):
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
     self.declare_parameter('section_cap', '')          # (12/16) 's0:s1:v,...' speed caps along the race line ('' = off)
+    # (12/17 P40, run 60) hairpin apex: 'start the throttle earlier and gentler'. section_vfloor 's0:s1:v,...' = command >= v [car m/s]
+    # (the name section_floor is taken: scale x braking envelope); section_rise 's0:s1:a,...' = the sent command rises <= a [m/s^2].
+    # Solo / plain racing only: not under any H2H cap or mode, teleop, lost, race hold / restart, relocation / start gate, within
+    # section_vf_stand s of a standstill, or below section_vf_wheel wheel speed; never above the speed limit. '' = off
+    self.declare_parameter('section_vfloor', '')
+    self.declare_parameter('section_rise', '')
+    self.declare_parameter('section_vf_wheel', 1.0)
+    self.declare_parameter('section_vf_stand', 2.0)
     self.declare_parameter('section_win_m', 12.0)
     # (12/16 22:50, Codex r186 A5) S2 TROUGH TRIM, off by default: in the S2 trough (course s window, near the line, left lock,
     # wheels 1.90-2.55 m/s, fresh pose / scan, nothing else intervening) the guarded command u0 becomes
@@ -923,6 +931,15 @@ class AgentNode(Node):
     self.push_hits, self.push_env = 0, {}
     self.sec_floor = [tuple(float(q) for q in p.split(':')) for p in str(self.get_parameter('section_floor').value or '').split(';') if p.strip()]
     self.sec_env, self.sec_hits = {}, 0
+    def win_(k):                          # 's0:s1:x,...' -> [(s0, s1, x)]
+      return [tuple(float(q) for q in w.split(':')) for w in str(self.get_parameter(k).value or '').split(',') if w.strip()]
+    vfl_, vri_ = win_('section_vfloor'), win_('section_rise')
+    self.vf = None if not (vfl_ or vri_) else dict(fl=vfl_, ri=vri_, n=0, mx=0.0, rn=0, rmx=0.0, inw=False, st_t=-1e9,
+                                                   blocked=0, why='', laps=0, sa=float('nan'), sb=float('nan'))
+    if self.vf is not None:
+      self.get_logger().warn(f'[rule] APEX FLOOR {vfl_} (cmd >= v m/s) + RISE {vri_} (sent cmd up <= a m/s^2): solo only, wheels >= '
+                             f"{float(self.get_parameter('section_vf_wheel').value):.1f} m/s, not within "
+                             f"{float(self.get_parameter('section_vf_stand').value):.1f} s of a standstill")
     # (12/16 r186) s2_trim / loop_trim / launch_test state + counters (steps, episodes)
     self.s2_floor, self.s2_on, self.s2_now, self.s2_trim_hits, self.s2_trim_n, self.s2_trim_dv_max = 0.0, False, False, 0, 0, 0.0
     self.s2_block = {}
@@ -2237,6 +2254,11 @@ class AgentNode(Node):
         if float(action[1]) < fl:
           action[1] = fl
           self.sec_hits += 1
+    if self.vf is not None:
+      try:                                # (12/17 P40 run 60) apex floor + gentle rise (after the floors, before the slew)
+        self.apexShape(action, fb_now, teleop_active, lost_for, now_t, dt, cap)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[rule] apex floor failed: {e!r}', throttle_duration_sec=2.0)
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     tc_ = getattr(self, 'tc_vc', None)
@@ -2897,6 +2919,78 @@ class AgentNode(Node):
     bv = np.r_[np.full(7, 0.15), np.full(7, -0.15), 0.05, -0.05, 0.05, -0.05]
     c, s_ = np.cos(yw), np.sin(yw)
     return float(np.min(self.hsc['det'].cmap.dist(x + c * bu - s_ * bv, y + s_ * bu + c * bv)))
+
+  def apexBlock(self, fb_now, teleop_active, lost_for, now_t):
+    '''(12/17 P40) why the apex floor / rise must not act now ('' = clear): plain solo racing only'''
+    if fb_now or teleop_active or lost_for > 0.0 or self.carpv is None or self.carpv.hint is None or self.odom_speed is None:
+      return 'lost / fallback / teleop'
+    hh = getattr(self, 'h2h', None)
+    if hh is not None and hh.active and (hh.v_cap is not None or (hh.res or {}).get('mode') in ('TRAIL', 'OT', 'STOP')):
+      return 'h2h'
+    if getattr(self, 'h2h_vc', None) is not None or getattr(self, 'tc_vc', None) is not None \
+       or time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0:
+      return 'h2h recent'
+    R_ = getattr(self, 'race', None)
+    if R_ is not None and (R_.state != 'drive' or R_.get('rs_odom') is not None or R_.get('lr') is not None):
+      return 'race hold / restart'
+    if getattr(self, 'reloc_active', False) or getattr(self, 'zero_why', None) or getattr(self, 'start_block_t0', None) is not None:
+      return 'relocation / start gate / stop'
+    gg_ = getattr(self, 'gg', None)
+    if gg_ is not None and (gg_.get('h_arm') or gg_.get('h_launch') or gg_.get('h_t0') is not None):
+      return 'grip restart window'
+    if now_t - self.vf['st_t'] < float(self.get_parameter('section_vf_stand').value):
+      return 'standstill window'
+    if abs(float(self.odom_speed)) < float(self.get_parameter('section_vf_wheel').value):
+      return 'slow'
+    if not self.abOn():
+      return 'A/B arm A'
+    return ''
+
+  def apexShape(self, action, fb_now, teleop_active, lost_for, now_t, dt, cap):
+    '''(12/17 P40, run 60) hairpin apex: command >= section_vfloor v, then the sent command rises <= section_rise a (both in race-line
+    windows, car units); a summary line per pass: [rule] apex floor: raised N cmds, max +X'''
+    V = self.vf
+    if self.odom_speed is not None and abs(float(self.odom_speed)) < 0.3:
+      V['st_t'] = now_t
+    s_c = None
+    if self.carpv is not None and self.carpv.hint is not None:
+      s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    inw = s_c is not None and any(a_ <= s_c <= b_ for a_, b_, _ in V['fl'] + V['ri'])
+    if not inw:
+      if V['inw'] and (V['n'] or V['rn'] or V['blocked']):
+        V['laps'] += 1
+        self.get_logger().info(f"[rule] apex floor: raised {V['n']} cmds, max +{V['mx']:.2f} m/s; rise limited {V['rn']} cmds, max "
+                               f"-{V['rmx']:.2f} m/s, acted at s {V['sa']:.2f}..{V['sb']:.2f} (pass {V['laps']}"
+                               f"{', blocked ' + str(V['blocked']) + ' (' + V['why'] + ')' if V['blocked'] else ''})")
+      V.update(n=0, mx=0.0, rn=0, rmx=0.0, blocked=0, why='', sa=float('nan'), sb=float('nan'))
+      V['inw'] = False
+      return
+    V['inw'] = True
+    why = self.apexBlock(fb_now, teleop_active, lost_for, now_t)
+    if why:
+      V['blocked'] += 1
+      V['why'] = why
+      return
+    u0 = float(self.policy_to_car_speed(float(action[1])))
+    fl = max([v_ for a_, b_, v_ in V['fl'] if a_ <= s_c <= b_] or [0.0])
+    if cap > 0:
+      fl = min(fl, float(self.policy_to_car_speed(cap)))
+    u = u0
+    if fl > u:
+      u = fl
+      V['n'] += 1
+      V['mx'] = max(V['mx'], fl - u0)
+    ri = [r_ for a_, b_, r_ in V['ri'] if a_ <= s_c <= b_]
+    if ri and self.prev_speed_cmd is not None:
+      lim = float(self.policy_to_car_speed(float(self.prev_speed_cmd))) + min(ri) * dt
+      if u > lim:
+        V['rn'] += 1
+        V['rmx'] = max(V['rmx'], u - lim)
+        u = max(lim, min(u, fl) if fl > 0 else lim)  # the floor may still hold the command up (never below it)
+    if u != u0:
+      action[1] = float(self.car_to_policy_speed(u))
+      V['sa'] = s_c if V.get('sa') != V.get('sa') or V.get('sa') is None else V['sa']
+      V['sb'] = s_c
 
   def hscBlock(self, fb_now, teleop_active, lost_for):
     '''why the controller must not drive now ('' = clear)'''
