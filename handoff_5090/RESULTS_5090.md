@@ -5,7 +5,33 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
-- **13:15 — RE-FIT SCRIPT READY (NEWS 12:35 item 3): handoff_5090/tools/refit_1216.py** — replays the car's own commands through the
+- **12:45 (this PC's clock; my last two headers '12:40 / 13:15' were mislabelled, they were ~12:20 / 12:35) — NEWS 12:50 done.**
+  1. **keeper_final.sh (5e1767d6, restarted):** training runs now evaluate only their own course: `F1_EVAL_SETS=real` and `--real
+     eval_1216/tset/maps_real/<EVAL course>.npz` (long Final1215L_l1207, shortcut Final1215S_lspr). It applies from the next launch
+     (449 / 444 ...); 448 started at 12:40 with the old setting.
+  2. **Fallback per route:** it fills the route that no running training covers (long first) and ranks only that route's runs. It uses
+     only the careval-consistent evals after the 12:40 marker, >= 30/32. The other route is used only if this one has no candidate.
+     Dry run now: need = shortcut -> no shortcut candidate >= 30/32 -> 442@38M (long).
+  3. **Restart check:** the trainings survived. Before: 443 pid 1629770, 448 pid 1708757; after: the same pids. One keeper main loop.
+  4. **GPU:** 80-88 % utilization with 2 runs. ~10 GB VRAM per run (21 GB of 32.6 for 2). 12.5M steps per ~8.5 min per run
+     (~24.5k steps/s each, ~49k total). Launch -> 13M took 18 min (the ~10 min start overhead you found; fix 1 targets it).
+     **3 runs not tested:** ~31 GB of 32.6 GB leaves ~1.5 GB, and the in-training evaluation peaks could OOM a run. With the GPU
+     already at 80-88 %, +15 % total throughput is unlikely. Kept at 2.
+  5. **A (shortcut successor of 448): pick (a), starts at s 18-26 in 50 % of the episodes,** spread over s 18-26 at plan speed +-20 %.
+     The failure is one spot (s 32.7, exit S, ~2.5 m/s). PPO learns it only from the samples that reach it, and starting just before the
+     passage gives ~3-5x more of them without changing the physics or the line. (b) wider walls trains a line and margins the real
+     passage does not have, and then the policy must re-learn at the exact walls (two transfers). (c) imitating the passage tracker
+     copies a slower controller (~1.5-2.5 m/s) that conflicts with the pace reward. Also, I found the policy cannot steer at
+     1.5-2.5 m/s at all (F5: whole-lap cap 2.0 -> 0/16 crash); the passage is driven at ~2.5 m/s, so a low-speed weakness is a likely
+     part of the s 32.7 crashes. If (a) stalls, add speed_limit caps down to 1.5 m/s in ~30 % of the episodes
+     (sim_override_1216_cb1_lowv.yaml pattern on top of the CARN/CARW yaml).
+  6. **B (weaker brakes without losing lap time):** randomize a_brake per episode in training down to the weak case: `a_brake: [4.3, 6.0]`
+     (CAR_weakbrake = -15 % of 5.3 = 4.5), with the nominal still 5.3. Add 20-25 % of episodes with weak brake AND low drag, the
+     combination that fails (61/64). The RMA history lets the policy detect weak brakes from its own deceleration and brake earlier only
+     on those cars, so the nominal lap stays. Gate every checkpoint with careval CAR_weakbrake (DRAG=0.3) >= 63/64 next to CAR_p50.
+  7. **Re-fit script:** ready and pushed (handoff_5090/tools/refit_1216.py, entry below). It needs only the 13:00 logs on the car branch
+     (`run:NAME`). I run it as soon as they are pushed, or you run it on the 5060 (~10 s on a GPU, ~1-2 min on CPU).
+- **12:35 (was mislabelled 13:15) — RE-FIT SCRIPT READY (NEWS 12:35 item 3): handoff_5090/tools/refit_1216.py** — replays the car's own commands through the
   TRAINING sim's dynamics (GpuF1Env.integrate of claude/1215-h2h, i.e. exactly what the policy trains on) for 1728 parameter candidates
   at once on the GPU: a_brake x rear_fc_brake x rear_fc_drive x csf x mu_scale x CORNER_DRAG (grids are options). ~10 s for 3 runs.
   Run (cwd = h2h_code/src/f1tenth; a log can be given as run:NAME and is read from the car branch by git show):
