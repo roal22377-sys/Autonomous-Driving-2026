@@ -1,3 +1,4 @@
+# 12/16 13:20 passage table h9 (GPT r163): car-like sim 123/128 (h1 53/64), no crash inside the passage; real node 0/8 at 0.6 and 0.8, 0/16 at 1.0
 # 12/16 12:25 SHORTCUT track of the two-track test: 437@49M outside, passage tracker (car-fit table h1) inside. Start at passage_track_vs 0.6
 # 12/16 SHORTCUT, CAR TEST (never driven on the car yet): 188@24M outside, passage tracker in s 21-43 m, tables for the car physics identified from 5 car logs.
 # START SLOW: passage_track_vs 0.6 -> 0.8 -> 0.9 -> 1.0, 3 clean passes each; stop rules in docs/SHORTCUT_TRACKER_1216.md. Not a race config before that.
@@ -84,7 +85,7 @@ agent_node:
     zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
     zone_margin: 1.5
     # (12/16) optimized shortcut trajectory + delay-aware tracker (docs/SHORTCUT_TRACKER_1216.md)
-    passage_track: src/f1tenth/installation/passage/Final1215S_car_h1.npz
+    passage_track: src/f1tenth/installation/passage/Final1215S_car_h9.npz
     passage_track_win: '21.0:43.0'
     passage_track_align: true      # scan-to-map alignment from the tracker's own prediction (the PF pose jitters 7-8 deg in yaw on the car)
     passage_track_vs: 0.6
