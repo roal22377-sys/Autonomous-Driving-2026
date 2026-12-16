@@ -129,3 +129,6 @@ agent_node:
     zone_curv: 0.35
     zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
     zone_margin: 1.5
+    # (12/17 02:00 grip guard, Codex r190 B6) SHADOW: computed + logged ('[grip] shadow' lines, ctl csv gg_* columns), the command is NOT
+    # changed. Run 55 = the same with grip_guard 2 (on). Off: grip_guard 0
+    grip_guard: 1

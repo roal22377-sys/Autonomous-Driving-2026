@@ -36,6 +36,9 @@ N[53]="675 + 빠른 출발 넘김 (fast release, H2H 켬): r 누르면 mux가 �
 N[54]="53 + 출발 슬립 제한 약하게 (첫 출발만: launch_hold_t 0.45, 바퀴+0.42; r에서 무장, 로그 [launch]/[rule] launch_test 확인), 53번과 번갈아 출발 3번씩"; M[54]=race675g_finL_vgm_h2h_fastrel_lb2
 N[51]="BC-1 7675 = 675을 오늘 실차 최고 헤어핀+S 통과로 모방 미세조정 (H2H 켬) 5랩: 헤어핀 진입 s6.3~8.6 속도 명령 +0.07~0.12, S2 바닥 s13.5~15.5 +0.05~0.09 m/s, 조향·S1·나머지 = 675; 37번 2312 기록과 비교"; M[51]=race7675g_finL_vgm_h2h
 N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5랩: 헤어핀 진입 +0.13~0.14, S2 바닥 +0.08~0.10 m/s; 51번이 깨끗할 때만"; M[52]=race7676g_finL_vgm_h2h
+N[55]="53 + 그립 보호 켬 (grip_guard 2): 풀조향에서 가속 요청만 막음 (바퀴 속도 +0.1 아래로는 안 내림 = 브레이크 안 씀) — S1 오른쪽 탈출 2.8 / 왼쪽 되감기 3.1 / 자동 재출발 2초 2.5 / 위치 2번 연속 놓침 3.0 m/s; 로그 [grip] CUT 확인, 53번(그림자 기록만)과 비교"; M[55]=race675g_finL_vgm_h2h_fastrel_grip
+N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) + 53과 같은 설정 (빠른 출발, H2H 켬). 경고: RUN_TODAY에 [빌드] 56 줄이 나온 뒤에만 (이 PC 실제 노드 안전 점검 중). 5랩, 53과 비교"
+M[56]=race703g_finL_vgm_h2h_fastrel
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
@@ -55,6 +58,7 @@ case "${1:-}" in
     done
     git add -f logs/run_1216_2*_extracted logs/run_1217_*_extracted 2>/dev/null || true
     git add -f logs/h2h_*121[67]*.csv logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv logs/h2h_hp_*.csv 2>/dev/null || true
+    git add -f logs/cpu_1217_*.txt 2>/dev/null || true
     [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
     git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
