@@ -153,3 +153,6 @@
 439_eval25M 12-16 10:53:42 finished 0/32  | 
 438_eval49M 12-16 10:56:55 finished 0/32  | 
 439_eval38M 12-16 11:01:11 finished 0/32  | 
+439_eval49M 12-16 11:10:32 finished 0/32  | 
+459_eval13M 12-16 11:13:18 finished 26/32 5-lap total 54.10  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 105) | C0 full lock at v 3.77 m/s (p90 3.87), -0.90 m before C0 start
+# 12-16 11:20: evals from here on = car-fit eval (claude/1215-h2h handoff_5090/cfg/CAR_p50.yaml + PROC_NOISE 0.05,0.01,0.03,0.1,0.2, n 32); lines above = CB0 (ignore for ranking)
