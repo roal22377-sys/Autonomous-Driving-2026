@@ -718,6 +718,9 @@ class AgentNode(Node):
     # request = no brake shaping). 12 car logs 12/16-17: v2 raises 5.3 % of moving messages, median +0.11, p95 +0.84 m/s; without the
     # raises the low-speed brake onsets >= 1.0 / >= 1.2 m/s below the wheels go 2 -> 9 / 0 -> 2 (fault 4: 6-12 % per onset >= 1.2)
     self.declare_parameter('vesc_shape_raise_max', -1.0)
+    # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
+    # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
+    self.declare_parameter('vesc_shape_drive_drop', 0.7)
     self.declare_parameter('vesc_shape_log', '')       # '' = logs/vesc_%m%d_%H%M%S.csv unless h2h_log is 'none' (simulator); 'none' = off
     self.declare_parameter('vesc_shape_low_v', 3.0)
     self.declare_parameter('vesc_shape_rate_low', 3.0)
@@ -1178,7 +1181,8 @@ class AgentNode(Node):
                                f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
                                f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}, "
                                f"re-onset only within {gp_('vesc_shape_reon_gap'):.2f} m/s of the wheels, dt max {gp_('vesc_shape_v2_dt_max'):.2f} s, "
-                               f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}")
+                               f"raise cap {'off' if gp_('vesc_shape_raise_max') < 0 else str(gp_('vesc_shape_raise_max')) + ' m/s'}, "
+                               f"drive drop <= {gp_('vesc_shape_drive_drop'):.2f} m/s per message (0 = off)")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -5897,6 +5901,14 @@ class AgentNode(Node):
           self.vs_stage = ''
       else:
         self.vs_coast_t0 = None                    # no brake request: the next one may coast again
+      dd_ = float(gp_('vesc_shape_drive_drop'))
+      if dd_ > 0 and urg_ < 2 and prev > vw + 0.3 and out < prev - dd_:
+        # (12/17 P43) driving (last output > wheels + 0.3 = high motor current): the set point falls <= drive_drop per message. A
+        # one-message drop >= 0.8 m/s while at +30 A reverses the VESC speed PID's current at once (derivative kick) even when the
+        # new set point is still above the wheels: 4 fault-4 cuts in 40 such drops >= 0.9 in the car logs (0024 / 0458 launch-kick end
+        # 2.0 -> 0.9, 0458 H2H cap 4.13 -> 3.07, 0139), 0 in 38 drops of 0.3-0.9. H2H urgency 2 (contact otherwise) is exempt
+        out, self.vs_stage = prev - dd_, 'drop'
+        self.vs_drop_n = getattr(self, 'vs_drop_n', 0) + 1
       hold_ = float(gp_('vesc_shape_crawl_hold'))
       if hold_ > 0 and vw < crawl_v and out > max(prev, vw + 0.2) and now_t - getattr(self, 'vs_brk_t', -1e9) < hold_:
         out, self.vs_stage = max(prev, vw + 0.2), 'hold'       # no drive -> brake dither in a crawl (2204 t 142.8)

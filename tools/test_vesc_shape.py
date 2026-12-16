@@ -431,6 +431,38 @@ def main():
     a_.car_to_policy_speed = lambda v: v
     a_.vescFeedback(2.0, 0.5)
     check('default (v2 off): vescFeedback changes nothing', a_.prev_speed_cmd == 2.0, f'{a_.prev_speed_cmd}')
+
+  print('L. P43 (0458): drive-drop limit (v2, vesc_shape_drive_drop) at the two fault-4 cuts; 0454 / 0130 / 0236 unchanged')
+  fl = os.path.join(REPO, 'logs/run_1217_0458_extracted')
+  gl = sorted(glob.glob(fl + '/vesc_*.csv')) if os.path.isdir(fl) else []
+  if not gl:
+    print('    (log not here: skipped)')
+  else:
+    import pandas as pd
+    V = pd.read_csv(gl[0]).reset_index(drop=True)
+    n = make(ns, clock, D)
+    o = np.array([step(n, float(r.t), float(r.req), float(r.wheel), odom_age=float(r.odom_age) if np.isfinite(r.odom_age) else 0.0,
+                       urg=int(r.urgent), cap=float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None) for r in V.itertuples()])
+    t0 = float(V.t.values[0])
+    for tf in (119.85, 167.57):                       # fault-4 times (vesc log time from its first row)
+      m = (V.t.values - t0 > tf - 0.5) & (V.t.values - t0 < tf + 0.02)
+      i_ = np.where(m)[0]
+      dr = max(o[i - 1] - o[i] for i in i_ if o[i - 1] > float(V.wheel.values[i]) + 0.3) if len(i_) else 0.0
+      lg = max(float(V.sent.values[i - 1] - V.sent.values[i]) for i in i_)
+      print(f'    fault t {tf}: largest one-message drop while driving: car {lg:.2f} -> v2 {dr:.2f} m/s')
+      check(f'0458 t {tf}: no drop > 0.7 m/s per message while driving', dr <= 0.7 + 1e-6, f'{dr:.2f}')
+    for run_ in ('0454', '0130', '0236'):
+      gg = sorted(glob.glob(os.path.join(REPO, f'logs/run_1217_{run_}_extracted/vesc_*.csv')))
+      if not gg:
+        continue
+      V = pd.read_csv(gg[0])
+      n0, n1 = make(ns, clock, D, vesc_shape_drive_drop=0.0), make(ns, clock, D)
+      ch = 0
+      for r in V.itertuples():
+        kw = dict(odom_age=float(r.odom_age) if np.isfinite(r.odom_age) else 0.0, urg=int(r.urgent),
+                  cap=float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None)
+        ch += int(abs(step(n0, float(r.t), float(r.req), float(r.wheel), **kw) - step(n1, float(r.t), float(r.req), float(r.wheel), **kw)) > 1e-3)
+      check(f'{run_}: drive-drop limit changes no command', ch == 0, f'{ch} of {len(V)}')
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 
