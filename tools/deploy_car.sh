@@ -36,15 +36,29 @@ elif [ -n "$(git status --porcelain)" ]; then
   git status --short
 fi
 
-echo "[local] git push"
-git push
+# (12/17 Codex r191 F) RACE FREEZE (tools/today.sh freeze): the verified commit is written to .git/race_freeze. While it exists
+# nothing pulls or pushes: this PC must be ON that commit, the car gets exactly it over SSH (no GitHub pull of newer commits
+# that other agents keep pushing). tools/today.sh unfreeze ends it.
+FREEZE_F="$(git rev-parse --git-path race_freeze)"
+FROZEN=""
+[ -f "$FREEZE_F" ] && FROZEN="$(tr -d '[:space:]' < "$FREEZE_F")"
+if [ -n "$FROZEN" ]; then
+  # HEAD may move by log commits (today.sh upload) only: src/ and tools/ must be byte-identical to the frozen commit
+  git diff --quiet "$FROZEN" HEAD -- src tools || { echo "[error] RACE FREEZE on ${FROZEN:0:8} but src/ or tools/ differ on $(git rev-parse --short HEAD): git checkout $FROZEN (or tools/today.sh unfreeze)"; git diff --stat "$FROZEN" HEAD -- src tools | tail -5; exit 1; }
+  echo "[freeze] RACE FREEZE ${FROZEN:0:8}: no git push / pull; the car gets exactly this commit over SSH"
+else
+  echo "[local] git push"
+  git push
+fi
 
 echo "[car] git pull on $CAR_HOST"
 if ! { ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" true || { sleep 2; ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" true; }; }; then
   echo "[error] cannot reach $CAR_HOST (car off / not on Wi-Fi?). GitHub is updated; rerun when the car is up."
   exit 1
 fi
-ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" "cd $CAR_WS && timeout 60 git pull --ff-only; git log --oneline -1" || true
+if [ -z "$FROZEN" ]; then
+  ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" "cd $CAR_WS && timeout 60 git pull --ff-only; git log --oneline -1" || true
+fi
 # 12/03: the car's git pull hung with no error (no route to GitHub) and the car drove the previous day's code. Check the
 # car's commit; if it is not ours, push straight from this PC over SSH (no GitHub needed) and fast-forward there.
 WANT=$(git rev-parse HEAD)
@@ -56,6 +70,7 @@ if [ "$HAVE" != "$WANT" ]; then
   HAVE=$(ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" "cd $CAR_WS && git rev-parse HEAD" 2>/dev/null)
   if [ "$HAVE" != "$WANT" ]; then
     echo "[error] the car is still on ${HAVE:0:7}, not ${WANT:0:7}: do NOT drive (old code). Fix the car repo first."
+    [ -n "$FROZEN" ] && echo "        (frozen: if the car is AHEAD of the freeze: ssh $CAR_HOST 'cd ros2_ws && git checkout -B \$(git branch --show-current) deploy_incoming' after checking 'git status' there)"
     exit 1
   fi
 fi
@@ -65,7 +80,9 @@ ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$CAR_HOST" "set -e
     cd $CAR_WS && colcon build --symlink-install --packages-select f1tenth_stack
     # (12/17 fast release) the mux's explicit teleop release (C++). A failed build keeps the old mux binary = the old 0.2 s
     # teleop timeout (fast_release then only logs); key_teleop is Python (symlink install: no build needed)
-    colcon build --symlink-install --packages-select ackermann_mux || echo '[warn] ackermann_mux build FAILED: fast release inactive (old 0.2 s handover), driving otherwise unchanged'
+    # (12/17 r191 F) a failed mux build is an ERROR now (it carries the fast release AND the watchdog handoff release; an old
+    # binary silently keeps both 0.2 s tails). ALLOW_OLD_MUX=1 tools/deploy_car.sh --build to drive on the old mux anyway.
+    colcon build --symlink-install --packages-select ackermann_mux || { if [ '${ALLOW_OLD_MUX:-0}' = 1 ]; then echo '[warn] ackermann_mux build FAILED: old mux (0.2 s handovers), ALLOW_OLD_MUX=1'; else echo '[error] ackermann_mux build FAILED: do NOT drive (old mux = 0.2 s teleop / watchdog handover tails). Fix the build, or ALLOW_OLD_MUX=1'; exit 1; fi; }
   fi"
 
 if [ -n "$LAUNCH" ]; then

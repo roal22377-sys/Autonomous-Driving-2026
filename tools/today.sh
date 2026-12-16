@@ -5,6 +5,7 @@
 #   tools/today.sh 1 ... 59   start that run (tools/drive_session.sh with the right config)
 #   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
 #   tools/today.sh upload     push all of today's logs to GitHub
+#   tools/today.sh freeze     (12/17) 결선 코드 고정 (이후 pull/push 안 함, 차에 이 커밋만) / unfreeze 풀기
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
@@ -36,7 +37,14 @@ N[54]="53 + 출발 슬립 제한 약하게 (첫 출발만: launch_hold_t 0.45, �
 N[51]="BC-1 7675 = 675을 오늘 실차 최고 헤어핀+S 통과로 모방 미세조정 (H2H 켬) 5랩: 헤어핀 진입 s6.3~8.6 속도 명령 +0.07~0.12, S2 바닥 s13.5~15.5 +0.05~0.09 m/s, 조향·S1·나머지 = 675; 37번 2312 기록과 비교"; M[51]=race7675g_finL_vgm_h2h
 N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5랩: 헤어핀 진입 +0.13~0.14, S2 바닥 +0.08~0.10 m/s; 51번이 깨끗할 때만"; M[52]=race7676g_finL_vgm_h2h
 case "${1:-}" in
-  setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
+  setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
+  freeze)
+    # (12/17 Codex r191 F) 결선 코드 고정: 검증이 끝난 지금 커밋을 .git/race_freeze에 기록 -> 이후 today.sh / deploy_car.sh 는
+    # git pull / push 안 함, 차에는 SSH로 정확히 이 커밋만 보냄. 풀기: tools/today.sh unfreeze
+    [ -z "$(git status --porcelain -uno)" ] || { echo "[error] 커밋 안 된 변경이 있음 -> 먼저 정리"; git status --short -uno; exit 1; }
+    git rev-parse HEAD > "$(git rev-parse --git-path race_freeze)"
+    echo "[freeze] 결선 코드 고정: $(git log --oneline -1)"; echo "  풀기: tools/today.sh unfreeze" ;;
+  unfreeze) rm -f "$(git rev-parse --git-path race_freeze)"; echo "[freeze] 고정 풀림 (다음 주행부터 git pull)" ;;
   end) exec tools/drive_session.sh --finish ;;
   upload)
     # (12/17 00:55) 12/17 runs were missed (patterns were 12/16 only): fetch 12/16 evening + every 12/17 bag
@@ -50,13 +58,25 @@ case "${1:-}" in
     [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
     echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
     git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
-    git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
+    if [ -f "$(git rev-parse --git-path race_freeze)" ]; then
+      # (12/17) 고정 중: pull 하면 다른 코드가 들어옴 -> 로그 커밋만 별도 브랜치로 올림 (코드는 그대로)
+      git push origin "HEAD:refs/heads/claude/1217-race-logs" --force && echo "[done] 고정 중: 로그를 claude/1217-race-logs 브랜치로 올림 (랩 Claude에 알리기)"
+    else
+      git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림"
+    fi ;;
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"
     if grep -qE "^ *h2h_mode: *'?active'?" "$f"; then echo "[h2h] 이 설정은 H2H 켜짐 (active) — 결선과 같음"; else echo "[경고] 이 설정은 H2H가 active가 아님! 결선은 H2H 켜고 달림 -> 랩 Claude에 알리기 (계속하려면 Enter, 그만은 Ctrl+C)"; read -r _; fi
     [ "$DRY" = 1 ] && exit 0
-    git pull --no-rebase --no-edit
+    # (12/17 Codex r191 F) 고정(freeze) 중이면 pull 안 함: 검증한 코드 그대로 달림
+    FZ="$(git rev-parse --git-path race_freeze)"
+    if [ -f "$FZ" ]; then
+      git diff --quiet "$(tr -d '[:space:]' < "$FZ")" HEAD -- src tools || { echo "[error] 고정 커밋 $(cut -c1-8 "$FZ") 과 src/ tools/ 가 다름 ($(git rev-parse --short HEAD))"; exit 1; }
+      echo "[freeze] 결선 코드 고정 중 ($(git log --oneline -1 | cut -c1-60)): git pull 안 함"
+    else
+      git pull --no-rebase --no-edit
+    fi
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;

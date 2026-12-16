@@ -29,7 +29,8 @@
 set -e
 AGENT_YAML="agent${MODEL:+_$MODEL}.yaml"
 H2H_ARGS="${H2H:+ -p h2h_mode:=$H2H}"      # (12/10) '' = off (as before)
-if [ -n "$H2H" ]; then H2H_CFG="${H2H_CFG:-src/f1tenth_ros/f1tenth_stack/config/h2h_safe.yaml}"; fi   # (12/11) conservative overtaking by default
+# (12/17 Codex r191 F) H2H=active without H2H_CFG no longer forces h2h_safe.yaml (overtaking allowed!): the agent yaml's own
+# h2h_cfg is used (race configs: h2h_final_L_trail.yaml, TRAIL only). An explicit H2H_CFG=... still overrides it.
 H2H_ARGS="$H2H_ARGS${H2H_CFG:+ -p h2h_cfg:=$H2H_CFG}"
 H2H_ARGS="$H2H_ARGS${H2H_ENC:+ -p h2h_encounter:=$H2H_ENC}"   # (12/12) encounter controller checkpoint (drives only while TRAIL / OT, active mode)
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
@@ -158,11 +159,16 @@ ssh $SSH_OPTS -t $CAR_HOST '$CAR_ENV && $3'
 echo; read -p "[ended] Enter to close this tab"
 EOF
 }
-mktab bringup  ""                 'ros2 launch f1tenth_stack bringup_launch.py vesc_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/vesc.yaml use_agent:=false'
+# (12/17 Codex r191 #3) agent_config:= the SELECTED agent yaml: bringup hands it to drive_watchdog (race_mode -> no latch after a
+# second trip, course -> heading check). Before, the watchdog read the default config/agent.yaml (no race_mode): a double trip
+# latched the car at 0 = DNF under the one-`r` race rule. The watchdog log line says 'RACE MODE' / 'NOT race mode'.
+[ -f "$REPO/src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML" ] || { echo "[error] no config/$AGENT_YAML"; exit 1; }
+mktab bringup  ""                 'ros2 launch f1tenth_stack bringup_launch.py vesc_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/vesc.yaml use_agent:=false agent_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/'"$AGENT_YAML"
 mktab teleop   "sleep 4"          'ros2 run key_teleop key_teleop'
 # a session restarted within the same minute would reuse the folder name and ros2 bag record would refuse -> add seconds then
 # BAG_TOPICS="..." overrides the recorded topics (e.g. without /scan, the biggest one, to keep recording light)
-BAG_TOPICS=${BAG_TOPICS:-/scan /odom /drive /teleop /ackermann_cmd /sensors/core /loc_pose /watchdog}
+# (12/17 r191 F) + the release / ack topics (fast release, watchdog handoff) so a handover can be checked from the bag
+BAG_TOPICS=${BAG_TOPICS:-/scan /odom /drive /teleop /ackermann_cmd /sensors/core /loc_pose /watchdog /teleop_release /teleop_release_mux /teleop_release_ack /watchdog_release}
 mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) && { [ ! -e ~/bags/$N ] || N=${N}_$(date +%S); } && ros2 bag record -o ~/bags/$N '"$BAG_TOPICS"
 mktab status   "sleep 6"          'python3 tools/live_status.py'
 mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
