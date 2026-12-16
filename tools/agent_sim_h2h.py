@@ -513,7 +513,7 @@ def run(a):
                                                                          'h2h_mid_release_n', 'tc_release_n', 'pps_release_n', 'rma_hold_n',
                                                                          's2_trim_hits', 's2_trim_n', 'loop_trim_hits', 'loop_trim_n', 'launch_hits',
                                                                          'steer_lead_hits', 'steer_lead_n', 'ab_seg')}
-        res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'vs_keep_n', 'scan_fail_tot')})   # (12/16 P32) VESC brake shaper
+        res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'vs_keep_n', 'scan_fail_tot', 'slip_trig_n', 'slip_cut_n')})   # (12/16 P32) VESC brake shaper
         if hs is not None:
             res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
         res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
@@ -1131,7 +1131,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
                t_restart_after_removal=t_rs, t_reach=t_reach,
-               node_n={k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'pps_release_n', 'vs_hits', 'vs_big', 'vs_keep_n', 'scan_fail_tot')})
+               node_n={k_: int(getattr(node, k_, 0) or 0) for k_ in ('h2h_straight_hits', 'trail_pp_hits', 'pps_release_n', 'vs_hits', 'vs_big', 'vs_keep_n', 'scan_fail_tot', 'slip_trig_n', 'slip_cut_n')})
     if os.environ.get('OBST_TRACE') and trc:
         np.save(os.path.join(a.out, f'{a.tag}_obst_trace_run{r}.npy'), np.array(trc, float))
     return res

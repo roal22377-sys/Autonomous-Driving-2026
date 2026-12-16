@@ -496,6 +496,14 @@ class AgentNode(Node):
     #  Body gap: k-th (grip_kth) smallest distance of the scan points (grip_rmin..grip_rmax m) to the rectangle grip_fp
     #  'x_back:x_front:half_width' [m] in the vehicle frame, laser at grip_laser_x (Codex r188 footprint). Log: '[grip]' lines + ctl csv
     self.declare_parameter('grip_guard', 0)
+    # (12/17 Codex r195 3) WHEEL-SPIKE THROTTLE SHAPING at the hairpin exit (utils/slip_shape.py): a raw /odom wheel jump >= 0.20 m/s
+    # between consecutive messages (header dt 0.013-0.030 s, wheel before 1.0-2.7 m/s) = the rear wheels spinning up 360-430 ms before
+    # the S1 wall approach (0240 L6-L11). Once per pass in slip_shape_win 'a:b:end' (stations) with the spike <= 60 ms old, the last
+    # sent command >= pre-spike wheel + 0.5 and the steering >= +0.43 rad within 0.35 s, solo / GB only (ruleClear): for 0.24 s (or up
+    # to `end`) the speed command rises at most 2 -> 6 m/s^2 from the last sent command, never below wheel + 0.10. 0 = off, 1 = shadow
+    # ('[slip] WOULD shape' log only), 2 = on (the RMA history gets the transmitted speed, as the grip guard)
+    self.declare_parameter('slip_shape', 0)
+    self.declare_parameter('slip_shape_win', '8.8:9.8:10.6')
     self.declare_parameter('grip_rules', 'RLHT')     # (12/17 P39) the rules that may act (shadow logs only these too)
     self.declare_parameter('grip_laser_x', 0.17)
     self.declare_parameter('grip_fp', '-0.31:0.29:0.15')
@@ -928,6 +936,7 @@ class AgentNode(Node):
     self.nobrake_hits = 0
     self.hpInit()                         # (12/17 r187 2.3 / 2.4) hairpin speed rules H / V (off by default)
     self.ggInit()                         # (12/17 Codex r190 B6) grip guard (off by default) + readiness line
+    self.slipInit()                       # (12/17 Codex r195 3) wheel-spike throttle shaping (off by default)
     self.slew_low_down = float(self.get_parameter('slew_low_down').value)     # (12/13)
     # (12/16 shortcut) PASSAGE TRACKER (utils/passage_tracker.py, docs/SHORTCUT_TRACKER_1216.md): an optimized trajectory through the
     # shortcut + delay-aware tracking drives while the car is inside passage_track_win ('s0:s1' [m] of the tables' line coordinate, past
@@ -1568,6 +1577,11 @@ class AgentNode(Node):
       self.odom_stamp = float(so_) if isinstance(so_, (int, float)) else so_.sec + 1e-9 * so_.nanosec
     except Exception:                     # noqa: BLE001 (a message without a header stamp: no age check)
       self.odom_stamp = None
+    if getattr(self, 'slip', None) is not None:
+      try:                                # (12/17 r195 3) raw wheel spikes (header stamps; without one the receive time)
+        self.slip.odom(self.odom_stamp if self.odom_stamp else self.odom_time, float(self.odom_speed), self.odom_time)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[slip] odom failed: {e!r}', throttle_duration_sec=5.0)
     if self.carpv is not None:
       q = odom_msg.pose.pose.orientation
       pose = (odom_msg.pose.pose.position.x, odom_msg.pose.pose.position.y,
@@ -1605,6 +1619,7 @@ class AgentNode(Node):
       self.scan_age_in = float('nan')
     self.sec_acc, self.sec_t0, self.cb_cpu0, self.ctl_ck, self.ctl_act = {}, time.perf_counter(), time.thread_time(), None, None
     self.gg_row = None                    # (12/17 grip guard) this callback's guard row for the ctl log
+    self.slip_row = None                  # (12/17 r195 3) this callback's slip-shaping step (mode 2: RMA history)
     self.cb_tid, self.cb_sec, self.cb_in = threading.get_ident(), 'start', t_in
     self.scan_in_n = getattr(self, 'scan_in_n', 0) + 1
     if getattr(self, 'drive_pub_t', None) is not None and self.drive_pub_t >= getattr(self, 'cb_pub_mark', -1.0):
@@ -2309,6 +2324,13 @@ class AgentNode(Node):
           self.sec_hits += 1
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
+    if getattr(self, 'slip', None) is not None:
+      try:                                # (12/17 Codex r195 3) after the jerk limit, before the trailing ceiling / H2H arbitration
+        self.slipStep(action, preview, fb_now, teleop_active, lost_for, dt)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.slip_row = None
+        self.slip.cancel('error')
+        self.get_logger().error(f'[slip] shaping failed: {e!r}', throttle_duration_sec=2.0)
     tc_ = getattr(self, 'tc_vc', None)
     if tc_ is not None:                   # (12/16 r153) no floor / push above the ceiling; a guard-limited brake ramp is left alone
       action[1] = min(float(action[1]), max(tc_, v_guard))
@@ -2558,6 +2580,8 @@ class AgentNode(Node):
       self.hpAfter(action, pol, fb_now, teleop_active, float(msg.drive.speed))
     if self.gg_mode >= 2:                 # (12/17 grip guard) transmitted speed -> RMA history on a guard step
       self.ggHist(pol, fb_now, teleop_active, float(msg.drive.speed))
+    if getattr(self, 'slip_row', None) is not None:   # (12/17 r195 3) the same on a shaped step (mode 2)
+      self.slipHist(pol, fb_now, teleop_active, float(msg.drive.speed))
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
@@ -3885,6 +3909,67 @@ class AgentNode(Node):
                              f"(max cut {ep['cmax']:.2f}), total {G['n_cut'] if self.gg_mode >= 2 else G['n_shadow']}")
     self.gg_row = (now_t, u, ceil, lim, out, '+'.join(why), gap, cut)
 
+  def slipInit(self):
+    '''slip_shape / slip_shape_win -> self.slip (utils/slip_shape.SlipShaper) or None (off)'''
+    self.slip_mode = int(self.get_parameter('slip_shape').value or 0)
+    self.slip, self.slip_row = None, None
+    if self.slip_mode <= 0:
+      return
+    from utils.slip_shape import SlipShaper
+    self.slip = SlipShaper.from_params(self.get_parameter('slip_shape_win').value)
+    self.get_logger().warn(f"[slip] WHEEL-SPIKE THROTTLE SHAPING (12/17 Codex r195): {'ON' if self.slip_mode >= 2 else 'SHADOW (log only)'}, "
+                           f"trigger s {self.slip.win[0]:.2f}-{self.slip.win[1]:.2f}, end s {self.slip.end_s:.2f} / "
+                           f"{self.slip.dur:.2f} s, spike >= {self.slip.jump:.2f} m/s at {self.slip.w_lo:.1f}-{self.slip.w_hi:.1f} m/s, "
+                           f"rise 2 -> 6 m/s^2 from the last sent command, floor wheel + {self.slip.floor_dv:.2f}")
+
+  def slipStep(self, action, preview, fb_now, teleop_active, lost_for, dt):
+    '''(12/17 Codex r195 3) action[1] (policy units) -> min(action[1], the shaped speed) on a triggered pass (mode 2); mode 1 logs'''
+    S = self.slip
+    clear, blk = self.ruleClear(preview, fb_now, teleop_active, lost_for)
+    if self.carpv is None or self.carpv.hint is None or self.odom_speed is None:
+      if S.ep is not None:
+        S.cancel('no pose')
+        self.get_logger().warn('[slip] episode cancelled: no pose')
+      return
+    tp = self.carpv.tp
+    s_c = (int(self.carpv.hint) % int(tp.n)) * float(tp.ds)
+    u = float(self.policy_to_car_speed(float(action[1])))
+    n0, ep0 = S.n_trig, S.ep
+    now = time.monotonic()
+    out, row = S.step(now, s_c, u, abs(float(self.odom_speed)), getattr(self, 'vs_sent', None), dt, clear,
+                      chain=self.slip_mode < 2)
+    if ep0 is not None and S.ep is None and S.last is not None:
+      L_ = S.last
+      self.get_logger().warn(f"[slip] episode end ({L_.get('end', '?')}{': ' + '+'.join(blk) if blk else ''}): {L_['n']} steps, "
+                             f"max cut {L_['cut_max']:.2f} m/s")
+    if S.n_trig > n0:
+      E = S.ep
+      self.get_logger().warn(f"[slip] TRIGGER {S.n_trig} at s {s_c:.2f}: wheel {E['pre_w']:.2f} -> +{E['jump']:.2f} m/s "
+                             f"{E['spike_age'] * 1e3:.0f} ms ago, last sent {E['prev0']:.2f}, steer +0.43 {(now - S.steer_t) * 1e3:.0f} ms "
+                             f"ago ({'ON' if self.slip_mode >= 2 else 'shadow'})")
+    self.slip_trig_n = S.n_trig
+    if row is None:
+      return
+    if row['out'] < u - 1e-3:
+      self.slip_cut_n = getattr(self, 'slip_cut_n', 0) + 1
+      if self.slip_mode >= 2:
+        action[1] = min(float(action[1]), float(self.car_to_policy_speed(row['out'])))
+        self.slip_row = row
+      self.get_logger().warn(f"[slip] {'SHAPE' if self.slip_mode >= 2 else 'WOULD shape'} +{row['age'] * 1e3:.0f} ms s {s_c:.2f}: "
+                             f"u {u:.2f} -> {row['out']:.2f} m/s (cut {u - row['out']:.2f}, rate {row['rate']:.1f}), wheel {row['wheel']:.2f}")
+
+  def slipHist(self, pol, fb_now, teleop_active, v_sent):
+    '''after the publish: on a shaped step (mode 2) the RMA history gets the speed actually sent (as ggHist)'''
+    if self.slip_mode < 2 or fb_now or teleop_active:
+      return
+    try:
+      if hasattr(pol.actor, 'override_last') and getattr(pol.actor, 'prev_hist', None) is not None:
+        a_h = pol.actor.hist[0, -1, pol.actor.obs_dim:].cpu().numpy().copy()
+        a_h[1] = float(normalize_speed(float(self.car_to_policy_speed(v_sent)), pol.args.min_speed, pol.args.max_speed))
+        pol.actor.override_last(a_h)
+    except Exception as e:                         # noqa: BLE001
+      self.get_logger().error(f'[slip] history failed: {e!r}', throttle_duration_sec=5.0)
+
   def ggHist(self, pol, fb_now, teleop_active, v_sent):
     '''after the publish: on a guard step (mode 2) the RMA history gets the speed actually sent (as hpAfter)'''
     row = self.gg_row
@@ -4850,6 +4935,11 @@ class AgentNode(Node):
           self.get_logger().error(f'[speed] VESC brake shaper: {e!r} (n {self.vs_err_n})', throttle_duration_sec=2.0)
         self.vs_sent = float(m.drive.speed)
         self.vs_last_steer = float(m.drive.steering_angle)
+        if getattr(self, 'slip', None) is not None:
+          try:
+            self.slip.steer(time.monotonic(), self.vs_last_steer)
+          except Exception:               # noqa: BLE001
+            pass
         return _p(m)
       self.drive_pub.publish = pub_vs
     except Exception as e:                # noqa: BLE001
