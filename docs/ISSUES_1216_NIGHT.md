@@ -6,7 +6,7 @@ realistic from the best contiguous parts. Status: OPEN / WORKING (who) / FIXED (
 ## L. Lap time
 | # | Loss | Evidence | Who / status |
 |---|---|---|---|
-| L1 | **Hairpin s 6-9.5**: line radius 0.85 m at full lock, brake -> throttle -> brake, near-stop 1.2-2.0 m/s at s 9, 0.95-1.39 s per lap (best 0.63 s in s 8-9.5) | 1709, 1802 per lap (lab PC `hairpin.py`) | lab PC: sim A/B vmax 4.0 vs + section_floor 7.0:10.5:0.9 (running); Codex r176 (car-side speed plan); training 1216v hairpin/S focus (5060 from 622@38M, 5090 627) |
+| L1 | **Hairpin s 6-9.5**: line radius 0.85 m at full lock, brake -> throttle -> brake, near-stop 1.2-2.0 m/s at s 9, 0.95-1.39 s per lap (best 0.63 s in s 8-9.5) | 1709, 1802 per lap (lab PC `hairpin.py`) | real node 18:25: section_floor 7.0:10.5:0.9 -> vmin 1.76 -> 2.10, re-brakes 4.5 -> 2.2/lap, but exit + S slower, **lap +0.28 s (rejected)**: the line is tighter than the car can hold above ~1.8 m/s. Now: Codex r177 variant C (floor 7.7:9.35:0.78 + cap 7.4:8.6:2.10) on the real node; **Codex r178: wider hairpin/S line** (largest apex radius with 0.30 m margin) -> 5090 overnight fine-tune if >= 0.25 s/lap; 5060 runs from 224: re-brake cost window 1.2-5.5 m/s (was 2.5-3.6), cost 2 |
 | L2 | **S complex s 9.5-17.3**: radius 0.84-1.05 m at s 11-12 and 14-15, speed dips 1.7-2.3 | 1709 sectors | same as L1 |
 | L3 | **H2H config +0.1-0.3 s/lap** vs solo (1631, 1742, 1802) | commands/s 39.1 solo -> 35.4 / 36.2 with H2H (detection thread on the Jetson) | OPEN (lab PC): check h2h_detect_hz 20 -> 10-15, detection cost per scan |
 | L4 | 5.5 m/s brake guard: hairpin +0.2-0.27 s on the car, fault anyway | 1802 (P23) | FIXED 18:15: back to 4.0 (configs only) |
@@ -22,6 +22,12 @@ realistic from the best contiguous parts. Status: OPEN / WORKING (who) / FIXED (
 | H4 | Pose lost standing behind the box -> never restarts | 1746 (P20) | agent A: standstill pose hold + restart when clear [빌드, ~18:25] |
 | H5 | VESC fault on H2H braking (TRAIL for the box) | 1718 t 130 | FIXED 2a023cbd (H2H cap keeps the guard, STOP ramp 4.5 m/s^2); flaw (ramp from a command above wheel speed) fixed in agent A's next commit |
 | H6 | Steering swings full lock at standstill behind an obstacle | 1746 | agent A |
+
+## H2H audit (Codex r174 -> docs/debate_1214/r175_gpt.md, 88 sim runs on 622@38M, today's map)
+Fix tonight (H2H agent B: A1 straight 5 m/s late visibility, A5 stopped car in hairpin / S / loop 4/5 contacts, A6 crosswise car missed, B3 hard-braking car 2/2 contacts
+(safe_t_react 0.50 -> 0/3), B5 spline reuse jitter, B7 slow car stop/go, C1 phantom STOP still on the new-map replay, C2/C3 narrow box / wall-touching car rejected,
+C5 8 m/s range) - (race-mode agent A: A4 steering at rest, A7 occluder release, D4 PF jumps vs odom, D5 two-car grid pose, E1 final ramp, **node stall 1.86 s at 1746 t 115.6
+(/drive stopped while scans arrived, watchdog stop) = race risk**). Residual: B6 wrong-way car, C4 occlusion, D3 placement > 60 deg, E3 battery.
 
 ## P. Possible in the final, not yet seen (docs/H2H_SCENARIOS_1216.md)
 A5/A6 stopped or crashed car in hairpin / S / loop exit, C2/C3 opponent sizes and an opponent touching a wall, C4 partly hidden opponent, C5 8 m/s detection range,
