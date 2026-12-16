@@ -209,10 +209,10 @@ class Relocator:
                agree_yaw=0.12, share_min=0.8, through_max=0.08, err_max=0.10, res_max=0.025, lead_min=0.15,
                head_max=np.radians(60), corridor=1.3, open_m=1.0, open_min=0.2, open_far=0.5, prior_r=4.0, lead_far=0.3, lead_away=0.05,
                still_near=0.7, n_near=2, t_near=0.1, local=False, win_extra=1.0,
-               crash=1.0, crash_r=1.5, crash_grow=0.5, crash_rmax=3.0, crash_share=0.88, crash_through=0.05,
+               crash=1.0, crash_r=1.5, crash_grow=0.5, crash_rmax=3.0, crash_share=0.85, crash_through=0.05,
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
                crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
-               give_s=15.0, give_lead=0.02, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
+               give_s=15.0, give_lead=0.05, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
                crash_dmax=4.5, crash_lead_in=0.10)
     # (12/16 21:15, Codex r184 counterexample: crash prior s 34.7, car put 3 m BACK at s 31.7 -> the loop look-alike at s 36.26
     #   lies 1.41 m from the prior and fits as well: a circular radius took it in 15/20 noisy scans, 3.9 m / 91 deg wrong)

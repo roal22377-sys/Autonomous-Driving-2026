@@ -1631,7 +1631,7 @@ class AgentNode(Node):
       R.anchors = anchors
       self.get_logger().warn(f'[race] HOLD {R.n_hold}: {why} -> speed 0, searching the pose while the car stands; crash place '
                              + (' / '.join(f'({q[0]:.2f}, {q[1]:.2f})' for q in anchors) or '-')
-                             + f' +- {R.rel.crash_rad:.1f} m')
+                             + f' (window {-R.rel.c["crash_back"]:.1f} .. +{R.rel.c["crash_fwd"] + R.rel.crash_extra:.1f} m of race-line progress)')
     # ---- HOLD: speed ramped to 0 (race_hold_decel, see above), steering 0, published every scan (the watchdog stays armed)
     dt = min(max(now - (R.last_t or now), 0.0), 0.1)
     R.last_t = now
