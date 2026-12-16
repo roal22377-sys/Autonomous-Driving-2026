@@ -19,6 +19,8 @@ import time
 from collections import deque
 
 import numpy as np
+import os as _os
+_DBG = _os.environ.get('H2H_DBG') == '1'
 
 from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
 from utils.h2h.detect_proc import cand_str, csv_row, drops_str
@@ -176,10 +178,26 @@ class H2H:
             # same gap inherited the old leader's speed: follow cap 0.85 m/s + follow kick against an RSS cap of 0); a target classified
             # static gets no moving-leader credit (RSS law + stop latch)
             if getattr(self, 'f_id', None) != o.get('id'):
-                h.clear()
-                self.f_state, self.f_vs, self.f_moving = None, None, False
+                # (12/17 P41, sm.follow_cont) a walking person / a car seen as 2 tracks (legs + box) or re-created under a new id: the
+                # cap target flipped between ids every few frames and each flip restarted the follow law -> RSS + stop latch -> cap 0
+                # at gap 1.0-1.4 m behind a 1.5-2 m/s target (6 VESC cuts). Same object = a non-static target within follow_jump of the
+                # last measured gap, measured < 0.5 s ago: the follow state is kept. Off (old) = restart on every id change
+                same_ = bool(c.get('follow_cont')) and o.get('kind') != 'static' and len(h) > 0 and t - h[-1][0] < 0.5 \
+                    and abs(float(o['gap']) - float(h[-1][1])) < float(c.get('follow_jump', 0.6)) \
+                    and abs(float(o['d']) - float(getattr(self, 'f_d', o['d']))) < float(c.get('follow_cont_dd', 0.5))
+                if same_:
+                    self.f_cont_n = getattr(self, 'f_cont_n', 0) + 1
+                    self.f_state = None      # the speed estimate is kept; the output restarts from min(ego, RSS) (replay 0403 fault 2:
+                    #                          a kept output of 0 from the last stop rose at follow_up while RSS allowed 1.3 m/s)
+                else:
+                    h.clear()
+                    self.f_state, self.f_vs, self.f_moving = None, None, False
             self.f_id = o.get('id')
-            if o.get('kind') == 'static':
+            self.f_d = float(o['d'])
+            if o.get('kind') == 'static' and not (bool(c.get('follow_cont')) and self.f_vs is not None
+                                                  and float(self.f_vs) > max(float(c.get('follow_floor_v') or 0.0), 0.5)):
+                # (v18: follow_cont) a target the follow law still MEASURES moving > 0.5 m/s (gap slope, same object) is not stopped
+                # for by a static label alone (replay 0403 t 93.24: new -> static after 0.3 s while the slope said 1.65 m/s)
                 self.f_state, self.f_vs, self.f_moving = None, None, False
                 return v_rss
         # a MEASURED gap of the target (its track updated by the detection used in this step) -> history; KF-predicted gaps carry the
@@ -213,6 +231,16 @@ class H2H:
         if h and t - h[-1][0] >= 0.5:          # the target not measured for 0.5 s: no speed estimate (RSS alone)
             self.f_vs = None
         vl = self.f_vs
+        pv_ = getattr(self, 'f_vl_prev', None)
+        if vl is None and bool(c.get('follow_kf')) and o.get('ghost') and pv_ is not None and t - pv_[0] < 0.5 and pv_[2] == o.get('id'):
+            # (v18a) one or a few frames without the leader: its occlusion ghost (same id, speed decayed at safe_a_opp) keeps the follow
+            # law on with the last lead speed; the bound below uses the ghost's decayed speed (replay 0403 t 184.2: ghost vs 0.08 -> 0)
+            vl = float(pv_[1])
+        elif vl is None and bool(c.get('follow_kf')) and o.get('kind') == 'dynamic' and vkf > float(c.get('follow_vmin', 0.35)):
+            # (12/17 r196 v18, sm.follow_kf) a VOTED dynamic target (never a NEW one) without a gap-slope estimate yet (history reset /
+            # < 5 measurements): its KF speed drives the follow law (replay 0403 t 184.2: dynamic, KF 0.6 m/s, RSS + stop latch -> 0)
+            vl = vkf
+            self.f_kf_n = getattr(self, 'f_kf_n', 0) + 1
         if vl is None:
             self.f_moving = False
         elif vl > float(c.get('follow_vmin', 0.35)):
@@ -226,30 +254,102 @@ class H2H:
         cb = getattr(self, 'f_cfg', None)
         if cb is None or cb[0] is not c:
             cb = self.f_cfg = (c, dict(c, safe_gap=float(c.get('follow_safe_gap', 0.9)), stop_below=0.0, v_blind=0.0))
-        bound = trailing_speed(gap, min(vl, vkf) if vkf > 0.0 else vl, True, cb[1])
-        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
-        if gap < float(c.get('follow_stop_gap', 0.8)):
-            tgt = 0.0
+        ftr_ = float(c.get('follow_t_react') or 0.0)
+        if ftr_ > 0.0:
+            # (12/17 r196 v18) the follow bound's reaction time >= follow_t_react (detection -> /drive age was 0.275 s p95 on the car)
+            # plus the age of the last gap measurement (stale data); 0 = safe_t_react (old)
+            st_ = max(t - float(h[-1][0]), 0.0) if h else 0.0
+            cbx = dict(cb[1], safe_t_react=max(float(c['safe_t_react']), ftr_) + st_)
         else:
-            tgt = max(vl + k * (gap - gref), float(c.get('follow_vfloor', 0.4)))
+            cbx = cb[1]
+        vo_b = min(vl, max(float(o['vs']), 0.0)) if (o.get('ghost') or o.get('kind') == 'static') else (min(vl, vkf) if vkf > 0.0 else vl)
+        bound = trailing_speed(gap, vo_b, True, cbx)
+        gref = max(float(c.get('follow_gap_min', 1.5)), follow_gap(vl, c) + float(c.get('follow_margin', 0.3)))
+        fhg_ = float(c.get('follow_hard_gap') or 0.0)
+        em_ = False
+        if gap < float(c.get('follow_stop_gap', 0.8)):
+            # (12/17 P41, sm.follow_hard_gap) between follow_hard_gap and follow_stop_gap the follow cap FALLS to 0 at follow_dn
+            # (a moving target 1.0 m ahead stepped the cap 1.5 -> 0 at 2-3 m/s = VESC cut); below follow_hard_gap: 0 at once (old)
+            em_ = fhg_ <= 0.0 or gap < fhg_
+            tgt = 0.0 if em_ else -1.0
+        else:
+            # (v18: follow_vfloor 0 -> a slowing lead's target reaches 0 through the follow_dn ramp, no creeping at the floor)
+            fl_ = float(c.get('follow_vfloor', 0.4))
+            fv_ = float(c.get('follow_floor_v') or 0.0)
+            if fv_ > 0.0 and min(vl, vkf if vkf > 0.0 else vl) <= fv_:
+                fl_ = 0.0                    # (v18, sm.follow_floor_v) the floor only behind a lead still moving > follow_floor_v (KF and slope)
+            tgt = max(vl + k * (gap - gref), fl_, 0.0)
         tgt = min(tgt, bound)
         if self.f_state is None:
             cap0 = float(v_rss) if v_rss is not None else float(v_e)
+            if bool(c.get('follow_init_bound')):
+                cap0 = float(bound)          # (v18) start from the physical bound, not from an RSS + stop_below 0 (a 3.2 -> 0.4 step)
             self.f_state = (min(max(float(v_e), 0.0), max(cap0, tgt)), t, 0)
         cur, t0, dn = self.f_state
         dt = min(max(t - t0, 0.0), 0.1)
         db = float(c.get('follow_db', 0.1))
         if tgt < cur - (db if dn > 0 else 0.0):
-            cur, dn = max(tgt, cur - float(c.get('follow_dn', 2.5)) * dt), -1
+            cur, dn = max(tgt, 0.0, cur - float(c.get('follow_dn', 2.5)) * dt), -1
         elif tgt > cur + (db if dn < 0 else 0.0):
             cur, dn = min(tgt, cur + float(c.get('follow_up', 1.5)) * dt), 1
         cur = min(cur, bound)
-        if tgt <= 0.0:
-            cur = 0.0
+        if bool(c.get('follow_appr')):
+            # (12/17 v18a, sm.follow_appr) APPROACH profile: the highest speed from which braking at follow_dn (after the follow bound's
+            # reaction time) reaches the lead's speed exactly at the gap target -> matching starts early enough that the approach never
+            # undercuts gref (the follow_dn ramp alone started too late: 5 m/s at a 3.4 m gap behind 0.6 m/s ended at 1.4 m)
+            tr_ = max(float(c['safe_t_react']), float(c.get('follow_t_react') or 0.0))
+            ad_ = float(c.get('follow_dn', 2.5))
+            va_ = float(np.sqrt(vl * vl + 2.0 * ad_ * max(gap - gref - float(v_e) * tr_, 0.0)))
+            if cur > va_:
+                cur = max(va_, min(cur, tgt) if tgt >= 0.0 else va_)
+                self.f_appr_n = getattr(self, 'f_appr_n', 0) + 1
+        if em_ or (tgt == 0.0 and float(c.get('follow_vfloor', 0.4)) > 0.0 and not float(c.get('follow_floor_v') or 0.0) > 0.0):
+            cur = 0.0                        # emergency gap (old: also every tgt 0, which only the floor-free v18 law can reach slowly)
+        tgt = max(tgt, 0.0)
         self.f_state = (cur, t, dn)
+        if not o.get('ghost'):
+            self.f_vl_prev = (t, float(vl), o.get('id'))
         self.follow_on = True
         self.f_gap, self.f_ref = gap, gref
         return cur
+
+    def _static_pass(self, res, obs, t, lf):
+        '''(12/17 v18a, sm.static_pass = [hold_s, v_pass, margin]) a VERIFIED STATIC target on our line (cap_by, not a ghost) that has
+        not moved > 0.1 m for hold_s s, with a free side >= car width (sp_car_w) + margin on the map (course EDT outward from its edge)
+        and no other observed object in that corridor -> dict(side +1 left / -1 right, width, age); else None. The node then allows
+        the policy's own driving at <= v_pass (no H2H steering)'''
+        c = self.sm.cfg
+        hold_s, v_pass, mrg = (float(q) for q in c['static_pass'])
+        o = res.get('cap_by')
+        S = getattr(self, 'sp_st', None)
+        if o is None or o.get('kind') != 'static' or o.get('ghost'):
+            self.sp_st = None
+            return None
+        if S is None or S['id'] != o.get('id') or abs(((o['s'] - S['s'] + 0.5 * lf.L) % lf.L) - 0.5 * lf.L) > 0.1 \
+           or abs(o['d'] - S['d']) > 0.1:
+            self.sp_st = S = dict(id=o.get('id'), s=float(o['s']), d=float(o['d']), t0=t)
+        need = float(c.get('sp_car_w', 0.30)) + mrg
+        best = None
+        for sg in (1.0, -1.0):
+            e0 = float(o['d']) + sg * 0.5 * float(o['size'])
+            w = 0.0
+            while w < 1.5:
+                x, y = lf.xy_at(o['s'], e0 + sg * (w + 0.05))
+                if float(self.cmap.dist(float(x), float(y))) < 0.03:
+                    break
+                w += 0.05
+            if w < need:
+                continue
+            busy = [q for q in obs if q is not o and abs(((q['s'] - o['s'] + 0.5 * lf.L) % lf.L) - 0.5 * lf.L) < 0.6
+                    and min(e0, e0 + sg * need) <= q['d'] - 0.0 * sg <= max(e0, e0 + sg * need)]
+            if busy:
+                continue
+            if best is None or w > best[1]:
+                best = (sg, w)
+        if best is None:
+            return None
+        return dict(side=best[0], width=round(best[1], 2), age=t - S['t0'], ok=t - S['t0'] >= hold_s, v=v_pass, id=o.get('id'),
+                    gap=float(o['gap']))
 
     def _in_fov(self, lf, pose):
         c = self.trk.cfg
@@ -280,6 +380,9 @@ class H2H:
             s_g %= L
             gap_g = float(lf.gap(s_g, s_e))
             near_ = [o for o in obs if o['visible'] and abs((o['s'] - s_g + 0.5 * L) % L - 0.5 * L) < 1.5]
+            if c.get('occl_beyond'):          # (12/17 v17d) a moving car seen at / beyond the ghost (up to 4 m): the leader went on
+                near_ += [o for o in obs if o['visible'] and o.get('dyn') and not o.get('ghost')
+                          and gap_g - 0.3 <= float(o['gap']) < gap_g + 4.0]
             det = self.last_det
             if det is not None and det.get('stamp') != g.get('see_t'):
                 g['see_t'] = det.get('stamp')
@@ -287,6 +390,8 @@ class H2H:
                 if f_ is not None and f_(s_g, g['d']) == 'through':
                     g['see_n'] = g.get('see_n', 0) + 1
             if near_ or tau > float(c['occl_hold']) or gap_g < -0.3 or g.get('see_n', 0) >= 2:
+                if _DBG:
+                    print(f'[occl-dbg] t {t:.2f} ghost END near {len(near_)} tau {tau:.2f} gap_g {gap_g:.2f} see_n {g.get("see_n", 0)}', flush=True)
                 self.occl = None
             else:
                 mine = [o for o in obs if o['id'] == g['id']]
@@ -297,6 +402,10 @@ class H2H:
                     self.stats['ghost'] = self.stats.get('ghost', 0) + 1
         lead = [o for o in obs if o['visible'] and o.get('dyn') and not o.get('ghost') and 0.0 < o['gap'] < float(c['occl_gap'])
                 and abs(o['d']) - 0.5 * o['size'] < 0.45]
+        if _DBG and not lead and self.occl is None:
+            for o in obs:
+                if 0.0 < o['gap'] < 8.0:
+                    print(f"[occl-dbg] t {t:.2f} no lead: id {o['id']} vis {o['visible']} dyn {o.get('dyn')} ghost {o.get('ghost')} gap {o['gap']:.2f} d {o['d']:.2f} vs {o['vs']:.2f} kind {o['kind']}", flush=True)
         if lead:
             o = min(lead, key=lambda q: q['gap'])
             self.occl = dict(id=o['id'], s=float(o['s']), vs=float(o['vs']), d=float(o['d']), size=float(o['size']), t=t)
@@ -471,11 +580,39 @@ class H2H:
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
                             gap=float(lf.gap(s, s_e))))
+        nr_ = float(self.sm.cfg.get('new_inherit_r') or 0.0)
+        if nr_ > 0:
+            # (12/17 P41, sm.new_inherit_r) new/dynamic hysteresis: a NEW track (not yet voted, KF speed from 0: vs -0.4..-1.0 for a
+            # person walking away at 1.5 m/s) within new_inherit_r m (along and across) of a dynamic track moving > 0.5 m/s is a part
+            # of that object (legs / box): it takes that track's speed. Old: its own KF speed -> RSS cap 0 -> STOP latch
+            mov_ = [o for o in obs if o['kind'] == 'dynamic' and float(o['vs']) > 0.5]
+            for o in obs:
+                if o['kind'] != 'new' or not mov_:
+                    continue
+                nb_ = min(mov_, key=lambda q: abs(q['gap'] - o['gap']))
+                if abs(nb_['gap'] - o['gap']) < nr_ and abs(nb_['d'] - o['d']) < nr_ and float(o['vs']) < float(nb_['vs']):
+                    o['vs'], o['kind'], o['dyn'] = float(nb_['vs']), 'dynamic', True
+                    self.stats['new_inherit'] = self.stats.get('new_inherit', 0) + 1
         if float(self.trk.cfg.get('occl_hold') or 0.0) > 0:
             obs = self._occl(obs, t, lf, s_e)
         prev = self.sm.mode
         res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
         self.res = res
+        self.sp = None
+        if self.sm.cfg.get('static_pass'):
+            try:
+                self.sp = self._static_pass(res, obs, t, lf)
+            except Exception:                # noqa: BLE001 (never stop the step)
+                self.sp = None
+        if _DBG and res.get('v_trail') is None:
+            for tr in self.trk.tracks:
+                g_ = float(lf.gap(tr.x[0], s_e))
+                if 0.0 < g_ < 4.0:
+                    ob_ = [o for o in obs if o['id'] == tr.id]
+                    print(f"[cap-dbg] t {t:.2f} NO CAP: track {tr.id} conf {tr.confirmed} static {tr.static} everdyn {tr.ever_dynamic} vis {tr.visible} "
+                          f"kf_gap {g_:.2f} d {tr.x[2]:.2f} rep {tuple(round(float(q), 2) if not isinstance(q, str) else q for q in tr.report(t, lf.L))} "
+                          f"in_obs {[(round(o['gap'], 2), round(o['d'], 2), o.get('ghost')) for o in ob_]} mode {res.get('mode')} "
+                          f"ghosts {[(round(o['gap'], 2), o['id']) for o in obs if o.get('ghost')]}", flush=True)
         v_cap = self.follow(res, t, v)
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
                                v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)

@@ -26,6 +26,8 @@ Changes (design A1 / A3 / C):
 from collections import deque
 
 import numpy as np
+import os as _os
+_DBG = _os.environ.get('H2H_DBG') == '1'
 
 TRACK_DEFAULT = dict(
     gate=0.5, gate_dyn_mult=2.0,      # [m] association distance in (s, d) (ForzaETH max_dist)
@@ -77,7 +79,16 @@ TRACK_DEFAULT = dict(
     # moving) after its track is lost / unseen as a worst-case ghost: it may have braked at safe_a_opp from its last speed the moment it
     # was hidden (s0 + v0 t - a t^2 / 2, then stopped). The ghost caps like a seen car; it ends when a track is seen within 1.5 m of it,
     # when the scan sees through its place (2 frames), when we passed it, or after occl_hold. 0 = off (old: no memory)
-    occl_hold=0.0, occl_gap=6.0,
+    # (12/17 v17d, sim hardbrake in the loop: the leader went unseen at 6-8 m behind the loop's inner wall, its track expired (ttl_dyn) and
+    # no ghost was kept (occl_gap 6) -> re-seen at 2.9 m at 4.5 m/s -> contact) occl_beyond: the ghost also ends when a moving car is seen
+    # at / up to 4 m beyond it (so a larger occl_gap does not hold us behind a leader that went on). False = old
+    occl_hold=0.0, occl_gap=6.0, occl_beyond=False,
+    # (12/17 v17e, sim hardbrake debug: a leader that stopped (track -> static) and drove off again stayed 'static' while its 2 s
+    # history std was < 0.2 m; a static track reports the MEAN of that history -> 1.4 m BEHIND the car, behind us while we followed
+    # at 1.1 m -> no cap at all -> the policy accelerated into it at the next stop (2.6 m/s contact). static_move_d [m] > 0: a static
+    # track whose newest measurement is this far ahead of the history mean moves again: history cut to its last 3 measurements,
+    # dynamic (Kalman state) at once. 0 = off (old)
+    static_move_d=0.0,
     R=(0.002, 0.2, 0.002, 0.2),
     q_vs=2.0, q_vd=8.0,
     P0=(0.05, 2.0, 0.05, 0.5),
@@ -235,7 +246,7 @@ class Track:
         self.P = (np.eye(4) - K) @ self.P
         self.vs_hist.append(self.x[1])
         # static / dynamic vote (ForzaETH isStatic)
-        if self.n > c['vote_min']:
+        if self.n > c['vote_min'] and self.n > getattr(self, 'no_vote_until', 0):
             hs = np.array(self.hs)
             hs = hs[-1] + wrap_s(hs - hs[-1], L)
             ss, sd_ = float(hs.std()), float(np.std(self.hd))
@@ -251,6 +262,17 @@ class Track:
                     and float(np.mean(np.abs(self.vs_hist))) < c['dyn_static_v']):
                 self.static = True
                 self.n_static = self.n_vote = 1
+            smd_ = float(c.get('static_move_d') or 0.0)
+            if smd_ > 0.0 and self.static and float(hs[-1] - hs.mean()) > smd_:
+                for q_ in (self.ht, self.hs, self.hd):
+                    while len(q_) > 3:
+                        q_.popleft()
+                self.static = False
+                self.ever_dynamic = True
+                self.n_static, self.n_vote = 0, 0
+                self.vs_hist.clear()
+                self.no_vote_until = self.n + int(c['hist']) // 2      # no static vote for ~1 s of fresh measurements
+                self.n_moved = getattr(self, 'n_moved', 0) + 1
 
     def where(self, L):
         '''(12/17) position used by the see-through test: the static mean (as planned), else the last measurement'''
@@ -377,6 +399,12 @@ class Tracker:
                 elif t - tr.t_seen > (c['ttl_new'] if tr.static is None else c['ttl_dyn']):
                     continue
             keep.append(tr)
+        if _DBG:
+            kd_ = set(id(q) for q in keep)
+            for q in self.tracks:
+                if id(q) not in kd_:
+                    print(f'[trk-dbg] t {t:.2f} DELETE id {q.id} static {q.static} everdyn {q.ever_dynamic} conf {q.confirmed} miss {q.miss} '
+                          f'fov_miss {getattr(q, "fov_miss", 0)} unseen {t - q.t_seen:.2f} s {q.x[0]:.2f} vs {q.x[1]:.2f}', flush=True)
         rt = float(c.get('reid_t') or 0.0)
         if rt > 0:
             kept = set(id(q) for q in keep)

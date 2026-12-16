@@ -156,6 +156,9 @@ OBST_SETS = {
              (9.0, 0.0, 0, 0.50, 0.30), (8.7, 0.0, 30, 0.50, 0.30), (8.7, 0.0, -30, 0.50, 0.30), (8.7, 0.0, 0, 0.30, 0.25)],
     'p38': [(21.6, 0.35, 0, 0.45, 0.27), (21.6, 0.42, 0, 0.45, 0.27), (23.5, 0.35, 0, 0.45, 0.27), (21.6, -0.35, 0, 0.45, 0.27),
             (20.5, 0.30, 0, 0.30, 0.25), (22.5, 0.45, 0, 0.45, 0.27), (21.6, 0.25, 0, 0.45, 0.27), (24.5, -0.40, 0, 0.45, 0.27)],
+    # (12/17 v18a static pass) a car-sized object resting ON the line: straight, hairpin exit, loop (OBST_RM=999:999 keeps it)
+    'spass': [(23.5, 0.0, 0, 0.50, 0.30), (10.8, 0.0, 0, 0.50, 0.30), (33.4, 0.0, 0, 0.50, 0.30), (25.0, 0.15, 0, 0.50, 0.30),
+              (11.5, -0.15, 0, 0.50, 0.30), (32.5, 0.0, 0, 0.50, 0.30)],
     'across': [(23.5, 0.0, 90, 0.72, 0.30), (23.5, 0.0, 45, 0.50, 0.27), (10.0, 0.0, 90, 0.50, 0.27), (39.0, 0.0, 90, 0.50, 0.27),
                (23.5, 'wl', 60, 0.50, 0.27), (13.0, 0.0, 90, 0.50, 0.27), (41.0, 0.0, 45, 0.50, 0.27), (7.5, 0.0, 90, 0.50, 0.27)],
 }
@@ -1109,7 +1112,7 @@ def node_counts(node):
     out = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'h2h_straight_hits', 'trail_pp_hits', 'rma_hold_n',
                                                           'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
                                                           'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
-                                                          'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'h2h_kick_block_n')}
+                                                          'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'race_wall_esc_n', 'h2h_kick_block_n')}
     hh_ = getattr(node, 'h2h', None)
     if hh_ is not None and getattr(hh_, 'trk', None) is not None:
         out['see_del'] = int(getattr(hh_.trk, 'n_see', 0) or 0)       # (12/17 A19) see-through deletions
