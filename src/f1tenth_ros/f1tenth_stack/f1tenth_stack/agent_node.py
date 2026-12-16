@@ -33,14 +33,68 @@ except ImportError:                                  # (simulator stubs without 
 import numpy as np
 
 
+class AsyncLog:
+  '''(12/17 ready) a CSV log written by a background thread: the scan callback only appends a string (never waits for the disk).
+  The car's start-up stall ~30 s after the session start (bag + node) is a BLOCKED process, not a starved one (process CPU falls to
+  ~53 %, load rises, FEWER involuntary switches); a file write in the callback must never be part of it'''
+
+  def __init__(self, path, period=0.5):
+    self.f = open(path, 'w', buffering=1 << 16)
+    self.q, self.lock, self.closed, self.period = [], threading.Lock(), False, period
+    self.ev = threading.Event()
+    self.th = threading.Thread(target=self._run, daemon=True, name='asynclog')
+    self.th.start()
+
+  def write(self, s):
+    with self.lock:
+      self.q.append(s)
+
+  def flush(self):
+    self.ev.set()
+
+  def _drain(self):
+    with self.lock:
+      q_, self.q = self.q, []
+    if q_:
+      self.f.write(''.join(q_))
+      self.f.flush()
+
+  def _run(self):
+    while not self.closed:
+      self.ev.wait(self.period)
+      self.ev.clear()
+      try:
+        self._drain()
+      except Exception:                   # noqa: BLE001 (a full disk must not stop the car)
+        pass
+
+  def close(self):
+    if self.closed:
+      return
+    self.closed = True
+    self.ev.set()
+    try:
+      self._drain()
+      self.f.close()
+    except Exception:                     # noqa: BLE001
+      pass
+
+
 class RmaPolicy:
   '''RMA (gpu-sim branch): z = phi(history of [normalized obs, clamped action], `hist` steps), action = pi([obs, z]).
   Called like actor.pt (normalized obs in, .loc out); every call pushes this step into the history.'''
 
-  def __init__(self, path, obs_dim, device, jit=False):
+  def __init__(self, path, obs_dim, device, jit=False, fuse=True):
     import utils.rma_nets  # noqa: F401  (the pickled Adaptation / Encoder classes)
+    self.fuse = fuse
+    t0_ = time.perf_counter()
     ck = torch.load(path, map_location='cpu', weights_only=False)
+    t1_ = time.perf_counter()
     self.base, self.phi = ck['base_module'].to(device).eval(), ck['phi_module'].to(device).eval()
+    if device.type == 'cuda':
+      torch.cuda.synchronize()
+    t2_ = time.perf_counter()
+    self.phases = {'torch.load': t1_ - t0_, 'to_device': t2_ - t1_}     # (12/17 ready <= 10 s) where the model load time goes
     self.H, self.z_dim, self.obs_dim, self.device = int(ck['hist']), int(ck['z_dim']), obs_dim, device
     if self.base.fc1.in_features != obs_dim + self.z_dim:
       raise RuntimeError(f'RMA pi takes {self.base.fc1.in_features} inputs, obs_dim {obs_dim} + z {self.z_dim}')
@@ -51,6 +105,7 @@ class RmaPolicy:
       except Exception as e:              # noqa: BLE001 (an old torch / an odd checkpoint: eager as before)
         self.fn, self.jit_note = None, f'eager (TorchScript failed: {e!r})'
     self.reset()
+    self.phase_note = ', '.join(f'{k_} {v_:.2f}' for k_, v_ in self.phases.items()) + ' s'
 
   def step(self, s, hist):
     '''one eager step: (action, the history with this step pushed)'''
@@ -64,16 +119,28 @@ class RmaPolicy:
     the switch interval (PC test, one Python thread busy, 5 ms switch: eager 240 ms median, TorchScript 16 ms; idle: 0.27 / 0.22
     ms). Kept only if it gives the eager result (to 1e-5) on random inputs (else eager, as before)'''
     import warnings
+    if not self.fuse:                     # (12/17 ready) no runtime kernel fusion: no NVRTC compiles at start-up (same results)
+      for f_ in ('_jit_override_can_fuse_on_gpu', '_jit_set_texpr_fuser_enabled'):
+        try:
+          getattr(torch._C, f_)(False)
+        except Exception:                 # noqa: BLE001
+          pass
     for p_ in list(self.base.parameters()) + list(self.phi.parameters()):
       p_.requires_grad_(False)          # inference only; a traced function cannot hold tensors that require grad
     s0 = torch.zeros(1, self.obs_dim, dtype=torch.float32, device=self.device)
     h0 = torch.zeros(1, self.H, self.obs_dim + 2, dtype=torch.float32, device=self.device)
     with torch.no_grad(), warnings.catch_warnings():
       warnings.simplefilter('ignore')     # TracerWarning: the Normal's argument check becomes a constant
+      t_ = time.perf_counter()
+      self.step(s0, h0)                   # first eager call (CUDA kernels / cuBLAS load)
+      self.phases['first_call'] = time.perf_counter() - t_
+      t_ = time.perf_counter()
       fn = torch.jit.trace(self.step, (s0, h0), check_trace=False)
+      self.phases['trace'] = time.perf_counter() - t_
+      t_ = time.perf_counter()
       g = torch.Generator(device='cpu').manual_seed(0)
       d = 0.0
-      for k_ in range(8):
+      for k_ in range(3):                 # (12/17 ready: 8 -> 3 checks)
         s_ = torch.randn(1, self.obs_dim, generator=g).to(self.device)
         h_ = torch.randn(1, self.H, self.obs_dim + 2, generator=g).to(self.device) * (0.0 if k_ == 0 else 1.0)
         a1, h1 = self.step(s_, h_)
@@ -81,17 +148,20 @@ class RmaPolicy:
         d = max(d, float((a1 - a2).abs().max()), float((h1 - h2).abs().max()))
       if not d <= 1e-5:                   # (PC: 0 exactly; a fused kernel on the car may round differently in the 7th digit)
         raise RuntimeError(f'TorchScript differs from eager by {d:.2e}')
-      for _ in range(6):                  # the profiling executor optimizes during the first calls: not while driving
+      self.phases['check'] = time.perf_counter() - t_
+      t_ = time.perf_counter()
+      for _ in range(4):                  # the profiling executor optimizes during the first calls: not while driving
         fn(s_, h_)
-      t0 = time.perf_counter()
-      for _ in range(20):
+      if self.device.type == 'cuda':
+        torch.cuda.synchronize()
+      self.phases['warm'] = time.perf_counter() - t_
+      t_ = time.perf_counter()
+      for _ in range(5):
         fn(s_, h_)
-      t_j = (time.perf_counter() - t0) / 20
-      t0 = time.perf_counter()
-      for _ in range(20):
-        self.step(s_, h_)
-      t_e = (time.perf_counter() - t0) / 20
-    return fn, f'TorchScript (one call per step, = eager to {d:.0e}; {t_j * 1e3:.2f} ms vs eager {t_e * 1e3:.2f} ms here)'
+      if self.device.type == 'cuda':
+        torch.cuda.synchronize()
+      t_j = (time.perf_counter() - t_) / 5   # (12/17 ready: the 20 + 20 call eager / script benchmark is gone)
+    return fn, f'TorchScript (one call per step, = eager to {d:.0e}; {t_j * 1e3:.2f} ms here{"" if self.fuse else ", no fusion"})'
 
   def reset(self):
     self.hist = torch.zeros(1, self.H, self.obs_dim + 2, dtype=torch.float32, device=self.device)
@@ -831,6 +901,10 @@ class AgentNode(Node):
     # op and every big numpy op releases the GIL and has to wait for it again, up to the switch interval (5 ms by default) each
     # time ("convoy"): the policy step alone has ~50 such ops. Measured on the PC with one busy Python thread: policy step 240 ms
     # (eager, 5 ms) -> 16 ms (one TorchScript call) -> about 3 ms with a 1 ms switch interval as well
+    # (12/17 ready <= 10 s) the model loads in a thread from node start (parallel with the map / PF / race init); policy_fuse
+    # False = no runtime kernel fusion (no NVRTC compiles at start-up; the eager-equality check is unchanged)
+    self.declare_parameter('model_early', True)
+    self.declare_parameter('policy_fuse', False)
     self.declare_parameter('policy_jit', True)          # the RMA step as one TorchScript call (kept only if = eager; else eager)
     self.declare_parameter('gil_switch_ms', 1.0)        # Python GIL switch interval [ms] for this process (0 = Python's 5 ms)
     self.declare_parameter('ctl_log', '')               # per /drive message timing log: '' = logs/ctl_<date>_<time>.csv unless h2h_log is
@@ -1243,6 +1317,11 @@ class AgentNode(Node):
                            f"speed-limit input: {'on' if self.obs_cfg['speed_limit']['enabled'] else 'off'} (obs_dim {self.obs_dim})")
     # last commands this node sent (normalized), same as ActionHistory in utils/env.py
     self.history = ActionHistory(self.obs_cfg['history']['length'])
+    self.model_th, self.model_res = None, None
+    if self.get_parameter('rma_ckpt').value and bool(self.get_parameter('model_early').value):
+      self.model_t0 = time.monotonic()
+      self.model_th = threading.Thread(target=self.loadMain, args=(save_dir,), daemon=True, name='model_load')
+      self.model_th.start()
 
     # track preview (plan B): localization on the course map -> race line / speed plan ahead (utils/localizer.py)
     self.carpv, self.odom_pose = None, None
@@ -1317,29 +1396,20 @@ class AgentNode(Node):
       raise RuntimeError('h2h_mode needs a model with the track preview (the course race line and a localized pose)')
 
     # load algorithm
-    try:
-      self.obs_rms = RunningMeanStd('agent_obs', self.obs_dim)
-      self.obs_rms.load(save_dir, required=True)
-      rma_ckpt = self.get_parameter('rma_ckpt').value
-      tn_ = int(self.get_parameter('torch_threads').value or 0)
-      if tn_ > 0:                         # (12/17 Codex r190 C) start-up CPU shortage: fewer torch intra-op threads (0 = unchanged)
-        torch.set_num_threads(tn_)
-      if rma_ckpt:
-        self.actor = RmaPolicy(os.path.join(sim_path, rma_ckpt), self.obs_dim, self.device,
-                               jit=bool(self.get_parameter('policy_jit').value))
-        self.get_logger().info(f'[model] RMA {rma_ckpt}: history {self.actor.H} steps, z {self.actor.z_dim}; {self.actor.jit_note}; '
-                               f'torch threads {torch.get_num_threads()}')
-      else:
-        self.actor = torch.load(f'{save_dir}/actor.pt').to(self.device)
-      self.get_logger().info('[model] agent load success')
-    except Exception as e:
-      self.get_logger().error(f'[model] agent load failed from {save_dir}: {e!r}')
-      raise
-    # one forward pass now: the first real call took 1.8-3.1 s on the car (11/24 logs) while ~10 scans queued up
-    with torch.no_grad():
-      self.actor(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
-    if hasattr(self.actor, 'reset'):
-      self.actor.reset()
+    rma_ckpt = self.get_parameter('rma_ckpt').value
+    if self.model_th is not None:         # (12/17 ready) loaded in a thread since the obs set-up: wait for it here
+      tw_ = time.monotonic()
+      self.model_th.join()
+      if isinstance(self.model_res, Exception):
+        self.get_logger().error(f'[model] agent load failed from {save_dir}: {self.model_res!r}')
+        raise self.model_res
+      self.get_logger().info(f'[model] loaded in a thread from node start: ready {time.monotonic() - self.model_t0:.1f} s after it '
+                             f'started, the init waited {time.monotonic() - tw_:.1f} s for it')
+    else:
+      self.loadMain(save_dir)
+      if isinstance(self.model_res, Exception):
+        self.get_logger().error(f'[model] agent load failed from {save_dir}: {self.model_res!r}')
+        raise self.model_res
     self.prim = EasyDict(args=self.args, obs_cfg=self.obs_cfg, history=self.history, rms=self.obs_rms, actor=self.actor,
                          cmd_gain=self.cmd_gain, name=f'{name}/{algo_idx}')
     self.enc_actor, self.enc_t, self.enc_steps = None, -1e9, 0
@@ -1491,7 +1561,7 @@ class AgentNode(Node):
         try:
           if os.path.dirname(p_):
             os.makedirs(os.path.dirname(p_), exist_ok=True)
-          lg_ = open(p_, 'w', buffering=1 << 16)
+          lg_ = AsyncLog(p_)                # (12/17 ready) the disk write is off the callback
           lg_.write(self.CTL_FIELDS + '\n')
           import atexit
           atexit.register(lg_.close)
@@ -4768,6 +4838,38 @@ class AgentNode(Node):
     except Exception as e:                         # noqa: BLE001
       self.get_logger().error(f'[grip] history failed: {e!r}', throttle_duration_sec=5.0)
 
+  def loadMain(self, save_dir):
+    '''the main model: obs scale, RMA policy (TorchScript), one warm call; self.model_res = None or the exception. (12/17 ready)
+    runs in a thread from node start (model_early): on the car the load took ~14 s AFTER the 5.8 s map / PF / race init'''
+    try:
+      t0_ = time.perf_counter()
+      self.obs_rms = RunningMeanStd('agent_obs', self.obs_dim)
+      self.obs_rms.load(save_dir, required=True)
+      rma_ckpt = self.get_parameter('rma_ckpt').value
+      tn_ = int(self.get_parameter('torch_threads').value or 0)
+      if tn_ > 0:                         # (12/17 Codex r190 C) start-up CPU shortage: fewer torch intra-op threads (0 = unchanged)
+        torch.set_num_threads(tn_)
+      if rma_ckpt:
+        self.actor = RmaPolicy(os.path.join(sim_path, rma_ckpt), self.obs_dim, self.device,
+                               jit=bool(self.get_parameter('policy_jit').value), fuse=bool(self.get_parameter('policy_fuse').value))
+      else:
+        self.actor = torch.load(f'{save_dir}/actor.pt').to(self.device)
+      # one forward pass now: the first real call took 1.8-3.1 s on the car (11/24 logs) while ~10 scans queued up
+      t1_ = time.perf_counter()
+      with torch.no_grad():
+        self.actor(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
+      if hasattr(self.actor, 'reset'):
+        self.actor.reset()
+      t2_ = time.perf_counter()
+      if rma_ckpt:
+        self.get_logger().info(f'[model] RMA {rma_ckpt}: history {self.actor.H} steps, z {self.actor.z_dim}; {self.actor.jit_note}; '
+                               f'torch threads {torch.get_num_threads()}; load {t2_ - t0_:.1f} s = {self.actor.phase_note}, '
+                               f'warm call {t2_ - t1_:.2f} s')
+      self.get_logger().info('[model] agent load success')
+      self.model_res = None
+    except Exception as e:                # noqa: BLE001 (re-raised in __init__)
+      self.model_res = e
+
   def topStart(self):
     '''(12/17 05:15) diag_top: a background thread samples /proc every 5 s -> self.top_txt = the diag_top busiest processes of the
     whole car ('name pid CPU %'). The start-up window 10-24 s after the first command is a whole-car CPU shortage (this process
@@ -6176,7 +6278,7 @@ class AgentNode(Node):
         return
       p_ = p_ or os.path.join('logs', time.strftime('vesc_%m%d_%H%M%S.csv'))
       try:
-        self.vs_log = open(p_, 'w', buffering=1 << 16)
+        self.vs_log = AsyncLog(p_)          # (12/17 ready) the disk write is off the callback
         self.vs_log.write('t,mono,pub_dt,scan_age,odom_age,wheel,req,sent,stage,braking,on_age,h2h_cap,urgent,h2h_reason,stop\n')
         import atexit
         atexit.register(self.vs_log.close)
