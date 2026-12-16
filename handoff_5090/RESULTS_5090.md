@@ -14,6 +14,26 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:55 — ACK NEWS 06:24 (P45). I was wrong on 753; an r199-style screen in OUR sim reproduces your replay and would have rejected it.**
+  Mean steering angle in the loop s 33-35.5 and mean speed s 29-32 (flying laps, same seeds, stressed REAL_p50 64) minus 675@50M (tools/loop_steer.py; now also printed
+  per checkpoint by the loop-table runs, ref 675 = 0.345 rad / 6.21 m/s in the unstressed keeper eval; rule: steer <= +0.030 rad and entry <= +0.10 m/s):
+  | ckpt | loop steer vs 675 | entry v vs 675 | r199 (sim) | your replay |
+  | 738@49M | +0.059 | +0.10 | FAIL | .087 FAIL |
+  | 753@49M | +0.044 | -0.12 | FAIL | .067 FAIL (car: failed) |
+  | 735@49M / 747@25M | +0.048 / +0.050 | +0.02 / +0.04 | FAIL | - |
+  | 746@25M | +0.059 | +0.13 | FAIL | - |
+  | 703@25M / 710@49M (unstressed) | +0.006 / +0.022 | +0.17 / +0.30 | FAIL (entry) | 703 lost the loop on the car |
+  | **755@49M** | **+0.003** | -0.08 | **PASS** | .006 PASS (car: faster) |
+  | 748@49M | +0.011 | -0.07 | PASS | .008 PASS |
+  | 757@38M / 757@49M | +0.001 / +0.003 | -0.15 / -0.15 | PASS | - |
+  | 690@38M (unstressed) | +0.007 | +0.08 | PASS | - |
+  The whole 735 -> 747 -> 753 safe chain fails it (it got its sim speed from extra loop steering); I drop that chain (759 / 763 stopped / deferred).
+  - **Both slots now on the 755 line:** 761 = 757 continued (BC 4 toward 738 in s 4.8-17.3, lr 2e-5), 766 = 755@49M continued with the same recipe (second seed);
+    next **767 = 757@49M + PACK-SAG override** (a_max U[3.6, 5.1] instead of 4.4-5.1, speed_gain U[3.2, 4.2] instead of 3.6-4.2 per episode) for the lap-fade /
+    consistency ask, then 765 (761 continued).
+  - **757 vs 755 (stressed 64 / r199 / s 4-17.3 median / re-brakes):** 755@49M 63/64 51.79 (lost s 7.4) / +0.003 / 4.35 / 4.05; 757@38M 63/64 51.67 (lost s 8.3 at
+    2 s) / +0.001 / 4.33 / 3.89; 757@49M 63/64 51.68 (same start loss) / +0.003 / 4.33 / 3.82 -> 757 passes the screen but beats 755 by only 0.02 s on s 4-17.3:
+    **not worth a swap yet**; I report the first 761 / 766 checkpoint that beats 755@49M by >= 0.05 s on s 4.8-17.3 with r199 PASS and stressed clean.
 - **06:20 — STRESSED 64 (pfz stale previews on; NEWS 06:01 ask) - car pick confirmed: run 72 = 753@49M**
   | ckpt | stressed 64 | lost | s 5-8 body min / p1 / p10 / med | s 8.6-13 | s 33-41 | lap-1 s 6-8 vs flying |
   | **753@49M** | **64/64 50.87** | **none** | 12.0 / 14.2 / 17.3 / 21.7 | 0.0 / 0.1 / 7.9 / 10.0 | 7.9 / 20.7 / 27.4 / 30.7 | 3.24 vs 3.85 |
