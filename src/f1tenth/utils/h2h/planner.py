@@ -24,7 +24,7 @@ _DBG = _os.environ.get('H2H_DBG') == '1'
 
 from utils.h2h.detect import CourseMap, Detector, DETECT_DEFAULT
 from utils.h2h.detect_proc import cand_str, csv_row, drops_str
-from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT
+from utils.h2h.tracking import LineFrame, Tracker, TRACK_DEFAULT, wrap_s
 from utils.h2h.spliner import Spliner, SPLINE_DEFAULT
 from utils.h2h.state_machine import StateMachine, SM_DEFAULT, preview_mod, GB, follow_gap, trailing_speed
 
@@ -69,6 +69,7 @@ class H2H:
         self.frames = {}
         self.lf = None
         self.last_det, self.det_used = None, None
+        self.det_hist = deque()              # (12/17 P46b sm.cap_persist) recent gated detections (stamp, [[s, d, size]])
         self.v_cap = None
         self.f_state = None                  # (12/16) follow law: (smoothed cap, time, last direction)
         self.f_hist, self.f_vs, self.f_moving, self.follow_on = deque(maxlen=64), None, False, False   # (12/16 20:20)
@@ -727,6 +728,44 @@ class H2H:
         self.row = dict(t=t, valid=0, feat_before=feat, feat_after=feat)
         return feat
 
+    def _persist_ok(self, tr, t, L, gap=None):
+        """(12/17 P46b) sm.cap_persist [n_scans, window s, radius s m, radius d m, span s, size_min m, gap_min m, fill_min]: an object also
+        counts (with sm.cap_confirm) when detections >= size_min m within the radii of the SAME course position (the track's last
+        measurement) appear in >= n_scans scans of the last window s spanning >= span s, whatever track they were associated with
+        (a static box whose track breaks into a new one every scan: 0537 173.3 / 233.3, obst run 2 at 8 m/s). First only >= gap_min
+        ahead (closer: the confirmed-track path, cap_confirm; a return first seen 1.2-2 m ahead at 6.5 m/s cannot be stopped for
+        anyway: 0615 / 0610 loop exit s 41.2); once counted, that position stays counted for 2 s (refreshed while seen)"""
+        pc_ = self.sm.cfg.get('cap_persist')
+        if not pc_ or not tr.visible:
+            return False
+        q_ = [float(x) for x in pc_]
+        n_, win_, rs_, rd_, span_, smin_ = q_[:6]
+        gmin_ = q_[6] if len(q_) > 6 else 0.0
+        fmin_ = q_[7] if len(q_) > 7 else 0.0
+        s0, d0 = float(tr.hs[-1]), float(tr.hd[-1])
+        lat_ = getattr(self, 'persist_lat', [])
+        lat_ = [z for z in lat_ if t - z[2] <= 2.0]
+        for k_, z in enumerate(lat_):
+            if abs(float(wrap_s(s0 - z[0], L))) <= rs_ and abs(d0 - z[1]) <= rd_:
+                lat_[k_] = (s0, d0, t)
+                self.persist_lat = lat_
+                return True
+        self.persist_lat = lat_
+        if gap is not None and float(gap) < gmin_:
+            return False
+        ts_ = []
+        for st_, D in self.det_hist:
+            if t - st_ > win_ or not len(D):
+                continue
+            m = (np.abs(wrap_s(D[:, 0] - s0, L)) <= rs_) & (np.abs(D[:, 1] - d0) <= rd_) & (D[:, 2] >= smin_) & (D[:, 3] >= fmin_)
+            if m.any():
+                ts_.append(st_)
+        ok_ = len(ts_) >= n_ and (max(ts_) - min(ts_)) >= span_ if ts_ else False
+        if ok_:
+            self.persist_lat.append((s0, d0, t))
+            self.stats['persist_new'] = self.stats.get('persist_new', 0) + 1
+        return ok_
+
     def step(self, feat, tp, i, ref, v, t):
         t0 = time.perf_counter()
         lf = self.frame(tp)
@@ -771,6 +810,21 @@ class H2H:
                 m = (g >= c['view_back']) & (g <= c['view_fwd']) & inside
                 return np.column_stack([s[m], d[m], O[m, 2]])
             dets = gate_(det['obs'])
+            if self.sm.cfg.get('cap_persist'):
+                # [s, d, size, fill] of the gated detections; fill = points / beams the cluster's width spans at its range (car LiDAR
+                # 1081 beams over 270 deg): a solid box / car 1.0-1.4, the loop-entry floor ghost median 0.55 (0610 / 0716: 39 hits)
+                O_ = np.asarray(det['obs'], float).reshape(-1, 7) if len(det['obs']) else np.zeros((0, 7))
+                H_ = np.zeros((0, 4))
+                if len(O_):
+                    s_, d_, j_ = lf.sd(O_[:, 0], O_[:, 1], i, back=2.0, fwd=12.0)
+                    g_ = lf.gap(s_, s_e)
+                    m_ = (g_ >= self.trk.cfg['view_back']) & (g_ <= self.trk.cfg['view_fwd']) \
+                        & (d_ <= lf.bl[j_] + 0.3) & (d_ >= -lf.br[j_] - 0.3)
+                    f_ = O_[:, 3] * 0.0043633 * O_[:, 4] / np.maximum(O_[:, 2], 0.05)
+                    H_ = np.column_stack([s_[m_], d_[m_], O_[m_, 2], f_[m_]])
+                self.det_hist.append((float(det['stamp']), H_))
+                while self.det_hist and float(det['stamp']) - self.det_hist[0][0] > 1.0:
+                    self.det_hist.popleft()
             soft = gate_(np.asarray(det.get('soft', np.zeros((0, 7))), float).reshape(-1, 7))     # (12/16) hysteresis: update only
             self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']), soft=soft,
                             see=self._see(lf, det))
@@ -784,12 +838,13 @@ class H2H:
         for tr in self.trk.tracks:
             if not tr.confirmed:
                 nn = int(self.trk.cfg.get('near_n') or 0)
-                if nn <= 0 or tr.n < nn or tr.consec < nn or not tr.visible or abs(tr.x[2]) > self.trk.cfg['near_d']:
-                    continue
-                g_ = float(lf.gap(tr.x[0], s_e))
-                if not 0.0 < g_ <= self.sm.cfg['safe_gap'] + v * self.trk.cfg['near_t'] + v * v / (2.0 * self.sm.cfg['safe_a_ego']):
-                    continue                 # (12/16) else: near fast path, see TRACK_DEFAULT near_n
-                self.stats['near'] = self.stats.get('near', 0) + 1
+                if nn <= 0 or tr.n < nn or tr.consec < nn or not tr.visible or abs(tr.x[2]) > self.trk.cfg['near_d'] \
+                   or not 0.0 < float(lf.gap(tr.x[0], s_e)) <= self.sm.cfg['safe_gap'] + v * self.trk.cfg['near_t'] \
+                   + v * v / (2.0 * self.sm.cfg['safe_a_ego']):
+                    if not (self.sm.cfg.get('cap_persist') and self._persist_ok(tr, t, lf.L, float(lf.gap(tr.x[0], s_e)))):
+                        continue             # (12/16) else: near fast path, see TRACK_DEFAULT near_n; (P46b) or seen in place
+                else:
+                    self.stats['near'] = self.stats.get('near', 0) + 1
             s, d, vs, vd, kind = tr.report(t, lf.L)
             cc_ = self.sm.cfg.get('cap_confirm')
             if cc_:
@@ -799,8 +854,10 @@ class H2H:
                 # stay out by static_line_tol as before. Third value 0: a confirmed track not voted yet ('new') counts too
                 strict_ = len(cc_) < 3 or bool(cc_[2])
                 if not tr.confirmed or (strict_ and kind == 'new') or t - float(tr.t_first) < float(cc_[0]) or float(tr.size) < float(cc_[1]):
-                    self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
-                    continue
+                    if not self._persist_ok(tr, t, lf.L, float(lf.gap(s, s_e))):
+                        self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
+                        continue
+                    self.stats['persist'] = self.stats.get('persist', 0) + 1
             gz_ = self.sm.cfg.get('ghost_zone')
             if gz_ and not tr.ever_dynamic and kind in ('new', 'static'):
                 # (12/17 P46, sm.ghost_zone [[s_lo, s_hi, |d| max, gap_min, v_min], ...]) a FIXED floor return on this map: the loop entry
