@@ -872,6 +872,30 @@ class AgentNode(Node):
     # (12/17 h2h-verify, GPT r191 #2) the race_lost_stand 0 is final: the low-speed slew floor (prev command - rate * dt) and the start kick
     # after it turned it into 0.9 -> 2.0 m/s (blind start). True: re-applied after the kick. False = old
     self.declare_parameter('race_lost_inhibit', False)
+    # (12/17 P41, Codex r196) START GATE HYSTERESIS (race mode). 0358 launched 20 ms after '[race] standing with the localization lost'
+    # on the first valid pose (the PF flickered for 3.5 s -> lap-1 hairpin crash); its first two commands after the mux handover
+    # (7.18, 6.88 m/s) went out with the pose invalid: the race_lost_stand zero is skipped while teleop_active (TELEOP_HOLD after the
+    # last key, the mux ack came within that callback) and the slew floor undid it on the next one (race_lost_inhibit False).
+    # From the node start / any keyboard hold (and a race RESTART, see below) until the car drives (wheels >= 0.5 m/s): one tick with
+    # the preview invalid (lost / map_lost / older than race_start_gate_age) closes the gate; it opens once the preview was valid
+    # (and fresh) continuously for race_start_gate s. Applied last (after the kick and the wall guard) and also while the keyboard
+    # holds the car: the first command after the handover is then 0. Every hold ends by itself after race_start_gate_max s
+    # (keyboard time not counted). 0 = off
+    # (12/17 scope) race_start_gate acts at the `r` launch (armed while the keyboard holds the car). At a race RESTART the same
+    # hysteresis needs race_start_gate_restart > 0 (owned by the restart logic, claude/1217-restart); with 0 a restart is not held,
+    # but until the car drives a command with the pose invalid is capped at race_restart_cap (no blind start above the restart cap)
+    self.declare_parameter('race_start_gate', 0.0)
+    self.declare_parameter('race_start_gate_restart', 0.0)
+    self.declare_parameter('race_start_gate_age', 0.0)   # [s] 0 = the validity age gate only (loc_max_age)
+    self.declare_parameter('race_start_gate_max', 10.0)
+    # (12/17 P41) LOST HOLD: in the race-line windows lost_hold_win 'a:b,...' [m of s] the speed command may not rise above the last
+    # command sent with a valid preview not older than lost_hold_age s, while the preview is invalid or older (0358 lap 1: a 0.3 s
+    # PF dropout at s 5.8 -> the PF flickered valid / invalid every other scan and the policy re-accelerated 1.9 -> 4.2 m/s into the
+    # hairpin entry, on the valid scans too). Not settled = any invalid / old preview within lost_hold_t s; the ceiling is the last
+    # settled command, then the lowest command since (never rising). A ceiling only, before the slew. '' = off
+    self.declare_parameter('lost_hold_win', '')
+    self.declare_parameter('lost_hold_age', 0.25)
+    self.declare_parameter('lost_hold_t', 0.3)          # [s] valid and fresh this long in a row = settled (the hold ends)
     # (12/17 h2h-verify, r191 B5, car 2350 log: "car faces the other way: using Final1216L_l1207_rev.npz") race mode: the course
     # direction is locked (a car put down backwards must not drive the reversed line into the field). False = old
     self.declare_parameter('race_lock_dir', False)
@@ -2474,6 +2498,12 @@ class AgentNode(Node):
         self.apexShape(action, fb_now, teleop_active, lost_for, now_t, dt, cap)
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.get_logger().error(f'[rule] apex floor failed: {e!r}', throttle_duration_sec=2.0)
+    lh_on = bool(str(self.get_parameter('lost_hold_win').value or '').strip())
+    if lh_on:
+      try:                                # (12/17 P41) no rise while the preview is invalid / old in the windows (before the slew)
+        self.lostHold(action, preview, lost_for, teleop_active, time.monotonic())
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[rule] lost hold failed: {e!r}', throttle_duration_sec=2.0)
     action[1], self.prev_speed_rate = apply_speed_jerk(action[1], self.prev_speed_cmd, self.prev_speed_rate,
                                                        self.slew_cfg, self.speed_jerk, dt)
     if getattr(self, 'slip', None) is not None:
@@ -2669,6 +2699,8 @@ class AgentNode(Node):
         self.gg_row = None
         self.get_logger().error(f'[grip] guard failed: {e!r}', throttle_duration_sec=2.0)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
+    if lh_on:
+      self.lostHoldPost(float(action[1]), time.monotonic())   # (12/17 P41 lost hold) settled reference / running minimum
     # starting from rest: the VESC can't start the motor with a small command (same as utils/env.py)
     pre_kick = float(action[1])
     action[1] = apply_start_kick(action[1], self.odom_speed, self.kick_cfg)
@@ -2681,7 +2713,13 @@ class AgentNode(Node):
     if getattr(self, 'race_inhibit_now', False) and float(action[1]) > 0.0:
       action[1] = 0.0                     # (12/17 r191 #2) standing + localization lost: no slew floor / kick start
       self.race_inhibit_n = getattr(self, 'race_inhibit_n', 0) + 1
-    
+    if getattr(self, 'race', None) is not None and (float(self.get_parameter('race_start_gate').value or 0.0) > 0
+                                                    or float(self.get_parameter('race_start_gate_restart').value or 0.0) > 0):
+      try:                                # (12/17 P41) start gate hysteresis: last speed stage (after the kick), keyboard hold included
+        self.startGate(action, preview, lost_for, teleop_active, time.monotonic())
+      except Exception as e:              # noqa: BLE001
+        self.get_logger().error(f'[race] start gate failed: {e!r}', throttle_duration_sec=2.0)
+
     try:                                  # (12/16 20:45, P27) a standing car commanded 0 while the policy wants to go: say why
       hl_ = float(self.get_parameter('hold_log_s').value or 0.0)
       now_h = time.monotonic()
@@ -3160,6 +3198,7 @@ class AgentNode(Node):
     self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
     self.rwgArm('restart')                # (12/17 v17b) wall guard after an automatic restart (race_wall_clear)
+    self.sgArm('restart')                 # (12/17 P41) start gate hysteresis (race_start_gate)
     gg_ = getattr(self, 'gg', None)
     if gg_ is not None and gg_.get('drove'):  # (12/17 grip guard H) an automatic restart after driving (not the `r` launch)
       gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'], gg_['h_launch'] = True, None, deque(), 'race restart', False
@@ -3333,6 +3372,119 @@ class AgentNode(Node):
     bv = np.r_[np.full(7, 0.15), np.full(7, -0.15), 0.05, -0.05, 0.05, -0.05]
     c, s_ = np.cos(yw), np.sin(yw)
     return float(np.min(self.hsc['det'].cmap.dist(x + c * bu - s_ * bv, y + s_ * bu + c * bv)))
+
+  def locFresh(self, preview, lost_for, age_lim):
+    '''(12/17 P41) (fresh, why): this tick's preview is valid (published as 'map', not 'map_lost') and its PF result is not older
+    than age_lim [s] (0 = the validity gate's loc_max_age only)'''
+    if self.carpv is None or not self.carpv.started:
+      return False, 'not localized'
+    if preview is None or lost_for > 0.0 or self.lost_since is not None:
+      return False, 'pose lost'
+    ld_ = getattr(self, 'loc_diag', None)
+    if age_lim > 0 and getattr(self, 'loc_async', False) and ld_ is not None and float(ld_[0]) > age_lim:
+      return False, f'pose {float(ld_[0]) * 1e3:.0f} ms old'
+    return True, ''
+
+  def sgNew(self):
+    return dict(armed=True, why='launch', h0=None, t_last=None, tripped=False, hold_t0=None, n=0, bad='', holds=[])
+
+  def sgArm(self, why):
+    '''(12/17 P41) a new start (race RESTART): the gate watches the pose again until the car drives'''
+    G = self.__dict__.setdefault('sg', self.sgNew())
+    G.update(armed=True, why=why, h0=None, t_last=None, tripped=False, hold_t0=None, n=0)
+
+  def startGate(self, action, preview, lost_for, teleop_active, now_m):
+    '''(12/17 P41, Codex r196) see race_start_gate. action = (steering, speed [policy units]) about to be published'''
+    P = lambda k: self.get_parameter(k).value      # noqa: E731
+    G = self.__dict__.setdefault('sg', self.sgNew())
+    if teleop_active and not (G['armed'] and G['why'] == 'launch'):
+      G.update(armed=True, why='launch', tripped=False, hold_t0=None, n=0)   # the keyboard holds the car: the next start is an `r`
+    need = float(P('race_start_gate') if G['why'] == 'launch' else P('race_start_gate_restart') or 0.0)
+    ok_, why_ = self.locFresh(preview, lost_for, float(P('race_start_gate_age') or 0.0))
+    if G['t_last'] is not None and now_m - G['t_last'] > 0.3:
+      G['h0'] = None                      # no tick for > 0.3 s (stall / no preview): the valid run starts again (does not close the gate)
+    G['t_last'] = now_m
+    G['h0'] = (G['h0'] if G['h0'] is not None else now_m) if ok_ else None
+    if not ok_:
+      G['bad'] = why_
+    if not G['armed']:
+      return
+    if abs(float(self.odom_speed or 0.0)) >= 0.5 and not teleop_active:
+      G.update(armed=False, tripped=False, hold_t0=None)             # the car drives: this start is done
+      return
+    if need <= 0.0:                       # a restart without its own hold: no blind command above the restart cap
+      rc_ = float(P('race_restart_cap') or 0.0)
+      if not ok_ and rc_ > 0 and not teleop_active and float(action[1]) > float(self.car_to_policy_speed(rc_)):
+        action[1] = float(self.car_to_policy_speed(rc_))
+        G['n'] += 1
+      return
+    if not ok_:
+      G['tripped'] = True                 # one invalid / old pose closes the gate
+    if G['tripped'] and G['h0'] is not None and now_m - G['h0'] >= need:
+      G['tripped'] = False
+      if G['hold_t0'] is not None:
+        G['holds'].append((G['why'], now_m - G['hold_t0']))
+        self.get_logger().warn(f"[race] start gate open after {now_m - G['hold_t0']:.1f} s held ({G['why']}): pose valid "
+                               f"{need:.1f} s in a row ({G['n']} commands zeroed)")
+        G['hold_t0'] = None
+    if not G['tripped']:
+      return
+    if teleop_active:                     # the keyboard has the car (the mux ignores this node): no hold timer, but a 0 command,
+      action[1] = 0.0                     # so the first command after the mux handover is 0 (0358: 7.18 m/s with the pose lost)
+      return
+    if G['hold_t0'] is None:
+      G['hold_t0'], G['n'] = now_m, 0
+      self.get_logger().warn(f"[race] start gate ({G['why']}): {G['bad']} -> no start until the pose is valid {need:.1f} s in a row")
+    if now_m - G['hold_t0'] > float(P('race_start_gate_max') or 0.0) > 0:
+      G['holds'].append((G['why'] + ' (max)', now_m - G['hold_t0']))
+      self.get_logger().error(f"[race] start gate released after {now_m - G['hold_t0']:.1f} s held: the pose is still not stable "
+                              f"({G['bad']})")
+      G.update(armed=False, tripped=False, hold_t0=None)
+      return
+    if float(action[1]) > 0.0:
+      action[1] = 0.0
+      G['n'] += 1
+    self.zero_why.append(f"start gate ({G['bad']}; held {now_m - G['hold_t0']:.1f} s)")
+
+  def lostHold(self, action, preview, lost_for, teleop_active, now_m):
+    '''(12/17 P41) see lost_hold_win: inside the windows, while the preview is not settled (valid and not older than lost_hold_age for
+    lost_hold_t s in a row) the command may not rise: ceiling = the last settled command, then the lowest command sent since'''
+    P = lambda k: self.get_parameter(k).value      # noqa: E731
+    key_ = str(P('lost_hold_win') or '')
+    if getattr(self, 'lh_key', None) != key_:
+      self.lh_key, self.lh_n, self.lh_max, self.lh_h0, self.lh_ceil, self.lh_ref, self.lh_ref_t = key_, 0, 0.0, None, None, None, -1e9
+      self.lh_w = [tuple(float(q) for q in w_.split(':')[:2]) for w_ in key_.split(',') if w_.strip()]
+    ok_, why_ = self.locFresh(preview, lost_for, float(P('lost_hold_age') or 0.0))
+    if ok_:
+      self.lh_h0 = self.lh_h0 if self.lh_h0 is not None else now_m
+    else:
+      self.lh_h0, self.lh_why = None, why_
+    settled = ok_ and now_m - self.lh_h0 >= float(P('lost_hold_t') or 0.0)
+    self.lh_fresh, self.lh_act = settled and not teleop_active, False
+    if settled or teleop_active or self.lh_ref is None or now_m - self.lh_ref_t > 2.0 or self.carpv is None or self.carpv.hint is None:
+      self.lh_ceil = None
+      return
+    s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    if not any(a_ <= s_c <= b_ for a_, b_ in self.lh_w):
+      self.lh_ceil = None
+      return
+    self.lh_act = True
+    if self.lh_ceil is None:
+      self.lh_ceil = self.lh_ref
+    if float(action[1]) > self.lh_ceil + 1e-3:
+      self.lh_n += 1
+      self.lh_max = max(self.lh_max, float(action[1]) - self.lh_ceil)
+      self.get_logger().info(f'[rule] lost hold: {getattr(self, "lh_why", "") or "not settled"} at s {s_c:.1f}: speed '
+                             f'{float(action[1]):.2f} -> {self.lh_ceil:.2f} m/s (n {self.lh_n}, max -{self.lh_max:.2f})',
+                             throttle_duration_sec=0.5)
+      action[1] = self.lh_ceil
+
+  def lostHoldPost(self, final, now_m):
+    '''(12/17 P41) after the last speed stage (before the kick): the settled reference / the running minimum while holding'''
+    if getattr(self, 'lh_fresh', False):
+      self.lh_ref, self.lh_ref_t, self.lh_ceil = float(final), now_m, None
+    elif getattr(self, 'lh_act', False) and self.lh_ceil is not None:
+      self.lh_ceil = min(self.lh_ceil, float(final))
 
   def apexBlock(self, fb_now, teleop_active, lost_for, now_t):
     '''(12/17 P40) why the apex floor / rise must not act now ('' = clear): plain solo racing only'''
