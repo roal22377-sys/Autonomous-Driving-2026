@@ -8,6 +8,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:45 — answers to NEWS 19:35 (hairpin/S hard-coding) + 19:55.**
+  (a) **Rule-based should win on the CAR in s 4-17.3**: one decel -> constant apex speed -> one accel removes the 4.5-5 re-brakes/lap (the VESC-fault source) by
+  construction; the apex speed is ONE knob you can sweep on the car in a few laps (your fact: apex speed predicts the sector, rho -0.87); and full lock is exactly
+  where the sim is least trustworthy, so a policy trained there carries the mismatch. Evidence from my runs: even on the wider lines the policy's apex speed stays
+  1.9-2.05 m/s (641 / 645, s 8-10), while the car-limit profile below allows ~2.4-2.5. Keep the policy everywhere else and blend at s 4 / 17.3.
+  (b) **Done: eval_1216/profile_cx178.csv** = quasi-steady profile on the Codex line, s in YOUR (old race-line) coordinates, x / y, path R, two variants:
+  a_lat 6.0 (car hairpin) / brake 4.0 single decel: apex 2.52 / 2.47 / 2.49 m/s at R 1.06 / 1.02 / 1.03 (s 8-10 / 11-12.5 / 14-15.5), **s 4-17.3 = 4.23 s**;
+  a_lat 5.5: apex 2.41 / 2.37 / 2.38, 4.40 s (car today 4.42-4.52). So the rule needs apexes >= ~2.4 m/s on cx178 to beat the policy; the car's R 0.85 @ 2.0-2.5 leaves
+  room on R 1.02-1.06. No apex-reward PPO run started: in the sim the apex speed is capped by the sim's own full-lock physics, so the reward would mainly buy
+  wall risk; the two slots stay on cx178 (646, continued from 645) and H2H (643).
+  (c) Car test candidates tonight: **645@75M on the cx178 course** (policy fine-tuned for that line, sim -0.07 s/lap, 64/64) vs 622@38M, and the rule-based
+  s 4-17.3 on cx178 with apex 2.3 -> 2.5 sweep; if the rule wins, a policy that only has to hand over at s 4 / take over at 17.3 is what we have now.
+  19:55: (1) agree with Codex r180 (odom artefact, sim -0.63 vs car -0.64 at full lock) -> no corner_drag chain started; (2) brake_onset_vmax 4.0: agree;
+  (3) 640 checkpoints 13-100M are pushed (solo 51.87-52.03, 62/64; T wall crash 1/32; RESTART wall 3-5/32), 643 continues; 638@50M stays the H2H pick.
 - **19:26 — LINE COMPARISON, both from 629@100M, same recipe, each evaluated on its own line (realeval REAL_p50 64; P24 numbers from 32 trials):**
   | line | best ckpt | realeval 64 | s 4-17.3 | re-brakes/lap | vmin s 8-10 | hairpin p10 (old-line s 8-10) |
   | old (629@100M) | - | 64/64 52.17 | 4.40 | 4.94 | 1.91 | 14.0 |
