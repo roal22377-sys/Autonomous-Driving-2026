@@ -1,3 +1,4 @@
+# 12/17 08:30 b77 race_grid '' (user P47: no fixed start spots; click + start search only, as the _g0 configs).
 # 12/17 08:25 RUN 77 = build 76 + H2H P46 fix (h2h-verify 0f5168bd: v18s3 = v18q + sm.cap_confirm [0.3, 0.2, 0] + sm.cap_persist
 # [3, 0.4, 0.8, 0.45, 0.1, 0.2, 3.0, 0.95]; h2h_blip_release '0.3,0.3,0.5'; h2h_handback_from_out true) + the grid-prior fix 16cda45f (code;
 # race_grid as 76: a loc_gui click always wins). Off: h2h_straight_pp, h2h_mask_*, side_pass. Revert: run 76.
@@ -243,7 +244,7 @@ agent_node:
     race_restart_clear: 0.5
     race_restart_mmax: 4.0
     race_weak_cap: 1.2
-    race_grid: '0.6,0.1;27.5,-0.15;auto'   # (b77) default grid WITH the restart fix 16cda45f (a loc_gui click always wins, no weak tier, the running start search is kept)
+    race_grid: ''   # (b77, 12/17 08:30 user P47: start spot unknown -> NO grid prior / auto / fixed spots; the loc_gui click wins and the start search runs near it, as _g0)
     ready_n: 3                   # (b66 = ready10 dd7f8ff4, rd) was 5
     ready_cmd: 30.0              # (b66 = rd) was 35 (measured 33-37 Hz with the bag)
     ready_pf: 12.0               # (b66 = rd) same
