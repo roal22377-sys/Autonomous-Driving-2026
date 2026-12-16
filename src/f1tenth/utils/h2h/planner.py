@@ -155,7 +155,13 @@ class H2H:
         obs = []
         for tr in self.trk.tracks:
             if not tr.confirmed:
-                continue
+                nn = int(self.trk.cfg.get('near_n') or 0)
+                if nn <= 0 or tr.n < nn or tr.consec < nn or not tr.visible or abs(tr.x[2]) > self.trk.cfg['near_d']:
+                    continue
+                g_ = float(lf.gap(tr.x[0], s_e))
+                if not 0.0 < g_ <= self.sm.cfg['safe_gap'] + v * self.trk.cfg['near_t'] + v * v / (2.0 * self.sm.cfg['safe_a_ego']):
+                    continue                 # (12/16) else: near fast path, see TRACK_DEFAULT near_n
+                self.stats['near'] = self.stats.get('near', 0) + 1
             s, d, vs, vd, kind = tr.report(t, lf.L)
             tol = self.sm.cfg.get('static_line_tol')
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:

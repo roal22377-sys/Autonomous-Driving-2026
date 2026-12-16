@@ -202,6 +202,7 @@ class AgentNode(Node):
                                                         # (wheel = lock x (k + (1 - k) x^2)) inverted for the command; '' = linear
     self.declare_parameter('section_floor', '')
     self.declare_parameter('section_abrake', 3.5)
+    self.declare_parameter('section_cap', '')          # (12/16) 's0:s1:v,...' speed caps along the race line ('' = off)
     self.declare_parameter('section_win_m', 12.0)
     self.declare_parameter('push_dv', 0.0)
     self.declare_parameter('push_eps', -0.05)          # -0.05: engage only on a positive speed demand (cmd >= odom + 0.05, r123)
@@ -952,6 +953,14 @@ class AgentNode(Node):
     if cap > 0:
       # cap after unnormalizing, so the model's output mapping stays as trained
       action[1] = min(action[1], cap)
+    sc_s = str(self.get_parameter('section_cap').value or '')
+    if sc_s and not fb_now and self.carpv is not None and self.carpv.hint is not None and lost_for <= 0.0:
+      # (12/16) speed cap in windows of the race line, 's0:s1:v,...' [m, car m/s]: blind corners where a standing car is seen too late
+      s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+      for w_ in sc_s.split(','):
+        q_ = [float(q) for q in w_.split(':') if q]
+        if len(q_) == 3 and q_[0] <= s_c <= q_[1]:
+          action[1] = min(float(action[1]), float(self.car_to_policy_speed(q_[2])))
     if self.h2h is not None:
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
@@ -1696,7 +1705,8 @@ class AgentNode(Node):
     self.tc_vc = None
     h_ = self.h2h
     if h_ is not None and h_.active and bool(self.get_parameter('h2h_reset_hist_exit').value):
-      md_ = (h_.res or {}).get('mode')
+      # (the tracker keeps steering in its window after TRAIL: the policy's own driving starts when that latch is released)
+      md_ = 'TRAIL' if getattr(self, 'pps_latch', False) else (h_.res or {}).get('mode')
       if getattr(self, 'h2h_mode_prev', None) == 'TRAIL' and md_ != 'TRAIL':
         # (12/16 race situations) the policy history recorded while trailing (slow, Stanley steering) is off-distribution: after
         # TRAIL the policy crashed on resuming (S exit at 4.1 m/s); restart it as from a standing start (grid starts 20/20 clean)

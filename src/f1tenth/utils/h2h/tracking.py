@@ -37,6 +37,9 @@ TRACK_DEFAULT = dict(
     confirm_n=8,                      # ... and at least this many measurements in all. 12/08 shadow replay (3 runs,
                                       # 25 laps, map of 12/02): false tracks at barrier ends were seen in at most 5
                                       # frames (sync replay, 40 Hz); confirm 3 alone gave 0.1-0.6 false TRAIL per lap
+    near_n=0,                         # (12/16) > 0: an unconfirmed track with this many consecutive measurements already counts when it is
+    near_t=0.30,                      # on the line inside the braking distance (safe_gap + v near_t + v^2 / (2 safe_a_ego)): ~0.1 s earlier
+    near_d=0.30,                      # ... |d| below this [m]. 0 = off (a car standing behind a blind corner)
     tent_miss=2,                      # unconfirmed track: dropped after this many missed detection frames
     ttl_dyn=1.0,                      # [s] dynamic track: dropped after this long unseen
     ttl_new=0.25,                     # [s] not yet classified track: dropped after this long unseen (and not moved on

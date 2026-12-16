@@ -214,7 +214,9 @@ def load_node(config, sets, h2h_cfg, h2h_log):
     import agent_replay as AR
     from ruamel.yaml import YAML
     params = dict(YAML().load(open(config))['agent_node']['ros__parameters'])
-    params.update(h2h_mode='active', h2h_cfg=h2h_cfg, h2h_log=h2h_log)
+    params.update(h2h_mode='active', h2h_log=h2h_log,
+                  h2h_cfg=h2h_cfg or params.get('h2h_cfg') or 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L.yaml')
+    print('[sim] h2h_cfg', params['h2h_cfg'], '| physics', os.environ.get('SIM_PHYS', 'car'), flush=True)
     if os.environ.get('AGENT_SIM_SYNC') == '1':
         params['loc_async'] = False
     for kv in sets:
@@ -493,6 +495,14 @@ def run_sit(a):
             except Exception:      # noqa: BLE001
                 return float('nan'), float('nan')
 
+        def trk_n(node, st):        # tracks < 8 m ahead: all, confirmed (detection / confirmation latency)
+            try:
+                h, e = node.h2h, st['s']
+                g = [(((float(tr.x[0]) - e + L / 2) % L) - L / 2, tr.confirmed) for tr in list(h.trk.tracks)]
+                return float(sum(0 < a < 8 for a, _ in g)), float(sum(0 < a < 8 and c for a, c in g))
+            except Exception:      # noqa: BLE001
+                return np.nan, np.nan
+
         def click(st):
             c = AR._msg(header=AR._msg(frame_id='sim_click'), pose=AR._msg(pose=AR._msg(
                 position=AR._msg(x=st['x'] + LXO * math.cos(st['yaw']), y=st['y'] + LXO * math.sin(st['yaw']), z=0.0),
@@ -628,7 +638,7 @@ def run_sit(a):
             T.append((t - t_start, st['x'], st['y'], st['v'], st['s'], st['gap'] if st['opp']['on'] else np.nan, speed_cmd, steer_cmd,
                       {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1), row.get('v_cap') if row.get('v_cap') is not None else np.nan,
                       float(bool(getattr(node.carpv, 'was_valid', False))), int(st['contact']), st['opp']['d'] if st['opp']['on'] else np.nan,
-                      *pose_err(node, st)))
+                      *pose_err(node, st), *trk_n(node, st)))
             if st['done']:
                 done = True
                 crash = not st['success']
@@ -872,7 +882,8 @@ def main():
     ap.add_argument('--laps', type=int, default=3)
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--config', default=os.path.join(REPO, 'src/f1tenth_ros/f1tenth_stack/config/agent_preview_race161g_finL_vg.yaml'))
-    ap.add_argument('--h2h_cfg', default='src/f1tenth_ros/f1tenth_stack/config/h2h_final_L.yaml')
+    ap.add_argument('--h2h_cfg', default=None, help="default: the config's own h2h_cfg, else h2h_final_L.yaml (until 12/16 11:20 the default REPLACED "
+                    "the race configs' h2h_final_L_trail.yaml by the overtaking one)")
     ap.add_argument('--set', nargs='*', default=[])
     ap.add_argument('--self_returns', type=float, default=0.0, help='share of scans with our box at 0.22-0.31 m, -130..-50 deg')
     ap.add_argument('--f_prior', type=float, default=0.0, help='filter prototype: new-track speed prior x plan speed')
