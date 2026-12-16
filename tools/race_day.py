@@ -164,6 +164,7 @@ def radius_by_side(P, chord=1.0, ds=0.05):
 #          'chain' 'a:b[:c:d]' increasing points of one zone (blend ramps): must stay increasing (no wrap)
 #          'table' 's:v,...' rows interpolated along s (first field = s): s must stay increasing (no wrap)
 #          'scalar' one station
+#          'hyb'   'CKPT:ALGO:s0:s1:blend' (hybrid_policy): s0, s1 moved, the rest kept (the node wraps s0 > s1)
 STATION_KEYS = {                     # key: (kind, row separator, field separator), from agent_node.py declare_parameter
     'h2h_trail_curv_sec': ('wins', ',', ':'), 'h2h_trail_pp_sec': ('wins', ',', ':'), 'section_cap': ('wins', ',', ':'), 'lost_hold_win': ('wins', ',', ':'),
     'section_floor': ('wins', ';', ':'), 'push_sectors': ('wins', ';', ':'), 'passage_ctrl': ('win1', ';', ':'),
@@ -174,6 +175,7 @@ STATION_KEYS = {                     # key: (kind, row separator, field separato
     'hp_h_table': ('table', ',', ':'), 'hp_h_vref': ('table', ',', ':'), 'hp_v_table': ('table', ',', ':'),
     's2_trim_floor': ('table', ',', ':'), 'passage_vtab': ('table', ';', ':'), 'hsc_tab': ('table', ';', ','),
     's2_trim_latch_s': ('scalar', None, None), 'ab_gate': ('scalar', None, None), 'hp_v_release': ('scalar', None, None),
+    'hybrid_policy': ('hyb', None, ':'),     # (12/17) 'CKPT:ALGO:S0:S1:BLEND' (the node wraps S0 > S1)
 }
 # station keys with a NON-EMPTY node default: switched on in the base config without the key, the default stations (some
 # other line's corners) would apply -> no config (write them into the base config first)
@@ -303,6 +305,15 @@ def move_key(key, val, f, Lo, Ln):
 
     if kind == 'scalar':
         return round(f(key, float(val)), 2), probs, fatal
+    if kind == 'hyb':
+        txt = str(val).strip()
+        if not txt:
+            return val, probs, fatal
+        ck, al, s0, s1, bl = txt.rsplit(fsep, 4)
+        s0, s1 = float(s0), float(s1)
+        n0, n1 = f(key, s0 % Lo), f(key, s1 % Lo)
+        check(f'window {fmt_s(s0)} -> {fmt_s(s1)}', (s1 - s0) % Lo, (n1 - n0) % Ln)
+        return fsep.join([ck, al, fmt_s(n0), fmt_s(n1), bl]), probs, fatal
     txt = str(val).strip()
     if not txt:
         return val, probs, fatal

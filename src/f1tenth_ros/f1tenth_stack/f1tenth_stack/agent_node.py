@@ -120,6 +120,58 @@ class RmaPolicy:
     a = torch.as_tensor(np.asarray(a, dtype=np.float32), device=self.device).reshape(1, -1)
     self.hist[:, -1, self.obs_dim:] = torch.clamp(a, -1, 1)
 
+  def push(self, state, a):
+    '''(12/17 hybrid) this step into the history WITHOUT running the networks (= a call whose action is replaced by a, the
+    override_last result, at the cost of one tensor copy): the model that does not drive keeps a warm, executed-action history'''
+    s = state.reshape(1, -1)
+    a = torch.clamp(torch.as_tensor(np.asarray(a, dtype=np.float32), device=self.device).reshape(1, -1), -1, 1)
+    self.prev_hist = self.hist
+    self.hist = torch.cat([self.hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
+
+
+class HybridPolicy:
+  '''(12/17 hybrid_policy) two RMA models on one car, switched by race-line position: `b` drives with weight w (set by the node
+  before each call from the position s: 1 inside the window, linear ramps of `blend` m outside its ends), `a` with 1 - w.
+  Both see the same normalized obs (the same obs scale is required) and both histories hold the EXECUTED (blended) action
+  every step, so the model taking over has a warm history of what the car did. Only a model with weight > 0 runs its
+  networks (the other one pushes its history only): one network call per step outside the short blend zones.
+  Same interface as RmaPolicy (reset / call / undo_last / override_last / prev_hist), so everything downstream is unchanged'''
+
+  def __init__(self, a, b):
+    self.a, self.b, self.w = a, b, 0.0
+    self.H, self.z_dim, self.obs_dim, self.device = a.H, a.z_dim, a.obs_dim, a.device
+    self.jit_note = f'hybrid: {a.jit_note} / {b.jit_note}'
+    self.n_b = 0                                 # steps with b in the action (log)
+
+  @property
+  def prev_hist(self):
+    return self.a.prev_hist
+
+  def reset(self):
+    self.a.reset(); self.b.reset()
+
+  def __call__(self, state):
+    w = float(min(max(self.w, 0.0), 1.0))
+    if w <= 0.0:
+      act = self.a(state).loc
+      self.b.push(state, act.cpu().numpy())
+    elif w >= 1.0:
+      act = self.b(state).loc
+      self.a.push(state, act.cpu().numpy())
+      self.n_b += 1
+    else:
+      act = (1.0 - w) * self.a(state).loc + w * self.b(state).loc
+      a_ = act.cpu().numpy()
+      self.a.override_last(a_); self.b.override_last(a_)
+      self.n_b += 1
+    return EasyDict(loc=act)
+
+  def undo_last(self):
+    self.a.undo_last(); self.b.undo_last()
+
+  def override_last(self, a):
+    self.a.override_last(a); self.b.override_last(a)
+
 ODOM_TIMEOUT = 0.5      # [s] don't drive if the speed reading is older than this
 TELEOP_HOLD = 0.25      # [s] a /teleop message newer than this = the keyboard (mux priority 100, timeout 0.2 s) has the car
 MUX_TELEOP_TIMEOUT = 0.2   # [s] mux.yaml joystick timeout: without an explicit release the mux passes /drive this long after the last /teleop
@@ -619,6 +671,15 @@ class AgentNode(Node):
     # (12/12) ENCOUNTER controller: RMA checkpoint (like rma_ckpt) that drives only while h2h is active and the state machine
     # trails / overtakes (+ h2h_hold s); the main model drives otherwise. '' = off (the main model always drives)
     self.declare_parameter('h2h_encounter', '')
+    # (12/17 hybrid) 'CKPT:ALGO:S0:S1:BLEND': a second RMA model (CKPT like rma_ckpt, its obs scale from results/<name>/ALGO;
+    # it must equal the main model's) drives for race-line s in [S0, S1] (S0 > S1: the window wraps over the line start), the
+    # main model elsewhere; linear hand-over over BLEND m before S0 and after S1 (put both ends on straights). Both histories
+    # hold the executed action. Applies before all speed / H2H / start / VESC logic (unchanged). '' = off
+    # BLEND: one length for both hand-overs or 'IN/OUT' (before S0 / after S1); cubic smoothstep in s, at most 0.2 per step (>= 5
+    # updates), never backwards inside a hand-over, one transition per boundary. Entry veto (that traversal stays on the main
+    # model): in the second before the entry an invalid pose, a pose older than 0.25 s or a /drive interval above 0.06 s
+    self.declare_parameter('hybrid_policy', '')
+    self.declare_parameter('hybrid_laps', 0)     # > 0: the second model drives only the first N traversals of its window
     self.declare_parameter('h2h_hold', 1.0)
     # (12/16 closed-loop sim) the trailing cap may FALL at most h2h_cap_fall m/s^2 (per 40 Hz scan) unless it is below 1 m/s (close
     # obstacle: the full cap at once): no abrupt command steps when a car is first confirmed. 0 = off
@@ -1284,6 +1345,38 @@ class AgentNode(Node):
       self.actor(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
     if hasattr(self.actor, 'reset'):
       self.actor.reset()
+    self.hyb = None
+    hyb_spec = str(self.get_parameter('hybrid_policy').value or '').strip()
+    if hyb_spec:
+      try:
+        h_ckpt, h_algo, h_s0, h_s1, h_bl = hyb_spec.rsplit(':', 4)
+        h_s0, h_s1 = float(h_s0), float(h_s1)
+        h_bi, h_bo = (max(float(q_), 0.0) for q_ in (h_bl.split('/') if '/' in h_bl else (h_bl, h_bl)))
+      except ValueError as e:
+        raise RuntimeError(f"hybrid_policy '{hyb_spec}': expected CKPT:ALGO:S0:S1:BLEND ({e})")
+      if not rma_ckpt or getattr(self, 'carpv', None) is None:
+        raise RuntimeError('hybrid_policy needs an RMA main model (rma_ckpt) and the track preview (race-line position)')
+      h_rms = RunningMeanStd('agent_obs', self.obs_dim)
+      h_rms.load(os.path.join(sim_path, f'results/{name}/{h_algo}/sim2real'), required=True)
+      d_rms = max(float(np.max(np.abs(np.asarray(h_rms.mean) - np.asarray(self.obs_rms.mean)))),
+                  float(np.max(np.abs(np.asarray(h_rms.var) - np.asarray(self.obs_rms.var)))))
+      if not d_rms <= 1e-9:
+        raise RuntimeError(f'hybrid_policy: obs scale of {name}/{h_algo} differs from {name}/{algo_idx} by {d_rms:.3g} '
+                           '(one normalized obs feeds both models)')
+      h_pol = RmaPolicy(os.path.join(sim_path, h_ckpt), self.obs_dim, self.device,
+                        jit=bool(self.get_parameter('policy_jit').value))
+      if h_pol.H != self.actor.H:
+        raise RuntimeError(f'hybrid_policy: history {h_pol.H} steps vs main {self.actor.H}')
+      with torch.no_grad():
+        h_pol(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
+      h_pol.reset()
+      self.actor = HybridPolicy(self.actor, h_pol)
+      self.hyb = EasyDict(s0=h_s0, s1=h_s1, b_in=h_bi, b_out=h_bo, name=f'{h_ckpt} ({name}/{h_algo})', main=f'{rma_ckpt}',
+                          w=0.0, drv=None, zone='off', veto=False, bad_t=-1e9, n_trav=0, n_veto=0,
+                          laps=int(self.get_parameter('hybrid_laps').value or 0))
+      self.get_logger().warn(f'[hybrid] {h_ckpt} drives for race-line s {h_s0:.2f}-{h_s1:.2f} m (hand-over {h_s0 - h_bi:.2f}-{h_s0:.2f} '
+                             f'and {h_s1:.2f}-{h_s1 + h_bo:.2f} m, smoothstep), {rma_ckpt} elsewhere'
+                             f'{f"; only the first {self.hyb.laps} traversal(s)" if self.hyb.laps > 0 else ""}; {h_pol.jit_note}')
     self.prim = EasyDict(args=self.args, obs_cfg=self.obs_cfg, history=self.history, rms=self.obs_rms, actor=self.actor,
                          cmd_gain=self.cmd_gain, name=f'{name}/{algo_idx}')
     self.enc_actor, self.enc_t, self.enc_steps = None, -1e9, 0
@@ -1942,6 +2035,8 @@ class AgentNode(Node):
 
     # model inference
     self.cb_sec = 'policy'
+    if self.hyb is not None:
+      self.hybWeight(fb_now, lost_for)
     with torch.no_grad():
       state_tensor = torch.tensor(pol.rms.normalize(obs), dtype=torch.float32, device=self.device)
       action = pol.actor(state_tensor).loc.cpu().numpy()
@@ -5280,6 +5375,66 @@ class AgentNode(Node):
       self.h2h_step_fail_t = time.monotonic()      # (12/17 r191 sec. 5) h2h_lost_hold keeps the last cap as a ceiling
       self.get_logger().error(f'[h2h] step failed: {e!r}', throttle_duration_sec=2.0)
       return feat
+
+  def hybWeight(self, fb_now, lost_for=0.0):
+    '''(12/17 hybrid_policy) the second model's weight from the race-line position: 1 in [s0, s1], cubic smoothstep over b_in m
+    before s0 and b_out m after s1, 0 elsewhere; at most 0.2 per step, never backwards inside a hand-over (PF jitter), one
+    transition per boundary. Entry veto for the whole traversal (Codex r198: 0352's lap-1 inside cut came after PF dropouts): an
+    invalid pose, a pose older than 0.25 s or a /drive interval above 0.06 s in the last second. hybrid_laps N > 0: only the first
+    N traversals. No position (no hint / LiDAR-only fallback): the weight goes to 0 at the step limit'''
+    hy = self.hyb
+    now = time.monotonic()
+    lt_ = getattr(self, 'loc_res_t', None)
+    pt_ = getattr(self, 'drive_pub_t', None)
+    if (lost_for > 0.0 or fb_now or (lt_ is not None and now - lt_ > 0.25)
+            or (pt_ is not None and self.odom_speed is not None and abs(self.odom_speed) > 0.3 and now - pt_ > 0.06)):
+      hy.bad_t = now
+    w_prev, zone, s = hy.w, 'off', float('nan')
+    if fb_now or self.carpv is None or self.carpv.hint is None:
+      w_t = 0.0
+    else:
+      tp = self.carpv.tp
+      L = tp.n * tp.ds
+      s = (float(self.carpv.hint) % tp.n) * tp.ds
+      span = (hy.s1 - hy.s0) % L                 # window length (wraps over the line start if s0 > s1)
+      u = (s - hy.s0) % L                        # distance past s0, in [0, L)
+      if u <= span:
+        zone, x = 'on', 1.0
+      elif hy.b_out > 0.0 and u - span <= hy.b_out:
+        zone, x = 'out', 1.0 - (u - span) / hy.b_out
+      elif hy.b_in > 0.0 and L - u <= hy.b_in:
+        zone, x = 'in', 1.0 - (L - u) / hy.b_in
+      else:
+        x = 0.0
+      w_t = x * x * (3.0 - 2.0 * x)              # cubic smoothstep
+      if zone == 'off':
+        if hy.zone in ('on', 'out'):             # a traversal ended (vetoed or not)
+          hy.n_trav += 1
+        hy.veto = False
+      elif w_prev <= 0.0 and not hy.veto and zone in ('in', 'on') and hy.zone in ('off', 'in'):
+        if now - hy.bad_t < 1.0:
+          hy.veto = True
+          hy.n_veto += 1
+          self.get_logger().warn(f'[hybrid] entry vetoed at s {s:.2f} m (pose invalid / old or a /drive gap in the last second): '
+                                 'the main model drives this traversal')
+        elif hy.laps > 0 and hy.n_trav >= hy.laps:
+          hy.veto = True
+      if hy.veto:
+        w_t = 0.0
+      if zone in ('in', 'on'):
+        w_t = max(w_t, w_prev) if not hy.veto else w_t     # entering: never backwards
+      elif zone == 'out':
+        w_t = min(w_t, w_prev)                   # leaving: never backwards
+      hy.zone = zone
+    w = float(min(max(w_t, w_prev - 0.2), w_prev + 0.2))
+    if (w >= 0.5) != (w_prev >= 0.5) or hy.drv is None:
+      who = 'hybrid model' if w >= 0.5 else 'main model'
+      self.get_logger().info(f'[hybrid] {who} drives from s {s:.2f} m (w {w:.2f}, traversal {hy.n_trav + 1}, hybrid steps so '
+                             f'far {self.actor.n_b}, vetoed {hy.n_veto})')
+      hy.drv = w >= 0.5
+    hy.w = w
+    self.actor.w = w
+    return w
 
   def encounterActive(self):
     '''(12/12) the encounter controller drives: h2h active and TRAIL / OT now or within h2h_hold s'''
