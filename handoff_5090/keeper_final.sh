@@ -67,7 +67,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
-    if [ -f $H5/eval_1216/realeval.sh ]; then  # (5090 12/16 14:55, NEWS 14:55) realeval.sh settings: REAL_p50 + tset16, PROC_NOISE /2, CORNER_DRAG 0.5, 32 trials
+    if [ -f $H5/eval_1216/realeval.sh ] && [ -f $H5/eval_1216/tset16/maps_real/$CRS.npz ]; then  # (5090 12/16 14:55, NEWS 14:55; course must be in tset16) realeval.sh settings: REAL_p50 + tset16, PROC_NOISE /2, CORNER_DRAG 0.5, 32 trials
       local XE=$(awk -v r=$ri '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
       (cd $CODE/src/f1tenth && env $XE TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
          CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $H5/eval_1216/tset16 $H5/eval_1216/REAL_p50.yaml $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)

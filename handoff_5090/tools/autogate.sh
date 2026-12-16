@@ -24,6 +24,7 @@ while [ ! -f $R/gate.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
     XE=$(awk -v r=$run '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
     trk=${crs:-Final1215L_l1207}
     line="$tag $(date '+%m-%d %T') $trk |"
+    if [ $REAL = 1 ] && [ ! -f $E/tset16/maps_real/$trk.npz ]; then echo "$line skipped: $trk not in tset16 (new physics eval)" >> $OUT; continue; fi
     if [ $REAL = 1 ]; then
       p=$(ce $ck REAL_p50 0.5 $trk "$XE"); echo "$line REAL_p50 $p| $(echo "$p" | grep -q 'finished 64/64' && echo 'PASS real64' || echo 'FAIL real64')" >> $OUT; did=1; break
     fi
