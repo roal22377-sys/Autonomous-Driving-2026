@@ -904,6 +904,11 @@ class AgentNode(Node):
     # (12/17 v17b, Codex r194 6.7) standing behind a target: the 'moves away' reference gap and timer restart when the target id,
     # its kind or the STOP latch changes or no target sets the cap (False = old)
     self.declare_parameter('h2h_leave_reset', False)
+    # (12/17 Codex r198 anti-flinch, with sm.side_hold) while the side latch has a car ALONGSIDE (gap <= 0.5 m, alongside / overlapping)
+    # below h2h_trail_pp_sec_v the race-line Stanley tracker steers, and it (and any trail Stanley then) tracks the line moved by the
+    # car's lateral offset when the overlap began (curvature tracking at the current d: no recentring into the opponent, no steering
+    # freeze); the offset returns to 0 at 0.5 m/s once the latch ends. False = old (Stanley only in TRAIL, always to d = 0)
+    self.declare_parameter('h2h_side_pp', False)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
@@ -2316,9 +2321,16 @@ class AgentNode(Node):
         self.pps_latch = False
         self.pps_release_n = getattr(self, 'pps_release_n', 0) + 1
       sec_ok = bool(getattr(self, 'pps_latch', False))
-    if (trail_ok or restart_ok or sec_ok) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not getattr(self, 'hsc_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
+    side_pp_ = False
+    if bool(self.get_parameter('h2h_side_pp').value) and self.h2h is not None and self.h2h.active and self.odom_speed is not None:
+      sd_ = getattr(self.h2h, 'sd', None)
+      side_pp_ = sd_ is not None and not sd_.get('rel') and float(sd_.get('gap', 9.0)) <= 0.5 \
+        and float(self.odom_speed) < float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5
+      if side_pp_:
+        self.side_pp_n = getattr(self, 'side_pp_n', 0) + 1
+    if (trail_ok or restart_ok or sec_ok or side_pp_) and not self.ptk_on and not getattr(self, 'pc_steer_on', False) and not getattr(self, 'hsc_on', False) and not fb_now and lost_for <= 0.0 and pp_pose_ is not None \
        and self.carpv is not None and self.carpv.hint is not None and self.odom_speed is not None:
-      if sec_ok:
+      if sec_ok or (side_pp_ and not trail_ok):
         tpb = float(self.get_parameter('h2h_trail_pp_sec_v').value)
       elif not trail_ok:
         tpb = rpb
@@ -2342,6 +2354,21 @@ class AgentNode(Node):
         t_ = xy[(i + 1) % n] - xy[i]; hl = np.arctan2(t_[1], t_[0])
         ey = -np.sin(hl) * (x - xy[i, 0]) + np.cos(hl) * (y - xy[i, 1])
         epsi = (yaw - hl + np.pi) % (2 * np.pi) - np.pi
+        if bool(self.get_parameter('h2h_side_pp').value):
+          # (r198 anti-flinch) the offset to hold: the car's d when the overlap began, back to 0 at 0.5 m/s after it
+          now_o = time.monotonic()
+          ofs_ = getattr(self, 'pp_ofs', None)
+          if side_pp_:
+            if ofs_ is None or getattr(self, 'pp_ofs_rel', False):
+              ofs_ = float(np.clip(ey, -0.8, 0.8))
+            self.pp_ofs_rel = False
+          elif ofs_ is not None:
+            self.pp_ofs_rel = True
+            ofs_ = float(np.sign(ofs_) * max(abs(ofs_) - 0.5 * min(max(now_o - getattr(self, 'pp_ofs_t', now_o), 0.0), 0.1), 0.0))
+            ofs_ = None if abs(ofs_) < 1e-3 else ofs_
+          self.pp_ofs, self.pp_ofs_t = ofs_, now_o
+          if ofs_ is not None:
+            ey = ey - ofs_
         j0, j1 = (i + 2) % n, (i + 5) % n
         h1 = np.arctan2(*(xy[(j0 + 1) % n] - xy[j0])[::-1]); h2 = np.arctan2(*(xy[(j1 + 1) % n] - xy[j1])[::-1])
         kl = ((h2 - h1 + np.pi) % (2 * np.pi) - np.pi) / max(np.linalg.norm(xy[j1] - xy[j0]), 1e-3)
@@ -2366,6 +2393,11 @@ class AgentNode(Node):
           a_pp = float(np.sign(delta) * xq)
         else:
           a_pp = float(np.clip(delta / pol.args.max_steer, -1.0, 1.0))
+        self.pp_dbg = (float(action[0]), float(w * a_pp + (1.0 - w) * float(action[0])), float(w), bool(trail_ok), bool(sec_ok))   # (diagnostic)
+        if os.environ.get('REPLAY_PP_OUT'):            # (tools/agent_replay.py diagnostic only)
+          self.pp_rows = getattr(self, 'pp_rows', [])
+          self.pp_rows.append((float(getattr(self, 'scan_now_t', 0.0) or 0.0),) + self.pp_dbg[:3] + (float(trail_ok), float(sec_ok),
+                              (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)))
         action[0] = w * a_pp + (1.0 - w) * float(action[0])
         self.hold_pp_w = float(w)
         self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1

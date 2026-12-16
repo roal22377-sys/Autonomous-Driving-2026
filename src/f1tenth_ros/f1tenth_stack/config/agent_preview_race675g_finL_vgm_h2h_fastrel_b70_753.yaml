@@ -9,6 +9,9 @@
 # (3) READY <= 10 s (ready10 750b39de, USER): model_early true, policy_fuse false, ready_min_s 0, torch_threads 2; ctl / vesc CSV logs
 #     written by a thread (AsyncLog). Car start-up stall at +28-45 s after node start = IO writeback hypothesis (bag recording from node
 #     start + Linux dirty_expire_centisecs 3000 = 30 s): AsyncLog keeps our CSV writes off the callbacks.
+# (4) H2H planner P44 (h2h-verify 6fd6911d): h2h_final_L_trail_v18p.yaml = v18s + sm.stop_curve [1.5, 4.0, 1.2, 0.3, 1.0] (constant
+#     decel cap from the first sighting of an on-path object, positive down to 1.2 m, held 1 s through new-track flicker), follow_gap_slow
+#     [1.5, 1.7], follow_cont_vmin 0.3; side latch r198 (no yield when overtaken, USER 06:00; code, also in 69).
 # Revert: run 69 (66b) / 66.
 # 12/17 05:50 BUILD 66b (RUN 69) = build 66 (agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml) with the H2H config
 # h2h_final_L_trail_v18s.yaml = v18 + NO SIDE BY SIDE (sm.side_hold, h2h-verify 821075bd, P43 0458 crash 2: a moving car within 1.4 m
@@ -111,7 +114,7 @@ agent_node:
     # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
     # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
     h2h_mode: 'active'
-    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18s.yaml'   # (b66b) v18 + NO SIDE BY SIDE (sm.side_hold); 66: _v18.yaml
+    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18p.yaml'   # (b70) v18s + P44 stop curve / slow-lead gap (h2h-verify 6fd6911d); 66b: _v18s, 66: _v18
     h2h_straight_vs: 0.0        # (b66 = v18 / v17a, 0024 swerve) straight steering clamp also behind a stopped target (old 1.0)
     h2h_straight_urgent: true   # (b66 = v18 / v17a) ... and while braking is urgent (old false)
     h2h_stop_leave_vs: 0.2      # (b66 = v18 / v17a) 'moves away' needs the target's speed >= 0.2 m/s (old 0 = gap only)

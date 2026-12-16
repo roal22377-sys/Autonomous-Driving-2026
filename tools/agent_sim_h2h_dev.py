@@ -713,6 +713,9 @@ def run_sit(a):
         if sc_ == 'slowlead':
             sls_ = [float(q) for q in os.environ.get('SL_STARTS', '').split(',') if q] or SL_STARTS
             s0 = 44.5 if a.lead_v == 'replay2002' else sls_[r % len(sls_)]
+        if sc_ == 'passby' and os.environ.get('PB_STARTS'):
+            pbl_ = [float(q) for q in os.environ['PB_STARTS'].split(',') if q]
+            s0 = pbl_[r % len(pbl_)]
         if sc_ == 'grid':
             s0 = ((0.0 if r % 2 == 0 else L / 2.0) + float(rng.uniform(-1.0, 1.0))) % L
         if sc_ == 'obst':
@@ -828,8 +831,17 @@ def run_sit(a):
             st = pa.recv()
             events.append(('opp_scale', sc2_[r % len(sc2_)]))
         if sc_ == 'passby':
-            pa.send(dict(cmd='set_opp', gap=-3.0, d=0.5 * (1 if r % 2 == 0 else -1), scale=float(rng.uniform(1.2, 1.4)), v=2.0))
+            # (12/17 P44, USER: no yield) PB_D: the passer's side offset [m] (default 0.5, alternating sides); PB_SCALE fixed speed scale;
+            # PB_OFF=1: the same start without the passer (lap-loss baseline)
+            pbd_ = float(os.environ.get('PB_D', '0.5') or 0.5)
+            pbs_ = os.environ.get('PB_SCALE')
+            pbk_ = dict(d_target=pbd_ * (1 if r % 2 == 0 else -1)) if os.environ.get('PB_KEEP') else {}   # PB_KEEP=1: it keeps that offset
+            pa.send(dict(cmd='set_opp', gap=-3.0, d=pbd_ * (1 if r % 2 == 0 else -1),
+                         scale=float(pbs_) if pbs_ else float(rng.uniform(1.2, 1.4)), v=2.0, **pbk_))
             st = pa.recv()
+            if os.environ.get('PB_OFF'):
+                pa.send(dict(cmd='opp_mod', on=False))
+                st = pa.recv()
         steer_cmd, speed_cmd = 0.0, 0.0
         T, t_start, wall0, done, crash, contact_any = [], t, time.perf_counter(), False, False, False
         reloc_done = False
