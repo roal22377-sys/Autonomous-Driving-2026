@@ -1,5 +1,5 @@
 '''(12/17 v18) car-log H2H replay: detect -> track -> plan on the car's own scans and poses + the node's STOP latch / move hold
-emulated. usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML   (env PH_ROWS=out.csv)
+emulated. usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML [sm.key=val]  (env PH_ROWS=out.csv)
 offline H2H pipeline (detect -> track -> plan) on a car log with the car's poses: phantom cap events
 usage: ph_pipe.py RUN_DIR H2H_YAML [key.sub=val ...]   (env PH_ROWS=csv: write per-step rows)
 poses: the car's logged detection pose (h2h csv det_x/det_y/det_yaw minus the logged alignment) where that scan was detected on the
@@ -111,7 +111,7 @@ for k in range(len(st)):
     tg = (pl.row or {})
     cb_ = res.get('cap_by') or {}
     out_ = emulate(ts, pl.v_cap, bool(getattr(pl, 'follow_on', False)), float(cb_.get('gap', 9.0)), res.get('mode'), cb_.get('kind') if cb_ else None, float(cb_.get('vs', 0.0)) if cb_ else 0.0)
-    rows.append(dict(t=tb, out=out_, gap=cb_.get('gap'), fvs=getattr(pl, 'f_vs', None), fon=bool(getattr(pl, 'follow_on', False)), cid=cb_.get('id'), ovs=cb_.get('vs'), s=tg.get('ego_s'), v=v, cap=pl.v_cap, kind=tg.get('opp_kind'), opp_s=tg.get('opp_s'), opp_d=tg.get('opp_d'),
+    rows.append(dict(t=tb, cbk=cb_.get('kind'), cbv=cb_.get('vs'), cbg=cb_.get('ghost'), vtr=res.get('v_trail'), out=out_, gap=cb_.get('gap'), fvs=getattr(pl, 'f_vs', None), fon=bool(getattr(pl, 'follow_on', False)), cid=cb_.get('id'), ovs=cb_.get('vs'), s=tg.get('ego_s'), v=v, cap=pl.v_cap, kind=tg.get('opp_kind'), opp_s=tg.get('opp_s'), opp_d=tg.get('opp_d'),
                      mode=res.get('mode'), reason=res.get('reason'), ntr=len(pl.trk.tracks)))
 D = pd.DataFrame(rows)
 D.to_csv(os.environ.get('PH_ROWS', '/dev/null'), index=False)

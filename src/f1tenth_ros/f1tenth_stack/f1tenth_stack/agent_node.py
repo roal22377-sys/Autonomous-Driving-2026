@@ -626,6 +626,15 @@ class AgentNode(Node):
     # follow law drops out (track flip / no speed estimate) the cap is not latched to STOP; it falls at most h2h_move_decel m/s^2
     # from the last cap while the target gap >= h2h_move_hard_gap (closer: the old STOP at once). 0 = off (old)
     self.declare_parameter('h2h_move_hold', 0.0)
+    # (12/17 v18a, P41: 39 localization losses with a person / box next to the car, most late detections came from them) for up to
+    # h2h_dr_lost s after the pose went invalid H2H keeps detecting and capping with the DEAD-RECKONED pose (last valid pose moved
+    # on by the wheel odometry) for the map subtraction; the policy's features are not touched. 0 = off (old: no H2H while lost)
+    self.declare_parameter('h2h_dr_lost', 0.0)
+    # (12/17 v18a, coordinator item 5 - TEST, default off) a VERIFIED STATIC target on the line (a crashed car waiting for its team):
+    # 'hold_s,v_pass,margin' -> after hold_s s standing behind it, with a free side >= 0.30 + margin m (course map, no other object
+    # there), the H2H STOP is lifted to v_pass m/s and the POLICY drives (its own steering, no H2H path); aborted when the target
+    # moves, the side closes or the car is closer than 0.10 m to a wall (map). '' = off (old: wait behind it)
+    self.declare_parameter('h2h_static_pass', '')
     self.declare_parameter('h2h_move_decel', 2.5)
     self.declare_parameter('h2h_move_hard_gap', 0.8)
     # (12/16 r139) apply the low-speed slew / braking-onset VESC guard also while H2H trails (default False = old behaviour: skipped)
@@ -4742,6 +4751,17 @@ class AgentNode(Node):
       except Exception as e:             # noqa: BLE001 (never kill the node from this thread)
         self.get_logger().error(f'[preview] localization step failed: {e!r}', throttle_duration_sec=2.0)
         continue
+      if self.h2h is not None and float(self.get_parameter('h2h_dr_lost').value or 0.0) > 0.0:
+        try:
+          if valid and pose is not None:
+            self.h2h_dr = (np.array(pose, float), tuple(odom), time.monotonic())
+          elif getattr(self, 'h2h_dr', None) is not None and odom is not None \
+               and time.monotonic() - self.h2h_dr[2] < float(self.get_parameter('h2h_dr_lost').value):
+            pose = self.carpv.propagate(self.h2h_dr[0], self.h2h_dr[1], odom)   # dead-reckoned (H2H only)
+            valid = True
+            self.h2h_dr_det_n = getattr(self, 'h2h_dr_det_n', 0) + 1
+        except Exception as e:           # noqa: BLE001
+          self.get_logger().error(f'[h2h] dead reckoning failed: {e!r}', throttle_duration_sec=2.0)
       if self.h2h is not None and valid and pose is not None:
         if bool(self.get_parameter('h2h_detect_thread').value):
           self.h2hDetectSubmit(ranges, angles, pose, stamp)   # (12/16) own thread, latest scan only, rate-limited: the PF loop is not held
@@ -4868,6 +4888,10 @@ class AgentNode(Node):
     t0 = time.monotonic()
     self.h2h = H2H(course, mode=mode, cfg=load_cfg(self.get_parameter('h2h_cfg').value or None),
                    laser_x=float(self.get_parameter('laser_x').value), log_path=log, to_policy=self.car_to_policy_speed)
+    sp_ = str(self.get_parameter('h2h_static_pass').value or '').strip()
+    if sp_:
+      self.h2h.sm.cfg['static_pass'] = [float(q) for q in sp_.split(',')][:3]
+      self.get_logger().warn(f'[h2h] static pass ON {self.h2h.sm.cfg["static_pass"]}: behind a stopped object the policy may drive past it slowly')
     import atexit
     atexit.register(self.h2h.close)
     self.h2h_mk, self.h2h_mk_n = None, 0
@@ -4936,6 +4960,18 @@ class AgentNode(Node):
           if self.h2h_mk_n % 4 == 0:
             self.h2hMarkers()
         return out
+      self.h2h_dr_on = False
+      dr_ = float(self.get_parameter('h2h_dr_lost').value or 0.0)
+      if dr_ > 0 and getattr(self, 'h2h_dr', None) is not None and self.odom_pose is not None and self.carpv is not None \
+         and self.carpv.hint is not None and time.monotonic() - self.h2h_dr[2] < dr_ and not info.get('switched'):
+        # (v18a) lost < h2h_dr_lost s: tracking + cap on the dead-reckoned pose; the policy keeps its own (fallback) features
+        pd_ = self.carpv.propagate(self.h2h_dr[0], self.h2h_dr[1], self.odom_pose)
+        pr_ = self.carpv.ref_pose(pd_)
+        hi_ = self.carpv.tp.project(pr_[0], pr_[1], self.carpv.hint)
+        h.step(feat, self.carpv.tp, hi_, pr_, float(self.odom_speed or 0.0), stamp)
+        self.h2h_dr_on = True
+        self.h2h_dr_step_n = getattr(self, 'h2h_dr_step_n', 0) + 1
+        return feat
       return h.lost(stamp, feat)
     except Exception as e:               # noqa: BLE001 (h2h must never stop the car's driving)
       h.v_cap, h.row = None, None
@@ -5023,7 +5059,8 @@ class AgentNode(Node):
       self.h2h_urgent_n = getattr(self, 'h2h_urgent_n', [0, 0, 0])
       self.h2h_urgent_n[self.h2h_urgent] += 1
     fall = float(self.get_parameter('h2h_cap_fall').value or 0.0)
-    if h.active and h.v_cap is not None and not fb_now and preview is not None and preview[-1] > 0.5:
+    dr_cap_ = bool(getattr(self, 'h2h_dr_on', False)) and h.active and h.v_cap is not None     # (v18a) cap on the dead-reckoned pose
+    if h.active and h.v_cap is not None and ((not fb_now and preview is not None and preview[-1] > 0.5) or dr_cap_):
       vc = float(self.car_to_policy_speed(h.v_cap))
       now_ = time.monotonic()
       prev = getattr(self, 'h2h_vc_prev', None)
@@ -5064,7 +5101,30 @@ class AgentNode(Node):
               self.h2h_stopped = False
           else:
             self.h2h_go_since = None
-      if sb > 0:
+      self.sp_on = False
+      spo_ = getattr(h, 'sp', None)
+      if spo_ is not None and spo_.get('ok') and str(self.get_parameter('h2h_static_pass').value or '').strip():
+        wall_ok_ = True
+        try:                             # the car body >= 0.10 m from the walls (course map, half width 0.15)
+          pr_w = getattr(self, 'h2h_pose', None)          # (ref pose of the last H2H step)
+          if pr_w is not None:
+            wall_ok_ = float(h.cmap.dist(float(pr_w[0]), float(pr_w[1]))) - 0.15 >= 0.10
+        except Exception:                # noqa: BLE001
+          wall_ok_ = True
+        if wall_ok_:
+          vc = max(vc, float(spo_['v']))
+          self.h2h_stopped, self.h2h_go_since = False, None
+          self.sp_on = True
+          self.sp_n = getattr(self, 'sp_n', 0) + 1
+          if not getattr(self, 'sp_warned', False):
+            self.sp_warned = True
+            self.get_logger().warn(f"[h2h] static pass: object {spo_['gap']:.1f} m ahead stood {spo_['age']:.1f} s, free side "
+                                   f"{'left' if spo_['side'] > 0 else 'right'} {spo_['width']:.2f} m -> policy drives past at <= {spo_['v']:.1f} m/s")
+        else:
+          self.sp_abort_n = getattr(self, 'sp_abort_n', 0) + 1
+      else:
+        self.sp_warned = False
+      if sb > 0 and not self.sp_on:
         self.h2hMidHold(vc, sb, now_)
       if getattr(self, 'h2h_stopped', False):
         self.h2hStopLog(now_)
@@ -5082,7 +5142,7 @@ class AgentNode(Node):
         applied = True
         # a capped crawl from standstill would be raised to the start-kick speed (toward the obstacle): hold instead
         if self.kick_cfg and vc < self.kick_cfg['speed'] and (self.odom_speed or 0.0) < self.kick_cfg['below'] \
-           and not self.h2hFollowKick(vc):
+           and not self.h2hFollowKick(vc) and not getattr(self, 'sp_on', False):
           action[1] = 0.0
     else:
       lh_ = float(self.get_parameter('h2h_lost_hold').value or 0.0)

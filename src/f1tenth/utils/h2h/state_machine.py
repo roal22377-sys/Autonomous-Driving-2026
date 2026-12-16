@@ -95,7 +95,7 @@ SM_DEFAULT = dict(
     follow_up=1.5, follow_dn=2.5, follow_db=0.1,
     follow_win=0.8, follow_tau=0.3, follow_jump=0.6,
     follow_vfloor=0.4, follow_stop_gap=0.8, follow_safe_gap=0.9,
-    follow_cont=False, follow_cont_dd=0.5, follow_hard_gap=0.0, new_inherit_r=0.0, follow_t_react=0.0, follow_kf=False, follow_init_bound=False, follow_floor_v=0.0,   # (12/17 P41 / r196 v18) planner.follow; off = old
+    follow_cont=False, follow_cont_dd=0.5, follow_hard_gap=0.0, new_inherit_r=0.0, follow_t_react=0.0, follow_kf=False, follow_init_bound=False, follow_floor_v=0.0, follow_appr=False, static_pass=None, sp_car_w=0.30,   # (12/17 P41 / r196 v18) planner.follow; off = old
     follow_kick_min=0.3, follow_kick_gap=1.3,
     static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
     static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)

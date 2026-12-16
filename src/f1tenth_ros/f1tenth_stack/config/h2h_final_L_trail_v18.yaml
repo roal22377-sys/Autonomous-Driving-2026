@@ -69,6 +69,7 @@ sm:
   follow_kf: true         # (v18) a VOTED dynamic target without a gap-slope estimate: its KF speed drives the follow law (old false)
   follow_init_bound: true  # (v18) the follow output starts from the RSS bound (no step to an RSS+stop_below 0) (old false)
   follow_jump: 0.8         # (v18, P41: legs / box tracks 0.6-0.7 m apart) gap jump that restarts the speed estimate (v17a default 0.6)
+  follow_appr: false      # (v18a code, OFF: open-loop log replays cannot rate it; closed-loop sim first) approach profile (old false)
   new_inherit_r: 0.0      # (v18) OFF: never give speed credit to a NEW track (r196)
   follow_k: 1.0
   follow_vmin: 0.35
