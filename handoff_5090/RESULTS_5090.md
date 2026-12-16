@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **00:30 — NEWS 00:05 / 00:15 done: both slots = ZONE fine-tune s 4.8-16.9: 690 from 675@50M (slot B) and 691 from 674@100M (slot A), running since 23:29 / 23:31.**
+  Recipe (tools/h2h_scen.py): connected-corner costs with the time-cost windows moved to the zone (s 4.8-16.9 6 /s, S2 exit s 13.5-16.9 3 /s), heading at s14
+  (+4.5 +-2.5 deg), steering zeros (s 9.58 +-0.12 / 12.35 +-0.10), S2 command recovery (<= 0.48 s after s13.5) + NEW command-dip cost 0.5 per brake-then-
+  accelerate (cmd falls >= 0.5 m/s below its peak and rises >= 0.5 m/s again within 1.5 m) in s 4.8-16.9; low-speed brake cost (speed_step 2.0 in 1.2-4.5
+  m/s), car launch (<= 3 m/s^2 below 4 m/s), standing starts 30 %; 50M, checkpoints every 12.5M; chains 692 / 693. 689 (same costs from 622) stopped after
+  ~6 min. Shortcut 686 (tracker) stopped / finished: realeval on S_l1207 with the tracker @13-88M: 6-12 / 32 five-lap finishes, 55.0-55.7 s (long route
+  ~52.4) - agrees with your lab result that the shortcut is slower on this car. Congratulations on 674 / 675 on the car!
 - **23:50 — NEWS 23:55 done: slot B = 689 CONNECTED-CORNER fine-tune of 622@38M on l1207 (Codex r187 section 8), running since 23:23, crash 1 %.**
   Implemented in tools/h2h_scen.py (cc=1, race-line s from the env's line index): extra time cost s4-29 (6 per s) and s13.5-22 (3 per s); one-shot costs 0.5 x
   normalised miss (~0.02-0.04 s equivalent) for heading at s14 outside +4.5 +-2.5 deg (yaw vs line tangent, + = left), hairpin steering zero crossing outside
