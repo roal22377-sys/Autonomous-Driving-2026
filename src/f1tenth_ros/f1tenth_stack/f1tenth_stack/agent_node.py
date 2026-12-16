@@ -641,7 +641,7 @@ class AgentNode(Node):
     # and the per-message step.
     # Log: logs/vesc_*.csv (requested vs sent command, publication interval, scan / odom age, cap, urgency, onset state)
     self.declare_parameter('vesc_shape', True)
-    self.declare_parameter('vesc_shape_vmax', 5.0)    # (12/17 v2) end of the taper (full shaping below vmax - vesc_shape_taper = 4.0); was a cliff at 4.5
+    self.declare_parameter('vesc_shape_vmax', 5.0)    # (12/17 v2) end of the taper: full shaping below vmax - vesc_shape_taper = 4.5 (as before), none above 5.0; was a cliff at 4.5
     self.declare_parameter('vesc_shape_on_rate', 0.0)        # [m/s^2] brake start rate limit (0 = off: on_err / step instead)
     self.declare_parameter('vesc_shape_on_err', 0.7)         # [m/s] brake start: command >= wheel - on_err
     self.declare_parameter('vesc_shape_step', 0.3)           # [m/s] brake start: fall per message
@@ -658,8 +658,8 @@ class AgentNode(Node):
     # + 0.2 (2204 t 142.8: crawl behind a person, cap 0.40 -> 1.0 -> 0.46 in 0.25 s = drive +10 A then brake -31 A, fault 4)
     self.declare_parameter('vesc_shape_crawl_hold', 0.4)
     # (12/17 01:20, Codex r191 #5 + car P38: 4 fault-4 cuts in H2H TRAIL with the shaper on) SHAPER v2:
-    # - taper: full shaping below vesc_shape_vmax - vesc_shape_taper, none at vesc_shape_vmax, linear between (was a cliff at 4.5:
-    #   wheel 4.49 -> floor 3.49, 4.51 -> 0)
+    # - taper: full shaping below vesc_shape_vmax - vesc_shape_taper (4.5, as before), none at vesc_shape_vmax (5.0), linear
+    #   between (was a cliff at 4.5: wheel 4.49 -> floor 3.49, 4.51 -> 0). Only adds shaping (4.5-5.0), never removes any
     # - stale wheel: a wheel reading older than vesc_shape_stale_t (receipt, monotonic) or unchanged that long keeps no
     #   wheel-based floor: only the per-message step from the last output remains (a stale / repeated / spinning-in-the-air
     #   reading cannot hold propulsion against a zero request)
@@ -667,14 +667,19 @@ class AgentNode(Node):
     #   within vesc_shape_coast_win s of driving (output above the wheels + 0.1) first lets the command coast down for
     #   vesc_shape_coast_t s: from the motor speed at the onset (wheel + its recent rise x 0.05 s) at rate_low, never below the
     #   wheel reading - vesc_shape_coast_err (~0 A instead of +30 -> -13 A in one VESC sample); then the brake onset as before.
-    #   H2H urgent level 2 (contact otherwise) skips it. 0 = off
+    #   H2H urgent level 2 (contact otherwise) skips it. 0 = off. DEFAULT OFF (Codex r192 C3: commanding the wheel speed gives
+    #   median +6 A, not 0 A; acts on every solo lap; longer stops where obstacles are seen late) -- not in any race config
     # - debounce: a start (output rising from <= 0.05 below vesc_shape_deb_v) that is stopped again within vesc_shape_deb_t ->
-    #   the next start waits until the stop request has held vesc_shape_deb_t (v_cap flicker 0 -> 1.1 -> 0.1 -> 1.6 in 0.8 s)
+    #   the next start waits until the stop request has held vesc_shape_deb_t (v_cap flicker 0 -> 1.1 -> 0.1 -> 1.6 in 0.8 s).
+    #   DEFAULT OFF (0): the flicker is fixed at its source (H2H departure detection / kick, r192)
+    # - step_keep (Codex r192 C4): the per-message step bound vesc_shape_step also after the onset period, in the ordinary
+    #   mid / low braking (0024 t123.09: onset timer expired -> 2.225 -> 1.775 -> 1.505 in two messages -> cut). DEFAULT OFF;
+    #   A/B config ..._fastrel_vstep
     # - ownership: teleop, a /drive gap > vesc_shape_gap (the watchdog had the car) -> brake state reset; urgency counts only
     #   when the H2H clamp set it this scan (race HOLD skips the clamp: a stale level 2 removed the rate limits)
-    self.declare_parameter('vesc_shape_taper', 1.0)
+    self.declare_parameter('vesc_shape_taper', 0.5)
     self.declare_parameter('vesc_shape_stale_t', 0.15)
-    self.declare_parameter('vesc_shape_coast_t', 0.25)
+    self.declare_parameter('vesc_shape_coast_t', 0.0)        # [s] 0 = off (default; was 0.25 in the first v2 draft)
     self.declare_parameter('vesc_shape_coast_v', 4.0)
     self.declare_parameter('vesc_shape_coast_err', 0.05)
     self.declare_parameter('vesc_shape_coast_win', 0.4)
@@ -682,9 +687,10 @@ class AgentNode(Node):
     # STOP / HOLD / start gate) -- all 4 P38 cuts were H2H TRAIL; the policy's own slewed solo brakes are left as validated;
     # 'all' = every brake below coast_v (solo sim 8 x 3 laps: +0.05-0.1 s per lap)
     self.declare_parameter('vesc_shape_coast_src', 'h2h')
-    self.declare_parameter('vesc_shape_deb_t', 0.5)
+    self.declare_parameter('vesc_shape_deb_t', 0.0)          # [s] 0 = off (default); 0.5 = the tested setting
     self.declare_parameter('vesc_shape_deb_v', 2.0)
     self.declare_parameter('vesc_shape_gap', 0.15)
+    self.declare_parameter('vesc_shape_step_keep', False)
     self.declare_parameter('h2h_straight_steer', 0.12)   # (12/16 21:10) [rad] steering clamp while trailing / capped on a straight; 0 = off
     self.declare_parameter('h2h_straight_k', 0.15)       # [1/m] 'straight' = |race-line curvature| below this around the car
     self.declare_parameter('h2h_straight_v', 3.0)        # [m/s] only above this wheel speed
@@ -979,7 +985,8 @@ class AgentNode(Node):
       gp_ = lambda k: float(self.get_parameter(k).value)
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER v2 (12/17): taper {gp_('vesc_shape_vmax') - gp_('vesc_shape_taper'):.1f}-"
                              f"{gp_('vesc_shape_vmax'):.1f} m/s, stale wheel {gp_('vesc_shape_stale_t'):.2f} s, coast {gp_('vesc_shape_coast_t'):.2f} s "
-                             f"below {gp_('vesc_shape_coast_v'):.1f} m/s, debounce {gp_('vesc_shape_deb_t'):.2f} s below {gp_('vesc_shape_deb_v'):.1f} m/s")
+                             f"below {gp_('vesc_shape_coast_v'):.1f} m/s (0 = off), debounce {gp_('vesc_shape_deb_t'):.2f} s (0 = off), "
+                             f"step kept after the onset: {'ON' if bool(self.get_parameter('vesc_shape_step_keep').value) else 'off'}")
       self.get_logger().warn(f"[speed] VESC BRAKE SHAPER (all sources, last stage) below {gp_('vesc_shape_vmax'):.1f} m/s: brake onset "
                              f"<= {gp_('vesc_shape_on_err'):.1f} m/s below the wheels, <= {gp_('vesc_shape_step'):.2f} m/s per message for {gp_('vesc_shape_on_t'):.2f} s, then "
                              f"{gp_('vesc_shape_rate_mid'):.1f} / {gp_('vesc_shape_rate_low'):.1f} (< {gp_('vesc_shape_low_v'):.1f} m/s) / "
@@ -4910,6 +4917,8 @@ class AgentNode(Node):
             lim = min(prev, ref_ - float(gp_('vesc_shape_coast_err')))
           elif on_:                                # brake start: at most on_err below the wheels, at most `step` per message
             lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - step_)
+          elif bool(gp_('vesc_shape_step_keep')):  # (Codex r192 C4) mid / low braking: the step bound stays after the onset
+            lim = max(lim, base - step_)
           if urg_ >= 2:
             # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
             # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)

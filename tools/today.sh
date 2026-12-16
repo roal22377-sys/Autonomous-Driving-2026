@@ -6,6 +6,7 @@
 #   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
 #   tools/today.sh upload     push all of today's logs to GitHub
 #   tools/today.sh freeze     (12/17) 결선 코드 고정 (이후 pull/push 안 함, 차에 이 커밋만) / unfreeze 풀기
+#   tools/today.sh race       (12/17) 결선 설정 agent_preview_race.yaml 로 주행 (= 90번, docs/RACE_DAY_1217.md)
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
@@ -39,6 +40,7 @@ N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5
 N[55]="53 + 그립 보호 켬 (grip_guard 2): 풀조향에서 가속 요청만 막음 (바퀴 속도 +0.1 아래로는 안 내림 = 브레이크 안 씀) — S1 오른쪽 탈출 2.8 / 왼쪽 되감기 3.1 / 자동 재출발 2초 2.5 / 위치 2번 연속 놓침 3.0 m/s; 로그 [grip] CUT 확인, 53번(그림자 기록만)과 비교"; M[55]=race675g_finL_vgm_h2h_fastrel_grip
 N[56]="5090 새 모델 703@25M (674 계열 -> 헤어핀~S 학습 -> H2H 학습) + 53과 같은 설정 (빠른 출발, H2H 켬). 경고: RUN_TODAY에 [빌드] 56 줄이 나온 뒤에만 (이 PC 실제 노드 안전 점검 중). 5랩, 53과 비교"
 M[56]=race703g_finL_vgm_h2h_fastrel
+N[90]="결선 (race): 오늘 아침 맵으로 race_day.py가 만든 agent_preview_race.yaml (기준 설정 = RUN_TODAY ★★★ 칸의 번호). tools/today.sh race 와 같음"; M[90]=race
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
@@ -68,6 +70,7 @@ case "${1:-}" in
     else
       git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림"
     fi ;;
+  race) exec "$0" 90 ;;      # (12/17) 결선: race_day.py가 만든 agent_preview_race.yaml (docs/RACE_DAY_1217.md)
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"

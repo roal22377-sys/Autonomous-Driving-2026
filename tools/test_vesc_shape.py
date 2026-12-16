@@ -64,6 +64,21 @@ class Log:
     return lambda *a, **kw: None
 
 
+def load_old():
+  '''the v1 shaper (12/17 00:00 car build, commit baf0d4b7) for comparison; None if git is not available'''
+  import subprocess
+  try:
+    src = subprocess.run(['git', '-C', REPO, 'show', 'baf0d4b7:src/f1tenth_ros/f1tenth_stack/f1tenth_stack/agent_node.py'],
+                         capture_output=True, text=True, check=True).stdout
+  except Exception:                         # noqa: BLE001
+    return None
+  import tempfile
+  f = tempfile.NamedTemporaryFile('w', suffix='.py', delete=False)
+  f.write(src)
+  f.close()
+  return load(f.name)
+
+
 def make(ns, clock, defaults, **over):
   P = dict(defaults, **over)
 
@@ -136,9 +151,24 @@ def main():
     firsts.append((round(float(vw), 2), round(float(step(n, t, 0.0, vw)), 3)))
   print('    ' + '  '.join(f'{v:.2f}:{o:.2f}' for v, o in firsts))
   jumps = [abs(firsts[i + 1][1] - firsts[i][1]) for i in range(len(firsts) - 1)]
-  check('no jump > 0.4 m/s between wheel speeds 0.05 apart', max(jumps) <= 0.4, f'max jump {max(jumps):.2f}')
-  o449 = dict(firsts).get(4.5) or 0
-  check('4.45 vs 4.55: continuous', abs(dict(firsts)[4.45] - dict(firsts)[4.55]) <= 0.4, f'{dict(firsts)[4.45]} vs {dict(firsts)[4.55]}')
+  check('no jump > 0.5 m/s between wheel speeds 0.05 apart (was 3.5 at the 4.5 cliff)', max(jumps) <= 0.5, f'max jump {max(jumps):.2f}')
+  check('4.45 vs 4.55: continuous', abs(dict(firsts)[4.45] - dict(firsts)[4.55]) <= 0.5, f'{dict(firsts)[4.45]} vs {dict(firsts)[4.55]}')
+  nb = make(ns, clock, D)                  # shaping below 4.5 unchanged against the v1 shaper (only adds shaping 4.5-5.0)
+  old_ns = load_old()
+  if old_ns is not None:
+    worse = []
+    for vw, o in firsts:
+      if vw < 4.5:
+        n1 = make(old_ns[0], old_ns[1], old_ns[2])
+        t = 0.0
+        for k in range(8):
+          t += 0.025
+          step(n1, t, vw, vw + 0.001 * k)
+        t += 0.025
+        o1 = step(n1, t, 0.0, vw)
+        if o < o1 - 1e-6:
+          worse.append((vw, o, o1))
+    check('below 4.5: first output never deeper than the v1 shaper (HEAD~ of 12/17 00:00)', not worse, f'{worse[:3]}')
 
   print('C. stale odom (no new message after the zero request starts), wheel 3.0 / 4.0')
   for vw in (3.0, 4.0):
@@ -185,7 +215,7 @@ def main():
   print(f'    first message after the keyboard: request 0 at wheel 1.5 -> {o:.2f} ({n.vs_stage})')
   check('after teleop: onset limits apply from the wheel speed (not from the agent\'s unsent command)', 0.0 < o <= 1.6)
 
-  print('F. P38 car cuts: requests as logged (open loop) -> old sent vs NEW sent')
+  print('F. P38 car cuts: requests as logged (open loop) -> logged sent (v1 shaper) / v2 default / v2 + step_keep (Codex r192 C4)')
   cases = [('0024', 118.38), ('0024', 123.09), ('0027', 109.86), ('0031', 121.28)]
   import pandas as pd
   for run, tf in cases:
@@ -200,16 +230,53 @@ def main():
     T0 = tf + off
     W = V[(V.t > T0 - 3.0) & (V.t < T0 + 0.3)]
     n = make(ns, clock, D)
-    print(f'    -- {run} fault at bag t {tf:.2f}:  dt | wheel(odom) act(VESC) | I_motor | urg | req -> old sent / NEW (stage)')
+    nk = make(ns, clock, D, vesc_shape_step_keep=True)
+    print(f'    -- {run} fault at bag t {tf:.2f}:  dt | wheel(odom) act(VESC) | I_motor | urg | req -> logged / v2 / v2+keep (stage)')
     for _, r in W.iterrows():
       oa = float(r.odom_age) if np.isfinite(r.odom_age) else 0.0
       cap_ = float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None
       new = step(n, float(r.mono), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_)
+      kp = step(nk, float(r.mono), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_)
       k = S['header.stamp'] <= r.t
       act = S['state.speed'][k].iloc[-1] / 2975.0 if k.any() else np.nan
       cur = S['state.current_motor'][k].iloc[-1] if k.any() else np.nan
       if r.t > T0 - 0.45 and not a.quiet:
-        print(f'       {r.t - T0:+.3f} | {r.wheel:4.2f} {act:4.2f} | {cur:+5.1f} | {int(r.urgent)} | {r.req:4.2f} -> {r.sent:4.2f} / {new:4.2f} {n.vs_stage}')
+        print(f'       {r.t - T0:+.3f} | {r.wheel:4.2f} {act:4.2f} | {cur:+5.1f} | {int(r.urgent)} | {r.req:4.2f} -> {r.sent:4.2f} / {new:4.2f} / {kp:4.2f} {nk.vs_stage}')
+
+  # 0024 t123.09: the vesc log ends 0.24 s before the cut; the last 0.25 s from /drive (sent = an upper bound of the request,
+  # as Codex r192 C4 reconstructed it) with the shaper state carried from the log replay above
+  print('F2. 0024 t123.09 last 0.25 s from drive.csv (sent used as the request): logged / v2 / v2+keep')
+  d = os.path.join(REPO, 'logs/run_1217_0024_extracted')
+  try:
+    C = pd.read_csv(os.path.join(d, 'drive.csv'))
+    O = pd.read_csv(os.path.join(d, 'odom.csv'))
+    vcol = next(c for c in O.columns if c.endswith('twist.twist.linear.x'))
+    to, vo = O.t.values, np.abs(O[vcol].values)
+    n, nk = make(ns, clock, D), make(ns, clock, D, vesc_shape_step_keep=True)
+    w = (C.t.values > 123.093 - 1.0) & (C.t.values < 123.093 + 0.03)
+    keep_ = []
+    for t, c in zip(C.t.values[w], C['drive.speed'].values[w]):
+      i = np.searchsorted(to, t) - 1
+      o1 = step(n, float(t), float(c), float(vo[i]), odom_age=float(t - to[i]))
+      o2 = step(nk, float(t), float(c), float(vo[i]), odom_age=float(t - to[i]))
+      if t > 123.093 - 0.1:
+        keep_.append((t, c, o1, o2))
+        print(f'       t {t:.3f} | wheel {vo[i]:.2f} | logged {c:.3f} / v2 {o1:.3f} / v2+keep {o2:.3f} ({nk.vs_stage})')
+    check('0024 t123.09: step_keep keeps every fall <= 0.30 per message', all(
+        keep_[j][3] >= keep_[j - 1][3] - 0.30 - 1e-6 for j in range(1, len(keep_))))
+    # the car's shaper clock is the scan stamp: the logged 2.225 -> 1.775 fall (0.45 = rate_mid 9 x dt_max 0.05) means the
+    # stamps were >= 50 ms apart there; same replay with the clock stepping 50 ms per message in the last 0.1 s
+    n, nk = make(ns, clock, D), make(ns, clock, D, vesc_shape_step_keep=True)
+    tc, last_t = None, None
+    for t, c in zip(C.t.values[w], C['drive.speed'].values[w]):
+      i = np.searchsorted(to, t) - 1
+      tc = float(t) if (tc is None or t <= 123.093 - 0.1) else tc + 0.05
+      o1 = step(n, tc, float(c), float(vo[i]), odom_age=0.0)
+      o2 = step(nk, tc, float(c), float(vo[i]), odom_age=0.0)
+      if t > 123.093 - 0.1:
+        print(f'       (50 ms stamps) t {t:.3f} | logged {c:.3f} / v2 {o1:.3f} / v2+keep {o2:.3f} ({nk.vs_stage})')
+  except Exception as e:                  # noqa: BLE001
+    print(f'    F2 skipped: {e!r}')
 
   print('G. pre-shaper fault sequences (2204 x5, 2347): car command vs NEW shaper, deepest below the wheel in 0.2 s after onset')
   for run, faults in (('1216_2204', (56.07, 105.62, 119.26, 124.13, 142.81)), ('1216_2347', None)):
@@ -245,8 +312,11 @@ def main():
       new_d = float(np.max(vw_ - new[w]))
       print(f'    {run} fault {tf:7.2f}: wheel {vw_.min():.2f}-{vw_.max():.2f}, deepest below the wheel: car {old_d:+.2f} -> new {new_d:+.2f}')
 
-  print('H. debounce: standstill, stop / start (kick 2.0) / stop within 0.3 s, then a start request again')
-  n = make(ns, clock, D)
+  print('H. debounce (DEFAULT OFF; tested with vesc_shape_deb_t 0.5): stop / start (kick 2.0) / stop within 0.3 s, start again')
+  check('debounce off by default', float(D['vesc_shape_deb_t']) == 0.0 and float(D['vesc_shape_coast_t']) == 0.0
+        and not D['vesc_shape_step_keep'], 'deb_t / coast_t 0, step_keep False')
+  Dd = dict(D, vesc_shape_deb_t=0.5)
+  n = make(ns, clock, Dd)
   t, seq = 0.0, []
   for k in range(10):
     t += 0.025
@@ -266,13 +336,47 @@ def main():
       first_go = t - t_stop
   print(f'    second start released {first_go} s after the last stop request')
   check('second start waits ~0.5 s after the stop', first_go is not None and 0.45 <= first_go <= 0.6, f'{first_go}')
-  n = make(ns, clock, D)
+  n = make(ns, clock, Dd)
   t = 0.0
   for k in range(30):
     t += 0.025
     step(n, t, 0.0, 0.0)
   t += 0.025
   check('a normal start (stop held long) is not delayed', step(n, t, 2.0, 0.0) == 2.0)
+
+  print('I. all 12/17 car vesc logs (requests as logged, open loop): v2 default vs v2 + step_keep vs logged (v1)')
+  tot = dict(n=0, ch_def=0, ch_keep=0, on_log=0, on_def=0, on_keep=0, low_n=0, ch_keep_low=0)
+  for vf in sorted(glob.glob(os.path.join(REPO, 'logs/run_1217_*_extracted/vesc_*.csv'))):
+    V = pd.read_csv(vf)
+    n, nk = make(ns, clock, D), make(ns, clock, D, vesc_shape_step_keep=True)
+    od, ok_, lg = [], [], []
+    for _, r in V.iterrows():
+      oa = float(r.odom_age) if np.isfinite(r.odom_age) else 0.0
+      cap_ = float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None
+      od.append(step(n, float(r.mono), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_))
+      ok_.append(step(nk, float(r.mono), float(r.req), float(r.wheel), odom_age=oa, urg=int(r.urgent), cap=cap_))
+    od, ok_, w_ = np.array(od), np.array(ok_), V.wheel.values
+    lg = V.sent.values
+
+    def onsets(o):                           # low-speed brake onsets: the output goes below the wheels - 0.05 (from not below)
+      b = (o < w_ - 0.05) & (w_ >= 0.15) & (w_ < 4.0)
+      return int(np.sum(b[1:] & ~b[:-1]))
+    low = (w_ >= 0.15) & (w_ < 4.0)
+    tot['n'] += len(V)
+    tot['low_n'] += int(low.sum())
+    tot['ch_def'] += int(np.sum(np.abs(od - lg) > 1e-3))
+    tot['ch_keep'] += int(np.sum(np.abs(ok_ - od) > 1e-3))
+    tot['ch_keep_low'] += int(np.sum((np.abs(ok_ - od) > 1e-3) & low))
+    tot['on_log'] += onsets(lg)
+    tot['on_def'] += onsets(od)
+    tot['on_keep'] += onsets(ok_)
+    print(f'    {os.path.relpath(vf, REPO)}: {len(V)} msgs, step_keep changes {int(np.sum(np.abs(ok_ - od) > 1e-3))}, '
+          f'low-speed brake onsets logged {onsets(lg)} / v2 {onsets(od)} / v2+keep {onsets(ok_)}')
+  print(f"    total {tot['n']} msgs ({tot['low_n']} at wheel 0.15-4): v2 default differs from logged in {tot['ch_def']}; "
+        f"step_keep changes {tot['ch_keep']} ({tot['ch_keep_low']} low-speed); brake onsets < 4 m/s: logged {tot['on_log']}, "
+        f"v2 {tot['on_def']}, v2+keep {tot['on_keep']}")
+  check('step_keep: no extra low-speed brake onsets (re-brakes) in the car logs', tot['on_keep'] <= tot['on_def'],
+        f"{tot['on_keep']} vs {tot['on_def']}")
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 
