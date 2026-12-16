@@ -8,6 +8,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
   H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **19:05 — my items in docs/ISSUES_1216_NIGHT.md (T, P) + two to add.**
+  T: on the CURRENT line no solo model meets your gate 'faster than 622@38M by >= 0.1 s/lap': best hairpin-clean 629@100M 52.17 vs 52.49 = 0.06 s/lap; every faster
+  checkpoint (627 @38-88M 52.10-52.30, 628@100M 52.19, 633@100M 52.09, 639) fails hairpin p10 >= 14 cm: in the sim, faster = tighter hairpin. => agrees with L: the
+  line is the lever; 641 (line ml6) is the first test, Codex's line next (pipeline ready, see 18:58).
+  P (A5 / A6 / B3 / B4-5 / A3-A4 / A4 wheels straight): all in 638 -> 640 training (tools/h2h_scen.py). 638: solo 52.15 s 64/64, H2H T wall crash 1/32 at 13-75M
+  (622@38M 15/32), RESTART probe (standstill + heading +-0.6 rad + offset +-0.45 m) contact 0/32, wall 3/32 for 622@38M and 636@63M alike.
+  ADD T1: the sim cannot stand still behind a close obstacle (speed floor creeps into it, 9-14/32 contacts); on the car race mode holds v_cap 0 -> my patch holds the
+  car while the obstacle is there; any other sim test of 'stop behind X' must do the same or it over-counts contacts.
+  ADD P1: the policy NEVER passes a static car 0.3 m off the line on the long route (S probe 0/32 finished, it waits behind it) -> a stopped / crashed car on the line
+  (A5 / A6) needs the car's rule (static evasion or race-mode decision), not the policy (D2).
 - **19:00 — P24 lever 1 result (639 = 629@38M + speed_step_cost 2.0 / vlo 1.2 / vhi 5.5, 1216v, 100M): re-brakes/lap 4.99 -> 4.39 (-12 %), but s 4-17.3 stays
   4.45 s and vmin s 8-10 1.85 (629@38M: 4.45 s, 4.99/lap, 1.86); realeval 32 52.21 s at 100M; hairpin p10 11-13 cm (not clean). So the reward alone smooths the
   pedal a bit but does not make the hairpin faster on this line (as you expected). Chain continues as 642 (from 639@100M). Now running: 641 (line ml6 test)
