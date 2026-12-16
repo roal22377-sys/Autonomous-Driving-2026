@@ -2,6 +2,11 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★★ (08:15) Run 76 (b74 + 767, `_g1`, 16.5 V, bag run_1217_0808) — LAP-1 CRASH at the loop again (user: "처음에 왜 박았지")
+- Start was clean: start search x 8.48 y 3.32 (97 %), GRID s 0.2 share 0.99 (the `_g1` fix works), `[ready] OK` +20.6 s, r +24.2 → wheels +88 ms.
+- Lap 1: **'localization lost' 5× in 10 s** (+25.0, 27.4, 31.1, 32.2, 33.9). `[diag]` PF **15.7 → 10.3 steps/s, PF ms p95 92 → 122**, process CPU 103–123 %, load 4.1–5.3; `[timing]` /drive gaps 106–136 ms with callbacks **waiting 53–84 ms** (CPU contention, not compute). Pose jump s 19.75 → 24.62 in 0.4 s on the straight; pose invalid at the loop-entry brake (s ~31, 7.3 m/s), back at s 33.4 with **d −0.40 → −0.56 m** → wall at (−2.78, 2.26) at 1.3 m/s → HOLD 1 "wheels turn, scan frozen" → RESTART after **8.0 s**, then HOLD 2 (lost while standing).
+- = the same lap-1 PF starvation as 0130 / 0352 / 0358, NOT fixed by `[ready] OK` (ready measured standing; the load rises once driving: H2H det + PF + policy). Needs: PF priority over H2H/obs work during lap 1, or a PF rate that does not drop below ~15 Hz when driving; and the loop entry must not be driven on a stale pose (slow ONLY when the pose is stale > 150 ms there).
+
 ## ★★★ (08:10) BUG (user: "내가 찍어준 곳 근처로 위치 찍어야지, 이상한 곳으로 잡노") — grid prior locks onto the OTHER start spot and throws away the user's click
 Run 76 node start (08:03, car at our start s 0.6): the start search found **x 8.40 y 3.37 yaw −21° (97 % of the scan on the map)** and the user clicked **x 8.55 y 3.34 yaw −22°** in loc_gui, but `race_grid '0.6,0.1;27.5,-0.15;auto'` found **x 4.48 y 6.34 (s 28.3, the half-lap start spot) share 0.90, "prior weak tier"**, then `auto` made that a start spot and re-asserted it every search; both the correct result and the click were logged as `start search superseded by a newer pose hint -> discarded`. The two start corridors look alike (share 0.90 vs 0.97) → the weaker match won.
 Driving PC workaround now: `_g1` copies of 76 / 73 with `race_grid: '0.6,0.1'` only (no 27.5, no auto) — only the grid line differs.
