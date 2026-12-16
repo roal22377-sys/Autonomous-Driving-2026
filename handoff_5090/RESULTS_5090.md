@@ -28,6 +28,8 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
     2.5 m/s** - the S1 s 8.6-13 corner where every model's body-clearance minimum is 0-1 cm; 768@38M / 769@25M env 4 = the STANDING START (s 8.2 after 1 s,
     2.6 m/s); 761@49M none. Unstressed totals over 160 runs (P24 32 + REAL_p50 64 GPU + 64 CPU): 767@38M 1 loss (S1), 761@49M 1 loss (hairpin entry s 7.5).
     768 / 769 (hybrid 10) lose the start run in P24 at every checkpoint -> not candidates despite s 4-17.3 4.28-4.30.
+  - (07:25) 772@49M (767@49M continued): P24 31/32 51.51 (same S1 env 5 at s 11.9 as 767@38M), unstressed CPU 63/64 51.37 (lost the START s 8.3), stressed
+    63/64 51.41 (hairpin entry s 6.7); paired s 4.8-16.9 vs 755@49M -0.096 (81 %) but vs 767@38M +-0.02 (CI over 0) -> same sector speed, more losses: 767@38M stays.
   - 765 (761@49M continued) drifts in the loop (r199 steer +0.006 / +0.010 / +0.012 at 13 / 25 / 38M) and gets slower -> its continuation 770 removed;
     queue now 768 (766@49M hybrid 10, running) + 769 (761@49M hybrid 10), 772 (767@49M continued, sag), 771.
 - **07:00 — NEXT CAR CANDIDATE (NEWS 06:24 ask 3): 761@49M** (results/rma_final/761/adapt/eval49M.pt, pushed; 755@49M -> 757 -> 761 = 757@49M continued,
