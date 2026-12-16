@@ -463,6 +463,60 @@ def main():
                   cap=float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None)
         ch += int(abs(step(n0, float(r.t), float(r.req), float(r.wheel), **kw) - step(n1, float(r.t), float(r.req), float(r.wheel), **kw)) > 1e-3)
       check(f'{run_}: drive-drop limit changes no command', ch == 0, f'{ch} of {len(V)}')
+  print('M. P44 (0537): H2H cap ramp (h2h_cap_ramp, v2): no cap step, no 0 above 1.5 m/s, kick end ramped; off = unchanged')
+  import types as ty_
+
+  def mk_cr(on):
+    n_ = make(ns, clock, D, h2h_cap_ramp=on)
+    n_.h2h = ty_.SimpleNamespace(res={}, sm=ty_.SimpleNamespace(cfg={'safe_a_opp': 4.5}))
+    n_.kick_cfg = {'speed': 2.0, 'below': 0.5}
+    return n_
+
+  def run_cr(n_, seq):
+    o_ = []
+    for (t_, req_, w_, cap_, gap_) in seq:
+      n_.h2h.res = {'cap_by': {'gap': gap_, 'vs': 0.0}} if cap_ is not None else {}
+      if cap_ is not None and req_ <= cap_ + 1e-6:
+        n_.h2h_bind_mono = t_
+      o_.append(step(n_, t_, req_, w_, urg=2 if cap_ is not None else 0, cap=cap_))
+    return np.array(o_)
+  # (a) 0537 t 93.36: driving 7.96 at 5.2 m/s, the box seen 5 m ahead -> cap 4.15
+  seq = [(0.025 * k, 7.96, 5.2, None, None) for k in range(10)] + [(0.25 + 0.025 * k, 4.15, 5.2, 4.15, 5.0 - 0.13 * k) for k in range(12)]
+  o1, o0 = run_cr(mk_cr(True), seq), run_cr(mk_cr(False), seq)
+  dr1 = float(np.max(o1[:-1] - o1[1:]))
+  check('cap step 7.96 -> 4.15 at 5.2 m/s: off = one-message step (as the car build)', float(np.max(o0[:-1] - o0[1:])) > 3.0, f'{np.max(o0[:-1] - o0[1:]):.2f}')
+  check('cap ramp: no one-message fall > 1.0 m/s, <= 0.7 while not below the wheels - 0.2', dr1 <= 1.0 + 1e-6
+        and all(o1[i] - o1[i + 1] <= 0.7 + 1e-6 for i in range(len(o1) - 1) if o1[i] > 5.2 - 0.2), f'max {dr1:.2f}')
+  check('cap ramp: reaches the cap within 0.25 s', bool(np.any(o1[10:] <= 4.15 + 1e-6)) and int(np.argmax(o1[10:] <= 4.15 + 1e-6)) <= 10, f'{o1[10:].round(2)}')
+  # (b) STOP (cap 0) at 4 m/s, the wheels slowing at 3 m/s^2: never < 1.0 while the wheels turn above 1.5, then to 0 without a step
+  seq = [(0.025 * k, 4.0, 4.0, None, None) for k in range(8)] + [(0.2 + 0.025 * k, 0.0, max(4.0 - 3.0 * 0.025 * k, 0.0), 0.0, 3.0) for k in range(70)]
+  o1 = run_cr(mk_cr(True), seq)
+  w_ = np.array([q[2] for q in seq])
+  check('cap STOP at 4 m/s: no set point < 1.0 m/s while the wheels > 1.5 m/s', bool(np.all(o1[w_ > 1.5] >= 1.0 - 1e-6)), f'{o1[w_ > 1.5].min():.2f}')
+  check('cap STOP: ends at 0', o1[-1] <= 1e-6, f'{o1[-1]:.2f}')
+  check('cap STOP: below 3 m/s no fall > 0.3 m/s per message', all(o1[i] - o1[i + 1] <= 0.3 + 1e-6 for i in range(len(o1) - 1) if w_[i + 1] < 3.0),
+        f'{max(o1[i] - o1[i + 1] for i in range(len(o1) - 1) if w_[i + 1] < 3.0):.2f}')
+  # (c) the kick end after a cap STOP (0537 t 52.4): kick 2.0, the command falls to 1.2 at 0.9 m/s
+  seq = ([(0.025 * k, 0.0, 0.0, 0.0, 2.8) for k in range(8)] + [(0.2 + 0.025 * k, 2.0, 0.0, 2.4, 2.8) for k in range(6)]
+         + [(0.35 + 0.025 * k, 1.2, 0.9, 2.2, 2.8) for k in range(8)])
+  o1, o0 = run_cr(mk_cr(True), seq), run_cr(mk_cr(False), seq)
+  check('kick end after a cap STOP: off = 0.7 drop (drive_drop)', float(np.max(o0[:-1] - o0[1:])) >= 0.69, f'{np.max(o0[:-1] - o0[1:]):.2f}')
+  check('kick end after a cap STOP: on <= 3 m/s^2 (<= 0.1 per message)', float(np.max(o1[:-1] - o1[1:])) <= 0.1, f'{np.max(o1[:-1] - o1[1:]):.2f}')
+  check('the kick itself stays (2.0 from standstill)', float(np.max(o1[8:14])) >= 2.0 - 1e-6, f'{o1[8:14].round(2)}')
+  # (d) solo logs: policy commands unchanged (no cap) with the ramp on
+  for run_ in ('0130', '0454', '0352'):
+    gg = sorted(glob.glob(os.path.join(REPO, f'logs/run_1217_{run_}_extracted/vesc_*.csv')))
+    if not gg:
+      continue
+    import pandas as pd
+    V = pd.read_csv(gg[0])
+    n0, n1 = mk_cr(False), mk_cr(True)
+    ch = 0
+    for r in V.itertuples():
+      kw = dict(odom_age=float(r.odom_age) if np.isfinite(r.odom_age) else 0.0, urg=int(r.urgent),
+                cap=float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None)
+      ch += int(abs(step(n0, float(r.t), float(r.req), float(r.wheel), **kw) - step(n1, float(r.t), float(r.req), float(r.wheel), **kw)) > 1e-3)
+    check(f'{run_} (solo): cap ramp changes no command', ch == 0, f'{ch} of {len(V)}')
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 

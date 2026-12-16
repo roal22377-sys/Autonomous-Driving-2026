@@ -65,6 +65,8 @@ N[68]="66 + 5090 빠른 모델 738@49M (모델만 다름, 67과 같은 모델). 
 M[68]=race675g_finL_vgm_h2h_fastrel_b66_738
 N[69]="66b = 66 + H2H 나란히 금지 (움직이는 차가 옆 1.4 m 안에 있고 따라잡을 때는 옆에 나란히 서지 않고 그 차 속도 - 0.3으로 물러나서 따라감; P43 루프 입구 충돌 2 대책) + Stanley 조향 반납 조건 (TRAIL 뒤 조향을 라인 위·정렬일 때만 정책에 돌려주고, 돌려준 뒤 속도는 2.5 m/s^2로만 올림; 66은 1초 뒤 무조건 반납). 혼자 랩은 66과 같음"
 M[69]=race675g_finL_vgm_h2h_fastrel_b66b
+N[70]="70 = 66b + H2H cap 램프 (상자/차를 보고 속도 제한이 걸릴 때 VESC 명령을 계단 없이 낮춤: 3 m/s 이상은 한 번에 0.7~1.0 이하, 그 아래는 3 m/s^2; 바퀴 1.5 m/s 이상에서는 0 대신 1.0 m/s로 브레이크; P44 VESC 꺼짐 5건 대책) + 출발 지연 수정 (서 있는 동안 위치 나이 때문에 lost 처리 안 함). 혼자 랩은 66b와 같아야 함"
+M[70]=race675g_finL_vgm_h2h_fastrel_b70
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
