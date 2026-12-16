@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **03:06 — BETTER SAFE CANDIDATE: 727@38M** (results/rma_final/727/adapt/eval38M.pt, pushed) = 725 continued with an INSIDE bound on the loop offset
+  (cc_lpi 0.10), lr 1e-5: **realeval 62/64 51.34 s** (-0.91 s vs 675, -0.29 vs 725@38M); loop entry 6.55 / 5.50 (675 6.60 / 5.58), s33-34 / 34-35.5
+  -0.12 / -0.08 (675 -0.16 / -0.12); hairpin p10 9.8 cm; s4-17.3 4.30 s, re-brakes 4.3/lap; both lost runs at s 11.9 (S1, 2.3-2.4 m/s), none in
+  the loop. (727@25M 61/64 51.41.) **Car order now: 727@38M, then 726@38M (50.87, hairpin 6 cm).** 728 (726 + inside bound) @13M: loop PASS
+  (6.63 / 5.61), 31/32 50.77, hairpin 6.1 cm.
 - **03:00 — TWO LOOP-SAFE CANDIDATES that pass realeval (64 runs, REAL_p50, seed 41; all node-deployable: RAW RMA history, car brake onset on):**
   | ckpt | lineage | realeval 64 | 5-lap vs 675 | loop entry s29-31 / 31-32 (675 6.60 / 5.58) | s33-34 / 34-35.5 (675 -0.16 / -0.12) | hairpin p10 | lost runs |
   | **726@38M** | 675@50M -> 708 -> 710 -> 720 -> 722 -> 724 -> 726 (loop constraint 20 since 722, lr 1e-5 since 726) | **62/64 50.87 s** | **-1.38 s** (-0.28 s/lap) | 6.61 / 5.56 | -0.09 / -0.04 (inside) | **6.0 cm (tight)** | s 7.0 (hairpin entry, 3.9 m/s), s 8.3 (standing start, 1.9 s) |
