@@ -68,7 +68,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
-         cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12))
+         cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -398,6 +398,8 @@ def _cc_cost(self, idx):
         for k_ in range(0, len(ld_), 3):         # not wider (more negative = outside of the left loop) than 675 (s 33-34 -0.16, s 34-35.5 -0.12 m)
             m_ = (ls >= ld_[k_]) & (ls < ld_[k_ + 1])
             ex_ = ex_ + torch.where(m_, ((ld_[k_ + 2] - ey_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+            if S['cc_lpi'] > 0:                  # (02:48) INSIDE bound: not more than cc_lpi inside 675's offset (724@49M hit the loop at s 31.5 / 40.9)
+                ex_ = ex_ + torch.where(m_, ((ey_ - ld_[k_ + 2] - float(S['cc_lpi'])) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
         c = c + float(S['cc_lpw']) * dt * ex_
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]

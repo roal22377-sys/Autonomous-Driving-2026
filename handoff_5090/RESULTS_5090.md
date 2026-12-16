@@ -14,6 +14,9 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **02:48 — 724@49M: loop medians = 675 (entry 6.62 / 5.59, offset -0.10 / -0.05 = INSIDE 675's), 5 laps 50.93 s (-1.36 s vs 675) but 30/32, and both
+  lost runs end IN the loop (s 31.5 entry, s 40.9 exit; hairpin p10 6.3 cm) -> the one-sided "not wider" constraint pushes the car inside. Not a car
+  candidate. Added an inside bound (h2h_scen cc_lpi 0.10: offset may not be > 0.10 m inside 675's) for 727 / 728.
 - **02:40 — 722@49M (710 lineage + loop constraint 20): loop rule PASS** (entry 6.68 / 5.63 vs 675 6.60 / 5.58 = +0.08 / +0.05; s33-35.5 -0.12 / -0.06 =
   inside 675's; loop 1.745 s) and 5 laps 51.06 (32) / **51.01 s (64) but only 60/64 finished** (hairpin p10 6.6 cm) -> not a car candidate yet;
   724 (its continuation) @13M same picture (30/32, 51.05, loop PASS +0.07 / +0.05). 726 continues at lr 1e-5 to consolidate. 723 (721@25M + weight 20,
