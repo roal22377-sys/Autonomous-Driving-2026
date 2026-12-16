@@ -205,7 +205,8 @@ class GlobalSearch:
 class Relocator:
     '''acceptance of GlobalSearch results while the car stands (see the module doc). ROS-free: agent_node and the replay /
     offline tools use the same code.'''
-    CFG = dict(still_s=1.5, still_v=0.05, still_d=0.05, still_frac=0.12, every=0.05, n_ok=3, t_ok=1.0, agree_xy=0.15,
+    CFG = dict(still_s=1.5, still_v=0.05, still_d=0.05, still_frac=0.12, still_big=0.35, still_wheel=0.5, still_near_m=0.5, still_mxy=0.06, still_myaw=np.radians(2.5), still_win=0.5,
+               still_icp_every=0.1, every=0.05, n_ok=3, t_ok=1.0, agree_xy=0.15,
                agree_yaw=0.12, share_min=0.8, through_max=0.08, err_max=0.10, res_max=0.025, lead_min=0.15,
                head_max=np.radians(60), corridor=1.3, open_m=1.0, open_min=0.2, open_far=0.5, prior_r=4.0, lead_far=0.3, lead_away=0.05,
                still_near=0.7, n_near=2, t_near=0.1, local=False, win_extra=1.0,
@@ -213,12 +214,16 @@ class Relocator:
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
                crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
                give_s=15.0, give_lead=0.05, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
-               crash_dmax=4.5, crash_lead_in=0.10, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
+               crash_dmax=4.5, crash_lead_in=0.10, crash_fast=1.0, crash_fast_share=0.95, crash_fast_through=0.03,
+               crash_fast_err=0.05, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
                last_rej_yaw=0.5)
     # (12/16 21:20, lead / user rule: every hold ends by itself) LAST RESORT: standing >= last_s without an accept -> the best
     #   full-course place with the heading along the course, on the corridor, share >= last_share, through <= last_through and
     #   not near a place rejected before (self.rejected, last_rej_xy m / last_rej_yaw rad) is taken (a coin flip where the
     #   course repeats); agent_node starts it slowly and aborts it when the scan stops fitting (race_lr_*). 0 = off.
+    # (12/16 22:00, lead: put-down -> go ~1 s on the car, one window pass ~0.6 s there) crash_fast: ONE crash-window pass whose
+    #   place fits excellently (share >= crash_fast_share, through <= crash_fast_through, err <= crash_fast_err, the in-window
+    #   lead and every other crash-tier check passed) after crash_still s standing is taken at once
     # (12/16 21:15, Codex r184 counterexample: crash prior s 34.7, car put 3 m BACK at s 31.7 -> the loop look-alike at s 36.26
     #   lies 1.41 m from the prior and fits as well: a circular radius took it in 15/20 noisy scans, 3.9 m / 91 deg wrong)
     #   DIRECTIONAL window: a crash-place hypothesis must lie at -crash_back <= ds <= crash_fwd + min(lost travel, crash_travel)
@@ -352,24 +357,99 @@ class Relocator:
             return None                 # local passes only right after a full-course pass that passed near the prior
         return (float(self.prior[0]), float(self.prior[1]), self.prior_rad + float(self.c['win_extra']))
 
-    def still(self, t, ranges, v):
+    def still(self, t, ranges, v, angles=None):
         '''car standing: |odom v| < still_v and the scan unchanged against the scan where the standing began (share of
-        beams moved more than still_d + 1 % below still_frac; checked on every scan) -> seconds standing so far (0 = moving)'''
+        beams moved more than still_d + 1 % below still_frac; checked on every scan) -> seconds standing so far (0 = moving).
+        (12/16 22:00) with angles: a larger change is measured by scan-to-scan ICP (motion_of) -- the car stands while the
+        motion since the standing began stays within still_mxy m / still_myaw rad: people / legs / hands around the car or a
+        nudge when letting go do not end it (2130 HOLD 2/3: standing restarted 1.6-2 s after the put-down, odometry 0 all
+        along), carrying does (also a slow carry: the motion adds up). Not standing yet: the wheels stood still_wheel s and
+        the scan moved < still_mxy / still_myaw over the last still_win s.'''
         c = self.c
         r = np.asarray(ranges, float)[::4]
+        a = None if angles is None else np.asarray(angles, float)[::4]
         if self.ref is None or len(self.ref) != len(r):
-            self.ref, self.ref_t = r, t
+            self.ref, self.ref_t, self.hist, self.ref0 = r, t, [], None
             return 0.0
         q = np.isfinite(r) & np.isfinite(self.ref) & (r < 8) & (self.ref < 8)
         moved = float((np.abs(r - self.ref)[q] > c['still_d'] + 0.01 * r[q]).mean()) if q.sum() > 50 else 1.0
-        if abs(float(v)) >= c['still_v'] or moved >= c['still_frac']:
+        self.moved_last = moved
+        if abs(float(v)) >= c['still_v']:
+            self.v0_since = None
+        elif getattr(self, 'v0_since', None) is None:
+            self.v0_since = t
+        hist = getattr(self, 'hist', [])
+        hist.append((t, r))
+        while len(hist) > 2 and t - hist[1][0] >= c['still_win']:
+            hist.pop(0)
+        self.hist = hist
+
+        def reset():
             self.still_since = None
             self.ok_hist = []
-            self.ref, self.ref_t = r, t
+            self.ref, self.ref_t, self.ref0 = r, t, None
             return 0.0
-        if self.still_since is None:
-            self.still_since = self.ref_t
-        return t - self.still_since
+        if abs(float(v)) >= c['still_v']:
+            return reset()
+        if self.still_since is not None:
+            if moved < c['still_frac']:
+                return t - self.still_since
+            if a is None or getattr(self, 'ref0', None) is None:
+                return reset()
+            if t - getattr(self, 'm_t', -1e9) < c['still_icp_every']:
+                return t - self.still_since          # (the ICP at most every still_icp_every s)
+            self.m_t = t
+            m = self.motion_of(self.ref0, r, a)      # against the scan where the standing began: no drift adds up
+            if m is None or m[0] > c['still_mxy'] or m[1] > c['still_myaw']:
+                self.moved_last = 1.0
+                return reset()
+            self.ref = r                            # nudged / people around: standing goes on
+            self.n_nudge = getattr(self, 'n_nudge', 0) + 1
+            return t - self.still_since
+        if moved < c['still_frac']:
+            self.still_since, self.ref0 = self.ref_t, self.ref
+            return t - self.still_since
+        wheel_still = self.v0_since is not None and t - self.v0_since >= c['still_wheel']
+        if a is not None and wheel_still and t - hist[0][0] >= 0.8 * c['still_win'] \
+                and t - getattr(self, 'm_t', -1e9) >= c['still_icp_every']:
+            self.m_t = t
+            m = self.motion_of(hist[0][1], r, a)
+            if m is not None and m[0] <= c['still_mxy'] and m[1] <= c['still_myaw']:
+                self.ref, self.ref0 = r, r
+                self.still_since = t
+                return 0.0
+        self.ref, self.ref_t = r, t
+        return 0.0
+
+    def motion_of(self, r0, r1, a):
+        '''(12/16 22:00) rigid motion between two scans (every 4th beam, ranges, angles) by point-to-point ICP on the beams
+        beyond still_near_m -> (|translation| m, |rotation| rad) or None (too few points / no convergence)'''
+        from scipy.spatial import cKDTree
+        c = self.c
+        q0 = np.isfinite(r0) & (r0 > c['still_near_m']) & (r0 < 8)
+        q1 = np.isfinite(r1) & (r1 > c['still_near_m']) & (r1 < 8)
+        if q0.sum() < 40 or q1.sum() < 40:
+            return None
+        P0 = np.column_stack([r0[q0] * np.cos(a[q0]), r0[q0] * np.sin(a[q0])])
+        P1 = np.column_stack([r1[q1] * np.cos(a[q1]), r1[q1] * np.sin(a[q1])])
+        tree = cKDTree(P0)
+        R, T = np.eye(2), np.zeros(2)
+        for d_max in (0.5, 0.3, 0.2, 0.15, 0.1, 0.1):
+            Q = P1 @ R.T + T
+            d, j = tree.query(Q)
+            k = d < d_max
+            if k.sum() < 30:
+                return None
+            A, B = Q[k], P0[j[k]]
+            ma, mb = A.mean(0), B.mean(0)
+            U, _, Vt = np.linalg.svd((A - ma).T @ (B - mb))
+            Rk = (U @ Vt).T
+            if np.linalg.det(Rk) < 0:
+                return None
+            R, T = Rk @ R, Rk @ T + mb - Rk @ ma
+        if float(np.mean(k)) < 0.5:
+            return None
+        return float(np.hypot(*T)), float(abs(np.arctan2(R[1, 0], R[0, 0])))
 
     def due(self, t):
         return self.still_since is not None and t - self.last_search >= self.c['every']
@@ -471,10 +551,12 @@ class Relocator:
             self.crash_hist.append((ts, np.asarray(cb['pose'], float), kind))
             h = self.crash_hist
             full_ok = any(e[2] == 'global' for e in h) or not c['crash_full']
-            if ((len(h) >= c['crash_n'] and full_ok and t - self.still_since >= c['crash_still'])
+            fast = (c['crash_fast'] and cb['share'] >= c['crash_fast_share'] and cb['through'] <= c['crash_fast_through']
+                    and cb['err'] <= c['crash_fast_err'] and t - self.still_since >= c['crash_still'])
+            if ((len(h) >= c['crash_n'] and full_ok and t - self.still_since >= c['crash_still']) or fast
                     or (c['crash_timeout'] > 0 and ts - self.still_since >= c['crash_timeout'])):
                 self.last = dict(t=ts, why='ok', best=cb, kind=kind,
-                                 tier='crash' if len(h) >= c['crash_n'] else 'crash timeout')
+                                 tier='crash' if len(h) >= c['crash_n'] else ('crash fast' if fast else 'crash timeout'))
                 return h[-1][1]
         if local and c['crash'] and not c['local'] and self.anchors:
             self.last = dict(t=ts, why=cwhy if cb is None else 'crash place ok (window)', best=cb or (hyps[0] if hyps else None),

@@ -439,7 +439,7 @@ class AgentNode(Node):
     # (12/16 21:20) a LAST-RESORT start (Relocator last_s: no accept after 30 s standing, best full-course place taken) drives at
     # most race_lr_cap m/s for race_lr_m metres; within race_lr_check m it is aborted (stop, hold, search again, that place
     # excluded) when the pose is lost or > race_lr_through of the beams pass through the map walls for race_lr_t s
-    self.declare_parameter('race_lr_cap', 2.0)
+    self.declare_parameter('race_lr_cap', 2.5)
     self.declare_parameter('race_lr_m', 4.0)
     self.declare_parameter('race_lr_check', 4.0)
     self.declare_parameter('race_lr_through', 0.15)
@@ -1824,7 +1824,7 @@ class AgentNode(Node):
       self.get_logger().warn('[race] the car was moved (scan changed): waiting until it stands')
     angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
     with R.lock:
-      standing = R.rel.still(now, ranges, v)
+      standing = R.rel.still(now, ranges, v, angles)
       if standing <= 0.0:
         R.accepted = None
       due = R.rel.due(now) and (R.thread is None or not R.thread.is_alive())
@@ -1839,7 +1839,9 @@ class AgentNode(Node):
                              f"searches {R.rel.n_search} ({ms or '-'} ms), last {lv.get('kind', '-')}: {lv.get('why', '-')}; "
                              f"crash tier: {getattr(R.rel, 'crash_last', None) or '-'}")
     acc = R.accepted
-    if acc is not None and scan_moved(R.acc_scan, ranges) >= R.rel.c['still_frac']:
+    if acc is not None and (R.rel.still_since is None or R.get('acc_t', now) < R.rel.still_since):
+      # (12/16 22:00) the accepted pose belongs to this standing (Relocator.still: carried = motion > 6 cm / 2.5 deg by
+      # scan-to-scan ICP; people, hands or a nudge around the standing car do not drop it)
       R.accepted = acc = None         # the scene changed since the accepted scan: search again
     if acc is None or teleop_active or now - R.t0 < float(self.get_parameter('race_min_hold').value):
       return True
@@ -1872,11 +1874,9 @@ class AgentNode(Node):
     '''background: one global search; an accepted pose is stored for raceStep'''
     try:
       t0 = time.monotonic()
-      if not getattr(self, 'race_nice_set', False):
-        try:                              # (12/16 21:00) the search thread yields the CPU to the control loop (Jetson: 1 s per pass)
-          os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 10)
-        except Exception:                 # noqa: BLE001
-          pass
+      # (12/16 22:00) no lower priority any more: during the HOLD this search is the only real work (the control loop only
+      # publishes 0; the PF and the H2H detection are idle), and stop() frees the CPU at the restart. nice 10 made a window pass
+      # take as long as a full one on the car (2130: L 708 / G 724 ms; PC 45 / 98 ms)
       with self.race.lock:
         win = self.race.rel.next_window()   # (12/16 21:00) crash tier: window and full passes alternate (relocalize.Relocator)
       op = self.race.rel.open_share(ranges)
@@ -1890,7 +1890,7 @@ class AgentNode(Node):
         pose = self.race.rel.add(time.monotonic(), hyps, t_scan, open_share=op, local=win is not None,
                                  ms=1e3 * (time.monotonic() - t0))
         if pose is not None and self.race.rel.still_since is not None and t_scan >= self.race.rel.still_since:
-          self.race.accepted, self.race.acc_scan = np.asarray(pose, float), ranges
+          self.race.accepted, self.race.acc_scan, self.race.acc_t = np.asarray(pose, float), ranges, t_scan
     except Exception as e:                # noqa: BLE001 (never kill the node from this thread)
       self.get_logger().error(f'[race] search failed: {e!r}', throttle_duration_sec=2.0)
 

@@ -1356,6 +1356,14 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
     for q in (-0.1, 0.1):
         legs.append((bx + rl * m_.cos(yw + a_l) + q * m_.cos(yw + a_l + np.pi / 2), by + rl * m_.sin(yw + a_l) + q * m_.sin(yw + a_l + np.pi / 2), 0.06))
     legs_t = float(rng.uniform(0.5, 3.0))
+    # (12/16 21:50) RC_LEGS_MOVE=T: two people walk around the put-down car for T s (legs 0.4-1.2 m away, a random walk of
+    # ~0.6 m/s, the second person on the other side): the scan keeps changing a little while the car stands
+    lm_ = float(os.environ.get('RC_LEGS_MOVE', '0') or 0.0)
+    walkers = []
+    if lm_ > 0:
+        legs_t = lm_
+        for a_w in (a_l, a_l + np.pi):
+            walkers.append([a_w, float(rng.uniform(0.5, 1.0))])
     res.update(legs_bearing=round(float(np.degrees(a_l)), 0), legs_r=round(rl, 2), legs_t=round(legs_t, 1))
     tp0 = t
     t_rs, err_rs, n_hold_rs = None, None, None
@@ -1393,9 +1401,21 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
                   st['gap'] if st['opp']['on'] else np.nan))
         if st['done']:
             crash2 = not st['success']
+            res['end'] = (f"sim episode ended {tt:.2f} s after the put-down (collision {st.get('collision')}, "
+                          f"{'before' if t_rs is None else 'after'} the restart)")
+            if t_rs is None and tt < 0.1:    # (12/16 21:55, mrg2140 #3) the put-down pose collides in the sim: not a node result
+                res['invalid'] = 'sim ended at the put-down (the placement collides in the sim)'
             break
         if t_rs is not None and tt - t_rs > 15.0:
             break
+        if walkers and tt < legs_t:
+            legs = []
+            for w in walkers:
+                w[0] += float(rng.normal(0.0, 0.6 * dt / max(w[1], 0.4)))
+                w[1] = float(np.clip(w[1] + rng.normal(0.0, 0.3 * dt), 0.4, 1.2))
+                for q in (-0.1, 0.1):
+                    legs.append((bx + w[1] * m_.cos(yw + w[0]) + q * m_.cos(yw + w[0] + np.pi / 2),
+                                 by + w[1] * m_.sin(yw + w[0]) + q * m_.sin(yw + w[0] + np.pi / 2), 0.06))
         d = feed(st, t, mod=circles_mod(legs if tt < legs_t else []))
         if os.environ.get('RC_DEBUG') and int(tt / dt) % 20 == 0:
             rr_ = np.asarray(node.race.rel.ref if node.race.rel.ref is not None else [0.0], float)
