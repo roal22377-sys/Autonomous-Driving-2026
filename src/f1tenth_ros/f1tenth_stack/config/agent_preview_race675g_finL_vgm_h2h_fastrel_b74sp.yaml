@@ -1,9 +1,6 @@
 # 12/17 07:20 STAGED (no run number, not on car-next; USER DECISION PENDING) = RUN 74 + H2H P47 side pass on the long straight
 # (h2h_cfg _v18r = _v18q + sm.side_pass [17.5, 28.0, 0.8, 1.5, 3.0]): a car >= 0.8 m beside our line (centres) that is >= 1.5 m/s
 # slower or < 3 m/s is passed instead of latched, only if the pass ends before s 28. Revert: run 74.
-# d_min 0.8 m centre-to-centre = ~0.5 m between the bodies (the coordinator's ask was 1.1 = 0.8 m between bodies; 1.1 almost never
-# applies on this straight = no passing). h2h-verify sim at 0.8: 4/6 passed, overlaps 0, bodies 0.42-0.50 m apart while passing, once the
-# condition broke mid-pass (-2.6 s).
 # 12/17 07:00 RUN 74 = RUN 70 + H2H P45 side latch (h2h_cfg _v18q = _v18p + sm.side_age 0.5, sm.side_lost_gap 1.0; code
 # h2h-verify 0b79f1c1: the latch only on a confirmed car-sized track seen >= 0.5 s, released at once when lost > 1 m ahead). Lab:
 # solo 2x2 10.35/10.37, 10.43/10.35 (74) | 10.25/10.17 (75), obst 4/4 = 70, hardbrake paired 2 vs 3 contacts. Revert: run 70.
