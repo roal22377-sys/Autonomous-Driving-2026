@@ -67,7 +67,11 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     if [ "$DRY" = 1 ]; then echo "DRY: eval $tag"; continue; fi
     local out=$R/eval_$tag.txt
     local ri=$(basename $(dirname $(dirname $ck))); local CRS=$(awk -v r=$ri '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null); CRS=${CRS:-$COURSE}
-    if [ -f $H5/eval_1216/careval.sh ]; then   # (5090 12/16 12:40, NEWS 12:35) exactly the 5060's careval.sh settings (CORNER_DRAG 1.0, eval_1216 cfg + tset), 32 trials
+    if [ -f $H5/eval_1216/realeval.sh ]; then  # (5090 12/16 14:55, NEWS 14:55) realeval.sh settings: REAL_p50 + tset16, PROC_NOISE /2, CORNER_DRAG 0.5, 32 trials
+      local XE=$(awk -v r=$ri '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
+      (cd $CODE/src/f1tenth && env $XE TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.025,0.005,0.015,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=0.5 \
+         CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $H5/eval_1216/tset16 $H5/eval_1216/REAL_p50.yaml $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
+    elif [ -f $H5/eval_1216/careval.sh ]; then   # (5090 12/16 12:40, NEWS 12:35) exactly the 5060's careval.sh settings (CORNER_DRAG 1.0, eval_1216 cfg + tset), 32 trials
       local XE=$(awk -v r=$ri '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
       (cd $CODE/src/f1tenth && env $XE TRAJ_DUMP=$R/traj_$tag PROC_NOISE=0.05,0.01,0.03,0.1,0.2 SLEW_LOW_DOWN=3.0 LOADX_BRAKE=0.2 LOADX_ACC=1.0 LOADX_LEFT_ONLY=0 CORNER_DRAG=1.0 \
          CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 timeout 1800 $PY ../../handoff_5090/tools/lap5_traj_lock.py $H5/eval_1216/tset $H5/eval_1216/CAR_p50.yaml $ck --tracks $CRS --n 32 --seed 41 > $out 2>&1 < /dev/null)
@@ -90,7 +94,7 @@ fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue 
   local need=Final1215L_l1207; case " $runc " in *" Final1215L_l1207 "*) need=Final1215S_lspr;; esac
   for crs in $need Final1215L_l1207 Final1215S_lspr; do
     best=$(awk -v crs=$crs -v ec=$R/eval_course.txt 'BEGIN {while ((getline l < ec) > 0) {split(l, f, " "); C[f[1]] = f[2]}}
-      /^# 12-16 12:40/ {ok = 1; next} ok && $4 == "finished" {split($5, a, "/"); t = $8; split($1, b, "_"); if (C[b[1]] == crs && a[1] >= 30 && t != "nan" && t != "") print t, $1}' $EV \
+      /^# 12-16 / {n = 0; next} $4 == "finished" {split($5, a, "/"); t = $8; split($1, b, "_"); if (C[b[1]] == crs && a[1] >= 30 && t != "nan" && t != "") L[++n] = t " " $1} END {for (i = 1; i <= n; i++) print L[i]}' $EV \
       | sort -n | head -1 | awk '{print $2}')
     [ -n "$best" ] && break
   done
@@ -132,7 +136,8 @@ while [ ! -f $R/keeper.stop ]; do
     # (5090 12/16 13:00) one slot per route: first pass = only queue lines whose EVAL course no running training covers, then any line
     runc=""; for i in $(pgrep -af "[t]rain_rma_gpu.py .*--name $NAME" | grep -oE "algo_idx [0-9]+" | awk '{print $2}'); do
       runc="$runc $(awk -v r=$i '$1==r {c=$2} END {print c}' $R/eval_course.txt 2>/dev/null)"; done
-    for pass in route any; do
+    passes="route any"; [ -f $R/route_slots.off ] && passes=any   # (5090 12/16 14:55) both slots on one route when the 5060 asks (NEWS 14:55)
+    for pass in $passes; do
       while IFS='|' read idx ov seed set envs; do
         [ -z "$idx" ] && continue; case $idx in \#*) continue;; esac
         grep -qx "$idx" $ST && continue

@@ -8,13 +8,15 @@
 W=$(cd "$(dirname "$0")/../.." && pwd); R=$W/src/f1tenth/results/rma_final; E=$W/handoff_5090/eval_1216; CODE=$W/../h2h_code
 PY=/home/kh/venv/f1-5090/bin/python; OUT=$R/gates.log; touch $OUT
 stop_at() { [ -s $R/stop_at.txt ] && head -1 $R/stop_at.txt || echo "12-17 15:00"; }
-ce() {   # CKPT CFG DRAG TRK XENV -> "finished a/b 5-lap t"
-  (cd $W && env $5 DRAG=$3 TRK=$4 CODE=$CODE PY=$PY PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=8 timeout 1800 bash $E/careval.sh $1 64 $2 2>&1 < /dev/null) \
+ce() {   # CKPT CFG DRAG TRK XENV -> "finished a/b 5-lap t"   (REAL_p50 -> realeval.sh, else careval.sh)
+  local sc=$E/careval.sh; [ "$2" = REAL_p50 ] && sc=$E/realeval.sh
+  (cd $W && env $5 DRAG=$3 TRK=$4 CODE=$CODE PY=$PY PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=8 timeout 1800 bash $sc $1 64 $2 2>&1 < /dev/null) \
     | grep -m1 forward | grep -oE "finished [0-9]+/[0-9]+|5-lap total [0-9.na]+" | sed 's/5-lap total //' | tr '\n' ' '
 }
 while [ ! -f $R/gate.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
   cand=$(awk -v ec=$R/eval_course.txt 'BEGIN {while ((getline l < ec) > 0) {split(l, f, " "); C[f[1]] = f[2]}}
-    /^# 12-16 12:40/ {ok = 1; next} ok && $4 == "finished" && $5 == "32/32" {split($1, b, "_"); print $8, $1, C[b[1]]}' $R/evals.log | sort -n)
+    /^# 12-16 / {n = 0; next} $4 == "finished" && $5 == "32/32" {split($1, b, "_"); L[++n] = $8 " " $1 " " C[b[1]]} END {for (i = 1; i <= n; i++) print L[i]}' $R/evals.log | sort -n)
+  REAL=0; grep -q "^# 12-16 14:55" $R/evals.log && REAL=1   # (5090 12/16 14:55, NEWS 14:55) new base physics: one gate = realeval REAL_p50 (64)
   did=0
   while read t tag crs; do
     [ -z "$tag" ] && continue; grep -q "^$tag " $OUT && continue
@@ -22,6 +24,9 @@ while [ ! -f $R/gate.stop ] && [ "$(date '+%m-%d %H:%M')" \< "$(stop_at)" ]; do
     XE=$(awk -v r=$run '$1==r {$1=""; e=$0} END {print e}' $R/eval_env.txt 2>/dev/null)
     trk=${crs:-Final1215L_l1207}
     line="$tag $(date '+%m-%d %T') $trk |"
+    if [ $REAL = 1 ]; then
+      p=$(ce $ck REAL_p50 0.5 $trk "$XE"); echo "$line REAL_p50 $p| $(echo "$p" | grep -q 'finished 64/64' && echo 'PASS real64' || echo 'FAIL real64')" >> $OUT; did=1; break
+    fi
     p=$(ce $ck CAR_p50 1.0 $trk "$XE"); line="$line p50 $p|"
     if echo "$p" | grep -q "finished 64/64"; then
       w=$(ce $ck CAR_weakbrake 0.3 $trk "$XE"); line="$line weak $w|"
