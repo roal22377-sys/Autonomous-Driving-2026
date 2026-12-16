@@ -1,0 +1,158 @@
+# 12/17 v18s3 = v18q (build 74 / 76) + P46 sm.cap_confirm (user rule 07:45: no cap without a confirmed target) + P46b sm.cap_persist (a static object seen solid in place counts) (h2h-verify). Node keys for the release lock: h2h_blip_release '0.3,0.3,0.5', h2h_handback_from_out true
+# 12/17 v18q = v18p (build 70) + P45 side latch keys sm.side_age 0.5, sm.side_lost_gap 1.0 (code 0b79f1c1). Used by build 74 / 75.
+# 12/17 06:20 v18p = h2h_final_L_trail_v18s.yaml (build 66b: v18 + side_hold) + P44 (h2h-verify 6fd6911d, car 0537 box test):
+# sm.stop_curve (constant decel from the first sighting, positive cap down to 1.2 m, held 1 s through new-track flicker),
+# sm.follow_gap_slow [1.5, 1.7], sm.follow_cont_vmin 0.3; P45 ghost caps: detect.far_view 0, track.view_fwd 8.0. Used by build 70 (runs 70-72). 66 keeps _v18.yaml, 66b _v18s.yaml.
+# 12/17 v18 (r196 decision: minimal speed-only H2H; P41 car fix: 6 VESC cuts in TRAIL, cap 0 <-> 1.1-1.7 on target-id flips) =
+# v17f (tracker: vs_fast_win, occl_gap 10 / occl_beyond / occl_hold 3, static_move_d) + follow law: follow_cont (same object across id
+# flips, gap +-0.6 m and d +-0.5 m), gap target max(2.2, follow_gap + 0.5), reaction >= 0.40 s + stale age, between 0.8 and 1.1 m the
+# follow cap falls at follow_dn (3.0) instead of 0 at once; no speed credit to a NEW track (new_inherit_r 0). Revert: v17f / v17a.
+# 12/17 v17f (run 64) = h2h_final_L_trail_v17a.yaml + 5 tracker lines (track:): vs_fast_win 0.25 (a braking leader's speed from its last
+# 0.25 s of measurements, lower only), occl_gap 10 + occl_beyond (a lost leader up to 10 m ahead is remembered; the memory ends when a
+# car is seen beyond it), static_move_d 0.4 (a stopped car that drives off again is tracked as moving at once), occl_hold 3.0 (the loop).
+# Sim hardbrake 8 (seed 71): contacts 53 3/8, v17a 5/8, v17f 1/8 (0.03 m/s). Revert: v17a.
+# (12/17 05:00 v17a) RACE CANDIDATE H2H config of agent_preview_race675g_finL_vgm_h2h_fastrel_v17a.yaml = h2h_final_L_trail.yaml +
+# trail_only / follow_strict (GPT r191 #6 / #10A), far view on the upper straight, see-through ghost delete (A19), occlusion memory (A9).
+# Revert: h2h_cfg h2h_final_L_trail.yaml (run 53).
+# 12/16 01:10 FINAL long route, TRAIL ONLY (no overtaking) + cheaper detection for the car CPU. From h2h_final_L.yaml.
+# 12/16 00:05 FINAL long route: h2h_safe.yaml + overtaking sector on the upper straight only
+# 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
+# follow at a distance). The simulator trains with the same values (--h2h spline.evasion=0.55,spline.margin=0.15,
+# sm.ofree_lat=0.4,sm.safe_gap=1.2,sm.safe_a_ego=4.0,sm.safe_t_react=0.25,spline.edge_tresh=0.45,sm.edge_tresh=0.45,sm.pred_lat_t=1.5,sm.pred_lat_max=0.4,sm.safe_a_opp=5.4). Defaults in src/f1tenth/utils/h2h (ForzaETH race_stack values).
+spline:
+  evasion: 0.55      # [m] obstacle edge -> pass path centre at the apex = 0.40 m body-to-body gap (default 0.50, ForzaETH yaml 0.35)
+  margin: 0.15       # [m] wall clearance of the pass path beyond the half width (default 0.10)
+  edge_tresh: 0.45   # (12/12) [m] obstacle edge within this of the race line = 'on our line' (default 0.30 = only 0.15 m
+                     # body gap when we stay on the line next to it) -> 0.30 m body gap before we just drive past
+sm:
+  ot_sectors: []     # (12/16 user: tracking only if overtaking is hard) TRAIL only, never OVERTAKE (no Spliner pass)
+  # ot_sectors: [[16.9, 26.0]]   # (12/16 00:05, r107/r117) FINAL LONG line Final1215L_l1207 (47.7 m): OVERTAKE only on the upper straight   (overridden above: TRAIL only)
+                               # s 16.9-29.3 m, ending 3.3 m before its end (braking into the left loop); TRAIL everywhere else
+  edge_tresh: 0.45   # (12/12) same as spline.edge_tresh (TRAIL trigger / o_free use it)
+  ofree_lat: 0.40    # [m] the pass path must be this clear of the obstacle edge over the horizon (default 0.30)
+  safe_gap: 1.20     # [m] trailing: centre-to-centre gap kept at standstill (default 1.0)
+  safe_gap_static: 0.20   # (12/16 21:40, P27 spec 4) +0.2 m to safe_gap for a target slower than static_v_gap 0.3 m/s (stopped box / car / person): the stop + roll-out left 0.44 m body gap behind a box seen from 12 m -> 0.54-0.64 m
+  vs_tau: 0.15       # (12/16 23:00, car 2204 P32) [s] low-pass of each track's speed before the RSS law: opp_vs 1.8 -> -0.1 in one frame made the cap jump 2.7 -> 1.4 (VESC fault 4 at the brake)
+  safe_a_ego: 4.0    # (12/12) [m/s^2] our braking assumed by the trailing law (default 3.0). Car 12/11: braking from the
+                     # 8 m/s cap 4.2 (position) - 4.7 (wheel) m/s^2 -> 4.0 keeps a margin; the opponent is still assumed to
+                     # brake harder (safe_a_opp 4.5). Gap to follow at the same speed: 6 m/s 4.4 -> 3.2 m, 8 m/s 6.4 -> 4.1 m
+  safe_t_react: 0.25 # (12/12) [s] detection + speed command / wheel lag (default 0.2)
+  safe_a_opp: 5.4    # (12/12) [m/s^2] opponent assumed hardest braking (default 4.5): same hardware (user), any model -> the physical limit
+                     # = locked-wheel stops 5.0-5.4 (5.4 at >= 5.8 m/s on our car); 7.0 if a car brakes on 4 wheels
+  pred_lat_t: 1.5    # (12/12) swept lateral prediction: an opponent counts as on our line / blocking the pass path if it
+  pred_lat_max: 0.4  # does so now OR when we reach it (gap / closing speed, <= 1.5 s) given its lateral speed (<= 0.4 m)
+  trail_only: true    # (12/17) no overtaking spline in TRAIL / GB (old: false)
+  follow_strict: true # (12/17) follow state per target id, no follow credit for a static target (old: false)
+  static_line_tol: 0.25  # (12/16 closed-loop sim: 0.15 ignored objects 0.2-0.3 m off the line -> hit at 2.9-4.4 m/s) (12/12) an object that was NEVER seen moving counts only if its edge is within 0.15 m of the race
+                     # line: a barrier pushed by an earlier match / a moved wall is ignored (the policy drives around walls
+                     # itself), a car (moving, or stopped after moving) or something on the line still counts
+  pass_back: 1.0    # (12/13) TRAIL / OT -> GB only once an on-line opponent is 1.0 m behind (no swerving back to the
+                    # line while it is still beside us; OT keeps its last spline meanwhile)
+  ego_lat_cap: true # (12/13) trailing cap also for an opponent ahead of where the car actually is (not only the path)
+  stop_below: 1.0   # (12/13) [m/s] a trailing cap below 1 m/s -> 0: wait behind instead of a crawl (sim walls)
+  trail_cap_all: true  # (12/13) while trailing, every opponent on the line ahead caps the speed (no unvalidated pass
+                       # on the old spline: the sim contacts at 2-3 m/s closing)
+  safe_a_low: 3.0    # (12/16 19:40) the trailing law brakes at most 3.0 m/s^2 below safe_v_low (the node's VESC guard slew_low_down 3.0
+  safe_v_low: 3.0    # below slew_low_v 3.0 stays on under a cap > 0), 4.0 above: the law assumed 4.0 everywhere and overshot at low speed.
+                     # Car-physics sim (urgent node): stopped box in 8 corners 1/8 contacts (hairpin s 8.5 seen at 4.6 m at 6.5 m/s),
+                     # stops 0.29-0.56 m before it (was 0.10-0.38); follow 8 x 3 laps 0 contacts, min gap 1.36 -> 1.53 m (RUN_TODAY 19:40)
+  # (12/16 20:30, cars 1940 P25 / 2002 P26: stop-and-go behind a box pulled at ~0.8 m/s and behind the slow real car, stopped
+  # 0.07-0.25 m behind it) SPEED-MATCHING FOLLOW LAW (planner.H2H.follow) for a MOVING leader: cap = v_lead + follow_k (gap - gap_ref),
+  # v_lead = wheel speed + d(gap)/dt (measured gaps, Theil-Sen 0.6 s, EMA 0.2 s; not the KF opp_vs: -0.95 ... +4.5 m/s on the car),
+  # gap_ref = max(1.8, RSS equilibrium + 0.5), floor 0.4 m/s while it moves, 0 below 1.1 m, rate 1.5 up / 3.0 down m/s^2 (= the
+  # VESC guard), bound = the RSS law without stop_below; the node skips the stop latch and allows the start kick (gap >= 1.3 m).
+  # Sim (car physics, 622): 0.8 m/s box, 4 starts x 30 s: stops while it moves 9 -> 0 per run, gap std 0.38 -> 0.06 m, low-speed
+  # brakes 19-21 -> 2-3; replay of the 2002 car (hairpin / S 0.6-1.3, straight 1.2-1.8 m/s, stops 5 s in the loop): stops while it
+  # moves 5 -> 0, low-speed brakes 14-18 -> 6, body gap when stopped behind it 0.22-0.38 -> 0.52-0.58 m; 0 contacts
+  follow_cont: true       # (v18, P41) the follow law keeps its speed estimate when the target id flips (legs / box / re-created track) (old false)
+  follow_cont_dd: 0.5     # (v18) ... same object = gap within follow_jump and d within this [m]
+  follow_hard_gap: 0.8    # (v18, P41) gap 0.8..follow_stop_gap: the follow cap falls at follow_dn, 0 at once only below 0.8 m (old 0 = off)
+  follow_t_react: 0.40    # (v18, r196) follow bound reaction >= 0.40 s + age of the last gap measurement (old 0 = safe_t_react 0.25)
+  follow_vfloor: 0.4   # (v17a value)
+  follow_floor_v: 0.5   # (v18) the 0.4 floor only while the lead is measured moving > 0.5 m/s (slope AND KF): a lead braking to a stop is followed
+  #                       down to 0 through the follow_dn ramp (sim v17g hardbrake: creeping touches at the floor) (old 0 = floor always)
+  follow_kf: true         # (v18) a VOTED dynamic target without a gap-slope estimate: its KF speed drives the follow law (old false)
+  follow_init_bound: true  # (v18) the follow output starts from the RSS bound (no step to an RSS+stop_below 0) (old false)
+  follow_jump: 0.8         # (v18, P41: legs / box tracks 0.6-0.7 m apart) gap jump that restarts the speed estimate (v17a default 0.6)
+  follow_appr: false      # (v18a code, OFF: open-loop log replays cannot rate it; closed-loop sim first) approach profile (old false)
+  # (12/17 P43, car 0458 crash 2: a slower car 1 m off our line at the loop entry, H2H in GB without a cap, we passed it at 6.4 m/s
+  # and the policy flinched into the wall) NO SIDE BY SIDE: a moving car within 1.4 m across that we reach -> cap from the 2.5 m/s^2
+  # stopping profile, fall back to its speed - 0.3 and follow 3 m behind; held alongside / out of view 1.5 s (planner._side_rule)
+  side_hold: true         # (old false)
+  side_gap: 10.0          # [m] zone ahead (the profile only binds when we close in)
+  # (12/17 P46 car 0716 / 0720: ghost caps 4.7-6.7 m/s at 8.4 m/s from the loop-entry floor return, s 32.5-33.6) sm.ghost_zone
+  # (a map-specific blind zone) is NOT used: cap_confirm below removes the same ghosts (identical cap rows on every replay)
+  # (12/17 USER RULE 07:45) no slowing unless a real car is confirmed ahead: a CONFIRMED track (2 consecutive + 4 measurements, no near
+  # fast path) seen >= 0.3 s, size >= 0.2 m. Replays: 0 caps on 0610 / 0615 / 0716 / 0720 solo / 0534 / 0454; real objects (0537 / 0458 /
+  # 0403 / 0024 / 0720 test) capped 0.15 s later (median, p90 0.29 s). Third value 1 = also not before the static / moving vote ('new'
+  # in the log, ~0.3 s more): median 0.26 s / p90 0.61 s later and the 0537 s-23 box (track re-created) never capped
+  cap_confirm: [0.3, 0.2, 0]   # [t_min s, size_min m, voted] (old none: unconfirmed tracks capped via the near fast path)
+  # (12/17 P46b, deploy obst run 2 + 0537 173.3 / 233.3: a static box at 8 m/s breaks into a new track every scan -> cap_confirm
+  # counted it ~1 s late (6.1 / 1.9 / 1.05 m)) ... OR the same course position (+-0.8 m s, +-0.45 m d) seen SOLID (beam fill >= 0.95:
+  # boxes 1.0-1.4, the loop-entry floor ghost median 0.55) in >= 3 scans of 0.4 s spanning >= 0.1 s, size >= 0.2 m, first >= 3 m
+  # ahead; counted positions stay 2 s. Replays: 0 ghost caps 0610 / 0615 / 0716 / 0720 solo / 0534 / 0454; real-object onset vs
+  # v18q median +0.07 s, p90 +0.24 s; 0537 173.3 from 6.64 m, 233.3 from 6.08 m
+  cap_persist: [3, 0.4, 0.8, 0.45, 0.1, 0.2, 3.0, 0.95]   # [n_scans, window s, rad s, rad d, span s, size m, gap_min m, fill_min] (old none)
+  # (12/17 P45, h2h-verify 0b79f1c1; car 0615: a floor return at the loop entry voted 'dynamic' -> side latch held cap 3.0 for 4.4 s on nothing)
+  side_age: 0.5           # the latch only for a confirmed track seen >= 0.5 s with a car-like size 0.15-0.8 m (old 0 = any)
+  side_lost_gap: 1.0      # lost from view while still > 1.0 m ahead: released at once, no hold / slow rise (old none)
+  # (12/17 P44, car 0537: a 0 m/s command coasts at 1.2 m/s^2, a positive one brakes at ~4) stop curve for an on-path object that is not
+  # followed: constant decel from the first sighting (1.5..4 m/s^2) to 1.2 m, positive down to there, held 1 s if it vanishes
+  stop_curve: [1.5, 4.0, 1.2, 0.3, 1.0]   # [a_min, a_max (= safe_a_ego; car 0537: 2.5-3.5 median with a positive command), stop gap, t_react, hold s] (old none)
+  follow_gap_slow: [1.5, 1.7]             # a lead slower than 1.5 m/s: followed at 1.7 m, speed matched (old none: gref 2.2 + RSS)
+  follow_cont_vmin: 0.3                   # a followed target measured > 0.3 m/s is not stopped for by a 'static' label (old 0.5)
+  new_inherit_r: 0.0      # (v18) OFF: never give speed credit to a NEW track (r196)
+  follow_k: 1.0
+  follow_vmin: 0.35
+  follow_gap_min: 2.2   # (v18, r196) gap target max(2.2, follow_gap(vLead) + follow_margin) (v17a 1.8)
+  follow_margin: 0.5   # (v18) (v17a 0.5)
+  follow_up: 1.5
+  follow_dn: 3.0
+  follow_db: 0.1
+  follow_stop_gap: 0.8   # (v18, r196: no zero for a moving target above the emergency gap) 0 only below 0.8 m centre gap (v17a 1.1)
+  follow_safe_gap: 1.2
+  follow_tau: 0.2
+  follow_win: 0.6
+# 12/11 choice (passability of a car on the race line, Qualify1211 / Qualify1210, tools: Spliner + course map):
+#   evasion / margin   body gap to the car   pass-path wall gap   passable share of the lap (0.30 m car on the line)
+#   0.50 / 0.10        0.35 m                >= 0.10 m            47 % / 35 %
+#   0.55 / 0.15 (this) 0.40 m                >= 0.15 m            39 % / 22 %
+#   0.60 / 0.15        0.45 m                >= 0.15 m            25 % / 14 %
+# 0.40 m to the other car ~ 3 x (detection sd 0.06 m + path tracking ~0.1 m); 0.15 m to the walls = the normal race wall margin.
+detect:
+  far_view: 0        # (12/17 P45, h2h-verify) OFF (was 11.0): ghost caps in solo runs (0610 20 -> 8, 0615 69 -> 6, 0534 11 -> 1 cap rows);
+  #                    0537 box first caps unchanged in 14 of 15 (233.2: 8.6 -> 7.3 m)
+                     # 1940 t150: box at the loop entry seen every frame from 10.7 m (14-20 points); 35 solo laps: single-frame ghosts only (old 0 = off)
+  far_win: [[16.9, 27]]   # (12/17) race-line stations of the laser; tools/race_day.py re-projects it (H2H_STATION_KEYS)
+  process: true      # (12/16 14:30) detection in its OWN PROCESS: run 1342 H2H on = 27.5 commands/s while driving, off = 34.8 (one GIL)
+  own_box: '-132:-48:0.34'   # (12/16 14:30) own-box returns: masked here instead of self_mask in the node (same window)
+  n_theta: 30        # (12/16 car CPU: detection 9 ms median / 21 ms p90 / 40 ms max per 25 ms scan) rectangle fit 90 -> 30 angles
+  align_iters: 2     # scan-to-map alignment iterations 4 -> 2
+  align_stride: 8    # every 8th beam (was 4)
+  need_align: true   # (12/16 race mode) no obstacles from a scan that does not align onto the map walls (wrong pose: walls become 'cars')
+  wall_touch: 0.05   # (12/16 race mode) a cluster with a point within 5 cm of a mapped wall is never an obstacle
+  infl_soft: 0.12    # (12/16 18:40 H2H A5/C3) hysteresis: a cluster dropped only by the centroid-to-wall test (0.20 + 0.02 m/m) but >= 0.12 m
+                     # from the walls UPDATES an existing track (never starts one). Sim: car 0.14 m off the line at the S exit counted at
+                     # 1.0 m -> 3.2 m and stopped 0.59 m behind (was a near-miss at 4.3 m/s); 0 change in 16 corner / 16 wall runs;
+                     # car replays 1709 / 1631 (no opponent): identical false-track counts
+  max_size: 0.80     # (12/16 18:50 H2H A6/C2, default 0.60) a car ACROSS the track (0.72 x 0.30 m) was dropped by the size gate and never seen
+  pre_extent: 1.00   # (default 0.85) -> sim: missed + wall crash -> seen at 7.3 m, stopped 0.19 m behind; car replays 1709 / 1631: false
+                     # events 6 -> 7 / 2 -> 2 (all the same far ghost at s ~24 seen from s 16.5 at 7.5 m: cap 6.2 m/s, above our speed there)
+track:
+  view_fwd: 8.0      # (12/17 P45) back to the default (was 11.5 with far_view)
+  near_n: 2          # (12/16 11:40) a track on our line inside the braking distance counts after 2 measurements (visible -> TRAIL 0.12 s instead
+                     #   of 0.22 s; blind corners). 0 false caps: 6 x 5 solo laps in the car-physics sim, 10 real solo laps replayed
+  ttl_static: 1.5    # (12/16) static tracks expire 1.5 s unseen (ghost deadlock in the closed loop); default is off
+  fov_see: true      # (12/17 A9 hardbrake) a stopped car's track is not deleted while the hairpin / loop wall hides it (old false)
+  occl_hold: 3.0     # (v17f, sim hardbrake v17e run 7: the leader 5 m ahead in the loop was unseen > 2 s, stopped, re-seen at 2.4 m at 4.4 m/s) (v17a 1.5) #    # (12/17 A9) worst-case memory of a lost leader for 1.5 s (it may have braked at 5.4 m/s^2 the moment it was hidden);
+                     #   sim hardbrake (car physics, seed 71, 8 runs): contacts 3/8 -> 0/8 (min gap 0.70 m) (old 0 = off)
+  vs_fast_win: 0.25  # (v17c, sim hardbrake) a moving track reports min(Kalman speed, 0.25 s least-squares slope + 0.5 m/s) (old 0 = off)
+  occl_gap: 10.0     # (v17d, sim hardbrake loop: leader lost at 6-8 m behind the loop wall -> no ghost) (old 6.0)
+  occl_beyond: true  # (v17d) the ghost ends when a moving car is seen at / up to 4 m beyond it (old false)
+  static_move_d: 0.4 # (v17e, sim hardbrake debug: a re-started leader stayed 'static', reported at its 2 s mean 1.4 m behind = behind us -> no cap) (old 0 = off)
+  see_n: 3           # (12/17 car 0139 A19, Codex r194: 3 not 2 -- 0024 real box cap trace unchanged) a static track whose position the scan sees THROUGH (beams pass beyond it, none end at it) in
+                     #   3 consecutive fresh undetected frames is deleted: the hairpin-apex ghost (unmapped low return) held the cap 1.2 s -> 0 at 3.6 m/s (old 0 = off)
+  confirm: 2         # (12/16 GPT r149 P0) detection runs at 20 Hz in its own thread: 2 associations + 4 measurements = the old
+  confirm_n: 4       #   3 / 8 at 40 Hz in time (8 at 20 Hz took 350 ms: a stopped car seen at 7 m was confirmed at 5.25 m at 5 m/s)
+  reid_t: 1.5        # (12/16 19:40) a confirmed moving track deleted < 1.5 s ago (opponent hidden behind the hairpin / S walls > ttl_dyn)
+  reid_gate: 1.5     # takes back a detection within 1.5 m of its prediction: same id, no re-confirmation, speed estimate kept

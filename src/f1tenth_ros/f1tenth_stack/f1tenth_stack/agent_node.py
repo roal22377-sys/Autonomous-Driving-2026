@@ -928,6 +928,10 @@ class AgentNode(Node):
     # (h2h_trail_pp_gains) also while TRAIL / a cap binds with its target <= 8 m ahead, or the STOP latch, below this speed (blend
     # to the policy over +0.5 m/s), anywhere on the track (0 = off: only TRAIL < h2h_trail_pp_below or the section latch)
     self.declare_parameter('h2h_mask_trail', 0.0)
+    # (P48, car 0720 HOLD 2) h2h_straight_pp: the straight steering clamp (h2h_straight_steer) window = the line's angle +- margin (as
+    # before) JOINED with the race-line Stanley command (h2h_trail_pp_gains, this step's if it ran) +- margin: steering back to the line
+    # is never cut, a swerve away stays clamped (False = the line's angle only)
+    self.declare_parameter('h2h_straight_pp', False)
     self.declare_parameter('h2h_trail_pp_guard', 0.0)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
@@ -2455,6 +2459,7 @@ class AgentNode(Node):
           self.pp_rows.append((float(getattr(self, 'scan_now_t', 0.0) or 0.0),) + self.pp_dbg[:3] + (float(trail_ok), float(sec_ok),
                               (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)))
         action[0] = w * a_pp + (1.0 - w) * float(action[0])
+        self.pp_ref = (getattr(self, 'scan_now_t', None), float(a_pp))     # (P48 h2h_straight_pp) this step's line-tracking command
         self.hold_pp_w = float(w)
         self.trail_pp_hits = getattr(self, 'trail_pp_hits', 0) + 1
       except Exception as e:                  # noqa: BLE001 (never stop driving)
@@ -2490,6 +2495,29 @@ class AgentNode(Node):
           if float(np.max(np.abs(kk_))) < float(self.get_parameter('h2h_straight_k').value):
             d0_ = float(np.arctan(0.33 * float(tp_.k[i_])))
             lo_, hi_ = (d0_ - sst) / pol.args.max_steer, (d0_ + sst) / pol.args.max_steer
+            if bool(self.get_parameter('h2h_straight_pp').value) and lost_for <= 0.0:
+              # (P48, car 0720 HOLD 2) the window also covers the race-line Stanley command +- the same margin: a steer BACK to the
+              # line is never cut (Stanley +0.32 rad and then the policy +0.43 rad at heading -0.38 rad were cut to +0.12 -> the car
+              # went on to the right wall); a swerve away from the line stays clamped as before
+              pr_ = getattr(self, 'pp_ref', None)
+              ref_ = None
+              if pr_ is not None and pr_[0] is not None and pr_[0] == getattr(self, 'scan_now_t', None):
+                ref_ = float(pr_[1])                 # the Stanley block ran this step
+              else:
+                ps_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
+                if ps_ is not None:
+                  ke_, kpsi_ = (float(q) for q in str(self.get_parameter('h2h_trail_pp_gains').value).split(',')[:2])
+                  xy_ = np.asarray(tp_.xy, float)
+                  ii_ = (i_ + np.arange(-20, 40)) % n_
+                  ic_ = int(ii_[np.argmin((xy_[ii_, 0] - ps_[0]) ** 2 + (xy_[ii_, 1] - ps_[1]) ** 2)])
+                  tt_ = xy_[(ic_ + 1) % n_] - xy_[ic_]; hl_ = float(np.arctan2(tt_[1], tt_[0]))
+                  ey_ = -np.sin(hl_) * (ps_[0] - xy_[ic_, 0]) + np.cos(hl_) * (ps_[1] - xy_[ic_, 1])
+                  ep_ = (float(ps_[2]) - hl_ + np.pi) % (2 * np.pi) - np.pi
+                  dr_ = float(np.arctan(0.33 * float(tp_.k[ic_])) - kpsi_ * ep_ - np.arctan(ke_ * ey_ / (float(self.odom_speed) + 0.5)))
+                  ref_ = float(np.clip(dr_ / pol.args.max_steer, -1.0, 1.0))
+              if ref_ is not None:
+                lo_, hi_ = min(lo_, ref_ - sst / pol.args.max_steer), max(hi_, ref_ + sst / pol.args.max_steer)
+                self.straight_pp_n = getattr(self, 'straight_pp_n', 0) + 1
             if not lo_ <= float(action[0]) <= hi_:
               action[0] = float(np.clip(action[0], lo_, hi_))
               self.h2h_straight_hits = getattr(self, 'h2h_straight_hits', 0) + 1
