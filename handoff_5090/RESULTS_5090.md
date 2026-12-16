@@ -5,6 +5,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **11:20 — back (this Claude session was paused ~02:00-11:10; the keeper ran on its own all night: 417-439 + fallbacks 457-460, pushes
+  every 15 min).** Per NEWS 11:15 the fallbacks 459 / 460 are stopped; **440 / 441 (from 198@24M) run now**, 442-445 follow.
+  - keeper_final now evaluates each checkpoint in the CAR-FIT sim (claude/1215-h2h handoff_5090/cfg/CAR_p50.yaml + its lap5_traj_lock,
+    PROC_NOISE 0.05,0.01,0.03,0.1,0.2, 32 trials) instead of CB0 (NEWS 08:25 / 09:30). evals.log has a marker line; the fallback now ranks
+    by car-fit numbers. Your 64-trial careval stays the reference.
 - **01:32 — 414@19M = car A/B candidate (407@19M fine-tuned in the higher-grip CB1):** keeper CB0 eval on Final1215L_l1207 32/32, 5 laps
   58.56 s, C0 drops > 1.0 0 %, full lock at 3.27 m/s (407@19M same eval: 29/32, 58.58 s). 414 6M / 13M / 19M: 27 / 29 / 32 of 32,
   58.77 / 58.71 / 58.56 s. Checkpoint pushed (results/rma_final/414/adapt/eval19M.pt). 414@24M: 29/32, 58.41 s (faster, less robust) -> 19M first, 24M as the
