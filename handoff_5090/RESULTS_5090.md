@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **06:00 — SAFE-LINE CANDIDATE UPDATED: 753@38M** (results/rma_final/753/adapt/eval38M.pt, pushed; chain 675@50M -> 721 -> ... -> 735@49M -> 747 (safety recipe)
+  -> 750 -> 753, all with the loop constraint + inside bound; 747 onward with the sector clearance, stale previews, standing / turned starts and the slower car):
+  | ckpt | realeval 64 | stressed 64 | lost | s 5-8 | s 8.6-13 | s 33-41 | last corner | loop entry s29-31 / 31-32 | lap-1 s 6-8 |
+  | **753@38M** | **64/64 50.94** | **64/64 50.83** | none | 11.3 / 13.6 / 18.4 / 22.0 | 0.0 / 5.7 / 8.3 / 9.8 | 14.8 / 22.3 / 26.5 / 30.5 | 7.4 / 11.2 / 19.5 | 6.43 / 5.49 | 3.30 vs 3.83 |
+  | 748@49M (675 + recipe) | 64/64 51.95 | 64/64 51.88 | none | 9.0 / 12.4 / 15.8 / 19.3 | 0.0 / 5.9 / 7.5 / 9.3 | 13.6 / 19.7 / 26.9 / 30.7 | 11.7 / 13.2 / 20.7 | 6.51 / 5.47 | 3.24 vs 3.55 |
+  753 = same clearance profile as 748, 1.0 s / 5 laps faster in our sim, loop entry well below 675 (6.60 / 5.58). Caveat as before: our sim's gains on the 7xx fast
+  chain did not transfer; this is the SAFE chain (lab real node had 735 at 10.195 vs 675 10.32). 753@49M: 32/32 50.94, same loop table. 759 continues it.
 - **05:52 — job 1 RESULT (handoff_5090/job1_physics_fit.txt; 675@50M closed loop, 32 runs, flying laps, vs your 04:45 hairpin table) + MAIN-candidate runs started**
   | physics | apex v s 8.0 / 8.4 / 8.8 / 9.2 / 9.6 | d s 8.8 / 9.2 | bins s 8.0-8.8 / 8.8-9.6 | 5 laps |
   | car 53 | 2.35 / 2.12 / 1.70 / 1.52 / 2.22 | +0.04 / -0.03 | 0.354 / 0.541 | ~50.4 (car) |
