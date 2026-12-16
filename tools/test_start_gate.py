@@ -28,7 +28,7 @@ class Log:
 class Node:
     def __init__(self, **kw):
         self.params = dict(race_start_gate=1.0, race_start_gate_restart=0.0, race_restart_cap=2.5, race_start_gate_age=0.2,
-                           race_start_gate_max=10.0, lost_hold_win='4.5:8.0',
+                           race_start_gate_max=10.0, race_start_gate_recent=0.0, race_start_gate_recent_max=1.0, lost_hold_win='4.5:8.0',
                            lost_hold_age=0.25, lost_hold_t=0.3)
         self.params.update(kw)
         self.log = Log()
@@ -184,4 +184,36 @@ a_ = [0.0, 5.0]
 n.loc_diag = (0.38, 1, 0.0, 0.0, 0.98, 'age', 0.0)
 n.startGate(a_, 1, 0.0, False, 5.0)
 check(a_[1] == 0.0, 'race_start_gate_still True but plain old poses (no standing exception, e.g. carried): still held')
+
+# (12/17 P47, car 0811) race_start_gate_recent 2.0 / _max 1.0: at the `r` launch, standing, a pose that was valid < 2 s ago holds 1.0 s
+# at most; a pose lost for longer keeps the full hold (race_start_gate_max); 0 = the old behaviour
+def p47(recent, lost_before):
+    n = Node(race_start_gate_recent=recent, race_start_gate_recent_max=1.0)
+    for k in range(200):
+        n.gate(k * dt, teleop=True, valid=(k * dt < 5.0 - lost_before))
+    out = [(t, n.gate(t, valid=False)) for t in np.arange(5.0, 9.0, dt)]
+    return next((t for t, v in out if v > 0), None), n
+f_, n_ = p47(2.0, 0.3)
+check(f_ is not None and abs(f_ - 6.0) < 0.06, f'P47: pose lost 0.3 s before r, still lost -> released after 1.0 s (first command at {f_})')
+check(any('race_start_gate_recent' in m for m in n_.log.lines), 'P47: recent-pose release logged')
+f_, n_ = p47(2.0, 3.0)
+check(f_ is None, 'P47: pose lost 3 s before r (older than race_start_gate_recent): full hold (> 4 s)')
+f_, n_ = p47(0.0, 0.3)
+check(f_ is None, 'P47: race_start_gate_recent 0 (default): the old hold')
+n = Node(race_start_gate_recent=2.0, race_start_gate_recent_max=1.0, race_start_gate_restart=1.0)
+n.sgArm('restart')
+vals = [n.gate(k * dt, valid=(k < 4)) for k in range(100)]
+check(max(vals[4:]) == 0.0, f'P47: a race RESTART (race_start_gate_restart) keeps its full hold ({len(vals) - 4} ticks = 2.4 s at 0)')
+# (12/17 P47) the launch flag for race_launch_clear_max (the forward-clearance hold of the `r` launch): set under the keyboard,
+# kept through the handover while standing, cleared when the car drives and by a race RESTART (restarts keep their own limits)
+n = Node()
+for k in range(40):
+    n.gate(k * dt, teleop=True)
+check(n.sg.get('launch') is True, 'P47: keyboard hold -> launch flag')
+n.gate(1.0)
+check(n.sg.get('launch') is True, 'P47: after the handover, standing: still the launch')
+n.gate(1.025, wheel=0.6)
+check(n.sg.get('launch') is False, 'P47: the car drives: launch over')
+n.sgArm('restart')
+check(n.sg.get('launch') is False, 'P47: a race restart is not a launch')
 print('ALL OK')
