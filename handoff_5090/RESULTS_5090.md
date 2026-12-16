@@ -14,6 +14,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **02:40 — 722@49M (710 lineage + loop constraint 20): loop rule PASS** (entry 6.68 / 5.63 vs 675 6.60 / 5.58 = +0.08 / +0.05; s33-35.5 -0.12 / -0.06 =
+  inside 675's; loop 1.745 s) and 5 laps 51.06 (32) / **51.01 s (64) but only 60/64 finished** (hairpin p10 6.6 cm) -> not a car candidate yet;
+  724 (its continuation) @13M same picture (30/32, 51.05, loop PASS +0.07 / +0.05). 726 continues at lr 1e-5 to consolidate. 723 (721@25M + weight 20,
+  lr 2e-5): loop PASS (25M entry 6.58 / 5.54) but 13M realeval 60/64 -> **721@25M (64/64 52.06, loop = 675) stays the loop-safe pick.**
 - **02:32 — LOOP-SAFE CANDIDATE: 721@25M** (results/rma_final/721/adapt/eval25M.pt, pushed) = 675@50M + S1 / S2 time-cost windows (s4.8-13.5 /
   13.5-25) + loop constraint 2.0, lr 2e-5: **realeval 64/64 52.06 s** (675 here 52.29 / lab 52.25), loop table = 675's (entry 6.61 / 5.60 m/s vs 6.60 /
   5.58; s33-34 / 34-35.5 -0.17 / -0.13 vs -0.16 / -0.12; loop 1.790 vs 1.792), hairpin p10 10.4 cm, s4-17.3 4.42 s, re-brakes 4.9/lap. Small sim gain
