@@ -36,6 +36,8 @@
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
   hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
                 in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
+  cc_vlpw=w     (08:40, needs cc=1) loop-ENTRY speed FLOOR: cost w per s x min(1, (vref - v) / 0.3 m/s) in race-line s cc_vlp[0:2] (29-31) with vref
+                cc_vlp[2] (6.50 = 755@49M, car-proven; r199 allows up to 675 + 0.10) - the mirror of the cc_lpv ceiling
   cc_cw=w       (04:40, needs cc=1) SECTOR wall clearance: cost w per s x min(1, (thr - centre wall distance) / 0.05) in cc_cwin triplets (lo, hi, thr)
   pfz=r         (04:40) stale-preview bursts: rate r per s in the first 6 s (x pfz_late after), length pfz_len s, pose jumps back pfz_back m on recovery
   cc_hpw=w      (03:30, needs cc=1) hairpin wall margin: cost w per s x min(1, (cc_hp[2] - centre wall distance) / 0.05) in race-line s cc_hp[0:2]
@@ -76,6 +78,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
+         cc_vlpw=0.0, cc_vlp=(29.0, 31.0, 6.50),
          sagr=0.0, sagr_k=(0.0, 0.10), sagr_t=(20.0, 80.0),
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
@@ -390,6 +393,10 @@ def _cc_cost(self, idx):
     if S['cc_vex'] > 0:                      # (01:30) S2 exit speed
         xv = (ps < S['cc_vex_s']) & (ls >= S['cc_vex_s'])
         c = c + torch.where(xv, w * ((float(S['cc_vex']) - self.state[idx, 3]).clamp(min=0.0) / 1.0).clamp(max=1.0), torch.zeros_like(c))
+    if S['cc_vlpw'] > 0:                     # (08:40) loop-entry speed floor (the 767 line enters the loop 0.2 m/s slower than 755)
+        lo_, hi_, vr_ = S['cc_vlp']
+        mv_ = (ls >= lo_) & (ls < hi_)
+        c = c + float(S['cc_vlpw']) * dt * torch.where(mv_, ((float(vr_) - self.state[idx, 3]) / 0.3).clamp(min=0.0, max=1.0), torch.zeros_like(c))
     if S['cc_s1w'] > 0:                      # (01:10) inward (right) drift while accelerating at right lock in S1
         pv = getattr(self, 'cc_pv', None)
         if pv is None:

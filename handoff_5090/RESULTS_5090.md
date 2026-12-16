@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **08:45 — recipe C (786) did not restore the loop entry; recipe D queued.** 786 (no loop clearance window) s 29-31: 6.37 / 6.35 / 6.33 m/s at 13 / 25 /
+  38M (767@38M 6.33, 755 6.51); s4-17.3 4.30; 786@13M REAL_p50 64/64 51.63, @38M P24 32/32 51.74. The slower entry is now learned behaviour, not held by one
+  cost. **Recipe D = 786 + a loop-ENTRY speed FLOOR** (new h2h_scen key cc_vlpw: cost 20/s x min(1, (6.50 - v) / 0.3) in s 29-31, the mirror of the
+  existing 675 ceiling cc_lpv, so the window is 6.50 .. 675's value): 784 from 767@38M (next launch), 785 from 773@49M. r199 entry limit is 675 + 0.10;
+  755's -0.08 is the target. 782 (A x1.5 + weak anchor) ended: s4-17.3 4.27, P24 30-32/32, loop entry 6.35-6.37 - no gain.
 - **08:30 — why the 767 line enters the loop slow, and recipe C.** Loop-table speed at s 29-31 / 31-32: **755@49M 6.51 / 5.46** (car-proven) -> 757@49M
   6.42 / 5.38 -> 767 / 77x 6.31-6.35. The drop starts with 757, the first run with the 30 cm SECTOR CLEARANCE window over the loop (cc_cwin 30-41); 754
   showed the same (-0.25..-0.34 vs 675) and 760 (no loop window) undid it. Time costs alone (779 / 780) and a weaker anchor (781@25M: loop entry -0.27)
