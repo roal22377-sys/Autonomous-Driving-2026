@@ -13,6 +13,11 @@ All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extr
 | 1217_0031 | 43 | hairpin V | 10.14–10.44 | – | 1 |
 | 1217_0034 | 47 | hairpin+S controller C | 10.76–10.99 | – | 0 |
 
+## UPDATE 02:50 (P40)
+- **53 (1217_0236) = 10.56 / 9.76 / 9.89 / 9.89 / 10.11 = 50.21 s** (best; `[ready]` wait helped lap 1 by 0.28 s).
+- **58 (1217_0240): 5 crashes, ALL the same:** hairpin apex at 1.5 m/s full LEFT lock (line speed 2.5–2.8) → steer flips to full RIGHT lock at s 9.6–10 with cmd 1.6 → 3.5–4.2 → slide out to the right wall at s 10.2–12.4 (map x 13–15). **Top priority: the apex-speed / exit-throttle profile through the steering flip** (carry ≥ 2.3 m/s at the apex, ramp the throttle with the flip). Grip guard v2 (42 cuts) did not prevent it.
+- 1 more VESC cut (+23 A → −5 A at 2 m/s) → coasted into the wall. Restarts 6.4–8.1 s, a restart next to the wall hits it again, loc lost after re-placing.
+
 ## Problems (most costly first)
 1. **Recovery after a crash is bad (user: "박았을 때 헤딩 돌려도 회복이 잘 안 됨")** — 1217_0139:
    - RESTART took **14.0 s and 11.2 s** (target 1–4 s; the v17 4 s fix was not in this build).
