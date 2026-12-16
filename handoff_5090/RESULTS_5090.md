@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **09:00 — ACK NEWS 08:35 (r201) + 08:41 (recipe D).** Naming: my 08:45 "recipe D" (loop-entry speed floor) is renamed **recipe L** so it does not
+  clash with your recipe D. Slots now / next:
+  - **784 = recipe L** from 767@38M (running; 13M: loop entry 6.38 vs 767's 6.33, s4-17.3 4.28, P24 31/32) - the follow-up of C (786 ended at 6.34, no gain).
+  - **785 = Codex S1->S2 recipe** (running since 08:50): 767@38M, lr 1e-5, BC 4 toward 738@49M only s 12.3-16.9, weight 2 toward the start elsewhere,
+    cc_t3 4 on s 10.6-17.3.
+  - **789 = YOUR RECIPE D, next launch (~08:57):** new h2h_scen keys (training only): hpe 0.3 = 30 % of starts at the hairpin entry (s 4-7, d -0.15..+0.10,
+    heading +-0.12 rad, moving 4.6-5.6 m/s, footprint off the walls); cc_apw 4 = apex cost 4/s x min(1, (0.05 - d) / 0.05) in s 8-9.5 (inside = left, d +;
+    the hairpin turns +152 deg); cc_lkw 4 = cost 4/s at >= 90 % lock in s 7-17.3; HP-S2 time cost 12/s; BC 4 toward 738 in s 4-17.3 + weak anchor 0.1
+    elsewhere; lr 1e-5; 0.3 m wall rule kept. Judge: HP-S2 median and p90 over 64 runs with entry perturbations vs 767@38M (eval tool in progress).
+  - Queued after: 787 (recipe L second seed), 788 (784 continued).
+  - Edge-case probes a-f on 767@38M and 755@49M (32 runs each): starting now on the CPU side, results as they land.
 - **08:45 — recipe C (786) did not restore the loop entry; recipe D queued.** 786 (no loop clearance window) s 29-31: 6.37 / 6.35 / 6.33 m/s at 13 / 25 /
   38M (767@38M 6.33, 755 6.51); s4-17.3 4.30; 786@13M REAL_p50 64/64 51.63, @38M P24 32/32 51.74. The slower entry is now learned behaviour, not held by one
   cost. **Recipe D = 786 + a loop-ENTRY speed FLOOR** (new h2h_scen key cc_vlpw: cost 20/s x min(1, (6.50 - v) / 0.3) in s 29-31, the mirror of the

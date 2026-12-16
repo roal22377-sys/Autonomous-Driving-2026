@@ -36,6 +36,11 @@
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
   hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
                 in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
+  hpe=p         (08:55, NEWS 08:41 recipe D) share of TRAINING episode starts at the HAIRPIN ENTRY: race-line s U(hpe_s) (4-7), offset d U(hpe_d)
+                (-0.15..+0.10, + = left = inside of the left hairpin), heading +-hpe_h (0.12 rad), MOVING at U(hpe_v) (4.6-5.6 m/s); footprint kept off the walls
+  cc_apw=w      (08:55, needs cc=1) hairpin APEX term: cost w per s x min(1, (target - d) / 0.05) in race-line s cc_ap[0:2] (8-9.5), target cc_ap[2]
+                (+0.05 m inside; the car's fast laps +0.07..+0.13, slow laps -0.05..-0.14)
+  cc_lkw=w      (08:55, needs cc=1) LOCK-TIME cost: w per s while |steer| >= cc_lk[2] (0.9) x lock in race-line s cc_lk[0:2] (7-17.3)
   cc_vlpw=w     (08:40, needs cc=1) loop-ENTRY speed FLOOR: cost w per s x min(1, (vref - v) / 0.3 m/s) in race-line s cc_vlp[0:2] (29-31) with vref
                 cc_vlp[2] (6.50 = 755@49M, car-proven; r199 allows up to 675 + 0.10) - the mirror of the cc_lpv ceiling
   cc_cw=w       (04:40, needs cc=1) SECTOR wall clearance: cost w per s x min(1, (thr - centre wall distance) / 0.05) in cc_cwin triplets (lo, hi, thr)
@@ -79,6 +84,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
          cc_vlpw=0.0, cc_vlp=(29.0, 31.0, 6.50),
+         hpe=0.0, hpe_s=(4.0, 7.0), hpe_d=(-0.15, 0.10), hpe_h=0.12, hpe_v=(4.6, 5.6), cc_apw=0.0, cc_ap=(8.0, 9.5, 0.05), cc_lkw=0.0, cc_lk=(7.0, 17.3, 0.9),
          sagr=0.0, sagr_k=(0.0, 0.10), sagr_t=(20.0, 80.0),
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
@@ -88,7 +94,7 @@ for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
     S[k] = tuple(float(q) for q in v.split(':')) if ':' in v else float(v)
-CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, rp=0, steps=0, sh_low=0, sh_chg=0, sh_rev=0)
+CNT = dict(a5=0, a6=0, b3=0, b4=0, a3=0, hold=0, sg=0, ss=0, rp=0, hpe=0, steps=0, sh_low=0, sh_chg=0, sh_rev=0)
 print(f'[scen] H2H scenarios (run-time patch): {S}', flush=True)
 import atexit                                                    # noqa: E402
 atexit.register(lambda: print('[scen] final ' + ' '.join(f'{k} {v}' for k, v in CNT.items()) + (f' | shaper changed {100.0 * CNT["sh_chg"] / max(CNT["sh_low"], 1):.1f} % of the steps < 4.5 m/s' if S['shape'] > 0 else ''), flush=True))
@@ -397,6 +403,21 @@ def _cc_cost(self, idx):
         lo_, hi_, vr_ = S['cc_vlp']
         mv_ = (ls >= lo_) & (ls < hi_)
         c = c + float(S['cc_vlpw']) * dt * torch.where(mv_, ((float(vr_) - self.state[idx, 3]) / 0.3).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+    if S['cc_apw'] > 0:                      # (08:55, NEWS 08:41 recipe D) hairpin apex toward the inside (left, d +)
+        lo_, hi_, tg_ = S['cc_ap']
+        ma_ = (ls >= lo_) & (ls < hi_)
+        if bool(ma_.any()):
+            eya_ = self.ey_line(idx)
+            c = c + float(S['cc_apw']) * dt * torch.where(ma_, ((float(tg_) - eya_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+    if S['cc_lkw'] > 0:                      # (08:55) time at >= 90 % steering lock in s 7-17.3
+        lo_, hi_, fr_ = S['cc_lk']
+        mk_ = (ls >= lo_) & (ls < hi_)
+        if bool(mk_.any()):
+            stk_ = self.state[idx, 2]
+            ll_ = self.steer_left_max[idx] if torch.is_tensor(self.steer_left_max) and self.steer_left_max.numel() == self.N else torch.full_like(stk_, 0.43)
+            lr_ = self.steer_right_max[idx] if torch.is_tensor(self.steer_right_max) and self.steer_right_max.numel() == self.N else torch.full_like(stk_, 0.43)
+            atl_ = (stk_ >= float(fr_) * ll_) | (stk_ <= -float(fr_) * lr_)
+            c = c + float(S['cc_lkw']) * dt * (mk_ & atl_).to(F64)
     if S['cc_s1w'] > 0:                      # (01:10) inward (right) drift while accelerating at right lock in S1
         pv = getattr(self, 'cc_pv', None)
         if pv is None:
@@ -651,6 +672,38 @@ def _pf_p(self, idx):
 
 
 _F._preview_features = _pf_p
+
+# (08:55, NEWS 08:41 recipe D) HAIRPIN-ENTRY starts: a share hpe of the training starts is moved to race-line s 4-7, off the line, moving 4.6-5.6 m/s
+_spo = _F._start_pose
+
+
+def _start_pose_p(self, tid, modes=None):
+    pose = _spo(self, tid, modes)
+    if S['hpe'] <= 0 or self.mode != 'train' or not getattr(self, 's_ok', False) or getattr(self, 'line', None) is None:
+        return pose
+    n = tid.numel()
+    sel = self._u(n) < float(S['hpe'])
+    if not bool(sel.any()):
+        return pose
+    j = torch.nonzero(sel).flatten(); t = tid[j]; m = j.numel()
+    p = self._u(m, float(S['hpe_s'][0]), float(S['hpe_s'][1])).to(F64) / self.line['ds'][t]
+    x, y, h, _ = self._line_pose(t, p)
+    d = self._u(m, float(S['hpe_d'][0]), float(S['hpe_d'][1])).to(F64)
+    yaw = h + self._u(m, -float(S['hpe_h']), float(S['hpe_h'])).to(F64)
+    x2, y2 = x - d * torch.sin(h), y + d * torch.cos(h)
+    ok = _free(self, t, x2, y2, yaw)
+    if not bool(ok.any()):
+        return pose
+    jj = j[ok]; k = int(ok.sum())
+    pose = pose.clone()
+    pose[jj, 0], pose[jj, 1], pose[jj, 2] = x2[ok].to(pose.dtype), y2[ok].to(pose.dtype), yaw[ok].to(pose.dtype)
+    self._start_v[jj] = self._u(k, float(S['hpe_v'][0]), float(S['hpe_v'][1])).to(self._start_v.dtype)
+    self._start_delta[jj] = 0.0
+    CNT['hpe'] += k
+    return pose
+
+
+E._start_pose = _start_pose_p
 
 E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
     __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
