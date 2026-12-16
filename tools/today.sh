@@ -48,6 +48,8 @@ N[61]="53 + H2H v17a (따라가기만, 추월 안 함): 유령 물체 지우기(
 M[61]=race675g_finL_vgm_h2h_fastrel_v17a
 N[63]="5090 새 모델 730@49M (722 계열 + 루프 안쪽 제한) + 53과 같은 설정. 이 PC 실제 노드 8/8, 랩 9.96 (675 10.32), 헤어핀~S 3.975 (675 4.300), 루프 675와 같음. 5090 시뮬 63/64, 5랩 50.66 (675 52.29)"
 M[63]=race730g_finL_vgm_h2h_fastrel
+N[65]="53 + 출발 게이트: r 출발 때 위치가 1번이라도 끊기면 1.0초 연속 정상일 때까지 0 (0358 첫 명령 7.18/6.88 m/s 막음), 재출발은 붙잡지 않고 재출발 상한만, 헤어핀 진입 s 4.5~8.0에서 위치 불안정하면 속도 안 올림. 재생: 0130/0236/0352 변화 0"
+M[65]=race675g_finL_vgm_h2h_fastrel_sg
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
