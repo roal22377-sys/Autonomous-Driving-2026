@@ -1222,6 +1222,10 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
     pa.recv()
     bx, by, yw = base(st)
     res['put_dist'] = round(float(m_.hypot(bx - base(st_c)[0], by - base(st_c)[1])), 2)
+    if os.environ.get('RC_REJECT_TRUTH'):   # (12/16 21:20) test of the LAST-RESORT abort: the true place counts as rejected
+        R.rejected = [(float(bx), float(by), float(yw))]
+        with R.lock:
+            R.rel.rejected = list(R.rejected)
     legs = []
     a_l = float(rng.uniform(-np.pi, np.pi))
     rl = float(rng.uniform(0.4, 1.0))

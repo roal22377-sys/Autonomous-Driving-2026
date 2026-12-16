@@ -390,7 +390,7 @@ class AgentNode(Node):
     # most race_lr_cap m/s for race_lr_m metres; within race_lr_check m it is aborted (stop, hold, search again, that place
     # excluded) when the pose is lost or > race_lr_through of the beams pass through the map walls for race_lr_t s
     self.declare_parameter('race_lr_cap', 2.0)
-    self.declare_parameter('race_lr_m', 2.0)
+    self.declare_parameter('race_lr_m', 4.0)
     self.declare_parameter('race_lr_check', 4.0)
     self.declare_parameter('race_lr_through', 0.15)
     self.declare_parameter('race_lr_t', 0.3)
@@ -1267,8 +1267,10 @@ class AgentNode(Node):
         R_.lost_stand_warned = False
       rc_ = float(self.get_parameter('race_restart_cap').value or 0.0)
       rm_ = float(self.get_parameter('race_restart_m').value)
-      if R_.get('lr') is not None:
-        rc_, rm_ = float(self.get_parameter('race_lr_cap').value), float(self.get_parameter('race_lr_m').value)
+      if R_.get('lr') is not None:      # a last-resort start: capped over the whole check (path length, see raceLastResortCheck)
+        rc_ = float(self.get_parameter('race_lr_cap').value)
+        if R_.lr.get('path', 0.0) < float(self.get_parameter('race_lr_m').value):
+          action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
       if R_.get('rs_odom') is not None and rc_ > 0 and self.odom_pose is not None:
         d_rs = float(np.hypot(self.odom_pose[0] - R_.rs_odom[0], self.odom_pose[1] - R_.rs_odom[1]))
         if d_rs >= rm_:
@@ -1643,6 +1645,13 @@ class AgentNode(Node):
       R.out, R.last_t = min(float(R.last_cmd), wheel + 0.5), now
       lvp = getattr(self, 'last_valid_pose', None)
       anchors = self.raceAnchors(lvp)
+      if R.get('lr') is not None:         # (21:20) a crash / stuck during a last-resort start: that place was wrong too
+        lr_ = R.lr
+        R.rejected = list(R.get('rejected') or []) + [lr_['pose']]
+        with R.lock:
+          R.rel.rejected = list(R.rejected)
+        R.lr_abort, R.lr = (lr_['prior'], lr_['anchors'], lr_['extra']), None
+        self.get_logger().warn('[race] hold during a LAST-RESORT start: that place is excluded')
       if R.get('lr_abort') is not None:   # (21:20) the last-resort pose was wrong: the crash place of the hold before stays
         lvp, anchors, R.dsv = R.lr_abort[0], R.lr_abort[1], R.lr_abort[2]
         R.lr_abort = None
@@ -1802,8 +1811,10 @@ class AgentNode(Node):
     '''(12/16 21:20) after a LAST-RESORT start: None = keep driving, else the hold reason (the place is rejected)'''
     R = self.race
     lr = R.lr
-    o0, o1 = lr.get('odom'), self.odom_pose
-    moved = 0.0 if (o0 is None or o1 is None) else float(np.hypot(o1[0] - o0[0], o1[1] - o0[1]))
+    # path length (wheel odometry), not the straight distance: in the loop a wrong start circled 9 m within 4 m of the start
+    lr['path'] = lr.get('path', 0.0) + abs(float(self.odom_speed or 0.0)) * min(max(now - lr.get('t_chk', now), 0.0), 0.1)
+    lr['t_chk'] = now
+    moved = lr['path']
     if moved > float(self.get_parameter('race_lr_check').value):
       R.lr = None
       self.get_logger().warn(f'[race] last-resort pose kept: the scan fitted for {moved:.1f} m')
