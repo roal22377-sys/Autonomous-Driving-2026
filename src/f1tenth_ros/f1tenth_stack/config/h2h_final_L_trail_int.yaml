@@ -1,4 +1,4 @@
-# (12/17 h2h-verify) TEST copy of h2h_final_L_trail.yaml: detect intrude_d 0.12 (objects touching a wall but sticking onto the line)
+# (12/17 h2h-verify) TEST copy of h2h_final_L_trail.yaml: detect intrude_d 0.25 (objects touching a wall but sticking onto the line)
 # 12/16 01:10 FINAL long route, TRAIL ONLY (no overtaking) + cheaper detection for the car CPU. From h2h_final_L.yaml.
 # 12/16 00:05 FINAL long route: h2h_safe.yaml + overtaking sector on the upper straight only
 # 12/11 CONSERVATIVE head-to-head settings (user: overtake only when it is clearly safe, avoid static obstacles, otherwise
@@ -72,7 +72,7 @@ detect:
   align_stride: 8    # every 8th beam (was 4)
   need_align: true   # (12/16 race mode) no obstacles from a scan that does not align onto the map walls (wrong pose: walls become 'cars')
   wall_touch: 0.05   # (12/16 race mode) a cluster with a point within 5 cm of a mapped wall is never an obstacle
-  intrude_d: 0.12   # (12/17 test) wall-bound clusters: the part >= 0.12 m off the mapped walls is an obstacle
+  intrude_d: 0.25   # (12/17 test) wall-bound clusters: the part >= 0.25 m off the mapped walls is an obstacle (0.12: more phantoms on car replays)
   infl_soft: 0.12    # (12/16 18:40 H2H A5/C3) hysteresis: a cluster dropped only by the centroid-to-wall test (0.20 + 0.02 m/m) but >= 0.12 m
                      # from the walls UPDATES an existing track (never starts one). Sim: car 0.14 m off the line at the S exit counted at
                      # 1.0 m -> 3.2 m and stopped 0.59 m behind (was a near-miss at 4.3 m/s); 0 change in 16 corner / 16 wall runs;

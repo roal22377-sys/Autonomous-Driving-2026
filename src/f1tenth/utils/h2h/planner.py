@@ -358,7 +358,8 @@ class H2H:
         res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
         self.res = res
         v_cap = self.follow(res, t, v)
-        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv, v_cap, self.to_policy)
+        f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
+                               v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)
         self.v_cap = v_cap
         self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None
         st = self.stats

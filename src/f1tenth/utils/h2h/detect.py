@@ -72,6 +72,10 @@ DETECT_DEFAULT = dict(
     # static_line_tol still drops it unless its edge is near the race line. 0 = off
     intrude_d=0.0,
     intrude_n=6,
+    # (12/17 P38 0027, box 0.7 m off the last-corner wall seen only at 2.8 m: from 4.2 m its cluster ran on through clutter 0.16-0.25 m
+    # off the wall -> 'touch', and the intrude_d run (0.12 m) was longer than max_size) the run is taken again with this stricter
+    # distance [m] when the intrude_d run is too long. 0 = off
+    intrude_d2=0.0,
 )
 
 
@@ -187,6 +191,57 @@ class Detector:
         ok = np.hypot(T[0], T[1]) <= c['align_max'][0] and abs(T[2]) <= c['align_max'][1]
         return T, bool(ok)
 
+    def _intrude(self, c, ind, x, y, cand_, lx, ly, cs, sn, yaw, obs):
+        '''(12/17 h2h-verify) intrusion test (intrude_d / intrude_d2) on wall-bound clusters cand_ [(first, last) scan point]: obstacle
+        rows appended to obs; returns their number'''
+        n_int = 0
+        for a0, a1 in cand_:
+            xs, ys = x[a0:a1 + 1], y[a0:a1 + 1]
+            if len(xs) < int(c.get('intrude_n') or 6):
+                continue
+            gx_, gy_ = lx + cs * xs - sn * ys, ly + sn * xs + cs * ys
+            ew_ = self.cmap.dist(gx_, gy_)
+            P = None
+            for ind_ in (ind, float(c.get('intrude_d2') or 0.0)):
+                if ind_ <= 0 or (P is not None):
+                    break
+                far_ = ew_ >= ind_
+                if far_.sum() < int(c.get('intrude_n') or 6):
+                    break
+                kf_ = np.flatnonzero(far_)
+                _, ins_ = self.cmap.corridor(gx_[kf_], gy_[kf_], c['corridor_tol'])
+                far_[kf_[~ins_]] = False
+                if far_.sum() < int(c.get('intrude_n') or 6):
+                    break
+                # longest run of consecutive off-map points
+                k0, best = None, (0, -1)
+                for k in range(len(far_) + 1):
+                    if k < len(far_) and far_[k]:
+                        k0 = k if k0 is None else k0
+                    elif k0 is not None:
+                        if k - k0 > best[1] - best[0] + 1:
+                            best = (k0, k - 1)
+                        k0 = None
+                if best[1] - best[0] + 1 < int(c.get('intrude_n') or 6):
+                    break
+                P_ = np.column_stack([xs[best[0]:best[1] + 1], ys[best[0]:best[1] + 1]])
+                if np.hypot(*(P_[-1] - P_[0])) <= c['max_size']:
+                    fit_ = _rect_fit(P_, c['n_theta'], c['min_2pt'])
+                    if max(fit_[2] - fit_[1], fit_[4] - fit_[3]) <= c['max_size']:
+                        P = P_                               # else: the stricter distance next (intrude_d2)
+            if P is None:
+                continue
+            th, a1_, b1_, a2_, b2_ = fit_
+            size = max(b1_ - a1_, b2_ - a2_)
+            h = 0.5 * size
+            u = a1_ + h if a1_ > 0 else (b1_ - h if b1_ < 0 else 0.5 * (a1_ + b1_))
+            v = a2_ + h if a2_ > 0 else (b2_ - h if b2_ < 0 else 0.5 * (a2_ + b2_))
+            ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
+            gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
+            obs.append([gx, gy, size, len(P), float(np.hypot(P[:, 0], P[:, 1]).mean()), float(self.cmap.dist(gx, gy)), wrap(th + yaw)])
+            n_int += 1
+        return n_int
+
     def detect(self, ranges, angles, pose, keep_cand=8):
         '''-> dict: obs (k, 7) [x, y, size, n_pts, range, edt, theta] in the map frame, the clusters considered (for
         the log, <= keep_cand: x, y, n, size, edt, reason), the number of raw clusters, drop counts, alignment'''
@@ -258,6 +313,14 @@ class Detector:
         # 3. on the track: centroid EDT >= range-adaptive inflation, inside the corridor, not in an ignore zone
         k_ = np.flatnonzero(reason == '')
         if not len(k_):
+            ind = float(c.get('intrude_d') or 0.0)
+            if ind > 0:                                     # (12/17) no free cluster: the intrusion test still runs (P38 0027)
+                obs = []
+                n_int = self._intrude(c, ind, x, y, [(start[q], end[q]) for q in np.flatnonzero(np.isin(reason, ['touch', 'big']))],
+                                      lx, ly, cs, sn, yaw, obs)
+                if n_int:
+                    drops['intrude'] = n_int
+                    out['obs'] = np.array(obs, float).reshape(-1, 7)
             out['drops'] = drops
             return out
         S, n_s, rs = np.column_stack([start[k_], end[k_]]), cnt[k_], rm[k_]
@@ -307,48 +370,9 @@ class Detector:
                              why[q] or 'ok'))
         ind = float(c.get('intrude_d') or 0.0)
         if ind > 0:                                         # (12/17) wall-bound clusters: the part sticking out of the mapped walls
-            cs_lab = np.flatnonzero(np.isin(reason, ['touch', 'big']))
-            cand_ = [(start[q], end[q]) for q in cs_lab]
+            cand_ = [(start[q], end[q]) for q in np.flatnonzero(np.isin(reason, ['touch', 'big']))]
             cand_ += [(S[q, 0], S[q, 1]) for q in range(len(S)) if why[q] == 'wall' and not soft[q]]
-            n_int = 0
-            for a0, a1 in cand_:
-                xs, ys = x[a0:a1 + 1], y[a0:a1 + 1]
-                if len(xs) < int(c.get('intrude_n') or 6):
-                    continue
-                gx_, gy_ = lx + cs * xs - sn * ys, ly + sn * xs + cs * ys
-                far_ = self.cmap.dist(gx_, gy_) >= ind
-                if far_.sum() < int(c.get('intrude_n') or 6):
-                    continue
-                kf_ = np.flatnonzero(far_)
-                _, ins_ = self.cmap.corridor(gx_[kf_], gy_[kf_], c['corridor_tol'])
-                far_[kf_[~ins_]] = False
-                if far_.sum() < int(c.get('intrude_n') or 6):
-                    continue
-                # longest run of consecutive off-map points
-                k0, best = None, (0, -1)
-                for k in range(len(far_) + 1):
-                    if k < len(far_) and far_[k]:
-                        k0 = k if k0 is None else k0
-                    elif k0 is not None:
-                        if k - k0 > best[1] - best[0] + 1:
-                            best = (k0, k - 1)
-                        k0 = None
-                if best[1] - best[0] + 1 < int(c.get('intrude_n') or 6):
-                    continue
-                P = np.column_stack([xs[best[0]:best[1] + 1], ys[best[0]:best[1] + 1]])
-                if np.hypot(*(P[-1] - P[0])) > c['max_size']:
-                    continue
-                th, a1_, b1_, a2_, b2_ = _rect_fit(P, c['n_theta'], c['min_2pt'])
-                size = max(b1_ - a1_, b2_ - a2_)
-                if size > c['max_size']:
-                    continue
-                h = 0.5 * size
-                u = a1_ + h if a1_ > 0 else (b1_ - h if b1_ < 0 else 0.5 * (a1_ + b1_))
-                v = a2_ + h if a2_ > 0 else (b2_ - h if b2_ < 0 else 0.5 * (a2_ + b2_))
-                ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
-                gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
-                obs.append([gx, gy, size, len(P), float(np.hypot(P[:, 0], P[:, 1]).mean()), float(self.cmap.dist(gx, gy)), wrap(th + yaw)])
-                n_int += 1
+            n_int = self._intrude(c, ind, x, y, cand_, lx, ly, cs, sn, yaw, obs)
             if n_int:
                 drops['intrude'] = n_int
         out['obs'] = np.array(obs, float).reshape(-1, 7)

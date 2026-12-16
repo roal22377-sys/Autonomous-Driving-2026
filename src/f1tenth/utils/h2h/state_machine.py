@@ -98,6 +98,10 @@ SM_DEFAULT = dict(
     follow_kick_min=0.3, follow_kick_gap=1.3,
     static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
     static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)
+    # (12/17 Codex r192 E: P38 0024 the five speed features went flat to the cap 2.67 / 1.47 while the policy steered left) True = old:
+    # the trailing cap also replaces the policy's preview speeds (min with the cap); False = the speed features are left as they are and
+    # only the command cap slows the car (the offset path's curvature speeds still apply)
+    feat_cap=True,
     follow_strict=False,   # (12/17 h2h-verify, GPT r191 #10A) follow state per target id; a static target gets no follow credit (planner.follow)
 )
 
