@@ -169,3 +169,4 @@ agent_node:
     race_weak_cap: 1.2
     race_retry_clear_s: 3.0
     race_lock_dir: true
+    race_wall_block_t: 2.0

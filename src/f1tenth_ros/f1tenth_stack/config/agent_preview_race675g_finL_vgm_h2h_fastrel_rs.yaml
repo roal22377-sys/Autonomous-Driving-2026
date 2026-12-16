@@ -19,6 +19,8 @@
 #   race_retry_clear_s 3.0: not moved, 'driving command, no motion' hold: restart in place after 3 s (was 8 s) when the corridor
 #     ahead of the bumper is free (car 0403 HOLD 1: pose found at 2 s, in-place restart at 8 s).
 #   race_lock_dir true: never switch to the reversed course after a restart (car 0240 RESTART 4 switched).
+#   race_wall_block_t 2.0: the wall guard (race_wall_clear) blocked for 2 s (every arc hits a wall: put down facing it) -> widest arc
+#     at <= 1.0 m/s instead of standing forever (escape from h2h-verify e192f646; node default 0 = blocked forever).
 # 12/17 FAST RELEASE (run 53): the 675 race H2H config (run 37) + fast_release only. The keyboard's r is forwarded to the mux, which hands
 # the car over at once (mux ack) instead of 0.2 s after the last /teleop (Codex r189 4: 0.15-0.19 s on the race clock). Stop priority
 # unchanged: any /teleop message (s, space, arrows) takes the car back at once. Needs ackermann_mux + key_teleop rebuilt (today.sh setup).
@@ -168,3 +170,4 @@ agent_node:
     race_weak_cap: 1.2
     race_retry_clear_s: 3.0
     race_lock_dir: true
+    race_wall_block_t: 2.0

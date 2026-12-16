@@ -142,7 +142,7 @@ def main():
 
     print('6. node defaults and the _rs config')
     src = open(NODE).read()
-    for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0')):
+    for k, v in (('race_restart_clear', '0.0'), ('race_weak_cap', '0.0'), ('race_retry_clear_s', '0.0'), ('race_wall_block_t', '0.0')):
         m = re.search(rf"declare_parameter\('{k}', ([^)]+)\)", src)
         check(f'{k} defaults to {v} (off)', m is not None and m.group(1).strip() == v, m.group(1) if m else 'missing')
 
@@ -157,7 +157,7 @@ def main():
     a = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel.yaml'))
     b = params(os.path.join(CFG, 'agent_preview_race675g_finL_vgm_h2h_fastrel_rs.yaml'))
     allowed = {'race_reloc', 'race_stuck', 'race_wall_clear', 'race_restart_clear', 'race_restart_mmax', 'race_weak_cap',
-               'race_retry_clear_s', 'race_lock_dir'}
+               'race_retry_clear_s', 'race_lock_dir', 'race_wall_block_t'}
     diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
     check('_rs = 53 + only the restart keys', diff <= allowed, str(sorted(diff - allowed)))
     check('_rs race_reloc = the replayed rs string + weak start', b.get('race_reloc', '').strip("'\"") == RS + ',pt_weak_s=2.5',

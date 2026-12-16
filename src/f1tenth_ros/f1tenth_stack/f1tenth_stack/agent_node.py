@@ -965,6 +965,10 @@ class AgentNode(Node):
     # race_wall_front / race_wall_side: the corridor ahead of the bumper that must be free for an in-place retry after 'pushing a wall'
     self.declare_parameter('race_wall_front', 0.30)
     self.declare_parameter('race_wall_side', 0.03)
+    # (12/17 v17b, sim w_rcwB2 run 2: put down 0.10 m from the S1 wall facing it at 62 deg -> every arc hit the wall -> BLOCKED for
+    # the rest of the run = the car never restarted) after race_wall_block_t s BLOCKED the steering with the LARGEST swept clearance
+    # is taken at <= race_wall_v (a touch at walking pace instead of standing forever; every hold must end by itself). 0 = blocked forever (default; 12/17 restart: cherry-picked from h2h-verify e192f646, default off)
+    self.declare_parameter('race_wall_block_t', 0.0)
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -3046,7 +3050,7 @@ class AgentNode(Node):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
-    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None)
+    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False)
 
   def raceWallGuard(self, action, scan_msg, now_t, teleop_active):
     '''(12/17 v17b, Codex r194 6.5) see race_wall_clear; action = (steering [rad], speed [policy units]) about to be published'''
@@ -3110,16 +3114,33 @@ class AgentNode(Node):
     d0 = float(action[0])
     near = c0 < float(P('race_wall_near'))
     changed, blocked = False, False
+    if not (near and float(action[1]) > 0.0):
+      W['blk0'] = None
     if near and float(action[1]) > 0.0:
       if sweep(d0) < thr:
         ms_ = float(self.args.max_steer)
         cands = sorted(np.linspace(-ms_, ms_, 13), key=lambda d: abs(d - d0))
-        ok_ = [d for d in cands if sweep(d) >= thr]
+        sw_ = {d: sweep(d) for d in cands}
+        ok_ = [d for d in cands if sw_[d] >= thr]
         if ok_:
           action[0] = float(ok_[0])
           changed = True
+          W['blk0'] = None
         else:
-          blocked = True
+          W['blk0'] = now_t if W.get('blk0') is None else W['blk0']
+          bt_ = float(P('race_wall_block_t'))
+          if bt_ > 0.0 and now_t - float(W['blk0']) >= bt_:
+            action[0] = float(max(cands, key=lambda d: sw_[d]))     # the least bad arc, slowly (below)
+            changed = True
+            self.race_wall_esc_n = getattr(self, 'race_wall_esc_n', 0) + 1
+            if not W.get('esc_warned'):
+              W['esc_warned'] = True
+              self.get_logger().warn(f'[wall] guard blocked {now_t - float(W["blk0"]):.1f} s: taking the widest arc '
+                                     f'{float(action[0]):+.2f} rad (clearance {sw_[action[0]]:.2f} m) at <= {float(P("race_wall_v")):.1f} m/s')
+          else:
+            blocked = True
+      else:
+        W['blk0'] = None
     if blocked:
       action[1] = 0.0
       self.race_wall_hold_n = getattr(self, 'race_wall_hold_n', 0) + 1
