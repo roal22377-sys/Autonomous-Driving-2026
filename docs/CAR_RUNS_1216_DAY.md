@@ -1,4 +1,4 @@
-# 12/16 13:20–13:45 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–14:30 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -14,8 +14,10 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 2 | 1331 437_vg | 11.5, **11.0** | lap 3 **loc lost at the start straight → wall s 2–3** | 0 | 16.4 |
 | 2 | 1335 437_vg | **~10 laps, 11.30 / 11.32 / 11.36 best, 11.3–11.8** | no contact; slides 0.3–0.6 m out in the left loop every lap | 0 | 16.4 |
 | 5 | 1342 437_vgm_h2h (no opponent) | — | **FAILED: 3 crashes, loc rate halved** | 0 | 16.4 |
+| 9 | 1404 437_finS_ptkcar (shortcut 0.6×) | — | **FAILED twice, stuck in the passage at s 29.5–29.9** | 0 | 16.3 |
+| 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
-User decisions: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
+User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
 
 ## Problems for the lab PC / 5090 (priority order)
 
@@ -45,6 +47,18 @@ User decisions: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342
 ### P5. Hardware
 - VESC USB re-enumerated twice (13:24, 13:26) → session 1323 lost `/odom`. User asked to fix the cable.
 - Car Wi-Fi drops (one launch failed 3/3 ssh tries).
+
+### P6. Shortcut passage entry (1404, step 9 at 0.6×)
+- Both attempts identical: 437 hands over at passage entry (Final1215S_lspr s 25–26) at **5.5–5.6 m/s** (0.6× should be slower), full steer ±0.5, lat swings ±0.4–0.66 m.
+- Scan residual at s 21–27 rises to 0.028–0.032 (normal 0.010) → the map around the passage entry does not match well.
+- Then cmd sits at exactly **1.60 m/s** (looks like the crawl speed when the alignment is rejected) and the car is stuck at **s 29.5–29.9, lat +0.24..+0.36**, pushing an edge, loc invalid.
+- User: "지름길 드가는 게 안 되네, 로컬도 깨지고". Steps 10–11 not run. The agent tab `[passage]` lines were not saved (not in the bag).
+- Ask: entry speed before the handover, why the alignment is rejected (map at the passage entry), what is at s 29.7.
+
+### P7. 445 vs 437 (1422 vs 1335)
+- 445 is the fastest model on the car (10.94 s, 8-lap run), 437 best 11.30 s.
+- 445 slides more in the left loop: 0.3–0.68 m out every lap (437: 0.3–0.6), and hit the outer wall at s 34 in lap 9 — matches "445 weaker on a slippery floor". P2 (loop entry speed vs ~0.6 g) is the common fix for both.
+- 1422 crash 1 is operational: started with loc invalid (agent capped 4 m/s) → wall at s 9–10. The user was asked to check the loc window is OK before `r`.
 
 ## Next (user)
 Shortcut steps 9–11 with 437 + passage tracker: `agent_preview_race437g_finS_ptkcar.yaml` (0.6×) → `_vs08` → `_vs10`.

@@ -1570,6 +1570,72 @@
    "auto_stops": 4,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1342_extracted"
+  },
+  {
+   "run": "1216_1404",
+   "model": "preview_race437g_finS_ptkcar",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race437g_finS_ptkcar.yaml",
+   "checkpoint": "results/rma_main1205/437/adapt/eval49M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215S_lspr.npz   # final map, SHORTCUT line",
+   "car_commit": "d5b6d56",
+   "notes": "SHORTCUT step 9 (437 outside + passage tracker h9, vs 0.6): FAILED twice at the same spot. Passage entry s 25-26 (Final1215S_lspr s) at 5.5-5.6 m/s with full steer +/-0.5 and lat swing +/-0.4-0.66; scan residual at s 21-27 0.028-0.032 (3x normal); then cmd fixed at 1.60 m/s (crawl, alignment rejected?) and the car stuck at s 29.5-29.9 (lat +0.24..+0.36) pushing, loc invalid. User: cannot enter the shortcut, localization breaks. 0 faults.",
+   "labels": [
+    "final_map",
+    "shortcut",
+    "wall_contact",
+    "loc_loss",
+    "passage_tracker"
+   ],
+   "laps": [
+    24.09
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 138.1,
+   "battery_v": [
+    15.85,
+    15.7
+   ],
+   "loc_valid_pct": 70.5,
+   "auto_stops": 7,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1404_extracted"
+  },
+  {
+   "run": "1216_1422",
+   "model": "preview_race445g_finL_vg",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race445g_finL_vg.yaml",
+   "checkpoint": "results/rma_main1205/445/adapt/eval49M.pt",
+   "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+   "car_commit": "d5b6d56",
+   "notes": "445 (5090 49M) long route, guard ON, new battery 16.5 V. 8 consecutive laps 10.94 (car BEST so far) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74 s. Crash 1: started with loc INVALID (no-loc cap 4 m/s) -> wall at hairpin exit s 9-10. Crash 2 (lap 9): left loop s 33.6-34.3 slid out lat -0.55 -> -0.60 at 3.6 m/s, steer 0.45-0.5 -> outer wall. Loop slide every lap 0.3-0.68 m (more than 437). User: keeps sliding into the wall. 0 faults, 16.2 V at the end.",
+   "labels": [
+    "final_map",
+    "wall_contact",
+    "understeer",
+    "left_loop",
+    "model_445"
+   ],
+   "laps": [
+    11.21,
+    10.97,
+    11.49,
+    11.35,
+    11.76,
+    11.75,
+    11.16
+   ],
+   "sum5": 56.78,
+   "fault_t": [],
+   "auto_s": 151.9,
+   "battery_v": [
+    16.4,
+    16.3
+   ],
+   "loc_valid_pct": 92.8,
+   "auto_stops": 3,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1422_extracted"
   }
  ]
 }

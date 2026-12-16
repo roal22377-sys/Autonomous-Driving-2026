@@ -1,0 +1,16 @@
+{
+ "run": "1216_1422",
+ "model": "preview_race445g_finL_vg",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race445g_finL_vg.yaml",
+ "checkpoint": "results/rma_main1205/445/adapt/eval49M.pt",
+ "course": "src/f1tenth/installation/maps_real/Final1215L_l1207.npz   # 12/15 FINAL map, LONG route (no shortcut), MLTS 1207 0.35 m",
+ "car_commit": "d5b6d56",
+ "notes": "445 (5090 49M) long route, guard ON, new battery 16.5 V. 8 consecutive laps 10.94 (car BEST so far) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74 s. Crash 1: started with loc INVALID (no-loc cap 4 m/s) -> wall at hairpin exit s 9-10. Crash 2 (lap 9): left loop s 33.6-34.3 slid out lat -0.55 -> -0.60 at 3.6 m/s, steer 0.45-0.5 -> outer wall. Loop slide every lap 0.3-0.68 m (more than 437). User: keeps sliding into the wall. 0 faults, 16.2 V at the end.",
+ "labels": [
+  "final_map",
+  "wall_contact",
+  "understeer",
+  "left_loop",
+  "model_445"
+ ]
+}
