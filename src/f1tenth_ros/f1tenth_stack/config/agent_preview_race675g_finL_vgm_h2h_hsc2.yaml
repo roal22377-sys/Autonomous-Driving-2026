@@ -1,0 +1,158 @@
+# RUN 48 (12/17): 675 + HAIRPIN + S CONTROLLER, table A (Codex r188 s5: stitched car demonstrations 1940/2127/2122, s4.8-16.9
+# 3.932 s, min clearance 13.9 cm). Run only after run 47 drove clean traversals. In-run A/B -ABBA vs 675 (laps 3-4 controller, full speed).
+# Otherwise as run 47 (agent_preview_race675g_finL_vgm_h2h_hsc1.yaml).
+# 12/16 23:20 = race622g_finL_vgm_h2h with model 675@50M (5090: 622@38M + SOLO robustness: off-line re-placements, holds 2-20 s, RMA history frozen during holds). realeval 64/64 5 laps 52.25 s (622 52.49).
+# 12/16 17:10 622@38M (5090, chain 601 -> 611 -> 620 -> 622 on the REAL physics, brake_onset_t 0.3): real node 0/8 crashes 10.35 s (615 0/8 10.47); 622@100M hit the hairpin wall 1/8 -> not used
+# 12/16 16:30 615@50M (5090, chain 502 -> 601 -> 611 -> 620 -> 615 on the REAL physics, brake_onset_t 0.3): realeval 48/48 10.45 s (601 10.69), real node 0/8 crashes 10.47 s
+# 12/16 15:35 601@100M (5090): re-trained on the physics fitted to the 12/16 afternoon car runs (wheel slip, low grip). sim 64/64, 10.68 s (502 39/48, 10.86 s); H2H settings = race437g_finL_vgm_h2h
+# 12/16 198@24M: trained on the CAR-FIT physics (wider grip range): car-fit simulation 64/64, lap 10.27 s (407 63/64, 11.32 s); real node 0/6 10.19 s
+# 12/16 11:57 trailing (H2H) config of 437: the 198 trailing set (docs/RACE_SITUATIONS_1216.md), only the model differs
+# 12/16 03:00 190@24M (overfit CB1N, CB1 55.51 s 32/32) (5060 chain 161 -> 177 -> 171 -> 180, CB1 5 laps 56.25 s 32/32, flying ~11.1 vs 171 56.76 / 407 57.71). MODEL=preview_race180g_finL_vgm_h2h
+# 12/16 03:20 171 + VESC guard + self_mask (box-mask A/B with the guard ON; the no-guard runs faulted)
+# 12/16 02:45 171@24M (5060 fixed-map PPO chain 161 -> 177 -> 171, CB1 5 laps 56.76 s 31/32, flying 11.22 vs 407 57.71). MODEL=preview_race171g_finL_vgm
+# 12/15 19:20 260 q14 + VESC guard (late braker: most cut-out exposure). MODEL=preview_race260g_b9_q14_vg
+# 12/15 12:35 model 260@13M (5090 TO_TEAM 12:35); otherwise identical to agent_preview_race249g_b9_q14.yaml
+# 12/15 11:10 Qualify1214 + model 247@25M (5090: corrected braking physics + low-speed cost; N02 -3.5 s / N04 -4.25 s vs 91, LOWG02 31/32, strict realobs PASS). MODEL=preview_race247g_b9_q14
+# Race day 12/14 20:48: written by tools/race_day.py from agent_preview_race91g_b9.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91g_b9 tools/drive_session.sh
+# 12/14 16:40 TEST: preview_race91g with speed_slew_down 6 -> 9 m/s^2 (harder braking above 2.5 m/s; gentle filter below 2.5 m/s kept). Car measured only -6..-13 A braking of the -30 A limit. Model trained with 6.
+# 12/13: preview_race91 + GENTLE LOW-SPEED BRAKING (slew_low_down 3.0 m/s^2 below 2.5 m/s). Sim: no lap / robustness cost.
+# Race day 12/13 19:12: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# Race day 12/11 13:24: written by tools/race_day.py from agent_preview_race91.yaml (only course and map_dir changed).
+# Old map: MODEL=preview_race91 tools/drive_session.sh
+# 12/11: QUALIFIER CANDIDATE model 91 (results/rma_main1205/91/adapt/eval250M.pt, round 7): teacher 89 (3e8 on the 12/10
+# car-matched sim: front cornering stiffness x0.75, rear-wheel-drive friction circle, car accel / brake, steering delay
+# 0.145, jerk 0) -> student 90 (action matching) -> adapt 91 (qualifier specialist: Qualify1210 x10 + 72 wall-shift variants).
+# Sim (Qualify1210, cap 8, 24 runs): car-matched jerk 0 13.86 / 14.36 s (24/24, 24/24), nominal 13.51 / 13.53 (23/24, 24/24),
+# worst car 8/8 / 6/8; new courses 92.9 / 92.9 %. NEW MAP (maps/run_1210_1528) + 1207 line, cap 8, speed_jerk 0.
+# FULL BATTERY ONLY (>= 16.0 V). MODEL=preview_race91
+agent_node:
+  ros__parameters:
+    name: rma_main1205
+    algo_idx: 675
+    rma_ckpt: results/rma_main1205/675/adapt/eval50M.pt
+    scan_topic: scan
+    drive_topic: drive
+    odom_topic: odom
+    speed_limit: 8.0
+    speed_min: 0.0
+    steer_gain_left: 1.0     # 12/05: new model trained with steer_cmd_gain_left 1.0 (was 1.155 for the 0.866 models) #   # full servo range on the left (0.5 x 0.866 x 1.155 = 0.5 -> servo 1.0 at offset 0.5)
+    steer_gain_right: 1.0
+    course: src/f1tenth/installation/maps_real/Final1216L_l1207.npz   # (12/16 17:50) same race line / widths as Final1215L_l1207, walls of TODAY (H2H detection: 1718 took a moved board for a car at s 46-47)
+    map_dir: maps/run_1216_1335   # (12/16 17:50) PF on TODAY's walls: replay 1648 / 1709 pose jumps 20 -> 6 / 17 -> 2 vs the 12/15 map (loop crashes: PF 2 m ahead on the straight)
+    laser_x: 0.13
+    loc_stride: 3
+    # 12/02: battery-checker alarms on straights (any battery) and VESC fault 4 at accel -> brake switches come with
+    # sudden speed-command steps (current jumps to ~30 A). Slew limit [m/s per s], 0 = off (same in the simulator).
+    # 12/04 (run_1204_1723): RMA steps the command twice as hard as p39 -> 7x fault 4 at drive->brake switches. RMA was
+    # trained with 6 / 10. 6 / 6 (1731: 2 faults), 6 / 4 braked too late (1741), 6 / 6 + jerk 40: 0 faults (1838) ->
+    # 6 / 10 + jerk 40 (decel was capped by the slew, not the VESC).
+    speed_slew_up: 6.0
+    speed_slew_down: 9.0     # 12/04: faults per minute by decel limit: 6 (+jerk 40) 0-0.9, 9-10 1.6-3.5 (runs 1731-1934); 8: 2.0 / min (1940); 7: 1 in 39 s (1947); 6: 2 faults in 135 s (2001); 4 for a long run (2023: 1 fault in 207 s); back to 6 (user, 22:59)
+    # 12/04: braking-side jerk limit [m/s^3] (utils/observation.py apply_speed_jerk): braking builds up from 0 to -6 m/s per s
+    # in ~0.15 s instead of jumping from +6 to -6 (fault 4 at drive -> brake). Acceleration untouched. 0 = off
+    speed_jerk: 0.0          # 12/11: model 91 is trained WITHOUT the jerk limit (jerk-0 track); 12/10 car: jerk 0 laps 0.1-0.25 s faster, 0 VESC faults at >= 16.2 V
+    # 12/03: particle-filter localization (utils/localizer_pf.py, after ForzaETH SynPF). Replay of the 12/02 logs with this
+    # node: run 2156 99 % valid (car live 70 %, old icp offline 88 %), run 2054 93 % (icp 76 %, longest loss 16 s -> 2.7 s).
+    # Back to the old one: loc_method icp
+    loc_method: pf
+    pf_particles: 1000
+    loc_async: true          # (12/05) localization in its own thread, policy at every scan (40 Hz as the sim); false = old inline
+    loc_max_age: 0.25
+    lost_stop: 0.0      # 12/03: off (was 0.3 s -> stop): p39 keeps driving on LiDAR when the localization is lost (see fallback below)
+    slew_low_down: 3.0  # (12/13) gentle braking onset below slew_low_v: VESC fault 4 came at low-speed sharp brake commands
+    slew_low_v: 3.0      # 12/15 VESC GUARD (debate r98/r99): was 2.5; faults at 2.2-3.4 m/s
+    slew_low_cmd: false     # 12/15 19:30: OFF (sim cost +1.4-1.9 s / 5 laps on 148 / 260)
+    brake_onset_rate: 4.0   # 12/15 19:30: mild (2.0 cost +0.8 s / 5 laps; 4.0 / 0.15 s costs +0.2 s on 148 / 260, 0 on 91)
+    brake_onset_t: 0.30   # (12/16 15:50) was 0.15: VESC fault 4 in the S (1518, s 11.3) came 0.13-0.27 s after the onset at full lock; real-node sim 601: hard falls 12 -> 0, +0.05 s per lap
+    brake_onset_vmax: 4.0   # (12/16 18:15, P23) back from 5.5: on the car 1802 entered the hairpin 0.7 m/s faster at s 7.5-8 (onset filter delayed the braking), drifted 0.3-0.5 m out, near-stopped at s 9 (+0.2-0.27 s/lap) and still faulted at the hairpin. 1709 (4.0) clean 10.14-10.54
+    # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
+    # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
+    h2h_mode: 'active'
+    h2h_cfg: 'src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail.yaml'
+    h2h_log: ''
+    h2h_trail_pp_below: 2.5
+    h2h_trail_pp_gains: '2.0,0.8,0.10'
+    # (12/16 docs/RACE_SITUATIONS_1216.md, CAR-FIT physics r159) TRAILING from the loop over the start line to the S exit (line
+    # Final1215L_l1207 s [m]): while / after TRAIL inside these windows the race-line tracker steers and the speed stays under the
+    # curvature ceiling; the policy gets the car back on the upper straight. Gains re-tuned for the real yaw inertia / delay: the
+    # morning set (2.0,0.6,0.15, windows 2.5:19,29:45; tuned on the old physics) hit the s 8 hairpin wall in 6 of 10 runs.
+    h2h_trail_curv_alat: 4.2
+    h2h_trail_curv_sec: '0:19,24:48'
+    h2h_trail_pp_sec: '0:19,24:48'   # (12/16 11:45) from s 24 (was 29): behind a slower car 198 turned into the loop early and hit its inside wall (1 of 16)
+    h2h_trail_yaw_v: 2.5
+    h2h_trail_link: '0.46,0.46,1.05,0.90'
+    h2h_trail_kus: 0.02
+    h2h_keep_guard: true
+    h2h_stop_below: 1.0
+    h2h_go_above: 2.0
+    h2h_go_time: 0.25
+    h2h_cap_fall: 0.0   # (12/16 GPT r147) off: the fall limit has no RSS-violation check and can exceed the safety ceiling
+    odom_yaw_fit: '0.72,0.05'   # (12/16 14:45) [needs the 14:45 build] real turn = wheel-odometry turn x 0.72 / (1 + 0.05 v^2): the pose was lost / jumped without it
+    h2h_detect_thread: true   # (12/16) detection off the localization loop (loc valid fell to 32-67 % with H2H active)
+    h2h_detect_hz: 20.0
+    start_clear_m: 1.6   # (12/16 race situations) standing + something (not a mapped wall) within 1.6 m ahead -> do not start (restart behind a stopped car: rear-ends 3/8 -> 0/8)
+    start_clear_match: 0.6   # (12/16) the start gate needs a pose that explains 60 % of the scan (a turned relocation stood 15 s at the gate)
+    relocate_search: 0.5     # (12/16) standing + localization lost > 0.5 s -> search near the last valid pose, heading +-35 deg
+    h2h_stop_lost_max: 3.0   # (12/16) an H2H STOP is released after 3 s without localization (it stood for the rest of the run)
+    # (12/16 race rule: only one `r` at the start; after a crash the marshals put the car back) RACE MODE: stuck (wheels turn, scan
+    # frozen 0.5 s) or localization lost while standing 1 s -> speed 0 + global relocalization while standing -> restart by itself.
+    # Watchdog: no latch (read from this file). docs/RACE_MODE_1216.md, utils/race_mode.py, utils/relocalize.py
+    # (12/16 B1) held steps (H2H cap / STOP, start gate, trailing Stanley, race gentle restart) are not pushed into the RMA history:
+    # after a hold the adapter z saturated (|z - clean| 3.8 vs 0.6) and stayed off through the next corners (loop inside-wall crashes)
+    rma_hold_freeze: true
+    race_mode: true
+    race_lost_hold: 1.0
+    race_map_dir: maps/run_1216_1335   # (12/16) the global search on a map of TODAY's walls (the PF keeps map_dir). On the 12/15 map
+                             # the long straight (s 21-25) is ambiguous and a moved wall gave one 2.6 m wrong pose in ~45 restarts;
+                             # with this map 0 wrong. Race day: the map of the morning lap. Missing dir -> ERROR + map_dir
+    start_clear_go: 0.3      # (12/16 race mode) the start gate opens 0.3 s after the cone ahead is clear (a person walking away)
+    self_mask: ''   # (12/16 14:30) off in the node (cost 1-2 ms per scan on the car; the solo config has none): the detection ignores our box itself (own_box in h2h_cfg)
+    lost_cap: 4.0       # (12/13) localization lost > 0.2 s -> at most 4 m/s (LiDAR only, zero preview) until valid again
+    # 11/26: localization lost > lost_switch -> the LiDAR-only PPO 12 u190 drives (143 m clean at cap 4 on Practice1126)
+    # at most fallback_speed_limit, while the localization keeps searching; back to the preview model once valid
+    # 12/03: no separate fallback. LiDAR-only models finished 0/42 on Qualify1202 in the sim (CAR_RESULTS_1202 7-2),
+    # while p39 itself drives the same with its preview switched off (sim, car-matched, mu 0.80, Qualify1202 / Practice
+    # caps 3-5: identical completion, lap +-1 %): it was trained with localization dropouts. Lost -> p39 drives with a
+    # zero preview while the localization keeps searching. (was: fallback_name ppo_s2r / fallback_algo_idx 12190)
+    fallback_name: ''
+    fallback_algo_idx: 0
+    fallback_speed_limit: 4.0
+    lost_switch: 0.3
+    # 11/26 limit test: cap 4.0 -> +0.5 every 15 s of driving -> 8.0 (speed_limit above is then ignored; 0 = off)
+    speed_ramp_start: 0.0    # 12/08 task 3: fixed cap 8 (task 2 ramp 6 -> 8 done in run_1208_1540)
+    speed_ramp_step: 1.0
+    speed_ramp_every: 15.0
+    speed_ramp_max: 8.0      # 12/03: p39 commands ~cap - 0.4 on the longest straight (replay: cap 6 -> 5.6, cap 7 -> 6.5)
+    speed_ramp_laps: 1       # step every lap (localized race-line index wraps)
+    # 12/02 straight / curve caps: straights 6.0, curves 4.5 (then 5.0, 5.5 if clean)
+    zone_cap_straight: 6.5
+    zone_cap_curve: 0.0    # off for the per-lap ramp (was 5.0)
+    zone_curv: 0.35
+    zone_brake: 2.0      # [m/s^2] braking assumed for the look-ahead (12/02 logs: about -2 on large speed drops)
+    zone_margin: 1.5
+    # (12/17) HAIRPIN + S CONTROLLER (agent_node hsc_*, branch claude/1216-hairpin-s-ctrl): see the header
+    hsc: true
+    hsc_win: '4.0:17.5'
+    hsc_blend: '0.5,0.6'
+    hsc_gains: '2.0,0.8,0.145,0.035,0.14'
+    hsc_phase: 0.006
+    hsc_vscale: 1.0
+    hsc_slow: '0,1.0'
+    ab_pattern: '-ABBA'     # in-run A/B vs 675: lap 1 675, lap 2 675, laps 3-4 controller, lap 5 675 (switch at the s20 straight gate)
+    ab_gate: 20.0
+    hsc_kv: 0.0
+    hsc_dv: '-0.80,0.10'
+    hsc_ey_out: 0.08
+    hsc_ey_k: 4.0
+    hsc_abort: '0.12,0.20'
+    hsc_entry: '0.08,0.10'
+    hsc_age: 0.06
+    hsc_align: true
+    hsc_align_hold: 0.10
+    hsc_vmin: 1.0
+    hsc_stand: 6.0
+    hsc_hist: true
+    hsc_log: 2
+    hsc_tab: '4,0.08,5.64,0.008,7.01,0.01,0.012;4.1,0.08,5.56,0.012,6.91,0.02,0.006;4.2,0.081,5.45,0.02,6.82,0.03,-0.001;4.3,0.081,5.31,0.037,6.71,0.06,-0.008;4.4,0.079,5.09,0.075,6.61,0.09,-0.015;4.5,0.078,4.89,0.109,6.5,0.13,-0.021;4.6,0.075,4.74,0.136,6.38,0.19,-0.027;4.7,0.072,4.6,0.165,6.27,0.26,-0.032;4.8,0.067,4.47,0.196,6.16,0.35,-0.036;4.9,0.063,4.36,0.213,6.06,0.45,-0.039;5,0.057,4.24,0.231,5.96,0.56,-0.041;5.1,0.051,4.16,0.261,5.87,0.69,-0.042;5.2,0.045,4.14,0.28,5.78,0.83,-0.04;5.3,0.038,4.14,0.29,5.71,0.98,-0.037;5.4,0.031,4.17,0.295,5.64,1.12,-0.032;5.5,0.024,4.24,0.294,5.58,1.26,-0.024;5.6,0.017,4.39,0.28,5.52,1.38,-0.015;5.7,0.01,4.34,0.29,5.46,1.5,-0.005;5.8,0.004,4.29,0.299,5.39,1.58,0.007;5.9,-0.002,4.33,0.294,5.3,1.64,0.02;6,-0.006,4.31,0.294,5.2,1.68,0.034;6.1,-0.009,4.12,0.321,5.09,1.72,0.049;6.2,-0.009,3.95,0.345,4.96,1.75,0.065;6.3,-0.007,3.83,0.365,4.84,1.81,0.082;6.4,-0.003,3.75,0.382,4.72,1.9,0.101;6.5,0.003,3.68,0.393,4.62,1.99,0.121;6.6,0.01,3.51,0.415,4.53,2.08,0.141;6.7,0.017,3.36,0.44,4.45,2.15,0.158;6.8,0.023,3.32,0.455,4.38,2.2,0.171;6.9,0.029,3.13,0.477,4.31,2.25,0.182;7,0.035,2.92,0.488,4.24,2.3,0.19;7.1,0.04,2.79,0.492,4.16,2.33,0.195;7.2,0.045,2.69,0.494,4.07,2.35,0.197;7.3,0.047,2.59,0.496,3.95,2.35,0.195;7.4,0.048,2.47,0.497,3.82,2.35,0.189;7.5,0.046,2.32,0.497,3.67,2.34,0.178;7.6,0.041,2.22,0.498,3.49,2.34,0.163;7.7,0.035,2.24,0.498,3.3,2.35,0.144;7.8,0.027,2.28,0.498,3.1,2.38,0.123;7.9,0.018,2.19,0.498,2.9,2.47,0.103;8,0.011,2.36,0.496,2.74,2.57,0.086;8.1,0.008,2.22,0.499,2.61,2.61,0.072;8.2,0.009,2.11,0.499,2.53,2.48,0.059;8.3,0.017,2,0.5,2.48,2.19,0.039;8.4,0.03,1.91,0.5,2.45,1.85,0.008;8.5,0.046,1.78,0.5,2.39,1.66,-0.035;8.6,0.062,1.66,0.5,2.29,1.68,-0.082;8.7,0.076,1.55,0.5,2.15,1.79,-0.121;8.8,0.087,1.41,0.5,1.97,1.79,-0.151;8.9,0.092,1.3,0.5,1.75,1.68,-0.178;9,0.089,1.41,0.5,1.54,1.66,-0.2;9.1,0.078,1.53,0.499,1.43,1.8,-0.2;9.2,0.067,1.89,0.495,1.48,1.83,-0.184;9.3,0.062,2.33,0.435,1.64,1.75,-0.173;9.4,0.06,2.73,0.22,1.82,1.75,-0.167;9.5,0.058,2.96,0.118,2,1.71,-0.163;9.6,0.054,3.18,0.02,2.18,1.5,-0.163;9.7,0.048,3.53,-0.114,2.35,1.12,-0.174;9.8,0.038,3.58,-0.208,2.52,0.65,-0.2;9.9,0.024,3.47,-0.333,2.69,0.16,-0.233;10,0.007,3.35,-0.431,2.84,-0.31,-0.253;10.1,-0.011,3.22,-0.485,2.96,-0.73,-0.243;10.2,-0.028,3.13,-0.497,3.06,-1.11,-0.219;10.3,-0.043,3.01,-0.499,3.12,-1.45,-0.197;10.4,-0.059,2.95,-0.499,3.17,-1.75,-0.177;10.5,-0.075,2.87,-0.5,3.2,-2,-0.157;10.6,-0.088,2.81,-0.5,3.21,-2.2,-0.134;10.7,-0.1,2.73,-0.5,3.21,-2.34,-0.109;10.8,-0.107,2.64,-0.5,3.19,-2.42,-0.08;10.9,-0.111,2.56,-0.5,3.15,-2.47,-0.049;11,-0.111,2.48,-0.5,3.11,-2.5,-0.016;11.1,-0.105,2.39,-0.5,3.04,-2.52,0.016;11.2,-0.096,2.29,-0.5,2.94,-2.54,0.044;11.3,-0.083,2.2,-0.5,2.82,-2.57,0.067;11.4,-0.069,2.15,-0.5,2.67,-2.62,0.084;11.5,-0.054,1.96,-0.5,2.5,-2.67,0.094;11.6,-0.041,1.86,-0.5,2.32,-2.71,0.091;11.7,-0.032,1.72,-0.5,2.15,-2.66,0.077;11.8,-0.03,1.7,-0.5,2.04,-2.49,0.061;11.9,-0.035,2.03,-0.499,2,-2.3,0.047;12,-0.046,2.26,-0.49,2.03,-2.2,0.037;12.1,-0.058,2.49,-0.413,2.11,-2.18,0.029;12.2,-0.069,2.82,-0.24,2.23,-2.16,0.022;12.3,-0.078,3.11,-0.065,2.35,-2.02,0.018;12.4,-0.085,3.27,0.003,2.47,-1.75,0.02;12.5,-0.088,3.5,0.075,2.58,-1.37,0.034;12.6,-0.088,3.55,0.184,2.69,-0.94,0.057;12.7,-0.084,3.5,0.31,2.8,-0.48,0.094;12.8,-0.077,3.42,0.409,2.91,-0.03,0.14;12.9,-0.067,3.32,0.466,3.02,0.4,0.191;13,-0.055,3.13,0.496,3.1,0.79,0.227;13.1,-0.041,3.05,0.499,3.15,1.16,0.238;13.2,-0.027,2.93,0.499,3.18,1.52,0.24;13.3,-0.014,2.8,0.499,3.2,1.83,0.245;13.4,-0.002,2.71,0.5,3.24,2.05,0.252;13.5,0.007,2.57,0.5,3.28,2.17,0.254;13.6,0.013,2.52,0.5,3.29,2.23,0.247;13.7,0.016,2.39,0.5,3.25,2.3,0.229;13.8,0.016,2.31,0.5,3.16,2.37,0.207;13.9,0.012,2.21,0.5,3.02,2.44,0.184;14,0.007,2.1,0.5,2.84,2.5,0.162;14.1,0.002,2.01,0.5,2.64,2.54,0.143;14.2,0.001,2.1,0.5,2.44,2.55,0.129;14.3,0.008,1.96,0.5,2.29,2.5,0.12;14.4,0.024,2.01,0.5,2.24,2.36,0.116;14.5,0.051,2.34,0.5,2.28,2.2,0.095;14.6,0.082,2.56,0.5,2.39,2.09,0.063;14.7,0.113,2.82,0.5,2.51,2.04,0.032;14.8,0.139,2.8,0.5,2.63,2.07,-0.012;14.9,0.16,2.84,0.5,2.75,2.12,-0.054;15,0.176,2.97,0.5,2.86,2.16,-0.094;15.1,0.188,3.1,0.5,2.96,2.19,-0.13;15.2,0.194,3.3,0.5,3.03,2.23,-0.159;15.3,0.196,3.4,0.5,3.08,2.31,-0.18;15.4,0.194,3.6,0.499,3.12,2.42,-0.19;15.5,0.188,3.79,0.499,3.14,2.55,-0.189;15.6,0.18,3.93,0.497,3.17,2.69,-0.175;15.7,0.17,4.13,0.476,3.19,2.82,-0.151;15.8,0.161,4.25,0.437,3.21,2.92,-0.117;15.9,0.152,4.44,0.377,3.23,2.98,-0.074;16,0.146,4.57,0.317,3.25,2.99,-0.024;16.1,0.143,4.73,0.27,3.26,2.92,0.03;16.2,0.143,4.96,0.196,3.29,2.79,0.084;16.3,0.147,5.07,0.12,3.32,2.58,0.137;16.4,0.155,5.4,-0.07,3.36,2.3,0.185;16.5,0.166,5.54,-0.144,3.41,1.93,0.227;16.6,0.18,5.68,-0.17,3.47,1.48,0.259;16.7,0.197,5.88,-0.222,3.54,0.98,0.279;16.8,0.217,5.96,-0.246,3.62,0.47,0.287;16.9,0.238,5.95,-0.264,3.72,-0.01,0.282;17,0.261,5.86,-0.288,3.82,-0.45,0.267;17.1,0.284,5.78,-0.294,3.93,-0.83,0.244;17.2,0.306,5.81,-0.27,4.04,-1.14,0.212;17.3,0.327,5.94,-0.232,4.14,-1.35,0.175;17.4,0.346,6.06,-0.195,4.22,-1.47,0.136;17.5,0.362,6.26,-0.112,4.29,-1.52,0.096'

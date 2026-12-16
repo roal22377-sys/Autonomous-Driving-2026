@@ -1,0 +1,19 @@
+{
+ "run": "1217_0024",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "366e7f22",
+ "notes": "Run 53 = 675 + fast release (mux hands over at r), H2H active, 16.6 V. Wheels-up s/r checks, then laps 12.30 / 9.86 / 9.94 / 10.17 / 10.22 (9.86 = best lap so far), then obstacle laps: 2 VESC fault-4 (static object v_cap flicker at s 21.6; following cut at s 24) and a swerve toward the left wall on the straight (d +0.85, 0.35 m from the wall). Handover +67 ms, wheels +90 ms after r.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "model_675",
+  "fast_release",
+  "h2h_active",
+  "obstacle",
+  "vesc_fault",
+  "best_lap"
+ ]
+}

@@ -27,22 +27,29 @@ N[36]="674@100M 긴 길 5랩 (622 + H2H·재배치·정지 강건화 학습, 시
 N[37]="675@50M 긴 길 5랩 (622 + 혼자 주행 재배치·정지 강건화 학습, 시뮬 5랩 52.25)"; M[37]=race675g_finL_vgm_h2h
 N[42]="675 + 헤어핀 H 5랩, 한 주행 안 A/B -ABBA (1랩 기준, 2~5랩 규칙 뺌/넣음/넣음/뺌 (H2H는 항상 켜짐); 켬: s7.15~9.15 속도 명령에 최대 +0.20 m/s 더함, 조향은 정책 그대로)"; M[42]=race675g_finL_vgm_h2h_hph
 N[43]="675 + 헤어핀 V 5랩, -ABBA (켬: s6.2~9.85 속도 명령을 V 표 쪽으로 최대 +-0.25 m/s, 최저점 s8.95, 탈출은 올리기만; 조향 그대로)"; M[43]=race675g_finL_vgm_h2h_hpv
+N[47]="675 + 헤어핀+S 통째 제어기 표 C (적응용, H2H 켬): s4~17.5 조향·속도를 실차 기준표로 직접; 1랩 675, 2·3랩 제어기 0.85배, 4·5랩 1.0배 — 바퀴마다 [hsc] pass 줄 확인"; M[47]=race675g_finL_vgm_h2h_hsc1
+N[48]="675 + 헤어핀+S 통째 제어기 표 A (빠른 쪽, 구간 3.93초 목표), -ABBA (3·4랩 제어기 1.0배) — 47이 깨끗할 때만"; M[48]=race675g_finL_vgm_h2h_hsc2
 N[49]="675 + 구간 바닥 속도 Z 0.85, -ABBA (켬: s6.5~16.5 속도 명령이 레이스라인 속도의 85 % 아래로 안 떨어지게 최대 +0.40 m/s, 올리기만; 조향 정책; 바깥 10 cm·방향 15°·벽 20 cm면 해제)"; M[49]=race675g_finL_vgm_h2h_zf85
 N[50]="675 + 구간 바닥 속도 Z 0.75, -ABBA (49번보다 약하게: 레이스라인 속도의 75 %)"; M[50]=race675g_finL_vgm_h2h_zf75
 N[53]="675 + 빠른 출발 넘김 (fast release, H2H 켬): r 누르면 mux가 곧바로 에이전트로 넘김 (0.2초 기다림 없음). 37번과 같은 정책·규칙. 먼저 바퀴 띄우고 s/r 10번"; M[53]=race675g_finL_vgm_h2h_fastrel
 N[54]="53 + 출발 슬립 제한 약하게 (첫 출발만: launch_hold_t 0.45, 바퀴+0.42; r에서 무장, 로그 [launch]/[rule] launch_test 확인), 53번과 번갈아 출발 3번씩"; M[54]=race675g_finL_vgm_h2h_fastrel_lb2
+N[51]="BC-1 7675 = 675을 오늘 실차 최고 헤어핀+S 통과로 모방 미세조정 (H2H 켬) 5랩: 헤어핀 진입 s6.3~8.6 속도 명령 +0.07~0.12, S2 바닥 s13.5~15.5 +0.05~0.09 m/s, 조향·S1·나머지 = 675; 37번 2312 기록과 비교"; M[51]=race7675g_finL_vgm_h2h
+N[52]="BC-2 7676 = BC-1 + 기준표 A 쪽 헤어핀 진입 올리기 (H2H 켬) 5랩: 헤어핀 진입 +0.13~0.14, S2 바닥 +0.08~0.10 m/s; 51번이 깨끗할 때만"; M[52]=race7676g_finL_vgm_h2h
 case "${1:-}" in
   setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
   end) exec tools/drive_session.sh --finish ;;
   upload)
-    tools/drive_session.sh --fetch-all run_1216_1 || echo "[warn] 차에서 못 가져온 로그가 있음 - 이미 받은 것만 올림"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_*1216*.csv" logs/ 2>/dev/null || echo "[warn] H2H csv 없음 (H2H 주행을 안 했으면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/ctl_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] ctl csv 없음 (00:40 빌드 전 주행이면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/vesc_*121[67]*.csv" logs/ 2>/dev/null || echo "[warn] vesc csv 없음 (01:20 빌드 전 주행이면 정상)"
-    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_hp_*.csv" logs/ 2>/dev/null && git add -f logs/h2h_hp_*.csv || true   # (12/17) 42/43 헤어핀 규칙 기록
-    ls -d logs/run_1216_1*_extracted >/dev/null
-    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; git add -f logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
-    git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
+    # (12/17 00:55) 12/17 runs were missed (patterns were 12/16 only): fetch 12/16 evening + every 12/17 bag
+    tools/drive_session.sh --fetch-all run_1216_2 || echo "[warn] 12/16 저녁 로그 중 못 가져온 것 있음"
+    tools/drive_session.sh --fetch-all run_1217 || echo "[warn] 12/17 로그 중 못 가져온 것 있음 (아직 주행 없으면 정상)"
+    for p in "h2h_*121[67]*.csv" "ctl_*121[67]*.csv" "vesc_*121[67]*.csv" "h2h_hp_*.csv"; do
+      scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/$p" logs/ 2>/dev/null || echo "[warn] $p 없음 (그 기능 안 쓴 주행이면 정상)"
+    done
+    git add -f logs/run_1216_2*_extracted logs/run_1217_*_extracted 2>/dev/null || true
+    git add -f logs/h2h_*121[67]*.csv logs/ctl_*121[67]*.csv logs/vesc_*121[67]*.csv logs/h2h_hp_*.csv 2>/dev/null || true
+    [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
+    echo "[upload] 올릴 로그 폴더:"; git diff --cached --name-only | grep -oE "logs/run_121[67]_[0-9]+_extracted" | sort -u
+    git diff --cached --quiet || git commit -m "FOR LAB PC: car logs $(date +%m%d_%H%M) ($(git diff --cached --name-only | grep -oE 'run_121[67]_[0-9]+' | sort -u | tr '\n' ' '))"
     git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
   [1-9]|[1-9][0-9])
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
