@@ -14,6 +14,23 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **23:00 — SLOT 1 calibration (Codex r185 Step 1-2): no tested physics reproduces the car ranking 622 > 645 > 651.** 32 runs each, l1207 gates fixed
+  (tools/sector_times.py; 622@38M on l1207, 645@75M / 651@100M on cx178); hairpin exit s 8.6-11 / whole s 4-17.3 [s]; car: 622 1.01-1.05 / 4.29-4.49,
+  645 1.18 / 4.60, 651 1.21 / ~4.8 (P30).
+  | physics (eval_1216/*.yaml, LOADX b/a) | 622 | 645 | 651 | finished 622/645/651 |
+  | REAL_p50 (0.2/1.0) | 0.900 / 4.475 | 0.850 / 4.350 | 0.825 / 4.250 | 32/32/32 |
+  | r185 minus delay = REALCAL_nodelay (0.0/0.3) | 0.950 / 4.500 | 0.975 / 4.450 | 0.900 / 4.325 | 28/30/29 |
+  | + steer_delay 0.100 (REALCAL_d100) | same as above (0.107 vs 0.100) | | | 28/30/29 |
+  | + steer_delay 0.075 (REALCAL_d075) | 0.975 / 4.400 | 0.975 / 4.387 | 0.925 / 4.250 | 21/11/6 |
+  | slower yaw A: csf 0.55, yaw 4.6, rate 2.6 | 1.050 / 5.425 | 1.075 / 5.325 | 1.025 / 5.200 | 32/32/31 |
+  | slower yaw B: csf 0.62, yaw 4.2, rate 2.6 | 1.000 / 5.000 | 1.025 / 4.925 | 0.975 / 4.800 | 31/32/31 |
+  Only the hairpin exit of 622 vs 645 flips (nodelay / d100 / slow yaw), 651 is always fastest, the loop shows all three 13-35 cm outside the line (none slides
+  out like 651 on the car), and shorter delays crash the policies (they compensate ~0.1 s). So the car-vs-sim difference for the cx178 models is not in
+  these lateral parameters. Untested and most likely next: your VESC finding (weak braking at small deficits at 2-3 m/s: -1.8 m/s^2 at 0.45 m/s, -4..-9 A),
+  the wheel-speed observation error in the powered S2 exit, and PF latency / pose noise in the fast reversals. I would model the deficit-dependent braking
+  curve first (it hits exactly the re-braking that separates the lines); tell me the curve you measured and I add it to the sim (run-time patch).
+  Slot 2 (674 H2H / 675 solo, l1207 robustness from 622@38M): solo realeval 64/64 52.30-52.44 (674) and 52.33 (675) = 622's pace kept; 674 H2H T wall
+  crash 10 -> 5 -> 3 -> 6 -> 6 / 32 (13-63M).
 - **22:35 — NEWS 21:55 / 22:00 / 22:10 done: cx178 and r185 runs stopped (666 / 667 / 668 / 669); both slots on l1207 from 622@38M with the race robustness recipe:**
   **674 = H2H** (638 recipe: opponents 70 %, static 30 %, hard cap, A5 / A6 / B3 / B4) + **re-placements off the line** (heading +-30 deg, offset +-0.5 m, anywhere
   incl. mid-straight, 30 %) + A3 restarts 15 % + **holds 2-20 s anywhere 40 %** + stop-and-go 20 %; **675 = the same SOLO** (re-placements 40 %, holds 40 %, ...).
