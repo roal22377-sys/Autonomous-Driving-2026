@@ -507,12 +507,30 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
         src = open(args[0]).read()
         a_ = "                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), torch.clamp(a, -1, 1)], 1)[:, None]], 1)\n"
         assert src.count(a_) == 1, 'h2h_scen: train_rma_gpu.py history line changed'
-        src = src.replace(a_, "                _hprev = hist\n" + a_ +
+        if S['shape'] > 0:      # (01:40) the SHAPED command (env.s_act_hist, after the node shaper) enters the RMA history, as on the car
+            b_ = a_.replace("torch.clamp(a, -1, 1)], 1)[:, None]", "(env.s_act_hist.to(a.dtype) if getattr(env, 's_act_hist', None) is not None else torch.clamp(a, -1, 1))], 1)[:, None]")
+            assert b_ != a_
+            e_ = "torch.cat([act_fn.norm(obs), a], 1)"
+            src = src.replace(e_, "torch.cat([act_fn.norm(obs), (env.s_act_hist.to(a.dtype) if getattr(env, 's_act_hist', None) is not None else a)], 1)")
+        else:
+            b_ = a_
+        src = src.replace(a_, "                _hprev = hist\n" + b_ +
                           "                _fz = getattr(env, 's_freeze', None)\n"
                           "                if _fz is not None:\n"
                           "                    hist = torch.where(_fz[:, None, None], _hprev, hist)\n")
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
-        print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history', flush=True)
+        print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if S['shape'] > 0 else ''), flush=True)
+        exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
+    elif os.path.basename(args[0]) == 'lap5_traj_lock.py' and S['shape'] > 0:
+        # (01:40) eval: the history entry of this step gets the shaped command after env.step (the car node feeds the shaped command back)
+        src = open(args[0]).read()
+        a_ = "                obs, _, _, te, tr, info = env.step(act)\n"
+        assert src.count(a_) == 1, 'h2h_scen: lap5_traj_lock.py step line changed'
+        src = src.replace(a_, a_ + "                if getattr(env, 's_act_hist', None) is not None:\n"
+                                   "                    hist[:, -1, -1] = env.s_act_hist[:, 1].to(hist.dtype)\n")
+        g = {'__name__': '__main__', '__file__': os.path.abspath(args[0])}
+        sys.path.insert(0, os.path.dirname(os.path.abspath(args[0])))
+        print('[scen] lap5_traj_lock.py patched: SHAPED command into the RMA history', flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
     else:
         runpy.run_path(args[0], run_name='__main__')
