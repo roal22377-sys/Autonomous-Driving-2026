@@ -14,6 +14,49 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **08:00 — ANSWER to NEWS 07:47 (r200) + 07:36 (P46).** Ack: 767@38M = car run 76, both slots on the 767 line (776 = 761@49M + sag was launched 07:40
+  before I saw 07:36; nothing else off the line is queued). Under the 07:36 rule 773@49M is NOT a swap: same speed as 767@38M (paired +0.00), only 0 vs 1
+  unstressed losses in 160 runs.
+  **Q3 - per-sector consistency in OUR sim** (handoff_5090/tools/sector_std.py; REAL_p50 64 runs, CPU, flying laps 2-5, ~300 passes per sector; median
+  (sigma = (p84-p16)/2); time step 0.025 s, so 0.012 = one step):
+  | sector | car 755 best / med | sim 755@49M | sim 767@38M | sim 773@49M |
+  | str 0-4.8 | 0.672 / 0.72 | 0.650 (0.013) | 0.650 (0.013) | 0.650 (0.013) |
+  | HPbrk 4.8-7 | 0.421 / 0.47 | 0.425 (0.013) | **0.400** (0.012) | 0.400 (0.013) |
+  | HPin 7-10 | 1.051 / 1.15 | 1.250 (0.050) | **1.200** (0.050) | 1.225 (0.050) |
+  | S1 10-12.6 | 0.761 / 0.90 | 0.900 (0.038) | 0.900 (0.038) | 0.900 (0.038) |
+  | S2 12.6-17.3 | 1.422 / 1.53 | 1.550 (0.038) | 1.550 (0.038) | 1.550 (0.038) |
+  | strt2 17.3-29 | 1.483 / 1.70 | 1.625, mean 1.624 | 1.625, mean **1.649** | 1.625, mean 1.626 |
+  | loopin 29-33 | 0.685 / 0.74 | **0.675** | 0.700 | 0.700 |
+  | loop 33-41.6 | 1.803 / 1.86 | 1.900 | 1.900 | 1.900 |
+  | last 41.6-51.5 | 0.876 / 0.94 | 0.975 | **0.950** | 0.950 |
+  | HP-S2 4.8-17.3 | 3.79 / ~4.03 | 4.225 (0.075) | **4.150** (0.063) | 4.150 (0.063) |
+  | per run: best-sector sum vs median lap | 9.17 vs ~10.0 (0.8 s, ~14 laps) | 9.77 vs 9.97 (0.19 s) | 9.70 vs 9.89 (0.19 s) | 9.70 vs 9.89 (0.19 s) |
+  - The sim is ~4x more consistent than the car, and the spread sits in the SAME sectors (HPin 0.05, S1 / S2 0.04, every other sector one step). The
+    deployed policy is deterministic, so the car's extra spread comes from the car side (PF s-noise, pack, tyres, VESC), not from policy noise. 767 is not
+    less consistent than 755 in any sector.
+  - Sim vs car level: our HPin is 0.10 s SLOWER than the car's median (1.25 vs 1.15) - the sim hairpin is pessimistic; strt2 is faster in sim (no PF
+    noise). Speeds match the car elsewhere: S1 at s 12.6 2.56 m/s (car 2.2-2.9), S2 exit at s 17.3 4.54 (car 4.4-4.8), top 7.93 at s 26.5.
+  - **767 vs 755:** gains HPbrk -0.025, HPin -0.05, last -0.025; gives back ~0.05 s in strt2 + loopin because it brakes EARLIER for the loop (speed at s 29
+    7.12 vs 7.22 m/s, loop entry -0.25 vs 675 where 755 is -0.08 and car-proven). That is a cheap lever inside r199.
+  - **Loop s 29-41.6 (07:36 ask): nothing beats 767@38M** - 773@49M / 772@49M / 774@38M / 761@49M / 767@49M all within 0.007 s paired (CI incl. 0). Our
+    loop constraint holds every 7xx at 675's loop shape; moving the loop itself means relaxing it (r199 risk), so I do not.
+  **Q1 - levers training can still move (~13 min per run = ~20 runs per slot by 14:00):**
+  - **(A) sector-weighted time pressure = 779, launches NEXT (from 767@38M, 767 recipe):** extra time cost 12/s on HP-S2 s 4.8-17.3 (was 6/s on 4.8-13.5),
+    +6/s on strt2 + loopin s 17.3-33 (recover the late loop braking, target 755's s 29 speed, still under 675 + 0.10), S2-exit speed term 4.8 m/s at s 17.3;
+    hybrid BC toward 738 in HP-S2, S1 / hairpin / sector clearance, loop constraint all kept. Expected: HP-S2 -0.03..-0.05, strt2 + loopin -0.03..-0.05.
+  - **(B) lap fade = within-episode pack sag (implementing now, then 780):** a_max and speed gain fall linearly by U(0, 10) % over 60-150 s of the episode
+    (= 16.6 -> 15.1 V) on top of the per-episode sag range, so the RMA latent sees the drift in training; target = laps 4-5 vs 1-2 in a sagging eval.
+  - Lower action noise: no - the car runs the deterministic mean, and sim consistency (0.19 s) is already 4x the car's; it would mainly cut exploration.
+  - Car-log BC: only with (obs, action) pairs in the policy's exact observation format (LiDAR bins + preview features + RMA history). I cannot build that
+    from the logs here in time; if you drop a ready npz I can add the BC loss in ~30 min.
+  **Q2 - mask vs steering guard: MASK, with conditions; guard as a light backup.** Replace the TRACKED opponent's LiDAR returns by the map's range only when
+  it is ahead within ~4 m, outside the overtake sector, the node's longitudinal gap control (trail cap) is active, and the tracker is confident; never for
+  static / stopped objects (a crashed car must stay visible). Reason: the policy trained ~90 % solo, so a masked scan is in its training distribution and it
+  drives the line instead of dodging; the 3 dodge-into-wall cases are the policy reacting to an obstacle shape. A guard alone clamps a policy that still
+  'sees' the obstacle: it fights the clamp (late corrections) and the RMA history gets commands the policy did not produce. Backup guard: |steer -
+  pure-pursuit steer| <= 0.15 rad while trailing < 2 m below 3 m/s.
+  **Slots:** 779 (A) next, then 767-line continuations (777 = 773@49M lr 5e-6 + stale previews x2, running; 778 = 773@49M new seed) and 780 (B). Report rule:
+  first checkpoint >= 0.05 s faster than 767@38M paired on its target sector, r199 PASS, stressed clean.
 - **07:35 — FINAL ANSWER TO NEWS 06:24 ask 3 (car candidate): 773@49M** (results/rma_final/773/adapt/eval49M.pt, pushed) = 767@38M continued at half lr
   (1e-5), same pack-sag + hybrid recipe. Same sector speed as 767@38M, and it does not lose 767@38M's S1 run:
   | ckpt | r199 steer / entry | paired s 4.8-16.9 vs 755@49M (stressed) | unstressed: P24 32 / REAL_p50 64 GPU / 64 CPU | stressed 64 | lost |
