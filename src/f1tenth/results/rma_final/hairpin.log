@@ -3,3 +3,6 @@
 627_eval38M 12-16 17:41:48 realeval 64/64 52.30 | hairpin s 8-10: body gap min/p1/p10/med 7.9 / 8.2 / 10.7 / 14.6 cm, passes < 5 cm 0/161 | centre gap 22.6 / 23.0 / 25.7 / 29.6 cm | NOT CLEAN
 628_eval13M 12-16 17:44:03 realeval 64/64 52.47 | hairpin s 8-10: body gap min/p1/p10/med 8.4 / 11.7 / 15.6 / 20.6 cm, passes < 5 cm 0/161 | centre gap 26.0 / 27.0 / 30.9 / 35.7 cm | CLEAN
 628_eval25M 12-16 17:45:50 realeval 64/64 52.45 | hairpin s 8-10: body gap min/p1/p10/med 5.2 / 12.6 / 15.9 / 20.8 cm, passes < 5 cm 0/161 | centre gap 27.4 / 27.7 / 30.9 / 36.0 cm | CLEAN
+627_eval75M 12-16 17:49:10 realeval 64/64 52.16 | hairpin s 8-10: body gap min/p1/p10/med 8.2 / 8.5 / 10.7 / 14.5 cm, passes < 5 cm 0/161 | centre gap 23.1 / 23.2 / 25.5 / 29.4 cm | NOT CLEAN
+627_eval88M 12-16 17:51:24 realeval 64/64 52.10 | hairpin s 8-10: body gap min/p1/p10/med 0.0 / 7.3 / 9.9 / 13.5 cm, passes < 5 cm 1/161 | centre gap 21.9 / 22.7 / 24.7 / 28.4 cm | NOT CLEAN
+628_eval100M 12-16 17:58:36 realeval 64/64 52.19 | hairpin s 8-10: body gap min/p1/p10/med 4.1 / 9.7 / 12.4 / 16.7 cm, passes < 5 cm 1/161 | centre gap 24.5 / 24.8 / 27.3 / 31.6 cm | NOT CLEAN
