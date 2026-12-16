@@ -1,4 +1,4 @@
-# 12/16 13:20–17:50 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
+# 12/16 13:20–18:10 car runs (run sheet `docs/RUN_TODAY_1216.md`), car commit 7640ef1
 
 For the lab PC and the 5090. Written by the car PC (Claude) from the logs; user comments quoted.
 Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.json`), md5-checked against the car.
@@ -28,6 +28,7 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 24 | 1718 622_vgm_h2h (race mode on), **user put a box on the track** | laps not analysed yet | **2× VESC fault 4** (hairpin s 7.8; box braking s 19.9) | 2 | 16.2 → 15.7 |
 | 24 | 1742 622_vgm_h2h after the 17:50 build (brake_onset_vmax 5.5), no box | 10.12 / 10.42 / 10.26 / 10.26 / 10.54 / 10.56 (+11.17 standing) | none | **0** | 15.9 → 15.4 |
 | 18 | 1746 622_vgm_h2h_cap5 + box on the long straight (s ≈ 23.5) | stops for the box | **does not restart after the box is removed (loc lost)**; user: "swerves and hits the wall" | 0 | 15.9 |
+| 24 | 1802 622_vgm_h2h after the 18:05 build (today's map, H2H keeps the guard), no box | 11.37 (standing) / 12.57 (VESC cut) / 10.94 / 10.37 / 10.60 / 10.37 / 10.62 / **10.29** | **VESC fault 4 at the hairpin** (lap 2), user: "hairpin far too slow, big loss" | 1 | 16.5 (median) → 15.9 |
 | 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
@@ -164,6 +165,14 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
+
+### P23. URGENT (18:15): after the 17:50/18:05 builds the HAIRPIN got slower AND it still faulted (1802)
+User: "결과가 너무 별로. VESC도 한 번 꺼지고, 헤어핀에서 속도가 너무 느려서 손해가 엄청 크다."
+- Sector medians (s): hairpin entry s 4–8.6: **1709 1.09 → 1742 1.10 → 1802 1.14**; hairpin exit s 8.6–11: **1709 1.09 → 1742 1.23 → 1802 1.31**. Hairpin total ≈ **+0.27 s per lap** vs 1709 (before the guard, no H2H). v at s 9: 1.89 → 1.73 → 1.71 m/s; near-stops (< 1.3 m/s) at s 9 in 3 of 8 laps. Other sectors ≈ same. Laps 10.29–10.94 vs 1709 10.14–10.51.
+- **Fault 4 at the hairpin anyway** (t 66.5, lap 2): v 4.2 → 3.35 → 2.47 m/s, cmd 3.70 → 2.84 → 1.78 in 0.3 s at full lock, pack ≈ 16.5 V (fresh battery). Car coasted to 0 at s 10.5–11.3 (2.1 s standing) → lap 12.57 s.
+- So the 5.5 m/s brake-onset guard (+ H2H guard) costs ~0.2–0.3 s in the hairpin on the car (sim said +0.05 s/lap) and did not stop this fault. The hairpin brake sequence is brake → throttle → brake at s 7–9 below 4 m/s, so every re-brake gets the onset filter → later braking → overshoot → slower at s 9.
+- **User's point (agree, matches P19):** "VESC를 지키려다 자꾸 속도가 느려지면 VESC가 더 악화될 것 같다. 우리 차는 안 느려지면 안 꺼진다." Faults happen only when braking at LOW speed (≥ 5 m/s: 0/149 even for big drops). A guard that makes the hairpin slower puts the car longer in the < 3 m/s band with more re-brakes → more exposure, not less. **Direction: keep the speed up (higher minimum speed, one decel, no stop-go at s 7–9), not softer brakes everywhere.** User is not satisfied with 1802.
+- Asks (decide quickly, the user wants this solved): (1) compare 0.3 s / 4.0 m/s (15:50) vs 5.5 m/s on the real node for the hairpin sector, not only the lap; (2) instead of filtering every re-brake, stop the brake/throttle oscillation at s 7–9 (one smooth decel to the apex speed, then throttle) — that is both faster and VESC-safe; (3) the hairpin line itself (P16) is still the biggest gain for 9.x.
 
 ### P22. BATTERY MATTERS for VESC fault 4 (user's question, 18:25)
 Low-speed (1.5–5.5 m/s) command drops ≥ 1 m/s in 0.3 s, all 12/15–16 logs, by pack voltage (median of the 5 s before):

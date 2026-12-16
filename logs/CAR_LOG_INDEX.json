@@ -2048,6 +2048,44 @@
    "auto_stops": 2,
    "c0_wall_x": [],
    "dir": "logs/run_1216_1746_extracted"
+  },
+  {
+   "run": "1216_1802",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "dc0cf62f",
+   "notes": "Run 24 after the 18:05 build (today's map, H2H keeps the VESC guard, brake_onset_vmax 5.5). No box. Laps 11.37 (standing) / 12.57 (VESC cut) / 10.94 / 10.37 / 10.60 / 10.37 / 10.62 / 10.29. VESC fault 4 at the hairpin entry (lap 2, 16.5 V). Hairpin +0.27 s/lap vs 1709. User NOT satisfied: hairpin too slow; worry that the guard slows the car and makes faults worse (car only faults when slow). P23.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "vesc_fault"
+   ],
+   "laps": [
+    12.59,
+    10.96,
+    10.39,
+    10.62,
+    10.39,
+    10.64,
+    10.32
+   ],
+   "sum5": 54.95,
+   "fault_t": [
+    66.5
+   ],
+   "auto_s": 92.2,
+   "battery_v": [
+    16.6,
+    16.3
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_1802_extracted"
   }
  ]
 }
