@@ -2,6 +2,23 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★★★ (07:45) USER: "뭔가 어떤 정책이 들어가고 자꾸 헛것 보고 천천히 운행하는 듯" — every added safety rule is making the car slower
+The user feels that since the H2H / safety layers were added, the car keeps seeing things that are not there and drives slowly. The logs agree:
+| run (build) | solo? | H2H cap active (share of driving rows) | ghost hits | lost-hold cuts |
+|---|---|---|---|---|
+| 0236 (53) | solo | 0.3 % | 1 | 0 |
+| 0454 (65) | solo | **0 %** | 0 | 0 |
+| 0610 (71, b66b) | solo | 2.2 % | 6 (s 23–28, **s 40 cap 0**, s 5) | 2 |
+| 0615 (72, b66b) | solo | 8.8 % | 6 | 2 |
+| 0716 (73, b70) | solo | 0.8 % | 3 (s 26–27) | 0 |
+| 0720 (70, b70) | solo part | — | 1 (s 26.5) | 0 |
+**There was never an opponent on the track in these runs.** Every ghost hit costs 0.3–0.9 s; the best laps (9.77–9.94) are only reached on laps without a hit.
+What the user wants (decision for the next builds):
+1. **No rule may slow the car down unless a real car is confirmed in front of it.** Confirmed = car-size, seen ≥ 0.3 s on our line, not on a mapped wall / cone, ideally moving. Everything else (`kind new`, `n_obs 1`, size < 0.2 m, static on the map edge) → ignored, no cap.
+2. **Solo / lap-time runs: H2H off** (or an `h2h: off` switch in the yaml) until 1. is proven on replays 0610 / 0615 / 0716 / 0720 = 0 caps.
+3. Same principle for every other rule (lost-hold, start gate, restart): if it does not prevent a real crash, it must not cut speed.
+4. Please list in RUN_TODAY which rules are active in each build and what each one can do to the speed, so the driving PC can tell the user why the car slowed.
+
 ## (07:40) P46 — runs 73 (b70 + 755) / 70 (b70 + 675) — USER: "잘 달리다가 갑자기 느려질 때가 있음 (뭔가 봤나?), 트래킹하다 박을 때도 있었음"
 **Both runs on low packs** (73: 16.0 → 15.4 V, 70: 15.9 → 15.1 V) — lap times are pessimistic, 70 vs 73 is not a fair model comparison.
 | run | laps | 5 laps | VESC | crash | ready / start |
