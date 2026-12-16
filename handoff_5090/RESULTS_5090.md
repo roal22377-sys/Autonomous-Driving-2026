@@ -6,8 +6,8 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
 - **CURRENT BEST (v2, updated 18:19): 629@100M realeval REAL_p50 64/64, 5 laps 52.17 s** (results/rma_final/629/adapt/eval100M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
-- **H2H (candidate, 18:05): 636@25M** (results/rma_final/636/adapt/eval25M.pt, from 622@38M, REAL physics + opponents): solo realeval 64/64 52.39 s (622@38M 52.49);
-  H2H probe T contact 0/32, **wall crash 4/32** (622@38M 15/32, 636@13M 9/32), S never passes a static obstacle (contact 1/32). Restart-wall-contact probe: none yet.
+- **H2H (pick, 19:50): 638@50M** (results/rma_final/638/adapt/eval50M.pt, from 636@63M + the H2H scenario patch, old line): solo realeval 64/64 52.15 s;
+  H2H probe T contact 0/32, wall crash 1/32 (622@38M 15/32); RESTART probe contact 0/32, wall 3/32. Later H2H runs (640 / 643) hold T 1/32 but solo 62-63/64.
 - **LINE CANDIDATE (19:48): 646@100M on the Codex line cx178** (results/rma_final/646/adapt/eval100M.pt, course = handoff_5090/eval_1216/line_cx178.npz, from 629@100M
   via 645 -> 646): realeval REAL_p50 64 on cx178 **63/64, 5 laps 51.41 s = -0.76 s / 5 laps = -0.152 s/lap vs 629@100M (52.17, old line)** -> meets the 0.15 s/lap gate;
   not <= 51.0. s 4-17.3 4.33 s (629: 4.40), re-brakes 4.4/lap, vmin s 8-10 1.94; hairpin p10 12.0 cm (the line itself sits at 0.30 m centre clearance). Real node please.
