@@ -394,14 +394,16 @@ class AgentNode(Node):
     # So: for vesc_shape_on_t s after a brake starts (command < wheel - 0.05; re-armed when the command rose 0.15 during a brake) the
     # command stays >= wheel - vesc_shape_on_err and falls <= vesc_shape_step per message (a late message gets no bigger step);
     # then <= vesc_shape_rate_mid m/s^2 (>= vesc_shape_low_v), vesc_shape_rate_low below it, vesc_shape_crawl_rate below
-    # vesc_shape_crawl_v (stops to 0 ramp). The part above the wheel speed + 0.1 is cut at once (no braking current). Urgent
-    # braking keeps the shape too: a cut-out removes ALL braking (the RSS law already assumes 4.0 / 3.0 m/s^2 above / below 3 m/s).
+    # vesc_shape_crawl_v (stops to 0 ramp). The part above the wheel speed + 0.1 is cut at once (no braking current). H2H urgent
+    # level 2 (contact otherwise): no rate limits, only command >= wheel - vesc_shape_urg_err (1.0: fault 4 rate ~0.6 % below it)
+    # and the per-message step.
     # Log: logs/vesc_*.csv (requested vs sent command, publication interval, scan / odom age, cap, urgency, onset state)
     self.declare_parameter('vesc_shape', True)
     self.declare_parameter('vesc_shape_vmax', 4.5)
     self.declare_parameter('vesc_shape_on_rate', 0.0)        # [m/s^2] brake start rate limit (0 = off: on_err / step instead)
     self.declare_parameter('vesc_shape_on_err', 0.7)         # [m/s] brake start: command >= wheel - on_err
     self.declare_parameter('vesc_shape_step', 0.3)           # [m/s] brake start: fall per message
+    self.declare_parameter('vesc_shape_urg_err', 1.0)        # [m/s] H2H urgent level 2 (contact otherwise): command >= wheel - urg_err
     self.declare_parameter('vesc_shape_on_t', 0.3)
     self.declare_parameter('vesc_shape_rate_mid', 9.0)
     self.declare_parameter('vesc_shape_dt_max', 0.05)
@@ -3148,6 +3150,11 @@ class AgentNode(Node):
         lim = base - r * dt if r > 0 else -1e9
         if on_:                                    # brake start: at most on_err below the wheels, at most `step` per message
           lim = max(lim, min(base, vw - float(gp_('vesc_shape_on_err'))), base - float(gp_('vesc_shape_step')))
+        if int(getattr(self, 'h2h_urgent', 0) or 0) >= 2:
+          # contact otherwise (H2H urgent level 2): no rate limit, only <= urg_err below the wheels and `step` per message
+          # (the hardbrake sim: a leader stopping dead 3-4 m ahead -> contact 8 of 8 with the 3 m/s^2 low-speed rate)
+          lim = max(min(base, vw - float(gp_('vesc_shape_urg_err'))), base - float(gp_('vesc_shape_step')))
+          self.vs_stage = 'urgent'
         if cmd < lim:
           out = lim
           self.vs_hits = getattr(self, 'vs_hits', 0) + 1
