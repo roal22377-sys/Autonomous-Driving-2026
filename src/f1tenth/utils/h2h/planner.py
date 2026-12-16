@@ -380,7 +380,52 @@ class H2H:
             return cap
         return v_cap
 
-    def _side_rule(self, res, obs, t, v, d_e):
+    def _side_pass_ok(self, o, t, v, d_e, s_e, lf):
+        '''(12/17 P47, sm.side_pass = [s_lo, s_hi, d_min, dv_min, v_slow], default None = never) a moving car OFF our corridor that we may
+        pass instead of the side latch (USER decision pending; e.g. a slow opponent restarting after its crash beside our line): ALL of
+        - we are inside a pass window (s_lo..s_hi; sm.side_pass_win [[lo, hi], ...] replaces it), race-line s
+        - centre-to-centre lateral |d - d_e| >= d_min now AND predicted side_pred s ahead (0.2 m less once the pass has started)
+        - it is slower than us by >= dv_min, or slower than v_slow (our speed = max(v, plan speed here))
+        - the pass completes (our rear 0.3 m past its front) before the window ends, at our speed, with 1 m to spare
+        else None (the side latch takes it, smooth decel as before)'''
+        c = self.sm.cfg
+        sp = c.get('side_pass')
+        if not sp or s_e is None or lf is None:
+            return False
+        s_lo, s_hi, d_min, dv_min, v_slow = (float(q) for q in sp)
+        wins = c.get('side_pass_win') or [[s_lo, s_hi]]
+        L = float(lf.L)
+        s0 = float(s_e) % L
+        win = next(((float(a), float(b)) for a, b in wins if 0.0 <= (s0 - float(a)) % L <= (float(b) - float(a)) % L), None)
+        if win is None:
+            return False
+        st_ = getattr(self, 'spass', None) or {}
+        started = st_.get('id') == o.get('id') and t - st_.get('t', -9.0) < 0.3
+        dmin_ = d_min - (0.2 if started else 0.0)
+        dd = float(o['d']) - float(d_e)
+        ddp = dd + float(o.get('vd', 0.0)) * float(c.get('side_pred', 0.6))
+        if abs(dd) < dmin_ or abs(ddp) < dmin_ or dd * ddp < 0.0:
+            return False
+        vs = max(float(o['vs']), 0.0)
+        try:
+            vplan = float(lf.v[int(lf.index(s0))])
+        except Exception:                        # noqa: BLE001
+            vplan = float(v)
+        vref = max(float(v), vplan)
+        if not (vref - vs >= dv_min or vs < v_slow):
+            return False
+        g = float(o['gap'])
+        clos = max(vref - vs, 0.1)
+        rel = max(g, 0.0) + 0.5 * float(o.get('size', 0.5)) + 0.3 + 0.335     # our rear past its front (ego front 0.335 m)
+        s_done = s0 + vref * rel / clos + 1.0
+        to_end = (win[1] - s0) % L
+        if s_done - s0 > to_end:
+            return False
+        self.spass = dict(id=o.get('id'), t=t)
+        self.stats['side_pass'] = self.stats.get('side_pass', 0) + 1
+        return True
+
+    def _side_rule(self, res, obs, t, v, d_e, s_e=None, lf=None):
         '''(12/17 P43 + Codex r198 sec. 2, sm.side_hold) NO SIDE BY SIDE = an encounter latch beside the trailing cap. Car 0458 t 180.5:
         the opponent at d +1.0 (we -0.3) went from 1.5 m ahead to 1.6 m behind with H2H in GB without a cap at 6.4 m/s (TRAIL released
         1.5 s before, target id 19 -> 33 just before the overlap); the policy then flinched into the loop-entry wall. r196: never pass.
@@ -429,6 +474,9 @@ class H2H:
                         break                    # it stopped for side_stop_t s (crashed / parked): released (static rules as before)
                     if g > 0.0 and float(o['vs']) > v + 0.5:
                         break                    # it pulls away (faster than us): released, no cap behind a faster car
+                    if self._side_pass_ok(o, t, v, d_e, s_e, lf):
+                        S['rel'] = True          # (P47 side_pass) released for the pass: the cap rises at side_up (no hold)
+                        break
                     pick, mode, from_latch = o, S.get('mode', 'side'), True
                     break
         age_ = float(c.get('side_age') or 0.0)
@@ -448,6 +496,8 @@ class H2H:
                 # (USER 06:00: no yield) only a car AHEAD that we are CATCHING (closing speed > 0); a faster car / one coming from
                 # behind or alongside causes no cap and no steering change: we keep our line and speed
                 if near and 0.0 < g <= gmax and v > float(o['vs']) and (pick is None or g < float(pick['gap'])):
+                    if self._side_pass_ok(o, t, v, d_e, s_e, lf):
+                        continue                 # (P47 side_pass) off our corridor in a pass window: no latch, we pass it
                     pick, mode = o, 'side'
         if pick is not None:
             o = pick
@@ -741,6 +791,27 @@ class H2H:
                     continue                 # (12/16) else: near fast path, see TRACK_DEFAULT near_n
                 self.stats['near'] = self.stats.get('near', 0) + 1
             s, d, vs, vd, kind = tr.report(t, lf.L)
+            cc_ = self.sm.cfg.get('cap_confirm')
+            if cc_:
+                # (12/17 USER RULE 07:45, P46: 'no rule may slow the car unless a real car is confirmed in front of it') sm.cap_confirm
+                # [t_min, size_min]: an object counts (cap, trail, side latch, stop curve) only as a CONFIRMED track seen >= t_min s,
+                # >= size_min m, voted (not 'new'); the near fast path for unconfirmed tracks is off; never-moving objects off the line
+                # stay out by static_line_tol as before. Third value 0: a confirmed track not voted yet ('new') counts too
+                strict_ = len(cc_) < 3 or bool(cc_[2])
+                if not tr.confirmed or (strict_ and kind == 'new') or t - float(tr.t_first) < float(cc_[0]) or float(tr.size) < float(cc_[1]):
+                    self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
+                    continue
+            gz_ = self.sm.cfg.get('ghost_zone')
+            if gz_ and not tr.ever_dynamic and kind in ('new', 'static'):
+                # (12/17 P46, sm.ghost_zone [[s_lo, s_hi, |d| max, gap_min, v_min], ...]) a FIXED floor return on this map: the loop entry
+                # s 32.5-33.6 seen from the straight's end (s 25-28) at 5.5-7.6 m and > 7.7 m/s, 2-4 scans, never closer (cars 0537 / 0610
+                # / 0615 / 0716 / 0720: 15 ghost caps 4.6-6.9 m/s at 8.4 m/s). A never-moving object there counts once it is within gap_min
+                # or we are slower than v_min (a real box there: capped from gap_min on); 'dynamic' tracks always count
+                g0_ = float(lf.gap(s, s_e))
+                if any((float(z[0]) <= float(s) % lf.L <= float(z[1])) and abs(float(d)) <= float(z[2]) and g0_ > float(z[3])
+                       and v > float(z[4]) for z in gz_):
+                    self.stats['ghost_zone'] = self.stats.get('ghost_zone', 0) + 1
+                    continue
             tol = self.sm.cfg.get('static_line_tol')
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
                 # (12/17 h2h-verify, GPT r191 #8 / person walking in) still counted when it is in front of the car where it IS
@@ -765,6 +836,7 @@ class H2H:
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
                             dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
                             gap=float(lf.gap(s, s_e))))
+        self.obs_last = (t, obs, float(s_e), float(d_e), lf)     # (12/17 P46) for the node's policy-input masking (h2h_mask_side)
         nr_ = float(self.sm.cfg.get('new_inherit_r') or 0.0)
         if nr_ > 0:
             # (12/17 P41, sm.new_inherit_r) new/dynamic hysteresis: a NEW track (not yet voted, KF speed from 0: vs -0.4..-1.0 for a
@@ -802,7 +874,7 @@ class H2H:
         self.sd_cap = None
         if self.sm.cfg.get('side_hold'):
             try:
-                sc_ = self._side_rule(res, obs, t, v, d_e)
+                sc_ = self._side_rule(res, obs, t, v, d_e, s_e=s_e, lf=lf)
             except Exception:                    # noqa: BLE001 (never stop the step)
                 sc_, self.sd = None, None
             if sc_ is not None and (v_cap is None or sc_ < v_cap):
