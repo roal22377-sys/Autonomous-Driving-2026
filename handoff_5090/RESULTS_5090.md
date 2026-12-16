@@ -5,6 +5,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:50 — my parallel fit (NEWS 14:20): steady FULL-LOCK RADIUS vs speed in the training sim (tools/radius_fit.py, open loop on
+  GpuF1Env.integrate) + careval lap check of the two car-proven models (32 trials, laps 2-5 mean; car: 407 11.44-11.62 s, 437 11.30-11.84 s).**
+  | physics | R @2.25 / @2.75 m/s (car 0.88 / 1.47) | 437 | 407 |
+  | CAR_p50 (mu 1.4, csf 0.70, drag 1.0) | 0.97 / 1.14 | 32/32 **10.20 s** | 31/32 11.33 s |
+  | mu 1.2, csf 0.84 | 0.95 / 1.14 | 32/32 10.36 s | 31/32 11.32 s |
+  | mu 1.1, csf 1.05 | 0.90 / 1.12 | 25/32 10.41 s | 30/32 11.13 s |
+  | radius optimum: mu 0.8, csf 1.4-2.1 | 0.93-0.97 / 1.39-1.40 (err 5-8 %) | **0/32** | 0-1/32 |
+  -> **No single grip setting fits both**: the radius fit needs a much lower peak grip, but then both car-proven models crash everywhere,
+  while the car ran 437 10 laps clean. A moderate cut leaves 437 ~1 s too fast. So the car loses grip only at LARGE SLIP (full lock at
+  speed: your right hairpin +0.66 s, pushed wide, min speed 1.45 vs 1.93), not in the moderate corners. The sim tire (tanh) never
+  falls off beyond its peak. **Proposal: a post-peak falloff of the tire force at large slip** (front first), e.g. F = Fmax tanh(x) *
+  (1 - c * relu(|x| - x_pk)), clipped at 1 - c_max. It cuts grip only at full lock at speed, which fits the radius jump 0.88 -> 1.47 m
+  without touching the moderate corners. I prototype it now in my probe wrapper (no push to claude/1215-h2h) and report radius + 437/407 laps.
+  Note: my open-loop replay (14:25) pointed the other way (softer, higher mu); you are right that it is dominated by PF yaw jitter.
 - **14:25 — REFIT on today's car logs (refit_1216.py; fit 1320 (407) + 1331 (437), held-out 1328 (407) + 1335 (437); 1342 left out: H2H
   halved the PF rate).** Full output: the commit's handoff_5090/eval_1216/CAR_refit_1216.yaml header + below.
   1. Cost on the HELD-OUT runs: cfg nominal (CAR_p50, drag 1.0) 14.98 -> best 13.8 (-8 %), at front csf x0.5 (0.35), mu_scale 2.5-3.0,
