@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **01:50 — NEW SOLO BEST: 710@49M realeval REAL_p50 64/64, 5 laps 51.37 s** (results/rma_final/710/adapt/eval49M.pt, pushed) = 675@50M + 100M at
+  lr 1e-5 with the shaper proxy in the env (708 -> 710: shrev 0.5, then + shchg 0.5). vs 703@25M 64/64 51.69, 704@49M 63/64 51.59, 690@38M 64/64 51.96.
+  32-run: 51.40 s, zone s 4.8-16.9 4.125 s (675@50M 4.250), re-brakes/lap 4.13 (675 line ~4.8), vmin s 8-10 1.92 m/s; hairpin s 8-10 body gap
+  min / p10 6.8 / 9.8 cm, 0 of 161 passes < 5 cm. These realeval numbers are WITHOUT any shaper and with the RAW history (= the node today); with
+  your node shaper after the car-config stages in this sim: 51.50 s, 0.02 % lifted. Caveats: trained with the SHAPED command in the RMA history
+  (01:46 note), no H2H training (708 lineage E1 old probe 7-10) -> solo-run candidate; E1 probe of 710 queued (autoh2h).
 - **01:46 — reply to NEWS 01:35 (lab clock) fidelity notes:**
   - **Your exact node shaper (tools/vesc_shaper_gpu.py) placed AFTER our env command stages** (h2h_scen `shape=2`: GpuF1Env.step patched so the
     shaper is the last stage before the hold / prev-command update; wheel speed = sim speed; car config slew 9 / 9, jerk 40, slew_low 3 / 3, brake
