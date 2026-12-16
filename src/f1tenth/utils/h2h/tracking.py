@@ -84,6 +84,11 @@ TRACK_DEFAULT = dict(
     p_vs=0.2, p_d=0.02, p_vd=0.2, blind_frac=0.6,
     fd_n=6,                           # finite-difference speed: least squares over the last fd_n measurements
     young_t=1.0, young_v=0.5,
+    # (12/17 h2h-verify, sim hardbrake: a leader stopping at 5.4 m/s^2 from 3 m/s - the Kalman speed (q_vs 2) still said ~3 m/s 0.3 s after
+    # it stood -> the RSS cap allowed 3.4 m/s at 3.0 m gap -> contact at 0.1-1.5 m/s in 5 of 8 runs, 53 3 of 8) FAST SPEED CHECK: a moving
+    # track reports min(Kalman speed, least-squares slope of its measurements of the last vs_fast_win s + vs_fast_m) (>= vs_fast_n
+    # measurements; it can only LOWER the speed the RSS law sees). 0 = off (old)
+    vs_fast_win=0.0, vs_fast_m=0.5, vs_fast_n=4,
 )
 
 
@@ -271,6 +276,21 @@ class Track:
         else:
             vs, vd = float(self.x[1]), float(self.x[3])
             kind = 'dynamic' if not self.static else 'new'
+            w_ = float(c.get('vs_fast_win') or 0.0)
+            if w_ > 0.0 and len(self.ht) >= int(c.get('vs_fast_n', 4)):
+                ht_ = np.array(self.ht)
+                k_ = ht_ >= ht_[-1] - w_
+                if int(k_.sum()) >= int(c.get('vs_fast_n', 4)):
+                    tt_ = ht_[k_]
+                    ss_ = np.array(self.hs)[k_]
+                    ss_ = ss_[-1] + wrap_s(ss_ - ss_[-1], L)
+                    tc_ = tt_ - tt_.mean()
+                    den_ = float((tc_ * tc_).sum())
+                    if den_ > 1e-9:
+                        vf_ = float((tc_ * (ss_ - ss_.mean())).sum() / den_) + float(c.get('vs_fast_m', 0.5))
+                        if vf_ < vs:
+                            vs = max(vf_, 0.0)
+                            self.n_fast = getattr(self, 'n_fast', 0) + 1
         return (self.x[0] + vs * dt) % L, float(self.x[2] + vd * dt), vs, vd, kind
 
 
