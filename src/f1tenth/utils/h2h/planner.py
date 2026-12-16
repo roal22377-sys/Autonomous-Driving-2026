@@ -487,6 +487,15 @@ class H2H:
         prev = self.sm.mode
         res = self.sm.step(t, lf, self.spl, obs, s_e, d_e, v)
         self.res = res
+        if _DBG and res.get('v_trail') is None:
+            for tr in self.trk.tracks:
+                g_ = float(lf.gap(tr.x[0], s_e))
+                if 0.0 < g_ < 4.0:
+                    ob_ = [o for o in obs if o['id'] == tr.id]
+                    print(f"[cap-dbg] t {t:.2f} NO CAP: track {tr.id} conf {tr.confirmed} static {tr.static} everdyn {tr.ever_dynamic} vis {tr.visible} "
+                          f"kf_gap {g_:.2f} d {tr.x[2]:.2f} rep {tuple(round(float(q), 2) if not isinstance(q, str) else q for q in tr.report(t, lf.L))} "
+                          f"in_obs {[(round(o['gap'], 2), round(o['d'], 2), o.get('ghost')) for o in ob_]} mode {res.get('mode')} "
+                          f"ghosts {[(round(o['gap'], 2), o['id']) for o in obs if o.get('ghost')]}", flush=True)
         v_cap = self.follow(res, t, v)
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
                                v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)

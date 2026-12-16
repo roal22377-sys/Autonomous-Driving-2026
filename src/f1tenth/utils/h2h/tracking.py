@@ -83,6 +83,12 @@ TRACK_DEFAULT = dict(
     # no ghost was kept (occl_gap 6) -> re-seen at 2.9 m at 4.5 m/s -> contact) occl_beyond: the ghost also ends when a moving car is seen
     # at / up to 4 m beyond it (so a larger occl_gap does not hold us behind a leader that went on). False = old
     occl_hold=0.0, occl_gap=6.0, occl_beyond=False,
+    # (12/17 v17e, sim hardbrake debug: a leader that stopped (track -> static) and drove off again stayed 'static' while its 2 s
+    # history std was < 0.2 m; a static track reports the MEAN of that history -> 1.4 m BEHIND the car, behind us while we followed
+    # at 1.1 m -> no cap at all -> the policy accelerated into it at the next stop (2.6 m/s contact). static_move_d [m] > 0: a static
+    # track whose newest measurement is this far ahead of the history mean moves again: history cut to its last 3 measurements,
+    # dynamic (Kalman state) at once. 0 = off (old)
+    static_move_d=0.0,
     R=(0.002, 0.2, 0.002, 0.2),
     q_vs=2.0, q_vd=8.0,
     P0=(0.05, 2.0, 0.05, 0.5),
@@ -240,7 +246,7 @@ class Track:
         self.P = (np.eye(4) - K) @ self.P
         self.vs_hist.append(self.x[1])
         # static / dynamic vote (ForzaETH isStatic)
-        if self.n > c['vote_min']:
+        if self.n > c['vote_min'] and self.n > getattr(self, 'no_vote_until', 0):
             hs = np.array(self.hs)
             hs = hs[-1] + wrap_s(hs - hs[-1], L)
             ss, sd_ = float(hs.std()), float(np.std(self.hd))
@@ -256,6 +262,17 @@ class Track:
                     and float(np.mean(np.abs(self.vs_hist))) < c['dyn_static_v']):
                 self.static = True
                 self.n_static = self.n_vote = 1
+            smd_ = float(c.get('static_move_d') or 0.0)
+            if smd_ > 0.0 and self.static and float(hs[-1] - hs.mean()) > smd_:
+                for q_ in (self.ht, self.hs, self.hd):
+                    while len(q_) > 3:
+                        q_.popleft()
+                self.static = False
+                self.ever_dynamic = True
+                self.n_static, self.n_vote = 0, 0
+                self.vs_hist.clear()
+                self.no_vote_until = self.n + int(c['hist']) // 2      # no static vote for ~1 s of fresh measurements
+                self.n_moved = getattr(self, 'n_moved', 0) + 1
 
     def where(self, L):
         '''(12/17) position used by the see-through test: the static mean (as planned), else the last measurement'''
