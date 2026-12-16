@@ -1,0 +1,31 @@
+#!/bin/bash
+# 12/16 (Wed) car test, run on the driving PC. See docs/RUN_TODAY_1216.md
+#   tools/today.sh            list of the steps
+#   tools/today.sh setup      once: git pull + deploy + build on the car
+#   tools/today.sh 1 ... 12   start that run (tools/drive_session.sh with the right config)
+#   tools/today.sh end        stop, fetch the log, analysis      (after EVERY run)
+#   tools/today.sh upload     push all of today's logs to GitHub
+set -e
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+unset H2H H2H_CFG H2H_ENC      # the configs already switch H2H on; H2H=active would load the old overtaking settings
+N=(x "407 긴 길 5랩" "437 긴 길 5랩" "407 긴 길 5랩 (반복)" "437 긴 길 5랩 (반복)" "437 H2H 켜고 앞차 없이 5랩" "437 H2H 5 m/s, 세운 상자 -> 끄는 상자" "437 H2H 8 m/s, 끄는 상자" "437 결선 리허설 10랩 + 재배치"
+   "지름길 0.6배, 통로 3회" "지름길 0.8배, 통로 3회" "지름길 1.0배, 통로 3회 이상" "예비: 198 긴 길")
+M=(x race407g_finL_vg race437g_finL_vg race407g_finL_vg race437g_finL_vg race437g_finL_vgm_h2h race437g_finL_vgm_h2h_cap5 race437g_finL_vgm_h2h race437g_finL_vgm_h2h
+   race437g_finS_ptkcar race437g_finS_ptkcar_vs08 race437g_finS_ptkcar_vs10 race198g_finL_vg)
+case "${1:-}" in
+  setup) git pull --no-rebase --no-edit && exec tools/deploy_car.sh --build ;;
+  end) exec tools/drive_session.sh --finish ;;
+  upload)
+    tools/drive_session.sh --fetch-all run_1216_1 || echo "[warn] 차에서 못 가져온 로그가 있음 - 이미 받은 것만 올림"
+    scp -q -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}:ros2_ws/logs/h2h_*1216*.csv" logs/ 2>/dev/null || echo "[warn] H2H csv 없음 (H2H 주행을 안 했으면 정상)"
+    ls -d logs/run_1216_1*_extracted >/dev/null
+    git add -f logs/run_1216_1*_extracted; git add -f logs/h2h_*1216*.csv 2>/dev/null || true; [ -f docs/CAR_RUNS_1216_DAY.md ] && git add docs/CAR_RUNS_1216_DAY.md
+    git diff --cached --quiet || git commit -m "car logs 12/16 afternoon"
+    git pull --no-rebase --no-edit && git push && echo "[done] GitHub에 올림" ;;
+  [1-9]|1[0-2])
+    f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
+    echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"; [ "$DRY" = 1 ] && exit 0
+    git pull --no-rebase --no-edit
+    MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
+  *) sed -n 2,8p "$0"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "  $i  ${N[$i]}"; done ;;
+esac
