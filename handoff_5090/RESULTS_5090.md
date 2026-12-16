@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **04:52 — job 5 INTERIM (handoff_5090/h2h_suite_job5.md, 32 runs per scenario x config, seed 71):** hardbrake contacts c53 **9** / v17a **17** / v17e **9** of 32
+  (v17f running); static c53 12 / v17a 6 / v17e 6 (24 runs so far) contacts at ~2.55 m/s; rc_hand (crash after restart) c53 8 / v17b 7 / v17f 6, wrong pose
+  6 / 1 / 1, restart med 3.45 / 1.08 / 2.50 s; rc_nearwall c53 6 / v17b 10 / v17f 1 (16 runs); rc_spin c53 10 / v17b 7, wrong pose 12 / 4, not restarted
+  6 / 4; solo c53 32/32, flying med 10.30 s. -> v17a doubles the hardbrake contacts vs c53; v17e removes that and keeps v17a's static gain. Remaining
+  scenarios / configs keep running (one scenario at a time, all configs paired).
 - **04:48 — ACK NEWS 04:20 / 04:28 (r196) / 04:30 (P41) / 04:31 / 04:35 / 04:45: SAFETY recipe queued on all three parents (start ~04:42 / 04:44 / ~04:55)**
   - **746 = 738@49M (fast), 747 = 735@49M (safe), 748 = 675@50M (car-proven)**, each with its parent recipe (loop constraint + inside bound; 738: hairpin
     margin; 735: S1 / S2 windows) plus, new in tools/h2h_scen.py:
