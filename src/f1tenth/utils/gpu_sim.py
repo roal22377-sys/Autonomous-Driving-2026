@@ -779,6 +779,10 @@ class GpuF1Env:
         # docs/SHORTCUT_TRACKER_1216.md in ad_carnext): the sim car rotated into corners faster than the real one
         self.iz_on = 'yaw_inertia' in self.s2r
         self.iz = torch.ones(N, dtype=F64, device=dev)
+        # (12/16 GPT r165, car logs 1335 / 1422) wheel slip of the speed OBSERVATION: kappa = slip_brake x deceleration - slip_drive x acceleration
+        # [per m/s^2], lag slip_tau: wheel / ground speed was 0.62-0.85 while braking into the s 8 hairpin, so the policy believed it was slow
+        self.slip_on = 'slip_brake' in self.s2r
+        self.kap, self.kb_, self.kd_ = torch.zeros(N, dtype=F64, device=dev), torch.zeros(N, dtype=F64, device=dev), torch.zeros(N, dtype=F64, device=dev)
         self.csr_on = 'csr_scale' in self.s2r                    # rear cornering stiffness scale (car fit 6.33 / 5.456 = 1.16)
         self.csr = torch.ones(N, dtype=F64, device=dev)
         self.pn_w = torch.zeros(N, dtype=F64, device=dev)        # PROC_NOISE: slow steering offset state
@@ -982,6 +986,10 @@ class GpuF1Env:
         if self.csr_on:
             self.csr[idx] = self._rand('csr_scale', 1.0, n, hard)
         self.pn_w[idx] = 0.0
+        if self.slip_on:                                         # (no draw when the key is absent)
+            self.kap[idx] = 0.0
+            self.kb_[idx] = self._rand('slip_brake', 0.0, n, hard)
+            self.kd_[idx] = self._rand('slip_drive', 0.0, n, hard) if 'slip_drive' in self.s2r else 0.0
         if self.weak_p > 0:                                      # (no draw when off)
             wk = self._u(n) < self.weak_p
             lo, hi = (float(q) for q in self.s2r.get('weak_brake', (0.78, 0.90)))
@@ -1554,6 +1562,17 @@ class GpuF1Env:
         return prm
 
     def _integrate_car(self, idx, steer, speed, prm):
+        '''_integrate_noise() + the wheel-slip state of the speed observation'''
+        v0 = self.state[idx, 3]
+        out = self._integrate_noise(idx, steer, speed, prm)
+        if self.slip_on:
+            a = (out[0][:, 3] - v0) / self.dt
+            k = torch.clamp(self.kb_[idx] * torch.clamp(-a, min=0.0) - self.kd_[idx] * torch.clamp(a, min=0.0), -0.15, 0.40)
+            w = float(np.exp(-self.dt / float(self.s2r.get('slip_tau', 0.05))))
+            self.kap[idx] = w * self.kap[idx] + (1.0 - w) * k
+        return out
+
+    def _integrate_noise(self, idx, steer, speed, prm):
         '''integrate() + PROC_NOISE = (yaw rate sd [rad/s], sideslip sd [rad] per step, steering offset sd [rad], its time constant [s], noise
         share at zero wheel angle): the car's lap-to-lap spread (12/16, tools/passage_1216/evalhyb.py in ad_carnext)'''
         st = self.state[idx]
@@ -1703,6 +1722,8 @@ class GpuF1Env:
         speed = od['v'].to(F64) / self.speed_cmd_scale[idx]
         if self.obs_noise:
             scan = self._scan_noise(idx, scan)
+            if self.slip_on:                                     # (12/16 GPT r165) wheel odometry under braking reads LOW (rear tyres slip)
+                speed = speed * (1.0 - self.kap[idx])
             speed = speed * self.speed_scale[idx] + self._normal(n) * self.obs_cfg['speed']['noise_std']
         if self.EXPERT_WALL > 0:                       # (12/16) keep the (noisy) scan for the wall-centering passage controller
             if getattr(self, 'last_scan', None) is None or self.last_scan.shape != (self.N, scan.shape[1]):
