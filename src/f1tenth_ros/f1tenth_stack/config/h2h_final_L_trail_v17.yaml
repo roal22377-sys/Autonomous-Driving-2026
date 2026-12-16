@@ -67,6 +67,9 @@ sm:
 #   0.60 / 0.15        0.45 m                >= 0.15 m            25 % / 14 %
 # 0.40 m to the other car ~ 3 x (detection sd 0.06 m + path tracking ~0.1 m); 0.15 m to the walls = the normal race wall margin.
 detect:
+  far_view: 11.0     # (12/17 h2h-verify) laser on the upper straight (far_win, race-line s): clusters up to 11 m (elsewhere max_view 8). Car bag
+                     # 1940 t150: box at the loop entry seen every frame from 10.7 m (14-20 points); 35 solo laps: single-frame ghosts only (old 0 = off)
+  far_win: [[16.9, 27]]   # (12/17) race-line stations of the laser; tools/race_day.py re-projects it (H2H_STATION_KEYS)
   process: true      # (12/16 14:30) detection in its OWN PROCESS: run 1342 H2H on = 27.5 commands/s while driving, off = 34.8 (one GIL)
   own_box: '-132:-48:0.34'   # (12/16 14:30) own-box returns: masked here instead of self_mask in the node (same window)
   n_theta: 30        # (12/16 car CPU: detection 9 ms median / 21 ms p90 / 40 ms max per 25 ms scan) rectangle fit 90 -> 30 angles
@@ -82,6 +85,7 @@ detect:
   pre_extent: 1.00   # (default 0.85) -> sim: missed + wall crash -> seen at 7.3 m, stopped 0.19 m behind; car replays 1709 / 1631: false
                      # events 6 -> 7 / 2 -> 2 (all the same far ghost at s ~24 seen from s 16.5 at 7.5 m: cap 6.2 m/s, above our speed there)
 track:
+  view_fwd: 11.5     # (12/17 far_view) detections up to 11.5 m along the line enter the tracker (default 8.0)
   near_n: 2          # (12/16 11:40) a track on our line inside the braking distance counts after 2 measurements (visible -> TRAIL 0.12 s instead
                      #   of 0.22 s; blind corners). 0 false caps: 6 x 5 solo laps in the car-physics sim, 10 real solo laps replayed
   ttl_static: 1.5    # (12/16) static tracks expire 1.5 s unseen (ghost deadlock in the closed loop); default is off

@@ -30,6 +30,12 @@ DETECT_DEFAULT = dict(
     skip=2,                # at most this many invalid beams inside one cluster
     r_min=0.05, r_max=10.0,
     max_view=8.0,          # [m] clusters farther from the laser are not considered (design: 8 m)
+    # (12/17 h2h-verify, coordinator: a stopped car at the end of the upper straight is seen at 8 m, braking from 8 m/s needs ~9.5 m)
+    # far_view [m] > 0: while the laser is inside one of the race-line windows far_win [[s0, s1], ...] (the course npz raceline
+    # stations; s0 > s1 wraps), max_view = far_view and returns up to far_view + 0.5 m are used. Car bags: a box at the loop entry
+    # was detected every frame from 10.7 m (14-20 points, 1940 t150); single-frame ghosts only on 35 solo laps. 0 = off
+    far_view=0.0,
+    far_win=(),
     nmin_width=0.10,       # adaptive min points: clip(nmin_width / (r * dphi), nmin_lo, nmin_hi)
     nmin_lo=3, nmin_hi=10,
     max_size=0.6,          # [m] fitted side above this -> not an obstacle (box diagonal; ForzaETH code 0.5, yaml 1.0)
@@ -105,6 +111,17 @@ class CourseMap:
         self.cl_t = t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
         self.wl, self.wr = np.asarray(z['w_left'], float), np.asarray(z['w_right'], float)
         self.cl_tree = cKDTree(cl)
+        self.rl_s = None                     # (12/17) race-line stations (far_win)
+        if 'raceline' in z.files:
+            rl = np.asarray(z['raceline'], float)
+            seg = np.linalg.norm(np.roll(rl, -1, 0) - rl, axis=1)
+            self.rl_tree, self.rl_s, self.rl_L = cKDTree(rl), np.r_[0.0, np.cumsum(seg)[:-1]], float(seg.sum())
+
+    def station(self, x, y):
+        '''(12/17) race-line station [m] of the nearest race-line point, or None (no raceline in the npz)'''
+        if self.rl_s is None:
+            return None
+        return float(self.rl_s[int(self.rl_tree.query([float(x), float(y)])[1])])
 
     def _cells(self, x, y):
         ix = np.floor((np.asarray(x, float) - self.org[0]) / self.res).astype(np.int64)
@@ -255,10 +272,17 @@ class Detector:
             if len(q) == 3:
                 r = np.where((a >= np.radians(q[0])) & (a <= np.radians(q[1])) & (r < q[2]), np.inf, r)
         inc = float(a[1] - a[0]) if n_b > 1 else np.radians(0.25)
-        ok = np.isfinite(r) & (r > c['r_min']) & (r < c['r_max'])
-        idx = np.flatnonzero(ok)
         px, py, yaw = (float(v) for v in pose[:3])
         lx, ly = px + self.laser_x * np.cos(yaw), py + self.laser_x * np.sin(yaw)
+        mv_, rmax_ = float(c['max_view']), float(c['r_max'])
+        fv_ = float(c.get('far_view') or 0.0)
+        if fv_ > 0 and len(c.get('far_win') or ()):
+            s_l = self.cmap.station(lx, ly)
+            if s_l is not None and any((a_ <= s_l <= b_) if a_ <= b_ else (s_l >= a_ or s_l <= b_)
+                                       for a_, b_ in (tuple(float(q) for q in w) for w in c['far_win'])):
+                mv_, rmax_ = max(mv_, fv_), max(rmax_, fv_ + 0.5)
+        ok = np.isfinite(r) & (r > c['r_min']) & (r < rmax_)
+        idx = np.flatnonzero(ok)
         out = dict(obs=np.zeros((0, 7)), cand=[], n_raw=0, drops={}, align=np.zeros(3), align_ok=False,
                    laser=(lx, ly, yaw), soft=np.zeros((0, 7)))
         if len(idx) < 3:
@@ -288,7 +312,7 @@ class Detector:
             m = mask & (reason == '')
             reason[m] = why
             drops[why] = int(m.sum())
-        drop(rm > c['max_view'], 'far')
+        drop(rm > mv_, 'far')
         drop(cx + self.laser_x < c['behind_x'], 'behind')
         drop(cnt < nmin, 'few')
         drop(ext > c['pre_extent'], 'big')
