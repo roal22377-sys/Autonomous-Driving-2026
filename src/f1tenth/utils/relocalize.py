@@ -213,7 +213,12 @@ class Relocator:
                crash_err=0.07, crash_res=0.025, crash_lead=0.0, crash_behind=9.0, crash_override=0.25, crash_n=2,
                crash_still=0.4, crash_win=1.0, crash_full=0.0, crash_timeout=2.5, relax_s=8.0, relax_lead=0.10,
                give_s=15.0, give_lead=0.05, crash_back=3.5, crash_fwd=0.5, crash_travel=2.5, crash_head=np.radians(45),
-               crash_dmax=4.5, crash_lead_in=0.10)
+               crash_dmax=4.5, crash_lead_in=0.10, last_s=30.0, last_share=0.7, last_through=0.15, last_rej_xy=1.0,
+               last_rej_yaw=0.5)
+    # (12/16 21:20, lead / user rule: every hold ends by itself) LAST RESORT: standing >= last_s without an accept -> the best
+    #   full-course place with the heading along the course, on the corridor, share >= last_share, through <= last_through and
+    #   not near a place rejected before (self.rejected, last_rej_xy m / last_rej_yaw rad) is taken (a coin flip where the
+    #   course repeats); agent_node starts it slowly and aborts it when the scan stops fitting (race_lr_*). 0 = off.
     # (12/16 21:15, Codex r184 counterexample: crash prior s 34.7, car put 3 m BACK at s 31.7 -> the loop look-alike at s 36.26
     #   lies 1.41 m from the prior and fits as well: a circular radius took it in 15/20 noisy scans, 3.9 m / 91 deg wrong)
     #   DIRECTIONAL window: a crash-place hypothesis must lie at -crash_back <= ds <= crash_fwd + min(lost travel, crash_travel)
@@ -475,6 +480,15 @@ class Relocator:
             self.last = dict(t=ts, why=cwhy if cb is None else 'crash place ok (window)', best=cb or (hyps[0] if hyps else None),
                              kind=kind)
             return None                 # a crash-window pass feeds only the crash tier
+        if (c['last_s'] > 0 and standing and not local and hyps and ts - self.still_since >= c['last_s']):
+            for h in hyps:
+                d, dh = self.gs.course_error(h['pose'])
+                rej = any(np.hypot(h['pose'][0] - q[0], h['pose'][1] - q[1]) < c['last_rej_xy']
+                          and abs(wrap(h['pose'][2] - q[2])) < c['last_rej_yaw'] for q in getattr(self, 'rejected', []))
+                if (not rej and abs(dh) <= c['head_max'] and d <= c['corridor'] and h['share'] >= c['last_share']
+                        and h['through'] <= c['last_through']):
+                    self.last = dict(t=ts, why=f"last resort (lead {self.gs.lead(hyps):.2f})", best=h, kind=kind, tier='last resort')
+                    return np.asarray(h['pose'], float)
         relaxed = c['relax_s'] > 0 and standing and ts - self.still_since >= c['relax_s']
         if relaxed and c['give_s'] > 0 and ts - self.still_since >= c['give_s']:
             relaxed = 'give'
