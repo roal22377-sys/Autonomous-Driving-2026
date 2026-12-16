@@ -3326,6 +3326,89 @@
    "auto_stops": 2,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0537_extracted"
+  },
+  {
+   "run": "1217_0610",
+   "model": "preview_race755g_finL_vgm_h2h_fastrel_b66b",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race755g_finL_vgm_h2h_fastrel_b66b.yaml",
+   "checkpoint": "results/rma_main1205/755/adapt/eval49M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "50d772f9",
+   "notes": "Run 71 (755 = 675 + 738 hairpin-S distilled), solo, H2H on, 16.6 V. 13 laps: 11.60 / 9.82 / 10.22 / 9.92 / 9.84 / 9.99 / 10.17 / 10.10 / 10.91 / 10.04 / 10.82 / 10.62 / 10.57; best 5-lap window laps 2-6 = 49.79 s (9.82+10.22+9.92+9.84+9.99). 0 VESC faults, 0 crashes. Start: r -> wheels +115 ms. Slow laps: H2H ghost objects with NO opponent on track (kind new, n_obs 1, size 0.09-0.68 m) capped the speed 6 times: s 23.9-28.1 straight end (cap 4.3-6.8 at 8.1-8.5 m/s) and s 40.2 loop exit (cap 0 at 6.1 m/s, gap 0.77 m) and s 5.1 hairpin (cap 2.98). 2 lost-hold slowdowns at s 6.2 / 7.7 hairpin (2.90 -> 1.60 m/s). 28 'localization lost' messages (0454: 10).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_755",
+    "b66b",
+    "solo",
+    "h2h_ghost_cap"
+   ],
+   "laps": [
+    9.84,
+    10.24,
+    9.94,
+    9.87,
+    10.01,
+    10.19,
+    10.12,
+    10.94,
+    10.07,
+    10.84,
+    10.64,
+    10.59
+   ],
+   "sum5": 49.9,
+   "fault_t": [],
+   "auto_s": 144.5,
+   "battery_v": [
+    16.6,
+    16.2
+   ],
+   "loc_valid_pct": 98.8,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0610_extracted"
+  },
+  {
+   "run": "1217_0615",
+   "model": "preview_race753g_finL_vgm_h2h_fastrel_b66b",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race753g_finL_vgm_h2h_fastrel_b66b.yaml",
+   "checkpoint": "results/rma_main1205/753/adapt/eval49M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "50d772f9",
+   "notes": "Run 72 (753), solo, H2H on, 16.4 V. 5 laps 10.77 / 11.79 / 10.67 / 11.80 / 11.22 = 56.25 s (worse than 65). Start: pose lost at r -> start gate held 0.6 s, wheels +807 ms (many 'localization lost' while standing). 1 VESC fault-4 at t 81.3 (cmd 5.26 -> 3.37 at 5.2 m/s). Crash: HOLD 1 pushing a wall at (-2.35, -0.54) +115.7 s. H2H ghost caps with no opponent: s 41.6 (cap 3.38), s 26.8 (4.72), s 40.2 loop exit (cap 0 at 6.9 m/s, gap 0.93 m, n_obs 2), s 24.9 / 26.5 (6.1 / 5.4). 2 lost-hold slowdowns at s 4.5-4.6. Disk-IO record: dirty_1217_0610.txt + vmstat_1217_0616.txt (vmstat starts late).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_753",
+    "b66b",
+    "solo",
+    "h2h_ghost_cap",
+    "vesc_fault",
+    "crash"
+   ],
+   "laps": [
+    10.79,
+    11.82,
+    10.69,
+    11.82,
+    11.24
+   ],
+   "sum5": 56.36,
+   "fault_t": [
+    81.3
+   ],
+   "auto_s": 75.4,
+   "battery_v": [
+    16.4,
+    16.3
+   ],
+   "loc_valid_pct": 87.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0615_extracted"
   }
  ]
 }

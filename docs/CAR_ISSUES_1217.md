@@ -2,6 +2,19 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## (06:35) P45 — runs 71 (755) / 72 (753), solo, H2H on — USER: "갑자기 엄청 느려짐, 72는 바로 출발 안 함, 박으면서 끝남. 맵 바뀐 건가, 안전 알고리즘 때문인가?"
+| run | laps | 5-lap | VESC | crash | start r→wheels |
+|---|---|---|---|---|---|
+| 71 (755) 0610 | 11.60 / **9.82 / 10.22 / 9.92 / 9.84 / 9.99** / 10.17 / 10.10 / 10.91 / 10.04 / 10.82 / 10.62 / 10.57 | best window laps 2–6 **49.79** (first lap 11.60 → standing 5 laps ≈ 51.6) | 0 | 0 | 0.12 s |
+| 72 (753) 0615 | 10.77 / 11.79 / 10.67 / 11.80 / 11.22 | **56.25** ❌ | 1 (cmd 5.26→3.37 at 5.2 m/s) | 1 (HOLD, wall at (−2.35, −0.54)) | 0.81 s (pose lost at r, gate 0.6 s) |
+**Main cause of the sudden slowdowns = H2H ghost objects. There was NO opponent and no box on the track**, yet the trailing cap fired (`reason trail_only`, `opp_kind new`, `n_obs 1–2`, size 0.09–0.68 m):
+- 71: s 23.9 / 28.1 / 27.2 / 23.5 straight end → cap 4.3–6.8 at 8.1–8.5 m/s; **s 40.2 loop exit → cap 0 at 6.1 m/s (gap 0.77 m)**; s 5.1 hairpin → cap 2.98. Cap active 2.2 % of driving rows (0454 (65): 0 %).
+- 72: s 41.6 (3.38), s 26.8 (4.72), **s 40.2 → cap 0 at 6.9 m/s (gap 0.93 m)**, s 24.9 / 26.5. Cap active 8.8 %. The VESC fault t 81.3 is in the same pattern (a cap step at 5+ m/s).
+- Same places every lap (straight end s 23–28 near the loop-entry brake, loop exit s 40) → **static things the detector sees as objects** (cones / walls / people near the track at the loop?) not removed by the map/ghost filter. Our 06:00 ask "trust new objects sooner" must NOT apply to these: needed = a ghost check against the map + cones (static, on the map edge → ignore), and a cap only for an object that moves or is confirmed over ≥ 0.3 s on our line.
+- Lost-hold slowdowns (pose lost → speed cut): 71 s 6.2 / 7.7 (2.90 → 1.60 m/s), 72 s 4.5–4.6 (−0.4…−0.7). **'localization lost' messages 28 / 23 vs 8–10 in 0236/0454** (mostly while standing before r). → Is the map still matching? (cones moved / things around the track after 05:00?) Pose valid 100 % while driving though.
+- 753 is slower than 675 on its own as well (laps 10.67–11.8 incl. ghosts) → drop 753. 755 laps 9.82–9.99 = as good as 65/53's best laps, not clearly better (needs a run without ghosts).
+Asks: (1) **H2H off for solo lap-time runs, or a ghost filter fix (map + cones, confirmation) before the next H2H build**; (2) a lost-hold that does not cut speed when the pose is lost briefly at the hairpin; (3) map check / cone positions; (4) 755 once more with H2H off (lap-time only).
+
 ## ★★★ URGENT (05:55, user, 2nd time): "노드 켜고 50초는 너무 많다. 고치라고 했는데 왜 안 고쳤냐" — ready ≤ 10 s after node start is a MUST before the race
 - Requested at 05:15 (74179fa7). Build 66 added `[ready] NOT OK <- reason` + `[diag]` but the start-up stall is still there:
   0534: +33…38 s after node start PF 6–9 Hz, cmd 8–15 Hz, invalid poses → `r` at +39 s → start gate held 4.5 s (wheels +4.1 s). 0537: `r` at +34.8 s → +0.55 s.
