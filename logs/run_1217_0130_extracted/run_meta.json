@@ -1,0 +1,18 @@
+{
+ "run": "1217_0130",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "b81b51ce",
+ "notes": "Run 53 (final default: 675 + fast release + H2H active, grip shadow), b81b51ce build, fresh pack 16.6 V, standing start. Laps 10.84 / 9.77 / 9.87 / 10.00 / 9.92 -> 5 laps from the start 50.40 s = best so far (9.77 best lap). 0 faults, 0 holds, grip shadow 0.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "fast_release",
+  "best_5lap",
+  "best_lap"
+ ]
+}

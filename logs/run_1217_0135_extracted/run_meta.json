@@ -1,0 +1,17 @@
+{
+ "run": "1217_0135",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_grip",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_grip.yaml",
+ "checkpoint": "results/rma_main1205/675/adapt/eval50M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "b81b51ce",
+ "notes": "Run 55 (53 + grip guard ON), 16.5 V. Laps 12.22 (start: standing with the localization lost, no start until the pose was back) / 9.95 / 10.04 / 10.32 / 10.09. Grip guard CUT 0 times (never fired). 0 faults. Restart test (H4) not done.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_675",
+  "fast_release",
+  "grip_guard"
+ ]
+}
