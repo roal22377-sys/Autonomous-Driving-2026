@@ -78,6 +78,7 @@ evaluate() {   # new checkpoints -> CB0 on the final line + fault_risk (sim = tr
     local fr=$(cd $H5/tools && COURSE=$CRS timeout 300 $PY fault_risk.py $R/traj_${tag}_*.npz 2>&1 | grep -m1 'C0 drop' | sed -E 's/^[^:]*: //')   # every corner + C0 full-lock speed
     echo "$tag $(date '+%m-%d %T') $(grep -E 'forward:' $out | grep -oE 'finished [0-9]+/[0-9]+|5-lap total [0-9.]+' | tr '\n' ' ') | $fr" >> $EV
     rm -f $R/traj_${tag}_*.npz
+    return 0   # (5090 12/16 14:30) one checkpoint per loop pass: a free GPU slot is filled before the next evaluation
   done
 }
 fallback() {   # best evaluated checkpoint (>= 30/32, lowest 5-lap) -> continue with a new seed, its run's settings
