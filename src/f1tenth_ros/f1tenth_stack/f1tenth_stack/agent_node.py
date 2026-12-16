@@ -908,6 +908,15 @@ class AgentNode(Node):
     # race_restart_cap m/s for the first race_restart_m metres (wheel odometry): a wrong relocation shows itself slowly
     self.declare_parameter('race_restart_cap', 2.5)    # [m/s] 0 = off
     self.declare_parameter('race_restart_m', 1.5)
+    # (12/17 restart, car 0358 RESTART 1: put down 0.31 m from the right wall, the cap ended after 1.6 m with the body 0.12 m from the
+    # wall, then 5.25 m/s into it) the gentle cap stays on past race_restart_m while the corridor ahead of the bumper
+    # (raceFrontClear, race_restart_clear m long) has a return in it or the pose is invalid, at most race_restart_mmax m. 0 = off
+    self.declare_parameter('race_restart_clear', 0.0)
+    self.declare_parameter('race_restart_mmax', 4.0)
+    # (12/17 restart) a WEAK PRIOR start (relocalize pt_weak_s, tier 'prior weak': best crash-place pose on a minimal fit) drives
+    # like a last-resort start (raceLastResortCheck: aborted -> hold when the pose is lost / the scan goes through the walls, that
+    # place excluded) but at most race_weak_cap m/s over race_lr_m metres. 0 = race_lr_cap
+    self.declare_parameter('race_weak_cap', 0.0)
     # (12/16 21:20) a LAST-RESORT start (Relocator last_s: no accept after 30 s standing, best full-course place taken) drives at
     # most race_lr_cap m/s for race_lr_m metres; within race_lr_check m it is aborted (stop, hold, search again, that place
     # excluded) when the pose is lost or > race_lr_through of the beams pass through the map walls for race_lr_t s
@@ -925,6 +934,10 @@ class AgentNode(Node):
     self.declare_parameter('race_start_obj_max', 15.0)
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
+    # (12/17 restart, car 0403 HOLD 1: stuck next to a box, the pose was found after 2 s, the in-place restart came at 8 s) in place,
+    # not moved, hold reason 'driving command, no motion' (not a wall push): restart already after race_retry_clear_s [s] when the
+    # corridor ahead of the bumper is free (raceFrontClear). 0 = off
+    self.declare_parameter('race_retry_clear_s', 0.0)
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
     self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
     # (12/17 h2h-verify, car 0139 run 56) 'pushing a wall' test (race_stuck push_gap > 0): a return within race_push_r [m] in the front
@@ -952,6 +965,10 @@ class AgentNode(Node):
     # race_wall_front / race_wall_side: the corridor ahead of the bumper that must be free for an in-place retry after 'pushing a wall'
     self.declare_parameter('race_wall_front', 0.30)
     self.declare_parameter('race_wall_side', 0.03)
+    # (12/17 v17b, sim w_rcwB2 run 2: put down 0.10 m from the S1 wall facing it at 62 deg -> every arc hit the wall -> BLOCKED for
+    # the rest of the run = the car never restarted) after race_wall_block_t s BLOCKED the steering with the LARGEST swept clearance
+    # is taken at <= race_wall_v (a touch at walking pace instead of standing forever; every hold must end by itself). 0 = blocked forever (default; 12/17 restart: cherry-picked from h2h-verify e192f646, default off)
+    self.declare_parameter('race_wall_block_t', 0.0)
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -2393,10 +2410,19 @@ class AgentNode(Node):
       rm_ = float(self.get_parameter('race_restart_m').value)
       if R_.get('lr') is not None:      # a last-resort start: capped over the whole check (path length, see raceLastResortCheck)
         rc_ = float(self.get_parameter('race_lr_cap').value)
+        if R_.lr.get('weak') and float(self.get_parameter('race_weak_cap').value or 0.0) > 0:
+          rc_ = float(self.get_parameter('race_weak_cap').value)     # (12/17) weak prior start
         if R_.lr.get('path', 0.0) < float(self.get_parameter('race_lr_m').value):
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
       if R_.get('rs_odom') is not None and rc_ > 0 and self.odom_pose is not None:
         d_rs = float(np.hypot(self.odom_pose[0] - R_.rs_odom[0], self.odom_pose[1] - R_.rs_odom[1]))
+        rcl_ = float(self.get_parameter('race_restart_clear').value or 0.0)
+        if rcl_ > 0 and rm_ <= d_rs < float(self.get_parameter('race_restart_mmax').value) \
+           and (lost_r or not self.raceFrontClear(np.asarray(scan_msg.ranges, float), scan_msg, length=rcl_)):
+          d_rs = min(d_rs, rm_ - 1e-3)  # (12/17) not clear yet: the gentle cap stays
+          if not R_.get('rs_clear_warned'):
+            R_.rs_clear_warned = True
+            self.get_logger().info(f'[race] gentle restart extended: ' + ('pose invalid' if lost_r else f'a return within {rcl_:.2f} m ahead'))
         if d_rs >= rm_:
           R_.rs_odom = None
           self.get_logger().info(f'[race] gentle restart done after {d_rs:.1f} m')
@@ -2930,6 +2956,7 @@ class AgentNode(Node):
         R.lr_abort = None
       with R.lock:
         R.rel.reset(prior=lvp, prior_extra=R.get('dsv', 0.0), anchors=anchors)   # marshals put the car back near the crash
+        R.rel.carried = False             # (12/17) the weak prior start only after the car was carried
       R.anchors = anchors
       self.get_logger().warn(f'[race] HOLD {R.n_hold}: {why} -> speed 0, searching the pose while the car stands; crash place '
                              + (' / '.join(f'({q[0]:.2f}, {q[1]:.2f})' for q in anchors) or '-')
@@ -2949,6 +2976,7 @@ class AgentNode(Node):
       R.carried = True
       with R.lock:                    # a pose accepted before the car was moved belongs to the old place
         R.rel.reset(prior=R.rel.prior, prior_extra=R.rel.prior_rad - R.rel.c['prior_r'], anchors=R.get('anchors'))
+        R.rel.carried = True
         R.accepted = None
       self.get_logger().warn('[race] the car was moved (scan changed): waiting until it stands')
     angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
@@ -2987,7 +3015,10 @@ class AgentNode(Node):
     #   and count apply; and the car pushed a WALL: in place it restarts only once the corridor ahead is clear (raceFrontClear)
     in_place = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving') or R.why.startswith('pushing'))
     if in_place:
-      if now - R.t0 < float(self.get_parameter('race_retry_s').value) or R.retries >= int(self.get_parameter('race_retries').value):
+      rcs_ = float(self.get_parameter('race_retry_clear_s').value or 0.0)
+      early_ = rcs_ > 0 and now - R.t0 >= rcs_ and R.why.startswith('driving') and self.raceFrontClear(ranges, scan_msg)
+      if (now - R.t0 < float(self.get_parameter('race_retry_s').value) and not early_) \
+         or R.retries >= int(self.get_parameter('race_retries').value):
         return True
       if R.why.startswith('pushing') and not self.raceFrontClear(ranges, scan_msg):
         if not R.get('push_wait_log'):
@@ -3019,7 +3050,7 @@ class AgentNode(Node):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
-    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None)
+    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False)
 
   def raceWallGuard(self, action, scan_msg, now_t, teleop_active):
     '''(12/17 v17b, Codex r194 6.5) see race_wall_clear; action = (steering [rad], speed [policy units]) about to be published'''
@@ -3083,16 +3114,33 @@ class AgentNode(Node):
     d0 = float(action[0])
     near = c0 < float(P('race_wall_near'))
     changed, blocked = False, False
+    if not (near and float(action[1]) > 0.0):
+      W['blk0'] = None
     if near and float(action[1]) > 0.0:
       if sweep(d0) < thr:
         ms_ = float(self.args.max_steer)
         cands = sorted(np.linspace(-ms_, ms_, 13), key=lambda d: abs(d - d0))
-        ok_ = [d for d in cands if sweep(d) >= thr]
+        sw_ = {d: sweep(d) for d in cands}
+        ok_ = [d for d in cands if sw_[d] >= thr]
         if ok_:
           action[0] = float(ok_[0])
           changed = True
+          W['blk0'] = None
         else:
-          blocked = True
+          W['blk0'] = now_t if W.get('blk0') is None else W['blk0']
+          bt_ = float(P('race_wall_block_t'))
+          if bt_ > 0.0 and now_t - float(W['blk0']) >= bt_:
+            action[0] = float(max(cands, key=lambda d: sw_[d]))     # the least bad arc, slowly (below)
+            changed = True
+            self.race_wall_esc_n = getattr(self, 'race_wall_esc_n', 0) + 1
+            if not W.get('esc_warned'):
+              W['esc_warned'] = True
+              self.get_logger().warn(f'[wall] guard blocked {now_t - float(W["blk0"]):.1f} s: taking the widest arc '
+                                     f'{float(action[0]):+.2f} rad (clearance {sw_[action[0]]:.2f} m) at <= {float(P("race_wall_v")):.1f} m/s')
+          else:
+            blocked = True
+      else:
+        W['blk0'] = None
     if blocked:
       action[1] = 0.0
       self.race_wall_hold_n = getattr(self, 'race_wall_hold_n', 0) + 1
@@ -3211,10 +3259,18 @@ class AgentNode(Node):
       gg_['h_arm'], gg_['h_t0'], gg_['sw'], gg_['h_why'], gg_['h_launch'] = True, None, deque(), 'race restart', False
     R.lost_slow_v0 = None
     R.lr = None
-    if (R.rel.last or {}).get('tier') == 'last resort':
+    R.rs_clear_warned = False
+    tier_ = (R.rel.last or {}).get('tier')
+    if tier_ in ('last resort', 'prior weak'):
       R.lr = dict(pose=tuple(float(q) for q in pose), odom=None if self.odom_pose is None else tuple(self.odom_pose), bad_t=None,
                   prior=None if R.rel.prior is None else tuple(R.rel.prior), anchors=list(R.get('anchors') or []),
-                  extra=R.rel.prior_rad - R.rel.c['prior_r'])
+                  extra=R.rel.prior_rad - R.rel.c['prior_r'], weak=tier_ == 'prior weak')
+    if tier_ == 'prior weak':
+      wc_ = float(self.get_parameter('race_weak_cap').value or 0.0) or float(self.get_parameter('race_lr_cap').value)
+      self.get_logger().warn(f"[race] WEAK PRIOR start after {now - R.t0:.1f} s: best crash-place pose x {pose[0]:.2f} y {pose[1]:.2f} "
+                             f"yaw {np.degrees(pose[2]):.0f} deg, share {b.get('share', float('nan')):.2f}; at most {wc_:.1f} m/s, "
+                             f"the PF corrects it on the move, aborted if the scan stops fitting")
+    elif tier_ == 'last resort':
       self.get_logger().warn(f"[race] LAST-RESORT start after {now - R.t0:.1f} s (no pose accepted in "
                              f"{now - (R.rel.still_since or now):.0f} s standing): best place x {pose[0]:.2f} y {pose[1]:.2f} "
                              f"yaw {np.degrees(pose[2]):.0f} deg, share {b.get('share', float('nan')):.2f}, {(R.rel.last or {}).get('why')}"
