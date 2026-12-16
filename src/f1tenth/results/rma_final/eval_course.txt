@@ -58,3 +58,5 @@
 510 Final1215S_lspr
 511 Final1215S_lspr
 502 Final1215L_l1207
+512 Final1215S_lspr
+503 Final1215L_l1207
