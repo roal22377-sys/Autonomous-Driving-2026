@@ -12,6 +12,10 @@
 # (4) H2H planner P44 (h2h-verify 6fd6911d): h2h_final_L_trail_v18p.yaml = v18s + sm.stop_curve [1.5, 4.0, 1.2, 0.3, 1.0] (constant
 #     decel cap from the first sighting of an on-path object, positive down to 1.2 m, held 1 s through new-track flicker), follow_gap_slow
 #     [1.5, 1.7], follow_cont_vmin 0.3; side latch r198 (no yield when overtaken, USER 06:00; code, also in 69).
+# CHECKS (lab 06:30): tests 8/8, colcon; real-node solo 2x2 (car phys, seed 71) 70 10.37/10.35, 10.45/10.37 = 69 10.35/10.32,
+# 10.43/10.35; 71 (755) 10.25/10.17, 72 (753) 10.32/10.02 (1x1 load smoke); obst straight 4/4 stopped, 0 contacts (69 4/4, 0), restart
+# after the box is removed 1.6 s (69 0.6 s: the 1 s stop_curve hold); hardbrake 8 (unpaired): 70 contacts 2 (0.23 / 0.99 m/s) + the
+# shared s 16.4 wall, 69 1 (0.4 m/s) + wall, 70 ramp-only 1 (0.77). The sim does not coast on a 0 command and has no fault-4 cut.
 # Revert: run 69 (66b) / 66.
 # 12/17 05:50 BUILD 66b (RUN 69) = build 66 (agent_preview_race675g_finL_vgm_h2h_fastrel_b66.yaml) with the H2H config
 # h2h_final_L_trail_v18s.yaml = v18 + NO SIDE BY SIDE (sm.side_hold, h2h-verify 821075bd, P43 0458 crash 2: a moving car within 1.4 m
