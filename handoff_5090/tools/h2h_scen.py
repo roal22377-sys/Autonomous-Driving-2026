@@ -29,6 +29,7 @@
                 hairpin (window s 9.3-10.6) at s 9.90-10.00; cc_vex=4.0: S2 exit speed - cost cc_w x min(1, (cc_vex - v) / 1 m/s) when passing cc_vex_s (16.9)
   cc_s1w=2.0    (01:10, NEWS 01:20 / Codex r190: 2350 hit the INSIDE wall in the right-hand S1) cost per second x min(1, excess / 0.1 m) while in race-line
                 s cc_s1 (11.0-13.2), at RIGHT lock (steer < -0.8 x lock), accelerating, and more than cc_s1[2] (0.12 m) INSIDE (right of) the line
+  shchg=c       (01:30) cost c x |shaped - policy command| [m/s] per step below 4.5 m/s (teach braking the shaper does not change)
   shape=1       (01:20, NEWS 01:25 / 01:35) the car node's VESC fault-4 SHAPER on the speed command after the policy (GpuF1Env.step, so training AND
                 evaluation): below 4.5 m/s wheel (= true speed here) a brake starts when cmd < wheel - 0.05 (re-armed if cmd rises 0.15); for 0.3 s cmd >=
                 wheel - 0.7 and falls <= 0.3 m/s per step; then decel <= 9 / 3 (< 3 m/s) / 2 (< 1 m/s) m/s^2; any cmd above wheel + 0.1 passes at once. The
@@ -59,7 +60,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
          cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
          cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9,
-         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0)
+         cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -473,6 +474,7 @@ def _shape(self, action):
     self.sh_drv = drv
     CNT['sh_low'] += int(low.sum()); CNT['sh_chg'] += int((low & ((sh - cmd).abs() > 0.02)).sum()); CNT['sh_rev'] += int(self.sh_rev.sum())
     self.sh_on, self.sh_t, self.sh_prev = on, t, sh
+    self.sh_diff = torch.where(low, (sh - cmd).abs(), torch.zeros_like(sh))     # (01:30) shchg cost: how much the shaper changed the command [m/s]
     a[:, 1] = ((sh - mid) / half).clamp(-1.0, 1.0).to(a.dtype)
     self.s_act_hist = a.clamp(-1.0, 1.0)
     return a
@@ -488,6 +490,8 @@ def _frew_p(self, idx, cmd, lap_done):
     rew, comps = _frew(self, idx, cmd, lap_done)
     if S['shrev'] > 0 and getattr(self, 'sh_rev', None) is not None:
         rew = rew - float(S['shrev']) * self.sh_rev[idx]
+    if S['shchg'] > 0 and getattr(self, 'sh_diff', None) is not None:
+        rew = rew - float(S['shchg']) * self.sh_diff[idx]
     return rew, comps
 
 
