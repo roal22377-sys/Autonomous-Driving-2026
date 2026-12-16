@@ -5,7 +5,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
-- **CURRENT BEST (v2, 17:35): 622@38M = FINAL car model (NEWS 17:30), realeval REAL_p50 64/64, 5 laps 52.49 s.** From now on only its lineage (627-635) can replace it, and only if it passes realeval >= 62/64, is faster AND is hairpin-clean (hairpin.log). Faster but older-lineage: 632@50M 51.99 s (hairpin p10 13.2 cm, not clean).
+- **CURRENT BEST (v2, updated 17:44): 628@13M realeval REAL_p50 64/64, 5 laps 52.47 s** (results/rma_final/628/adapt/eval13M.pt, pushed). Hairpin-clean (s 8-10 body-gap p10 >= 14 cm, hairpin.log): the queued 622@38M-lineage runs start from it.
 - **17:47 — first 1216v vs 1216r numbers (both from 622@38M, wall_sec +0.66): 1216v gets faster by moving the hairpin line TOWARDS the wall; 1216r keeps 622@38M's margin.**
   hairpin s 8-10 body-gap p10 (sim REAL_p50, 32 x 5 laps): 622@38M 15.0 cm (car clean) | 622@100M 12.7 (car hairpin crash) | **627 (1216v) @13M 12.2, @25M 11.5 (one pass 1.8 cm), @38M 10.7** |
   **628 (1216r) @13M 15.6**. realeval 64: 627 52.41 / 52.34 / 52.30 s (all 64/64, faster than 622@38M 52.49 but NOT hairpin-clean -> not taken); 628@13M 52.57 (keeper 32).
