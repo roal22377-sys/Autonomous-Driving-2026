@@ -96,6 +96,9 @@ SM_DEFAULT = dict(
     follow_win=0.8, follow_tau=0.3, follow_jump=0.6,
     follow_vfloor=0.4, follow_stop_gap=0.8, follow_safe_gap=0.9,
     follow_kick_min=0.3, follow_kick_gap=1.3,
+    static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
+    static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)
+    follow_strict=False,   # (12/17 h2h-verify, GPT r191 #10A) follow state per target id; a static target gets no follow credit (planner.follow)
 )
 
 

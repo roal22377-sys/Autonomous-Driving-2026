@@ -166,6 +166,17 @@ class H2H:
             return v_rss
         gap = float(o['gap'])
         h = self.f_hist
+        if c.get('follow_strict'):
+            # (12/17 h2h-verify, GPT r191 #10A) the follow state belongs to ONE target: a new target id restarts it (a static box at the
+            # same gap inherited the old leader's speed: follow cap 0.85 m/s + follow kick against an RSS cap of 0); a target classified
+            # static gets no moving-leader credit (RSS law + stop latch)
+            if getattr(self, 'f_id', None) != o.get('id'):
+                h.clear()
+                self.f_state, self.f_vs, self.f_moving = None, None, False
+            self.f_id = o.get('id')
+            if o.get('kind') == 'static':
+                self.f_state, self.f_vs, self.f_moving = None, None, False
+                return v_rss
         # a MEASURED gap of the target (its track updated by the detection used in this step) -> history; KF-predicted gaps carry the
         # KF speed and are not used
         fd = getattr(self, 'f_det', None)
@@ -322,8 +333,16 @@ class H2H:
             s, d, vs, vd, kind = tr.report(t, lf.L)
             tol = self.sm.cfg.get('static_line_tol')
             if tol is not None and not tr.ever_dynamic and abs(d) - 0.5 * tr.size > tol:
-                self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
-                continue                     # (12/12) never moved and off the line: a wall piece, not a car
+                # (12/17 h2h-verify, GPT r191 #8 / person walking in) still counted when it is in front of the car where it IS
+                # (static_line_ego: |d - d_e| - size/2 < this; ego 0.30 m off the line, object 0.42 m: skipped at a 1.3 m gap) or
+                # moving onto the line (static_line_pred [s]: |d + vd * t| - size/2 < tol). 0 = old
+                le_ = float(self.sm.cfg.get('static_line_ego') or 0.0)
+                lp_ = float(self.sm.cfg.get('static_line_pred') or 0.0)
+                keep_ = (le_ > 0 and abs(d - d_e) - 0.5 * tr.size < le_) or \
+                        (lp_ > 0 and abs(d + float(vd) * lp_) - 0.5 * tr.size < tol)
+                if not keep_:
+                    self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
+                    continue                 # (12/12) never moved and off the line: a wall piece, not a car
             tau_ = float(self.sm.cfg.get('vs_tau', 0.0) or 0.0)
             if tau_ > 0:                     # (12/16 22:50, car 2204 P32) opp_vs 1.8 -> -0.1 in one frame made the RSS cap jump 2.7 -> 1.36
                 e_ = self.vs_ema.get(tr.id)
@@ -375,10 +394,18 @@ class H2H:
         r['act_v_before'], r['act_v_after'], r['applied'] = act_before, act_after, int(bool(applied))
 
         self.row = None
-        self.log_f.write(csv_row(r, LOG_FIELDS))
-        self.log_n += 1
-        if self.log_n % 40 == 0:
-            self.log_f.flush()
+        try:
+            self.log_f.write(csv_row(r, LOG_FIELDS))
+            self.log_n += 1
+            if self.log_n % 40 == 0:
+                self.log_f.flush()
+        except Exception as e:               # noqa: BLE001 (12/17 r191 sec. 5: a full disk / I/O error must not leave the scan callback)
+            print(f'[h2h] log write failed ({e!r}): H2H CSV log off', flush=True)
+            try:
+                self.log_f.close()
+            except Exception:                # noqa: BLE001
+                pass
+            self.log_f = None
 
     def close(self):
         self.closed = True

@@ -569,6 +569,18 @@ class AgentNode(Node):
     self.declare_parameter('h2h_stop_nocap_max', 1.0)
     self.declare_parameter('h2h_stop_mid_max', 4.0)
     self.declare_parameter('h2h_stop_leave_d', 0.4)    # (20:55) ... at once when the gap grew this much since we stopped [m]
+    # (12/17 h2h-verify, car 1217_0024 P38 t 118.26: a STATIC box at a constant 1.85 m gap; its box fit jumped (d 0.33 -> 0.17) and the
+    # gap read 2.22 m -> "it moves away" -> start kick 2.0 m/s at full lock -> 30 A, braked at once -> VESC fault 4.) 'moves away'
+    # also needs the target's speed >= h2h_stop_leave_vs [m/s] and the grown gap for h2h_stop_leave_t [s]; a STOPPED target
+    # (kind static or |vs| < h2h_stop_leave_vs) is held h2h_stop_static_max [s] instead of h2h_stop_mid_max (no creeping
+    # toward it with start kicks; it ends when it leaves / moves, or its track goes = no cap). 0 = old behaviour
+    # (12/17 h2h-verify, GPT r191 #2) a localization dropout cleared the H2H cap at once (H2H.lost) while the policy accelerated toward
+    # the leader (car 2204: 2.07 -> 2.37 -> 2.79 m/s in 3 invalid scans behind a target 2.6 m ahead; 11 such moments in 2204).
+    # h2h_lost_hold [s]: with the pose lost / fallback / preview invalid, the last applied cap stays a ceiling this long. 0 = off
+    self.declare_parameter('h2h_lost_hold', 0.0)
+    self.declare_parameter('h2h_stop_leave_vs', 0.0)
+    self.declare_parameter('h2h_stop_leave_t', 0.0)
+    self.declare_parameter('h2h_stop_static_max', 0.0)
     self.declare_parameter('h2h_trail_curv_release', 1.0)   # (12/16 20:30) [s] the trailing curvature ceiling ends this long after TRAIL / the cap ended; 0 = held to the window end
     self.declare_parameter('h2h_urgent_lat', 0.2)
     # (12/16 23:00, car 2204 P32 + Codex r186 E: 5 x VESC fault 4 in 2.5 min of H2H following, at brake starts / steps below 4.5 m/s;
@@ -605,6 +617,11 @@ class AgentNode(Node):
     self.declare_parameter('h2h_straight_k', 0.15)       # [1/m] 'straight' = |race-line curvature| below this around the car
     self.declare_parameter('h2h_straight_v', 3.0)        # [m/s] only above this wheel speed
     self.declare_parameter('h2h_straight_vs', 1.0)       # [m/s] ... only behind a target moving at least this fast (not a stopped box)
+    # (12/17 h2h-verify, car 1217_0024 P38 t 116.4-117.2: a STATIC box 0.3-0.4 m left of the line on the straight s 19.5-21, braking
+    # 4.3 -> 2.7 m/s: the clamp was off (static target / urgent) and the policy steered +0.42..+0.46 -> heading far left -> stopped
+    # 0.35 m from the wall at d +0.85, then restarted at full lock). h2h_straight_vs <= 0: the clamp also behind a stopped target;
+    # h2h_straight_urgent: also while the braking is urgent (TRAIL ONLY: stay on the line, brake, never steer around). False = old
+    self.declare_parameter('h2h_straight_urgent', False)
     self.declare_parameter('h2h_straight_look', 2.0)     # [m] ... over 1 m behind to this far ahead (2002: the loop's k 0.15 at s 29, swerve at s 22.6-26.4)
     # (12/16 r132/r133) TRAIL steering at low speed: while H2H trails (no evasion path), the pose is valid and the car is slower than
     # h2h_trail_pp_below [m/s], a race-line Stanley tracker (delay-compensated) steers instead of the policy (blended out up to +0.5 m/s);
@@ -624,6 +641,13 @@ class AgentNode(Node):
     self.declare_parameter('h2h_trail_kus', 0.0)
     self.declare_parameter('h2h_trail_pp_sec', '')
     self.declare_parameter('h2h_trail_pp_sec_v', 6.0)
+    # (12/17 h2h-verify, E1 run 12: the leader pulled away inside the S -> GB -> 1 s later the section Stanley AND the curvature ceiling
+    # were released with the car 0.18 m off the line at 1.4 m/s -> the policy accelerated to 4.5 m/s and hit the S2 exit wall s 17)
+    # h2h_handback 'd,psi,n': both latches are released only after n scans with |lateral error| < d [m] and |heading error| < psi
+    # [rad] to the race line ('' = old: by time alone); h2h_handback_ramp [m/s^2]: after the release the speed is capped at the
+    # release speed + ramp * t for 1.5 s (0 = off)
+    self.declare_parameter('h2h_handback', '')
+    self.declare_parameter('h2h_handback_ramp', 0.0)
     self.declare_parameter('h2h_trail_pp_release', 1.0)   # (12/16 21:20) [s] the section Stanley latch ends this long after TRAIL / the cap ended; 0 = held
     self.declare_parameter('h2h_trail_curv_alat', 0.0)
     self.declare_parameter('h2h_trail_curv_abrake', 3.5)
@@ -655,6 +679,15 @@ class AgentNode(Node):
     self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
     self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
     self.declare_parameter('start_clear_max', 15.0)    # ... at most this long in one block [s]
+    # (12/17 h2h-verify, GPT r191 #1: replay of P27 2018 t 144-172 / 2204 t 63-74: the frozen standstill pose put 3-6 cone returns
+    # 0.16 m off the mapped walls on EVERY scan (1073/1073, 295/295) -> 'not a mapped wall' -> 15-30 s standing; with the detector's
+    # scan-to-map alignment 0 of them) start_clear_align: the gate's wall test uses the laser pose aligned onto the map walls
+    # (Detector._align on this scan); start_clear_det_age [s]: H2H detections older than this are not used by the gate (0 = no check);
+    # start_clear_reset [s]: a block episode ends after this long clear, and while the keyboard holds the car (the timeout counts from
+    # the handover, not from the grid). False / 0 = old behaviour
+    self.declare_parameter('start_clear_align', False)
+    self.declare_parameter('start_clear_det_age', 0.0)
+    self.declare_parameter('start_clear_reset', 0.0)
     # (12/16 19:10, r174 A7) ... but an OBJECT (an H2H detection, or >= 3 raw returns > start_clear_obj_d from every mapped wall) holds
     # up to start_clear_obj_max s (0 = until it is gone): a 0.85 m panel 0.65 m ahead was driven into after 15 s. The 15 s release
     # stays for returns 0.15-0.3 m off the map (a wall board pushed by a crash must not hold the car forever)
@@ -693,6 +726,9 @@ class AgentNode(Node):
     # standing (|v| < race_lost_stand m/s) with the localization lost -> speed 0 (no blind start; the race HOLD relocalizes after
     # race_lost_hold s); lost longer than race_lost_slow s while moving -> the speed ramps to 0 at race_hold_decel (then the HOLD)
     self.declare_parameter('race_lost_stand', 0.3)     # 0 = off
+    # (12/17 h2h-verify, GPT r191 #2) the race_lost_stand 0 is final: the low-speed slew floor (prev command - rate * dt) and the start kick
+    # after it turned it into 0.9 -> 2.0 m/s (blind start). True: re-applied after the kick. False = old
+    self.declare_parameter('race_lost_inhibit', False)
     self.declare_parameter('race_lost_slow', 1.5)      # [s] 0 = off
     # (12/16 20:45, user P26: "take the crash-place pose and go, gentle start") after a race RESTART the speed is capped at
     # race_restart_cap m/s for the first race_restart_m metres (wheel odometry): a wrong relocation shows itself slowly
@@ -1802,7 +1838,26 @@ class AgentNode(Node):
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         self.pps_latch = False
       prl_ = float(self.get_parameter('h2h_trail_pp_release').value or 0.0)
-      if prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_:
+      hb_s = str(self.get_parameter('h2h_handback').value or '')
+      self.hb_ok = True
+      if hb_s and pp_pose_ is not None:
+        try:                                 # (12/17) hand back to the policy only on the line and aligned with it
+          hd_, hp_, hn_ = (float(q) for q in hb_s.split(','))
+          tp_h = self.carpv.tp
+          i_h = int(self.carpv.hint) % int(tp_h.n)
+          hh_ = float(tp_h.heading[i_h])
+          dx_h, dy_h = float(pp_pose_[0]) - float(tp_h.xy[i_h][0]), float(pp_pose_[1]) - float(tp_h.xy[i_h][1])
+          ed_h = -np.sin(hh_) * dx_h + np.cos(hh_) * dy_h
+          ep_h = (float(pp_pose_[2]) - hh_ + np.pi) % (2 * np.pi) - np.pi
+          self.hb_n = getattr(self, 'hb_n', 0) + 1 if (abs(ed_h) < hd_ and abs(ep_h) < hp_) else 0
+          self.hb_ok = self.hb_n >= hn_
+        except Exception as e:               # noqa: BLE001
+          self.get_logger().error(f'[h2h] hand-back check failed: {e!r}', throttle_duration_sec=5.0)
+      if prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_ and not self.hb_ok:
+        self.hb_hold_n = getattr(self, 'hb_hold_n', 0) + 1
+      elif prl_ > 0 and getattr(self, 'pps_latch', False) and now_p - getattr(self, 'pps_trail_t', now_p) > prl_:
+        if float(self.get_parameter('h2h_handback_ramp').value or 0.0) > 0:
+          self.hb_ramp = (now_p, float(self.odom_speed))
         # (12/16 21:20, sim dyn run 0 on the 21:15 merge: TRAIL stop in the hairpin, the opponent left, GB, but the latch kept the race-line
         # Stanley steering through the whole S at 1-3 m/s (sec_v 6.0) -> handed back to the policy at 3.2 m/s at s 16.4 -> wall) released
         # prl_ s after TRAIL and the H2H cap ended, like the curvature ceiling (h2h_trail_curv_release)
@@ -1883,9 +1938,10 @@ class AgentNode(Node):
         # swung +0.9 / -0.99 of full lock on the straight in exactly that gap); the last race-line index is used for 0.5 s lost
         # never against a STOPPED / slow obstacle or while braking is urgent (c5 sim: a box at s 29 seen 7.3 m ahead at 7.5 m/s, a
         # straight-line stop is impossible: clamped -> hit, free -> the policy steered past and stopped 0.42 m beside it)
-        moving_ = float(getattr(self, 'h2h_tc_vs', 9.0)) >= float(self.get_parameter('h2h_straight_vs').value)
+        svs_ = float(self.get_parameter('h2h_straight_vs').value)
+        moving_ = svs_ <= 0.0 or float(getattr(self, 'h2h_tc_vs', 9.0)) >= svs_
         if res_.get('mode') != 'OT' and time.monotonic() - getattr(self, 'h2h_tc_seen_t', -1e9) < 1.0 and moving_ \
-           and not getattr(self, 'h2h_urgent', 0):
+           and (not getattr(self, 'h2h_urgent', 0) or bool(self.get_parameter('h2h_straight_urgent').value)):
           tp_ = self.carpv.tp
           n_, i_, ds_ = int(tp_.n), int(self.carpv.hint) % int(tp_.n), float(tp_.ds)
           look_ = float(self.get_parameter('h2h_straight_look').value) + float(self.odom_speed) * max(lost_for, 0.0)   # + the way driven while lost
@@ -2006,6 +2062,7 @@ class AgentNode(Node):
     if self.fb is None and self.carpv is not None and self.lost_cap > 0 and lost_for > self.lost_cap_after:
       action[1] = min(float(action[1]), self.lost_cap)
     R_ = getattr(self, 'race', None)
+    self.race_inhibit_now = False
     if R_ is not None and R_.armed and self.carpv is not None and not teleop_active:
       # (12/16 21:00, P26) race mode: no blind driving with the localization lost (see race_lost_stand / race_lost_slow)
       lost_r = lost_for > 0.0 or not self.carpv.started
@@ -2017,6 +2074,7 @@ class AgentNode(Node):
         rlm_ = float(self.get_parameter('race_lost_slow').value or 0.0)
         if rls_ > 0 and v_r < rls_ and R_.get('lost_slow_v0') is None:
           action[1] = 0.0
+          self.race_inhibit_now = bool(self.get_parameter('race_lost_inhibit').value)
           self.zero_why.append('race: standing with the localization lost (race hold follows)')
           if not R_.get('lost_stand_warned'):
             R_.lost_stand_warned = True
@@ -2186,6 +2244,17 @@ class AgentNode(Node):
             lxw = float(self.get_parameter('laser_x').value)
             bx, by, byaw = lvp
             lx2, ly2 = bx + lxw * np.cos(byaw), by + lxw * np.sin(byaw)
+            if bool(self.get_parameter('start_clear_align').value):
+              try:                                    # (12/17 r191 #1) align this scan onto the map walls first
+                ca_ = self.h2h.det.cfg
+                ma_ = np.isfinite(rr_) & (rr_ > 0.1) & (rr_ < float(ca_.get('align_r', 8.0)))
+                ia_ = np.flatnonzero(ma_)[::4]
+                Ta_, aok_ = self.h2h.det._align(rr_[ia_] * np.cos(aa_[ia_]), rr_[ia_] * np.sin(aa_[ia_]), lx2, ly2, byaw)
+                if aok_:
+                  lx2, ly2, byaw = lx2 + float(Ta_[0]), ly2 + float(Ta_[1]), byaw + float(Ta_[2])
+                  self.start_align_n = getattr(self, 'start_align_n', 0) + 1
+              except Exception as e:                # noqa: BLE001
+                self.get_logger().error(f'[speed] start gate alignment failed: {e!r}', throttle_duration_sec=5.0)
             px_ = lx2 + rr_[ok_] * np.cos(byaw + aa_[ok_])
             py_ = ly2 + rr_[ok_] * np.sin(byaw + aa_[ok_])
             d_w = self.h2h.cmap.dist(px_, py_)
@@ -2193,6 +2262,15 @@ class AgentNode(Node):
               blocked = True
             if int(np.sum(d_w > float(self.get_parameter('start_clear_obj_d').value))) >= 3:
               obj_b = True
+        sda_ = float(self.get_parameter('start_clear_det_age').value or 0.0)
+        if det_ is not None and sda_ > 0:            # (12/17 r191 #1) a stale detection does not hold the start
+          try:
+            st_s = scan_msg.header.stamp
+            t_sc = float(st_s) if isinstance(st_s, (int, float)) else st_s.sec + 1e-9 * st_s.nanosec
+            if abs(t_sc - float(det_.get('stamp', t_sc))) > sda_:
+              det_ = None
+          except Exception:                          # noqa: BLE001
+            pass
         if det_ is not None and len(det_.get('obs', [])):
           # H2H detections (map walls already rejected): an obstacle within scm in the cone ahead of the laser
           lx_, ly_, lyaw_ = det_['laser']
@@ -2206,6 +2284,9 @@ class AgentNode(Node):
           ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05)
           blocked = bool(ok_.any() and float(np.min(rr_[ok_])) < scm)
         now_g = time.monotonic()
+        scr_ = float(self.get_parameter('start_clear_reset').value or 0.0)
+        if scr_ > 0 and (teleop_active or (not blocked and now_g - getattr(self, 'start_last_block', -1e9) >= scr_)):
+          self.start_block_first, self.start_block_obj = None, False      # (12/17 r191 #1) a new block episode
         if obj_b:
           self.start_block_obj = True                 # sticky until the car moves: this block is an object, not a moved wall
         om_ = float(self.get_parameter('start_clear_obj_max').value or 0.0)
@@ -2290,6 +2371,9 @@ class AgentNode(Node):
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
       if not self.h2hFollowKick(vc_):     # (12/16 20:20) following a moving leader with room: the short start kick is allowed
         action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
+    if getattr(self, 'race_inhibit_now', False) and float(action[1]) > 0.0:
+      action[1] = 0.0                     # (12/17 r191 #2) standing + localization lost: no slew floor / kick start
+      self.race_inhibit_n = getattr(self, 'race_inhibit_n', 0) + 1
     
     try:                                  # (12/16 20:45, P27) a standing car commanded 0 while the policy wants to go: say why
       hl_ = float(self.get_parameter('hold_log_s').value or 0.0)
@@ -4173,6 +4257,7 @@ class AgentNode(Node):
       return h.lost(stamp, feat)
     except Exception as e:               # noqa: BLE001 (h2h must never stop the car's driving)
       h.v_cap, h.row = None, None
+      self.h2h_step_fail_t = time.monotonic()      # (12/17 r191 sec. 5) h2h_lost_hold keeps the last cap as a ceiling
       self.get_logger().error(f'[h2h] step failed: {e!r}', throttle_duration_sec=2.0)
       return feat
 
@@ -4211,7 +4296,8 @@ class AgentNode(Node):
       self.tc_latch = True
       self.tc_trail_t = now_
     rel_ = float(self.get_parameter('h2h_trail_curv_release').value or 0.0)
-    if rel_ > 0 and getattr(self, 'tc_latch', False) and h.v_cap is None and now_ - getattr(self, 'tc_trail_t', now_) > rel_:
+    if rel_ > 0 and getattr(self, 'tc_latch', False) and h.v_cap is None and now_ - getattr(self, 'tc_trail_t', now_) > rel_ \
+       and getattr(self, 'hb_ok', True):           # (12/17 h2h_handback) not while the car is still off the line / misaligned
       # (12/16 20:30, car 1940 P25c) the latch held the ceiling (alat 4.2) for the rest of the window after the leader was gone: the
       # loop at 3.3 m/s instead of the policy's 4-5 m/s in GB, then the loop-exit wall. Released after rel_ s without TRAIL and cap
       self.tc_latch = False
@@ -4286,6 +4372,7 @@ class AgentNode(Node):
         vc = 0.0
       self.h2h_vc_prev = float(vc)
       self.h2h_vc = float(vc)
+      self.h2h_vc_last, self.h2h_vc_last_t = float(vc), now_    # (12/17) for h2h_lost_hold
       self.h2h_nocap_t0 = None
       try:
         self.h2h_last_gap = float(((h.res or {}).get('cap_by') or {}).get('gap', 9.0))
@@ -4299,6 +4386,14 @@ class AgentNode(Node):
            and not self.h2hFollowKick(vc):
           action[1] = 0.0
     else:
+      lh_ = float(self.get_parameter('h2h_lost_hold').value or 0.0)
+      lost_now_ = fb_now or preview is None or preview[-1] <= 0.5 or time.monotonic() - getattr(self, 'h2h_step_fail_t', -1e9) < 0.3
+      if lh_ > 0 and h.active and lost_now_ and getattr(self, 'h2h_vc_last', None) is not None \
+         and time.monotonic() - getattr(self, 'h2h_vc_last_t', -1e9) < lh_ and float(action[1]) > self.h2h_vc_last:
+        # (12/17 r191 #2) pose lost for a moment: the last cap stays a ceiling (no blind acceleration toward the leader)
+        action[1] = self.h2hRamp(float(action[1]), float(self.h2h_vc_last))
+        applied = True
+        self.h2h_lost_hold_n = getattr(self, 'h2h_lost_hold_n', 0) + 1
       # no cap now: the next cap starts from the current command (no limit from a stale value)
       self.h2h_vc_prev = float(action[1])
       # (12/16 GPT r149 P0) a latched STOP holds while the cap is missing (detection gap / invalid scan): release only after a
@@ -4352,6 +4447,17 @@ class AgentNode(Node):
     if self.tc_vc is not None and float(action[1]) > self.tc_vc:
       action[1] = self.h2hRamp(float(action[1]), self.tc_vc)   # a minimum with the RSS cap; the VESC guards below shape it too
       applied = True
+    rp_ = float(self.get_parameter('h2h_handback_ramp').value or 0.0)
+    if rp_ > 0 and getattr(self, 'hb_ramp', None) is not None:
+      el_ = time.monotonic() - self.hb_ramp[0]
+      if el_ > 1.5:
+        self.hb_ramp = None
+      else:                                  # (12/17) after the hand-back: the speed rises at most rp_ m/s^2 for 1.5 s
+        ce_ = float(self.car_to_policy_speed(max(self.hb_ramp[1], 1.0) + rp_ * el_))
+        if float(action[1]) > ce_:
+          action[1] = ce_
+          applied = True
+          self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     h.write_log(before, float(action[1]), applied)
 
   def h2hRamp(self, cmd, cut):
@@ -4553,7 +4659,28 @@ class AgentNode(Node):
     lv_ = float(self.get_parameter('h2h_stop_leave_d').value or 0.0)
     leaving = lv_ > 0 and np.isfinite(gap_) and getattr(self, 'h2h_stand_gap0', None) is not None \
       and gap_ >= self.h2h_stand_gap0 + lv_
+    lvs_ = float(self.get_parameter('h2h_stop_leave_vs').value or 0.0)
+    lvt_ = float(self.get_parameter('h2h_stop_leave_t').value or 0.0)
+    try:
+      cb_ = (self.h2h.res or {}).get('cap_by') or {}
+      vs_ = float(cb_.get('vs', 0.0))
+      stopped_tgt = cb_.get('kind') == 'static' or (lvs_ > 0 and abs(vs_) < lvs_)
+    except Exception:                    # noqa: BLE001
+      vs_, stopped_tgt = 0.0, False
+    if leaving and lvs_ > 0 and vs_ < lvs_:
+      leaving = False                    # (12/17) a box-fit jump of a stopped target is not 'moving away'
+    if lvt_ > 0:
+      if leaving:
+        self.h2h_leave_t0 = getattr(self, 'h2h_leave_t0', None) or now_
+        leaving = now_ - self.h2h_leave_t0 >= lvt_
+      else:
+        self.h2h_leave_t0 = None
+    smx_ = float(self.get_parameter('h2h_stop_static_max').value or 0.0)
+    if smx_ > 0 and stopped_tgt:
+      mm_ = max(mm_, smx_)               # (12/17) a stopped target: hold, no creeping with start kicks
+      self.h2h_static_hold_n = getattr(self, 'h2h_static_hold_n', 0) + 1
     if leaving or now_ - self.h2h_mid_t0 > mm_:
+      self.h2h_leave_t0 = None
       held_ = now_ - self.h2h_mid_t0
       self.h2h_stopped, self.h2h_go_since, self.h2h_mid_t0 = False, None, None
       self.h2h_kick_ok_t = now_
@@ -4574,6 +4701,10 @@ class AgentNode(Node):
       return True
     if h is None or not getattr(h, 'follow_on', False) or vc is None:
       return False
+    if float(self.get_parameter('h2h_stop_static_max').value or 0.0) > 0:     # (12/17) never a follow kick toward a stopped target
+      cb_ = (h.res or {}).get('cap_by') or {}
+      if cb_.get('kind') == 'static' or abs(float(cb_.get('vs', 9.0))) < float(self.get_parameter('h2h_stop_leave_vs').value or 0.0):
+        return False
     c = h.sm.cfg
     return float(vc) >= float(c.get('follow_kick_min', 0.3)) and float(getattr(h, 'f_gap', 0.0)) >= float(c.get('follow_kick_gap', 1.3))
 

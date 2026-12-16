@@ -85,9 +85,14 @@ SCENARIOS = {
     'dropin': dict(prob=0.0),
     # (12/17 h2h-verify) race start: both cars on the line half a lap apart (opponent at GRID2_SCALE x the plan speed), 5 laps
     'grid2': dict(prob=0.0),
+    # (12/17 E1 run 12) trailing a car into the hairpin / S that pulls away inside the S: ego standing at STRAIL_S0 (cycled), the
+    # opponent STRAIL_GAP m ahead at STRAIL_SCALE x plan speed (cycled), STRAIL_DUR s. The hand-back after TRAIL near the S2 exit
+    'strail': dict(prob=0.0),
+    # (12/17 674 E1 run 15 / B3) standing start OFF the line: OFF_S x OFF_D (d) x OFF_YAW (deg) cycled, solo, OFF_DUR s
+    'offstart': dict(prob=0.0),
 }
 SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst', 'hardbrake', 'slowlead', 'person', 'dropin',
-       'grid2')
+       'grid2', 'strail', 'offstart')
 SL_STARTS = [12.0, 17.5, 25.0, 34.0]
 # the car's pulled box (run 1940, t 393-414 from the h2h log): (duration s, speed m/s), cycled
 SL_REPLAY = [(2.0, 0.0), (6.0, 0.9), (3.0, 0.0), (3.5, 1.0), (4.5, 0.0), (6.0, 0.8)]
@@ -141,6 +146,9 @@ OBST_SETS = {
     # (12/17 h2h-verify) a CRASHED CAR resting against a wall at an angle, its nose sticking onto the track
     'wallcar': [(13.0, 'wl', 45, 0.50, 0.28), (35.0, 'wr', 40, 0.50, 0.28), (39.0, 'wl', 45, 0.50, 0.28), (9.5, 'wr', 45, 0.50, 0.28),
                 (43.0, 'wl', 45, 0.50, 0.28), (23.5, 'wl', 30, 0.50, 0.28), (13.0, 'wr', 60, 0.50, 0.28), (31.0, 'wr', 50, 0.50, 0.28)],
+    # (12/17 car 1217_0024 P38) a box 0.3-0.4 m LEFT of the line on the upper straight (s 19.5-21.6), the car coming out of the S
+    'p38': [(21.6, 0.35, 0, 0.45, 0.27), (21.6, 0.42, 0, 0.45, 0.27), (23.5, 0.35, 0, 0.45, 0.27), (21.6, -0.35, 0, 0.45, 0.27),
+            (20.5, 0.30, 0, 0.30, 0.25), (22.5, 0.45, 0, 0.45, 0.27), (21.6, 0.25, 0, 0.45, 0.27), (24.5, -0.40, 0, 0.45, 0.27)],
     'across': [(23.5, 0.0, 90, 0.72, 0.30), (23.5, 0.0, 45, 0.50, 0.27), (10.0, 0.0, 90, 0.50, 0.27), (39.0, 0.0, 90, 0.50, 0.27),
                (23.5, 'wl', 60, 0.50, 0.27), (13.0, 0.0, 90, 0.50, 0.27), (41.0, 0.0, 45, 0.50, 0.27), (7.5, 0.0, 90, 0.50, 0.27)],
 }
@@ -707,11 +715,20 @@ def run_sit(a):
             s0 = dsp_[r % len(dsp_)]
         if sc_ == 'grid2':
             s0 = (L - 0.5 + float(rng.uniform(-0.3, 0.3))) % L
-        s_spawn = s0 if sc_ in ('rearstart', 'grid', 'obst', 'slowlead', 'person', 'dropin', 'grid2') else float(rng.uniform(0, L))
+        d_spawn, y_spawn = 0.0, 0.0
+        if sc_ == 'strail':
+            ss_ = [float(q) for q in (os.environ.get('STRAIL_S0') or '0.5,2.0,3.5,1.0').split(',')]
+            s0 = ss_[r % len(ss_)]
+        if sc_ == 'offstart':
+            os_ = [float(q) for q in (os.environ.get('OFF_S') or '16.5,10.0').split(',')]
+            od_ = [float(q) for q in (os.environ.get('OFF_D') or '0.43,-0.4,0.3,-0.5,0.5,-0.3').split(',')]
+            oy_ = [float(q) for q in (os.environ.get('OFF_YAW') or '0').split(',')]
+            s0, d_spawn, y_spawn = os_[r % len(os_)], od_[r % len(od_)], oy_[r % len(oy_)]
+        s_spawn = s0 if sc_ in ('rearstart', 'grid', 'obst', 'slowlead', 'person', 'dropin', 'grid2', 'strail', 'offstart') else float(rng.uniform(0, L))
         if sc_ == 'racecrash' and os.environ.get('RC_CRASH_S'):      # (12/16 21:00) crash inside a window: spawn 6-10 m before it
             w_ = [tuple(float(q) for q in x.split(':')) for x in os.environ['RC_CRASH_S'].split(',')][r % len(os.environ['RC_CRASH_S'].split(','))]
             s_spawn = (w_[0] - float(rng.uniform(6.0, 10.0))) % L
-        pa.send(dict(cmd='reset_at', s=s_spawn, d=0.0, dyaw_deg=0.0, reseed=(a.seed * 1000 + r) if a.paired else None))
+        pa.send(dict(cmd='reset_at', s=s_spawn, d=d_spawn, dyaw_deg=y_spawn, reseed=(a.seed * 1000 + r) if a.paired else None))
         st = pa.recv()
         if sc_ == 'rearstart':
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
@@ -777,7 +794,8 @@ def run_sit(a):
         events, next_ev = [], 3.0
         dur = {'reloc': ev_t + 2.0 + 14.0 if ev_t else 30.0, 'reloc_fresh': (ev_t or 8.0) + 2.0 + 14.0, 'rearstart': (leave_t or 2) + 20.0,
                'modesw': 45.0, 'passby': 18.0, 'grid': 25.0, 'hardbrake': 40.0,
-               'slowlead': 42.0 if a.lead_v == 'replay2002' else 30.0, 'grid2': float(os.environ.get('GRID2_DUR', '58') or 58.0)}[sc_]
+               'slowlead': 42.0 if a.lead_v == 'replay2002' else 30.0, 'grid2': float(os.environ.get('GRID2_DUR', '58') or 58.0),
+               'strail': float(os.environ.get('STRAIL_DUR', '16') or 16.0), 'offstart': float(os.environ.get('OFF_DUR', '8') or 8.0)}[sc_]
         sl_rel = float(os.environ.get('SL_RELEASE', '0') or 0.0) if sc_ == 'slowlead' else 0.0
         if sl_rel > 0:                             # (12/16 P25c) the leader leaves after sl_rel s: free driving for 25 s more
             dur = sl_rel + 25.0
@@ -789,6 +807,12 @@ def run_sit(a):
             pa.send(dict(cmd='set_opp', gap=L / 2.0, d=0.0, static=False, scale=g2s_[r % len(g2s_)], v=0.0))
             st = pa.recv()
             events.append(('opp_scale', g2s_[r % len(g2s_)]))
+        if sc_ == 'strail':                        # (12/17) leader ahead, standing start for both
+            sg_ = [float(q) for q in (os.environ.get('STRAIL_GAP') or '3:6').split(':')]
+            sc2_ = [float(q) for q in (os.environ.get('STRAIL_SCALE') or '0.75,0.85,0.95,0.8,0.9').split(',')]
+            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(sg_[0], sg_[-1])), d=0.0, static=False, scale=sc2_[r % len(sc2_)], v=0.0))
+            st = pa.recv()
+            events.append(('opp_scale', sc2_[r % len(sc2_)]))
         if sc_ == 'passby':
             pa.send(dict(cmd='set_opp', gap=-3.0, d=0.5 * (1 if r % 2 == 0 else -1), scale=float(rng.uniform(1.2, 1.4)), v=2.0))
             st = pa.recv()
@@ -1074,7 +1098,9 @@ def fp_clear(st, LXO=0.04):
 def node_counts(node):
     '''(12/17) node counters for per-run deltas'''
     out = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'h2h_straight_hits', 'trail_pp_hits', 'rma_hold_n',
-                                                          'pps_release_n', 'h2h_stop_gentle_n')}
+                                                          'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
+                                                          'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
+                                                          'tc_release_n', 'start_align_n')}
     R = getattr(node, 'race', None)
     if R is not None:
         out.update(race_holds=int(R.n_hold), race_restarts=int(R.n_restart))
@@ -1439,6 +1465,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
     first_any = first_cnt = first_cap = None
     t_stop = t_rm = t_rs = None
     still = 0.0
+    creep_n, creep_m = 0, 0.0
+    obst_episode._was_still = False
     clear_min, stop_clear, stop_gap = 9.0, None, None
     contact = box_hit = crash = passed = False
     t_reach = None
@@ -1500,6 +1528,13 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                     t_stop, stop_clear, stop_gap = tt, round(cg, 3), round(gap_true, 2)
             else:
                 still = 0.0
+            if t_stop is not None:                # (12/17 P38) after the first stop, while the box is there: starts toward it
+                vv_ = float(st['v'])
+                if vv_ > 0.3 and getattr(obst_episode, '_was_still', False):
+                    creep_n += 1
+                obst_episode._was_still = vv_ < 0.05
+                if vv_ > 0.05:
+                    creep_m += vv_ * dt
             if t_stop is not None and t_rm is None and tt - t_stop >= res['rm_after']:
                 pa.send(dict(cmd='opp_mod', on=False))
                 st = dict(pa.recv(), done=st['done'], success=st['success'])
@@ -1517,6 +1552,7 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         if t_reach is not None or (t_rm is not None and tt - t_rm > 12.0):
             break
         d = feed(st, t, mod=mod)
+    res.update(creep_starts=creep_n, creep_m=round(creep_m, 2))
     res.update(first_seen=first_any, first_counted=first_cnt, first_cap=first_cap, stopped=t_stop is not None, stop_gap=stop_gap,
                stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
