@@ -11,6 +11,7 @@
 | 클럭 | 상황에 따라 변동 | **CPU 6코어 1.42 GHz, GPU 1.11 GHz로 고정 (`jetson_clocks`)** | 부팅 때 자동 실행: `jetson-clocks-boot.service` (nvpmodel, nvfancontrol 다음) |
 | 와이파이 | 4개 네트워크 자동 연결 | **Ruckus-Wireless 1만 자동 연결 (우선순위 100)** | NetworkManager 설정 |
 | 와이파이 절전 | 켜짐 (PC↔차 통신이 가끔 수십~수백 ms 늦어짐) | **꺼짐** | `/etc/NetworkManager/conf.d/default-wifi-powersave-on.conf` (`wifi.powersave = 2`) + Ruckus 프로필 |
+| 와이파이 카드 절전 (Intel 8265) | `iwlmvm power_scheme=2` (균형, 패킷 사이에 졸음) | **1 (항상 켜짐)** | `/etc/modprobe.d/iwlwifi-car.conf`, 재부팅 후 적용 |
 | 팬 | quiet | **cool** | `/etc/nvfancontrol.conf` (원본 `.bak`) |
 | 업데이트·색인 | gnome-software, update-notifier, tracker 실행 중 | 멈춤 + 자동 업데이트·색인 끔 (gsettings) | 사용자 설정 |
 
@@ -35,7 +36,14 @@ nmcli -t -f NAME,DEVICE connection show --active          # Ruckus-Wireless 1:wl
 - **클럭이 풀렸으면**(min < max): `sudo systemctl restart jetson-clocks-boot` 또는 `sudo jetson_clocks`. 팬 서비스를 재시작하면 고정이 풀린다(12/16 확인).
 - 되돌리기: `sudo systemctl disable jetson-clocks-boot`, `sudo cp /etc/nvfancontrol.conf.bak /etc/nvfancontrol.conf`, `sudo systemctl enable --now <서비스>`.
 
-## 3. 주의
+## 3. 와이파이가 느려질 때
+
+- 12/16 측정: 5 GHz 36번 채널, 신호 −58 dBm, 링크 144–173 Mbit/s로 신호 자체는 양호. 보이는 Ruckus AP는 1대(AP 사이를 옮겨 다니지 않음).
+- **차에서 큰 업로드를 하면 와이파이가 막힌다:** 329개 커밋 push(초당 약 8 MB) 중 라우터 ping이 평균 53 ms, 최대 179 ms. **주행 중에는 차에서 git push, 로그 복사 같은 큰 전송을 하지 않는다.** 큰 push는 같은 커밋이 있는 PC에서 한다.
+- 대역(5 GHz)이나 AP(BSSID)를 고정하지 않았다. 다른 장소(대회장)에서 Ruckus가 2.4 GHz만 있거나 AP가 바뀌면 연결이 안 될 수 있어서다.
+- 차 안테나가 금속 판이나 배터리에 가려지지 않게 둔다.
+
+## 4. 주의
 
 - 20 W + 클럭 고정은 NVIDIA 공식 모드라 상시 사용해도 된다. 다만 전력을 몇 W 더 쓰고 열이 더 난다 → 팬 동작 확인, **배터리 전압이 낮을 때는 컴퓨터가 꺼질 수 있으니 충분히 충전**.
 - sudo는 `!` 명령으로는 비밀번호를 못 받는다. 차 모니터의 터미널이나 PC에서 `ssh -t`로 실행한다.

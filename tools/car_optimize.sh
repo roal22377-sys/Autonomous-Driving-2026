@@ -36,6 +36,10 @@ mkdir -p /etc/NetworkManager/conf.d
 echo -e "[connection]\nwifi.powersave = 2" > /etc/NetworkManager/conf.d/default-wifi-powersave-on.conf
 iw dev wlan0 set power_save off 2>/dev/null || true
 echo "  지금 상태: $(iw dev wlan0 get power_save 2>/dev/null)"
+# Intel 8265 (iwlwifi): power_scheme 1 = always active (default 2 = balanced dozes between packets -> latency
+# spikes). Takes effect after a reboot (or driver reload).
+echo "options iwlmvm power_scheme=1" > /etc/modprobe.d/iwlwifi-car.conf
+echo "  와이파이 카드 절전 방식: 지금 $(cat /sys/module/iwlmvm/parameters/power_scheme 2>/dev/null) -> 재부팅 후 1(항상 켜짐)"
 
 echo "=== 3. 팬 프로필 quiet -> cool ==="
 if grep -q "FAN_DEFAULT_PROFILE quiet" /etc/nvfancontrol.conf; then
