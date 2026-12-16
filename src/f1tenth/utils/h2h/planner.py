@@ -194,16 +194,18 @@ class H2H:
                        cand=det['cand_s'] if 'cand_s' in det else cand_str(det['cand']))
         if det is not None and det['stamp'] != self.det_used:
             self.det_used = det['stamp']
-            O = det['obs']
-            dets = np.zeros((0, 3))
-            if len(O):
+            def gate_(O):
+                if not len(O):
+                    return np.zeros((0, 3))
                 s, d, j = lf.sd(O[:, 0], O[:, 1], i, back=2.0, fwd=12.0)
                 g = lf.gap(s, s_e)
                 c = self.trk.cfg
                 inside = (d <= lf.bl[j] + 0.3) & (d >= -lf.br[j] - 0.3)
                 m = (g >= c['view_back']) & (g <= c['view_fwd']) & inside
-                dets = np.column_stack([s[m], d[m], O[m, 2]])
-            self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']))
+                return np.column_stack([s[m], d[m], O[m, 2]])
+            dets = gate_(det['obs'])
+            soft = gate_(np.asarray(det.get('soft', np.zeros((0, 7))), float).reshape(-1, 7))     # (12/16) hysteresis: update only
+            self.trk.update(det['stamp'], dets, lf.L, lambda s: lf.v[int(lf.index(s))], self._in_fov(lf, det['pose']), soft=soft)
             self.stats['det'] += 1
             self.stats['det_ms'].append(det['ms'])
         obs = []

@@ -63,8 +63,25 @@ SCENARIOS = {
                    fast_prob=0.0, offset_prob=0.0, offset_max=0.0),
     'grid': dict(prob=0.0),                        # race start: standing on the grid (s ~0 or ~L/2), keyboard hold 2 s, release, 2 laps
     'racecrash': dict(prob=0.0),                   # (12/16 race mode) crash -> stuck -> carried 3-15 s -> put down -> must restart by itself
+    'obst': dict(prob=0.0),                        # (12/16 18:30 H2H_SCENARIOS A1/A5/A6/C2/C3/C5) a STOPPED object placed by --obst_set (where / size /
+                                                   # yaw / against a wall), approached from 25 m before at race speed; removed 3 s after we stopped
 }
-SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash')
+SIT = ('reloc', 'reloc_fresh', 'rearstart', 'modesw', 'passby', 'grid', 'racecrash', 'obst')
+# (12/16 18:30) --obst_set NAME: per run index (cycled) s [m on the line], d [m] ('wl'/'wr' = touching the left / right wall, 'wl5' = 5 cm
+# off it), yaw offset [deg], LiDAR box length x width [m]
+OBST_SETS = {
+    'straight': [(23.5, 0.0, 0, 0.45, 0.27), (23.5, 0.2, 0, 0.45, 0.27), (26.0, 0.0, 0, 0.45, 0.27), (23.5, -0.2, 0, 0.30, 0.25)],
+    'corner': [(7.0, 0.0, 0, 0.45, 0.27), (8.5, 0.0, 0, 0.45, 0.27), (10.0, 0.0, 0, 0.45, 0.27), (12.0, 0.0, 0, 0.45, 0.27),
+               (14.0, 0.0, 0, 0.45, 0.27), (16.0, 0.0, 0, 0.45, 0.27), (38.5, 0.0, 0, 0.45, 0.27), (40.5, 0.0, 0, 0.45, 0.27)],
+    'sizes': [(23.5, 0.0, 0, 0.30, 0.25), (23.5, 0.0, 0, 0.60, 0.45), (23.5, 0.0, 0, 0.60, 0.60), (23.5, 0.0, 45, 0.60, 0.45),
+              (10.0, 0.0, 0, 0.30, 0.25), (10.0, 0.0, 0, 0.60, 0.60), (39.0, 0.0, 0, 0.30, 0.25), (39.0, 0.0, 0, 0.60, 0.60)],
+    'wall': [(23.5, 'wl', 0, 0.45, 0.27), (23.5, 'wr', 0, 0.45, 0.27), (23.5, 'wl5', 0, 0.45, 0.27), (13.0, 'wl', 0, 0.45, 0.27),
+             (13.0, 'wr', 0, 0.45, 0.27), (39.0, 'wl', 0, 0.45, 0.27), (39.0, 'wr', 0, 0.45, 0.27), (8.0, 'wr', 0, 0.45, 0.27)],
+    'nearwall': [(18.1, -0.14, 0, 0.25, 0.22), (18.1, 'wr10', 0, 0.45, 0.27), (23.5, 'wl10', 0, 0.45, 0.27), (23.5, 'wr15', 0, 0.45, 0.27),
+                 (13.0, 'wl10', 0, 0.45, 0.27), (39.0, 'wr10', 0, 0.45, 0.27), (39.0, 'wl15', 0, 0.45, 0.27), (8.0, 'wl10', 0, 0.45, 0.27)],
+    'across': [(23.5, 0.0, 90, 0.72, 0.30), (23.5, 0.0, 45, 0.50, 0.27), (10.0, 0.0, 90, 0.50, 0.27), (39.0, 0.0, 90, 0.50, 0.27),
+               (23.5, 'wl', 60, 0.50, 0.27), (13.0, 0.0, 90, 0.50, 0.27), (41.0, 0.0, 45, 0.50, 0.27), (7.5, 0.0, 90, 0.50, 0.27)],
+}
 
 
 # ====================================================================== simulator process
@@ -110,8 +127,9 @@ def sim_worker(conn, scenario, seed, laps):
     P = ln['xy'][0, :int(ln['n'][0])].numpy().astype(float)
     ds_line = float(ln['ds'][0])
     freeze = [True]
+    pin = [False]                  # (12/16 obst) a pinned object never moves (no pull-back off the walls, keeps its yaw)
     orig_adv = env._opp_advance
-    env._opp_advance = lambda: None if freeze[0] else orig_adv()
+    env._opp_advance = lambda: None if (freeze[0] or pin[0]) else orig_adv()
 
     def read_contact():
         sc = getattr(env, 'step_contact', None)
@@ -127,7 +145,16 @@ def sim_worker(conn, scenario, seed, laps):
         e_i = int(env.e_i[0])
         o = dict(on=bool(env.o_on[0]), x=float(env.o_x[0]), y=float(env.o_y[0]), yaw=float(env.o_yaw[0]), v=float(env.o_v[0]),
                  d=float(env.o_d[0]), static=bool(env.o_static[0]), p=float(env.o_p[0]))
+        hit = None
+        if o['on'] and pin[0]:                    # (12/16 obst) beams that hit the object (to blank them: car-like dropouts)
+            yw = torch.tensor([st[4]], dtype=F64)
+            lx = torch.tensor([st[0]], dtype=F64) + env.P['lidar_pos_offset'] * torch.cos(yw)
+            ly = torch.tensor([st[1]], dtype=F64) + env.P['lidar_pos_offset'] * torch.sin(yw)
+            ro = env._opp_ranges(torch.arange(1), lx, ly, yw)[0].numpy()
+            hit = np.isfinite(ro) & (ro <= env.raw_scan[0].numpy() + 1e-4)
+        o.update(bl=float(env.o_bl[0]), bw=float(env.o_bw[0]))
         return dict(x=st[0], y=st[1], yaw=st[4], v=st[3], vo=st[3] * (1.0 - float(env.kap[0])), steer=st[2],   # vo = wheel speed (slips under braking, REAL physics)
+                    opp_hit=hit, rect=tuple(float(q) for q in env._rect),
                     e_i=e_i, s=e_i * ds_line, gap=float(env.gap[0]),
                     contact=read_contact(), opp=o, scan=env.raw_scan[0].numpy().astype(np.float32),
                     beam0=float(env._beam_ang[0]), inc=float(env._beam_ang[1] - env._beam_ang[0]))
@@ -193,10 +220,16 @@ def sim_worker(conn, scenario, seed, laps):
             env.passed[0] = False
             env.behind[0] = False
             env._opp_pose_update(torch.arange(1))
+            pin[0] = bool(msg.get('pin', False))
+            if 'bl' in msg:
+                env.o_bl[0], env.o_bw[0] = float(msg['bl']), float(msg['bw'])
+            env.o_yaw[0] = env.o_yaw[0] + math.radians(float(msg.get('yaw_deg', 0.0)))
             conn.send(state())
         elif cmd == 'opp_mod':                                      # (12/16) change the scripted opponent mid-run
             if 'on' in msg:
                 env.o_on[0] = bool(msg['on'])
+            if 'pin' in msg:
+                pin[0] = bool(msg['pin'])
             if 'static' in msg:
                 env.o_static[0] = bool(msg['static'])
             if 'scale' in msg:
@@ -228,6 +261,8 @@ def load_node(config, sets, h2h_cfg, h2h_log):
         params[k] = type(params[k])(v) if k in params and not isinstance(params[k], (str, bool)) and params[k] is not None else (
             v.lower() in ('1', 'true') if isinstance(params.get(k), bool) else v)
     os.chdir(REPO)
+    if os.environ.get('AGENT_NODE'):           # (12/16) test another copy of agent_node.py (e.g. HEAD while the tree has edits)
+        AR.NODE = os.environ['AGENT_NODE']
     AR.install_ros_stubs()
     AR._Node.PARAMS = params
     import importlib.util
@@ -541,7 +576,10 @@ def run_sit(a):
         s0 = float(rng.choice(S_LIST))
         if sc_ == 'grid':
             s0 = ((0.0 if r % 2 == 0 else L / 2.0) + float(rng.uniform(-1.0, 1.0))) % L
-        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
+        if sc_ == 'obst':
+            ov_ = OBST_SETS[a.obst_set][r % len(OBST_SETS[a.obst_set])]
+            s0 = (ov_[0] - a.obst_run_in) % L
+        pa.send(dict(cmd='reset_at', s=s0 if sc_ in ('rearstart', 'grid', 'obst') else float(rng.uniform(0, L)), d=0.0, dyaw_deg=0.0))
         st = pa.recv()
         if sc_ == 'rearstart':
             pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
@@ -555,6 +593,16 @@ def run_sit(a):
             continue
         pa.send(dict(cmd='go'))
         pa.recv()
+        if sc_ == 'obst':
+            res = obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car_ang)
+            results.append(res)
+            print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
+            try:
+                if ctx_['node'].h2h is not None:
+                    ctx_['node'].h2h.close()
+            except Exception:      # noqa: BLE001
+                pass
+            continue
         if sc_ == 'racecrash':
             res = race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st, t, vmid, vhalf, LXO, car_ang)
             res['t_valid_start'] = None if t_valid0 is None else round(t_valid0, 2)
@@ -733,6 +781,150 @@ def run_sit(a):
     json.dump(results, open(base + '.json', 'w'), indent=1, default=float)
     print(f'-> {base}.json')
     return results
+
+
+def rect_gap(ax, ay, ayaw, au, av, bx, by, byaw, bu, bv):
+    '''separating-axis gap [m] between two rectangles (centre, yaw, half extents u along / v across; a: u = (-rr, fr) given as a pair);
+    <= 0 = overlap'''
+    def corners(x, y, h, u, v):
+        us = np.array([u[1], u[1], u[0], u[0]])
+        vs = np.array([v, -v, -v, v])
+        c, s_ = math.cos(h), math.sin(h)
+        return x + us * c - vs * s_, y + us * s_ + vs * c
+    Ax, Ay = corners(ax, ay, ayaw, au, av)
+    Bx, By = corners(bx, by, byaw, (-bu, bu), bv)
+    g = -1e9
+    for h in (ayaw, ayaw + math.pi / 2, byaw, byaw + math.pi / 2):
+        nx, ny = math.cos(h), math.sin(h)
+        pa_, pb_ = Ax * nx + Ay * ny, Bx * nx + By * ny
+        g = max(g, pb_.min() - pa_.max(), pa_.min() - pb_.max())
+    return g
+
+
+def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car_ang):
+    '''(12/16 18:30) one stopped object (OBST_SETS[a.obst_set][r]) a.obst_run_in m (< L/2) ahead of the standing ego; drive at it. Measures:
+    first sighting / first counted track / first cap (true centre gap, speed), stop clearance (ego footprint to the object's LiDAR box),
+    min clearance, contacts (sim footprint test and the box test), walls; the object is removed 3 s after the ego stood behind it
+    (restart time). OBST_REF=1: the same run without the object (time reference). OBST_BLIND=r_lo,r_hi blanks the object's
+    returns while it is r_lo..r_hi m from the LiDAR (car 1746: no returns 4.3-6.9 m while accelerating), OBST_DROP=p blanks them in a
+    share p of the scans.'''
+    from utils.h2h.detect import CourseMap
+    node = ctx_['node']
+    s_obj, d_spec, yaw_deg, bl, bw = OBST_SETS[a.obst_set][r % len(OBST_SETS[a.obst_set])]
+    cm = getattr(obst_episode, 'cm', None)
+    if cm is None:
+        cm = obst_episode.cm = CourseMap(TRACK)
+    n = len(line)
+    i = int(round(s_obj / (L / n))) % n
+    j = (i + 1) % n
+    h = math.atan2(line[j, 1] - line[i, 1], line[j, 0] - line[i, 0])
+    def wall_t(side):
+        for tt in np.arange(0.0, 3.0, 0.01):
+            if float(cm.dist(np.array([line[i, 0] - side * math.sin(h) * tt]), np.array([line[i, 1] + side * math.cos(h) * tt]))[0]) <= 0.0:
+                return float(tt)
+        return 3.0
+    if isinstance(d_spec, str):
+        side = 1.0 if d_spec.startswith('wl') else -1.0
+        extra = float(d_spec[2:]) / 100.0 if len(d_spec) > 2 else 0.0
+        half = 0.5 * (bw * abs(math.cos(math.radians(yaw_deg))) + bl * abs(math.sin(math.radians(yaw_deg))))
+        d_obj = side * (wall_t(side) - half - 0.03 - extra)      # 3 cm: the course map cell / the wall surface
+    else:
+        d_obj = float(d_spec)
+    ref = os.environ.get('OBST_REF') == '1'
+    gap0 = (s_obj - float(st['s']) + L / 2) % L - L / 2
+    pa.send(dict(cmd='set_opp', gap=gap0, d=d_obj, static=True, pin=True, bl=bl, bw=bw, yaw_deg=yaw_deg, on=not ref))
+    st = pa.recv()
+    o0 = dict(st['opp'])
+    blind = [float(q) for q in os.environ.get('OBST_BLIND', '').split(',') if q]
+    pdrop = float(os.environ.get('OBST_DROP', '0') or 0)
+    def mod(rr, st_):
+        hit = st_.get('opp_hit')
+        if hit is None or not st_['opp']['on']:
+            return rr
+        rng_o = math.hypot(st_['opp']['x'] - st_['x'], st_['opp']['y'] - st_['y'])
+        drop = (len(blind) == 2 and blind[0] <= rng_o <= blind[1]) or (pdrop > 0 and rng.random() < pdrop)
+        if not drop:
+            return rr
+        sim_ang = st_['beam0'] + np.arange(len(st_['scan'])) * st_['inc']
+        jj = np.clip(np.round((car_ang - sim_ang[0]) / st_['inc']).astype(int), 0, len(sim_ang) - 1)
+        return np.where(hit[jj], np.inf, rr)
+    rr_, fr_, hw_ = st['rect']
+    res = dict(run=r, scenario='obst', set=a.obst_set, s_obj=s_obj, d_obj=round(d_obj, 2), yaw=yaw_deg, box=f'{bl}x{bw}', ref=ref)
+    t0, wall0 = t, time.perf_counter()
+    cmd, d = (0.0, 0.0), None
+    first_any = first_cnt = first_cap = None
+    t_stop = t_rm = t_rs = None
+    still = 0.0
+    clear_min, stop_clear, stop_gap = 9.0, None, None
+    contact = box_hit = crash = passed = False
+    t_reach = None
+    vmax_after_rm = 0.0
+    caps = []
+    while t - t0 < 45.0:
+        lag = (t - t0) - (time.perf_counter() - wall0)
+        if lag > 0:
+            time.sleep(lag)
+        if d is not None:
+            cmd = (float(d.drive.steering_angle), float(d.drive.speed))
+        sc_, sp_ = cmd
+        g_ = node.prim.cmd_gain[0] if sc_ > 0 else node.prim.cmd_gain[1]
+        sg = node.gain_left if sc_ > 0 else node.gain_right
+        x_ = float(np.clip(sc_ / (node.prim.args.max_steer * g_ * sg), -1.0, 1.0))
+        vp = float(node.car_to_policy_speed(sp_))
+        pa.send(dict(cmd='step', a=[x_, float(np.clip((vp - vmid) / vhalf, -1.0, 1.0))]))
+        st = pa.recv()
+        t += dt
+        tt = t - t0
+        gap_true = (s_obj - float(st['s']) + L / 2) % L - L / 2
+        on = st['opp']['on']
+        contact |= bool(st['contact'])          # (also on the crash step: the auto-reset turns the object off)
+        if st['done'] and not st['success'] and clear_min < 0.25:
+            box_hit = True                        # the sim's TTC crash fired on the object (its returns are in the scan)
+        if on:
+            cg = rect_gap(st['x'], st['y'], st['yaw'], (-rr_, fr_), hw_, st['opp']['x'], st['opp']['y'], st['opp']['yaw'], bl / 2, bw / 2)
+            clear_min = min(clear_min, cg)
+            box_hit |= cg <= 0.0
+            contact |= bool(st['contact'])
+            h2 = node.h2h
+            for tr in list(h2.trk.tracks):
+                if abs((float(tr.x[0]) - s_obj + L / 2) % L - L / 2) < 1.0 and abs(float(tr.x[2]) - d_obj) < 0.8:
+                    if first_any is None:
+                        first_any = (round(gap_true, 2), round(float(st['v']), 2), round(tt, 2))
+                    break
+            cb = (h2.res or {}).get('cap_by') if h2.res else None
+            if cb is not None and abs((float(cb['s']) - s_obj + L / 2) % L - L / 2) < 1.0:
+                if first_cnt is None:
+                    first_cnt = (round(gap_true, 2), round(float(st['v']), 2), round(tt, 2))
+                if h2.v_cap is not None and h2.v_cap < float(st['v']) - 0.3 and first_cap is None:
+                    first_cap = (round(gap_true, 2), round(float(st['v']), 2), round(float(h2.v_cap), 2))
+            if 0 < gap_true < 4 and float(st['v']) < 0.05:
+                still += dt
+                if still >= 0.5 and t_stop is None:
+                    t_stop, stop_clear, stop_gap = tt, round(cg, 3), round(gap_true, 2)
+            else:
+                still = 0.0
+            if t_stop is not None and t_rm is None and tt - t_stop >= 3.0:
+                pa.send(dict(cmd='opp_mod', on=False))
+                st = dict(pa.recv(), done=st['done'], success=st['success'])
+                t_rm = tt
+        elif t_rm is not None:
+            vmax_after_rm = max(vmax_after_rm, float(st['v']))
+            if t_rs is None and float(st['v']) > 0.3:
+                t_rs = round(tt - t_rm, 2)
+        if t_reach is None and -12.0 < gap_true < -3.0:
+            t_reach = round(tt, 2)
+            passed = t_rm is None and not ref
+        if st['done']:
+            crash = not st['success']
+            break
+        if t_reach is not None or (t_rm is not None and tt - t_rm > 12.0):
+            break
+        d = feed(st, t, mod=mod)
+    res.update(first_seen=first_any, first_counted=first_cnt, first_cap=first_cap, stopped=t_stop is not None, stop_gap=stop_gap,
+               stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
+               sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
+               t_restart_after_removal=t_rs, t_reach=t_reach)
+    return res
 
 
 def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st, t, vmid, vhalf, LXO, car_ang):
@@ -1136,6 +1328,8 @@ def main():
     ap.add_argument('--phys', default=os.environ.get('SIM_PHYS', 'car'), choices=['car', 'cb1'], help='car = fit on the car logs (12/16 r159: CAR_p50 '
                     '+ process noise + held commands for lost scans), cb1 = the older calibration (yaw inertia ~4x too small)')
     ap.add_argument('--h2h_csv', action='store_true', help='also write the node\'s h2h CSV log')
+    ap.add_argument('--obst_set', default='straight', choices=list(OBST_SETS), help='(12/16) obst scenario: which object list')
+    ap.add_argument('--obst_run_in', type=float, default=18.0, help='(12/16) obst: ego starts this far [m] before the object')
     ap.add_argument('--out', default='/tmp/claude-1000/s/822700645467/scratchpad/h2hsim/out')
     ap.add_argument('--tag', default='t')
     a = ap.parse_args()

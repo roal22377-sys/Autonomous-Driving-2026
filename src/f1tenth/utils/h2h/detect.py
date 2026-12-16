@@ -59,6 +59,12 @@ DETECT_DEFAULT = dict(
     need_align=False,      # (12/16 race mode) the scan did not align onto the map walls (pose off by > align_max): no obstacles
                            # at all (with a wrong pose every wall is an 'obstacle'; 1342: 98 % of the scans align)
     wall_touch=0.0,        # (12/16 race mode) [m] a cluster with any point this close to a mapped wall is never an obstacle (0 = off)
+    # (12/16 18:40, H2H A5 / C3) HYSTERESIS for objects near a wall: a cluster dropped only by the centroid inflation ('wall') whose
+    # centroid is still >= infl_soft from the mapped walls is returned in out['soft']; the tracker uses it to UPDATE a track that
+    # already exists, never to start one (a birth still needs the full test). Sim (static car 0.13 m off the line at the S exit,
+    # centroid 0.21-0.25 m from the wall): the cluster flipped ok / wall every frame -> 4 track ids, counted at 0.94 m, contact at
+    # 3.9 m/s. 0 = off
+    infl_soft=0.0,
 )
 
 
@@ -192,7 +198,7 @@ class Detector:
         px, py, yaw = (float(v) for v in pose[:3])
         lx, ly = px + self.laser_x * np.cos(yaw), py + self.laser_x * np.sin(yaw)
         out = dict(obs=np.zeros((0, 7)), cand=[], n_raw=0, drops={}, align=np.zeros(3), align_ok=False,
-                   laser=(lx, ly, yaw))
+                   laser=(lx, ly, yaw), soft=np.zeros((0, 7)))
         if len(idx) < 3:
             return out
         rr, aa = r[idx], a[idx]
@@ -254,6 +260,8 @@ class Detector:
         _, inside = self.cmap.corridor(mx, my, c['corridor_tol'])
         wall = e < c['infl0'] + c['infl_r'] * rs
         why[wall] = 'wall'
+        isoft = c.get('infl_soft') or 0.0
+        soft = wall & (e >= isoft) & inside if isoft > 0 else np.zeros(len(k_), bool)
         off = (why == '') & ~inside
         why[off] = 'off'
         drops['wall'], drops['off'] = int(wall.sum()), int(off.sum())
@@ -262,16 +270,17 @@ class Detector:
             ign = (why == '') & (np.hypot(mx[:, None] - Z[None, :, 0], my[:, None] - Z[None, :, 1]) < Z[None, :, 2]).any(1)
             why[ign] = 'ignore'
             drops['ignore'] = int(ign.sum())
-        obs, logc = [], []
+        obs, logc, sob = [], [], []
         for q in range(len(S)):
             row = None
-            if why[q] == '':
+            if why[q] == '' or soft[q]:
                 P = np.column_stack([x[S[q, 0]:S[q, 1] + 1], y[S[q, 0]:S[q, 1] + 1]])
                 th, a1, b1, a2, b2 = _rect_fit(P, c['n_theta'], c['min_2pt'])
                 size = max(b1 - a1, b2 - a2)
                 if size > c['max_size']:
-                    why[q] = 'size'
-                    drops['size'] = drops.get('size', 0) + 1
+                    if why[q] == '':
+                        why[q] = 'size'
+                        drops['size'] = drops.get('size', 0) + 1
                 else:
                     # square of side `size` with the visible (near) faces kept: it extends away from the laser
                     # (laser = origin of this frame: its coordinate is 0 on both axes)
@@ -281,11 +290,16 @@ class Detector:
                     ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
                     gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
                     row = [gx, gy, size, n_s[q], rs[q], float(self.cmap.dist(gx, gy)), wrap(th + yaw)]
-                    obs.append(row)
+                    if why[q] == '':
+                        obs.append(row)
+                    else:
+                        sob.append(row)                     # 'wall' by the centroid only: hysteresis candidate
+                        row = None
             if len(logc) < keep_cand:
                 logc.append((float(mx[q]), float(my[q]), int(n_s[q]), (row[2] if row else -1.0), float(e[q]),
                              why[q] or 'ok'))
         out['obs'] = np.array(obs, float).reshape(-1, 7)
+        out['soft'] = np.array(sob, float).reshape(-1, 7)
         out['cand'] = logc
         out['drops'] = drops
         return out

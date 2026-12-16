@@ -46,6 +46,9 @@ TRACK_DEFAULT = dict(
                                       # meanwhile: 12/08 shadow replay, short-lived false clusters got a finite-difference
                                       # speed of 2-4 m/s and were carried ahead of the car for 1 s)
     fov_miss=3,                       # static: dropped after this many frames it should have been seen in
+    fov_hold=0.0,                     # (12/16 18:30, car 1746) [s] ... and only once it has been unseen this long (0 = old: 3 frames = 0.15 s
+                                      # at 20 Hz). On the car a stopped box gave NO returns for 0.3-0.6 s at 4-7 m while accelerating out of
+                                      # the S: a confirmed static track was deleted there and the cap released toward it
     ttl_static=0.0,                   # (12/16 closed-loop sim; GPT r149: default OFF, enabled in the race config) [s] static: also dropped after this long unseen, field of view or not
                                       # (a nose-level static ghost outside the 'should have been seen' test held the car 10-11 s)
     fov_range=7.5, fov_ang=2.2,       # [m], [rad] "should have been seen": range from the laser, |bearing|
@@ -245,9 +248,10 @@ class Tracker:
     def reset(self):
         self.tracks = []
 
-    def update(self, t, dets, L, v_line, in_fov):
+    def update(self, t, dets, L, v_line, in_fov, soft=None):
         '''one detection frame at time t. dets (m, 3): s, d, size (already gated by the caller's view window).
-        v_line(s) -> race-line speed; in_fov(track) -> bool (it should have been seen in this frame)'''
+        v_line(s) -> race-line speed; in_fov(track) -> bool (it should have been seen in this frame).
+        soft (k, 3): (12/16) hysteresis detections (near a wall): they update a track not associated in this frame, never start one'''
         c = self.cfg
         for tr in self.tracks:
             tr.predict(t, L, float(v_line(tr.x[0])))
@@ -268,6 +272,18 @@ class Tracker:
                 cost[:, b] = np.inf
         else:
             done = np.zeros(len(self.tracks), bool)
+        if soft is not None and len(soft) and self.tracks and not done.all():
+            S = np.array([tr.x[0] for tr in self.tracks])
+            Dd = np.array([tr.x[2] for tr in self.tracks])
+            cost = np.hypot(wrap_s(soft[None, :, 0] - S[:, None], L), soft[None, :, 1] - Dd[:, None])
+            gate = np.array([c['gate'] * (c['gate_dyn_mult'] if tr.static is False else 1.0) for tr in self.tracks])
+            cost = np.where((cost <= gate[:, None]) & ~done[:, None], cost, np.inf)
+            while np.isfinite(cost).any():
+                a, b = np.unravel_index(np.argmin(cost), cost.shape)
+                self.tracks[a].update(t, soft[b, 0], soft[b, 1], soft[b, 2], L)
+                done[a] = True
+                cost[a, :] = np.inf
+                cost[:, b] = np.inf
         keep = []
         for tr, ok in zip(self.tracks, done):
             if not ok:
@@ -280,7 +296,7 @@ class Tracker:
                 elif tr.static:
                     if in_fov(tr):
                         tr.fov_miss += 1
-                        if tr.fov_miss >= c['fov_miss']:
+                        if tr.fov_miss >= c['fov_miss'] and t - tr.t_seen >= (c.get('fov_hold') or 0.0):
                             continue
                     if (c.get('ttl_static') or 0) > 0 and t - tr.t_seen > c['ttl_static']:
                         continue
