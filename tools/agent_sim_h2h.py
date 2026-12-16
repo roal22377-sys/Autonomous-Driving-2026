@@ -38,8 +38,8 @@ import numpy as np
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM_TREE = '/home/daehyeok/projects/ad_h2h15/src/f1tenth'
 CB1 = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CB1_p50.yaml'
-CAR = '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/CAR_p50.yaml'     # (12/16 r159) fit on the car logs
-TRACK = os.environ.get('SIM_TRACK', '/tmp/claude-1000/s/822700645467/scratchpad/tsetF/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
+CAR = os.environ.get('SIM_CFG', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/cal/cfg/REAL_p50.yaml')   # (12/16 15:10) REAL = fit on the afternoon car runs (wheel slip, low grip); was CAR_p50     # (12/16 r159) fit on the car logs
+TRACK = os.environ.get('SIM_TRACK', '/home/daehyeok/projects/ad_rmasim/src/f1tenth/results/rma_main1205/tset16/maps_real/Final1215L_l1207.npz')   # (12/16) SIM_TRACK overrides
 CAR_A0, CAR_INC, CAR_N = -0.75 * np.pi, np.radians(0.25), 1081      # UST-10LX layout the node checks
 UPPER = (16.9, 29.3)                                                # upper straight of Final1215L_l1207 [m]
 
@@ -97,8 +97,8 @@ def sim_worker(conn, scenario, seed, laps):
 
     h2h = dict(SCENARIOS[scenario], planner=False, respawn=False)
     env = Env(args, {'all': bank.paths}, np.zeros(1, int), 1, dev,
-              reward=dict(CORNER_DRAG=1.0, START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
-                          **(dict(PROC_NOISE=(0.05, 0.01, 0.03, 0.1, 0.2)) if car else {})), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
+              reward=dict(CORNER_DRAG=(0.5 if car else 1.0), START_FREE_CHECK=True, LOADX_BRAKE=0.2, LOADX_ACC=1.0, LOADX_LEFT_ONLY=False,
+                          **(dict(PROC_NOISE=(0.025, 0.005, 0.015, 0.1, 0.2)) if car else {})), mode='eval', obs_noise=False, seed=seed, bank=bank, h2h=h2h)
     # the node applies the command filters: off here (no double slew / guards / kick)
     env.slew, env.kick = None, None
     env.SLEW_LOW_DOWN, env.BRAKE_ONSET_RATE, env.LOCK_VFLOOR, env.PUSH_DV = 0.0, 0.0, 0.0, 0.0
@@ -126,7 +126,8 @@ def sim_worker(conn, scenario, seed, laps):
         e_i = int(env.e_i[0])
         o = dict(on=bool(env.o_on[0]), x=float(env.o_x[0]), y=float(env.o_y[0]), yaw=float(env.o_yaw[0]), v=float(env.o_v[0]),
                  d=float(env.o_d[0]), static=bool(env.o_static[0]), p=float(env.o_p[0]))
-        return dict(x=st[0], y=st[1], yaw=st[4], v=st[3], steer=st[2], e_i=e_i, s=e_i * ds_line, gap=float(env.gap[0]),
+        return dict(x=st[0], y=st[1], yaw=st[4], v=st[3], vo=st[3] * (1.0 - float(env.kap[0])), steer=st[2],   # vo = wheel speed (slips under braking, REAL physics)
+                    e_i=e_i, s=e_i * ds_line, gap=float(env.gap[0]),
                     contact=read_contact(), opp=o, scan=env.raw_scan[0].numpy().astype(np.float32),
                     beam0=float(env._beam_ang[0]), inc=float(env._beam_ang[1] - env._beam_ang[0]))
 
@@ -297,7 +298,7 @@ def run(a):
             bx, by = st['x'] + LXO * math.cos(st['yaw']), st['y'] + LXO * math.sin(st['yaw'])
             o.pose.pose.position.x, o.pose.pose.position.y = bx, by
             o.pose.pose.orientation.z, o.pose.pose.orientation.w = math.sin(st['yaw'] / 2), math.cos(st['yaw'] / 2)
-            o.twist.twist.linear.x = float(st['v'])
+            o.twist.twist.linear.x = float(st.get('vo', st['v']))
             odom_cb(o)
             sim_ang = st['beam0'] + np.arange(len(st['scan'])) * st['inc']
             j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
@@ -475,7 +476,7 @@ def run_sit(a):
             x_, y_, yw_ = odom_pose(st)
             o.pose.pose.position.x, o.pose.pose.position.y = x_, y_
             o.pose.pose.orientation.z, o.pose.pose.orientation.w = math.sin(yw_ / 2), math.cos(yw_ / 2)
-            o.twist.twist.linear.x = float(st['v'])
+            o.twist.twist.linear.x = float(st.get('vo', st['v']))
             ctx_['odom_cb'](o)
             sim_ang = st['beam0'] + np.arange(len(st['scan'])) * st['inc']
             j = np.clip(np.round((car_ang - sim_ang[0]) / st['inc']).astype(int), 0, len(sim_ang) - 1)
