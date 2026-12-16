@@ -25,6 +25,8 @@
                 per s in s 13.5-22; small one-shot costs cc_w (0.5, ~one miss = 0.02-0.04 s) x normalised miss for: heading at s 14 outside +4.5 +-2.5 deg,
                 hairpin steering zero crossing outside s 9.58 +-0.12, S2 steering zero outside s 12.35 +-0.10, S2 speed command back to 2.5 m/s later than
                 0.48 s after s 13.5. No apex-speed or yaw reward. cc_win1 / cc_win2 = the two time-cost windows.
+  cc_t3 / cc_win3 (01:30, Codex r188 8.5) a third time-cost window (e.g. s 4-29 next to the zone); cc_y1=(9.95, 0.05): yaw-rate zero crossing after the
+                hairpin (window s 9.3-10.6) at s 9.90-10.00; cc_vex=4.0: S2 exit speed - cost cc_w x min(1, (cc_vex - v) / 1 m/s) when passing cc_vex_s (16.9)
   cc_dip=0.5    (00:20, NEWS 00:05) cost per COMMAND DIP in cc_dipwin (s 4.8-16.9): the speed command falls >= 0.5 m/s below its recent peak and rises
                 >= 0.5 m/s again within 1.5 m of travel (brake-then-accelerate)
   freeze=1      (22:20, node rma_hold_freeze) held steps are NOT pushed into the RMA history (train_rma_gpu.py patched at run time)
@@ -48,7 +50,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          a3=0.0, a3_gap=(1.2, 1.8), a3_hold=(1.0, 3.0), a3_head=0.6, a3_lat=0.45, ws=0.0, yr=0.0,
          hold=0.0, hold_len=(2.0, 20.0), hold_s=(20.0, 28.0), sg=0.0, sg_len=(5.0, 20.0), sg_cap=2.5, sg_s=(20.0, 28.0), ss=0.0, rp=0.0, rp_head=0.52, rp_lat=0.5, freeze=1.0, acap=0.0, acap_v=4.0,
          cc=0.0, cc_w=0.5, cc_t1=6.0, cc_t2=3.0, cc_h=(4.5, 2.5), cc_z1=(9.58, 0.12), cc_z2=(12.35, 0.10), cc_rec=0.48,
-         cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9))
+         cc_win1=(4.0, 29.0), cc_win2=(13.5, 22.0), cc_dip=0.0, cc_dipwin=(4.8, 16.9),
+         cc_t3=0.0, cc_win3=(4.0, 29.0), cc_y1=(0.0, 0.05), cc_vex=0.0, cc_vex_s=16.9)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -341,6 +344,21 @@ def _cc_cost(self, idx):
     c = torch.zeros_like(ls)
     a1, b1 = S['cc_win1']; a2, b2 = S['cc_win2']
     c = c + float(S['cc_t1']) * dt * ((ls >= a1) & (ls < b1)).to(F64) + float(S['cc_t2']) * dt * ((ls >= a2) & (ls < b2)).to(F64)
+    if S['cc_t3'] > 0:
+        a3_, b3_ = S['cc_win3']; c = c + float(S['cc_t3']) * dt * ((ls >= a3_) & (ls < b3_)).to(F64)
+    if S['cc_y1'][0] > 0:                    # (01:30) yaw-rate zero after the hairpin
+        yr_ = self.state[idx, 5]; pyr = getattr(self, 'cc_pyr', None)
+        if pyr is None:
+            self.cc_pyr = torch.zeros(self.N, dtype=F64, device=dev); self.cc_fy = torch.zeros(self.N, dtype=torch.bool, device=dev); pyr = self.cc_pyr
+        fy = self.cc_fy[idx] & ~(newlap | first); pyr_i = pyr[idx]
+        tgt, tol = S['cc_y1']
+        hit = (torch.sign(yr_) != torch.sign(pyr_i)) & (pyr_i != 0) & (ls >= 9.3) & (ls < 10.6) & ~fy
+        late = (ps < 10.6) & (ls >= 10.6) & ~fy & ~hit
+        c = c + torch.where(hit, w * (((ls - tgt).abs() - tol).clamp(min=0.0) / 0.3).clamp(max=1.0), torch.zeros_like(c)) + torch.where(late, torch.full_like(c, w), torch.zeros_like(c))
+        self.cc_fy[idx] = fy | hit | late; self.cc_pyr[idx] = yr_
+    if S['cc_vex'] > 0:                      # (01:30) S2 exit speed
+        xv = (ps < S['cc_vex_s']) & (ls >= S['cc_vex_s'])
+        c = c + torch.where(xv, w * ((float(S['cc_vex']) - self.state[idx, 3]).clamp(min=0.0) / 1.0).clamp(max=1.0), torch.zeros_like(c))
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
         zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])

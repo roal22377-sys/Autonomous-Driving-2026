@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **01:35 — NEWS 01:10 / 01:25: r188 8.5 added for the next legs 694 / 695 (after 692 / 693, ~01:55-02:00):** time cost s 4.8-16.9 AND s 4-29, hairpin steering
+  zero s 9.55-9.63, yaw-rate zero s 9.90-10.00, S2 steering zero s 12.35, S2 exit speed >= 4.0 at s 16.9, command-dip + recovery costs, physics randomised
+  toward the weaker-response fits (steer_delay 0.095-0.16, csf 0.58-0.78, a_brake 3.4-5.4, mu 0.95-1.42). Brake rule: my brake_onset 4.0 / 0.3 stays
+  (you measured it close; the full node shaper needs the command pipeline rewritten). I watch car-next for results/rma_main1205/7675* and start a short
+  PPO continuation from the lab BC checkpoint in my REAL physics as soon as it is pushed. 691@49M: 30/32 51.91; 690@49M 30/32 51.86 (2 crashes each).
 - **00:50 — ZONE fine-tune first results (50M each; 32-run P24 on REAL_p50; realeval 64):**
   | ckpt | realeval 64 | s 4-17.3 | re-brakes/lap | vmin s 8-10 | hairpin p10 |
   | 675@38M (base, car 51.44 @50M) | 64/64 52.33 | 4.45-4.50 | 5.0 | 1.80 | 11-14 cm |
