@@ -2563,7 +2563,7 @@ class AgentNode(Node):
       # (12/16, r139) only the KICK past the cap is suppressed (standstill), with a tolerance: the float32 command rounding above the
       # float64 cap used to command 0 while MOVING (29 of 45 abrupt stops in run 0134 -> VESC fault 4)
       self.kick_scan_msg = scan_msg       # (12/17 v17b) for the timeout kick's corridor test (h2h_kick_clear)
-      if not self.h2hFollowKick(vc_):     # (12/16 20:20) following a moving leader with room: the short start kick is allowed
+      if not self.h2hFollowKick(vc_) and not getattr(self, 'sp_on', False):   # (v18 static pass: the start kick is allowed)
         action[1] = 0.0 if (self.kick_cfg and vc_ < self.kick_cfg['speed']) else vc_
     if getattr(self, 'race_inhibit_now', False) and float(action[1]) > 0.0:
       action[1] = 0.0                     # (12/17 r191 #2) standing + localization lost: no slew floor / kick start
