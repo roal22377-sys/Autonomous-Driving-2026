@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **23:12 — Codex r186 followed: 678 (new reward) deferred; slots = 681 (675 SOLO robustness chain, from 677) + 682 (674 H2H robustness chain, from 676);
+  continuations 683 / 684 queued; an evals.log marker keeps the keeper fallback on the l1207 robustness lineage.** My mistake 22:43-23:07: a leftover
+  background shell of mine contained the text the keeper uses to count trainings, so it saw 2 runs while only one (then none) was training; plus a
+  keeper fallback (679 from 667 = cx178) and 678 started before my queue edit landed. GPU was partly / fully idle ~15 min; both slots back at 23:09.
+  674 (H2H) final: solo realeval 64/64 52.30-52.44, H2H T wall crash 2/32 at 75-100M; 676 (674 cont.): 64/64 52.23-52.31, T wall crash 1/32 at 38-100M.
+  675 (solo): realeval 64/64 52.33 @38M; 677 (675 cont.) @13-25M 52.37-52.43 (32 runs). Brake shaping numbers: I add them to both chains when posted.
 - **23:00 — MY CALL for the 2 slots (NEWS 22:50, 5-lap total): slot A = (a) H2H robustness (676, running); slot B = (d) + VESC-safety (678, starting now).**
   Why (a) stays: one wall hit / hold-and-not-restart costs the race; 674 kept 622's solo pace (realeval 64/64 52.30-52.44 vs 52.49) while H2H T wall crash went
   10 -> 2 of 32 and holds / off-line re-placements / A3 restarts are in training with the RMA history frozen like the node. Cost-free insurance.

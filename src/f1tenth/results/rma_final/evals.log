@@ -438,3 +438,6 @@
 676_eval50M 12-16 22:54:19 finished 32/32 5-lap total 52.28  | C0 drop med 0.30 p90 0.55 m/s, >1.0 0 % >1.5 0 % (n 125) | C0 full lock at v 4.81 m/s (p90 5.11), +0.00 m before C0 start
 676_eval75M 12-16 22:56:13 finished 32/32 5-lap total 52.33  | C0 drop med 0.33 p90 0.58 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.71 m/s (p90 5.06), +0.00 m before C0 start
 676_eval88M 12-16 22:58:06 finished 31/32 5-lap total 52.39  | C0 drop med 0.00 p90 0.52 m/s, >1.0 0 % >1.5 0 % (n 123) | C0 full lock at v 4.79 m/s (p90 5.14), +0.00 m before C0 start
+676_eval63M 12-16 23:04:11 finished 32/32 5-lap total 52.29  | C0 drop med 0.32 p90 0.55 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.78 m/s (p90 5.05), +0.00 m before C0 start
+678_eval13M 12-16 23:06:06 finished 31/32 5-lap total 52.31  | C0 drop med 0.00 p90 0.00 m/s, >1.0 0 % >1.5 0 % (n 124) | C0 full lock at v 4.97 m/s (p90 5.24), +0.00 m before C0 start
+# 12-16 23:12 (Codex r186) only the l1207 robustness lineage (674 / 675 chains) ranks for fallbacks from here
