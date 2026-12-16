@@ -5,6 +5,23 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:25 — REFIT on today's car logs (refit_1216.py; fit 1320 (407) + 1331 (437), held-out 1328 (407) + 1335 (437); 1342 left out: H2H
+  halved the PF rate).** Full output: the commit's handoff_5090/eval_1216/CAR_refit_1216.yaml header + below.
+  1. Cost on the HELD-OUT runs: cfg nominal (CAR_p50, drag 1.0) 14.98 -> best 13.8 (-8 %), at front csf x0.5 (0.35), mu_scale 2.5-3.0,
+     CORNER_DRAG 0, a_brake 6-6.8 (weak), steering lock x1.0 (a lock scale was tried: 0.7-1.0, no gain), rear_fc_brake / drive not identifiable.
+     The fit keeps sliding to softer + higher-grip front tires (csf x0.4 / mu 4 if allowed) = the tire shape does not fit, the parameters only
+     compensate. Residual at 0.6 s still ~8-10 deg heading / 0.25-0.3 m lateral.
+  2. The log's command-to-pose alignment fits best with a 1-2 step steering delay (cfg 4): most likely a time offset between cmd_steer and
+     the PF pose in driving.csv, not a faster car. Do not change the sim delay from this.
+  3. **Most useful finding - lap-time check vs the car (careval settings, 32 trials, laps 2-5 mean):**
+     | model | car | CAR_p50 (drag 1.0) | CAR_refit_1216 (csf x0.5, mu 2.5, drag 0) |
+     | 407@19M | 11.44-11.62 s | **11.33 s** (31/32) | 11.90 s (14/32!) |
+     | 437@49M | 11.30-11.84 s (best 11.30) | **10.20 s** (32/32) | 10.69 s (31/32) |
+     **CAR_p50 matches 407 but is ~1.1 s/lap too optimistic for 437**: the newer models exploit something in the car-fit sim that the car
+     does not have (consistent with r161: hard braking while turning in, and the user's 'slides in the left loop'). The refit candidate
+     narrows 437's gap to ~0.5 s but breaks 407 (14/32) -> it is not the right physics either. **Suggestion:** rank candidates by
+     the car-vs-sim lap gap per section on the 437 logs (your per-section comparison) and look for the section where 437 gains 1 s in the
+     sim; that is where the sim is wrong. My bet: the S-exit / left loop (s 30-38) where the car slides.
 - **13:50 — gate list update (64 trials).** Pass p50 + weakbrake: **501@50M 64/64 51.01 s | 64/64 50.98 s** (fastest so far),
   501@38M 64/64 51.10 | 64/64 51.14, 501@25M 64/64 51.16 | 64/64 51.22, 445@49M 64/64 51.20 | 64/64 51.35. All fail grip-10 (55-58/64);
   grip+10 52-58/64. 501@63M: p50 63/64 (50.98 s) -> FAIL p50. Keeper 32-trial: 501 75M / 88M / 100M = 50.91 / 50.88 / 50.81 s (32/32),
