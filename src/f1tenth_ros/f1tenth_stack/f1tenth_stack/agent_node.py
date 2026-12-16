@@ -32,14 +32,61 @@ class RmaPolicy:
   '''RMA (gpu-sim branch): z = phi(history of [normalized obs, clamped action], `hist` steps), action = pi([obs, z]).
   Called like actor.pt (normalized obs in, .loc out); every call pushes this step into the history.'''
 
-  def __init__(self, path, obs_dim, device):
+  def __init__(self, path, obs_dim, device, jit=False):
     import utils.rma_nets  # noqa: F401  (the pickled Adaptation / Encoder classes)
     ck = torch.load(path, map_location='cpu', weights_only=False)
     self.base, self.phi = ck['base_module'].to(device).eval(), ck['phi_module'].to(device).eval()
     self.H, self.z_dim, self.obs_dim, self.device = int(ck['hist']), int(ck['z_dim']), obs_dim, device
     if self.base.fc1.in_features != obs_dim + self.z_dim:
       raise RuntimeError(f'RMA pi takes {self.base.fc1.in_features} inputs, obs_dim {obs_dim} + z {self.z_dim}')
+    self.fn, self.jit_note = None, 'eager'
+    if jit:
+      try:
+        self.fn, self.jit_note = self.trace()
+      except Exception as e:              # noqa: BLE001 (an old torch / an odd checkpoint: eager as before)
+        self.fn, self.jit_note = None, f'eager (TorchScript failed: {e!r})'
     self.reset()
+
+  def step(self, s, hist):
+    '''one eager step: (action, the history with this step pushed)'''
+    z = self.phi(hist)
+    a = torch.clamp(self.base(torch.cat([s, z], -1)).mean, -1, 1)
+    return a, torch.cat([hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
+
+  def trace(self):
+    '''(12/16 23:20, car 2204: 11 /drive gaps > 100 ms while following) the same step as ONE TorchScript call. Every eager torch
+    op releases the GIL and must take it back: with the PF thread busy in Python each of the ~50 ops of this step can wait up to
+    the switch interval (PC test, one Python thread busy, 5 ms switch: eager 240 ms median, TorchScript 16 ms; idle: 0.27 / 0.22
+    ms). Kept only if it gives the eager result (to 1e-5) on random inputs (else eager, as before)'''
+    import warnings
+    for p_ in list(self.base.parameters()) + list(self.phi.parameters()):
+      p_.requires_grad_(False)          # inference only; a traced function cannot hold tensors that require grad
+    s0 = torch.zeros(1, self.obs_dim, dtype=torch.float32, device=self.device)
+    h0 = torch.zeros(1, self.H, self.obs_dim + 2, dtype=torch.float32, device=self.device)
+    with torch.no_grad(), warnings.catch_warnings():
+      warnings.simplefilter('ignore')     # TracerWarning: the Normal's argument check becomes a constant
+      fn = torch.jit.trace(self.step, (s0, h0), check_trace=False)
+      g = torch.Generator(device='cpu').manual_seed(0)
+      d = 0.0
+      for k_ in range(8):
+        s_ = torch.randn(1, self.obs_dim, generator=g).to(self.device)
+        h_ = torch.randn(1, self.H, self.obs_dim + 2, generator=g).to(self.device) * (0.0 if k_ == 0 else 1.0)
+        a1, h1 = self.step(s_, h_)
+        a2, h2 = fn(s_, h_)
+        d = max(d, float((a1 - a2).abs().max()), float((h1 - h2).abs().max()))
+      if not d <= 1e-5:                   # (PC: 0 exactly; a fused kernel on the car may round differently in the 7th digit)
+        raise RuntimeError(f'TorchScript differs from eager by {d:.2e}')
+      for _ in range(6):                  # the profiling executor optimizes during the first calls: not while driving
+        fn(s_, h_)
+      t0 = time.perf_counter()
+      for _ in range(20):
+        fn(s_, h_)
+      t_j = (time.perf_counter() - t0) / 20
+      t0 = time.perf_counter()
+      for _ in range(20):
+        self.step(s_, h_)
+      t_e = (time.perf_counter() - t0) / 20
+    return fn, f'TorchScript (one call per step, = eager to {d:.0e}; {t_j * 1e3:.2f} ms vs eager {t_e * 1e3:.2f} ms here)'
 
   def reset(self):
     self.hist = torch.zeros(1, self.H, self.obs_dim + 2, dtype=torch.float32, device=self.device)
@@ -48,10 +95,14 @@ class RmaPolicy:
   def __call__(self, state):
     s = state.reshape(1, -1)
     with torch.no_grad():
-      z = self.phi(self.hist)
-      a = torch.clamp(self.base(torch.cat([s, z], -1)).mean, -1, 1)
+      if self.fn is not None:
+        a, h_new = self.fn(s, self.hist)
+        if not bool(torch.isfinite(a).all()):
+          raise ValueError(f'RMA action not finite: {a}')   # (eager: the Normal's argument check raised here)
+      else:
+        a, h_new = self.step(s, self.hist)
       self.prev_hist = self.hist
-      self.hist = torch.cat([self.hist[:, 1:], torch.cat([s, a], 1)[:, None]], 1)
+      self.hist = h_new
     return EasyDict(loc=a[0])
 
   def undo_last(self):
@@ -474,6 +525,22 @@ class AgentNode(Node):
     # history was full of "policy asks 4-8 m/s, the car stands" and z was off for the next corners (loop inside-wall crashes)
     self.declare_parameter('rma_hold_freeze', True)     # default ON (every race config); false = push every step as before
     self.declare_parameter('rma_hold_dv', 0.5)          # [m/s] a cap counts as a hold when it cuts the policy's command by more
+    # (12/16 23:20, car 2204: 11 /drive gaps of 103-134 ms while following a person, 0 in the solo runs 2122 / 2159) ONE Python
+    # process: the scan callback shares the GIL with the PF thread (busy all the time on the Jetson, 70-140 ms per step). Every torch
+    # op and every big numpy op releases the GIL and has to wait for it again, up to the switch interval (5 ms by default) each
+    # time ("convoy"): the policy step alone has ~50 such ops. Measured on the PC with one busy Python thread: policy step 240 ms
+    # (eager, 5 ms) -> 16 ms (one TorchScript call) -> about 3 ms with a 1 ms switch interval as well
+    self.declare_parameter('policy_jit', True)          # the RMA step as one TorchScript call (kept only if = eager; else eager)
+    self.declare_parameter('gil_switch_ms', 1.0)        # Python GIL switch interval [ms] for this process (0 = Python's 5 ms)
+    self.declare_parameter('ctl_log', '')               # per /drive message timing log: '' = logs/ctl_<date>_<time>.csv unless h2h_log is
+                                                        # 'none' (simulator), 'none' = off
+    self.declare_parameter('ctl_gap_warn', 0.1)         # [s] a /drive gap longer than this while moving -> one log line with the breakdown
+    try:
+      gs_ = float(self.get_parameter('gil_switch_ms').value or 0.0)
+      if gs_ > 0:
+        sys.setswitchinterval(gs_ * 1e-3)
+    except Exception:                     # noqa: BLE001
+      pass
     self.declare_parameter('h2h_trail_link', '')        # (12/16) 'lock_l,lock_r,k_l,k_r' steering linkage inversion ('' = linear)
     self.declare_parameter('start_clear_m', 0.0)       # (12/16) standing + an obstacle closer than this ahead (raw LiDAR) -> do not start
     self.declare_parameter('start_clear_match', 0.0)   # ... only with a pose that explains this share of the scan (0 = no check; 0.6)
@@ -821,8 +888,10 @@ class AgentNode(Node):
       self.obs_rms.load(save_dir, required=True)
       rma_ckpt = self.get_parameter('rma_ckpt').value
       if rma_ckpt:
-        self.actor = RmaPolicy(os.path.join(sim_path, rma_ckpt), self.obs_dim, self.device)
-        self.get_logger().info(f'[model] RMA {rma_ckpt}: history {self.actor.H} steps, z {self.actor.z_dim}')
+        self.actor = RmaPolicy(os.path.join(sim_path, rma_ckpt), self.obs_dim, self.device,
+                               jit=bool(self.get_parameter('policy_jit').value))
+        self.get_logger().info(f'[model] RMA {rma_ckpt}: history {self.actor.H} steps, z {self.actor.z_dim}; {self.actor.jit_note}; '
+                               f'torch threads {torch.get_num_threads()}')
       else:
         self.actor = torch.load(f'{save_dir}/actor.pt').to(self.device)
       self.get_logger().info('[model] agent load success')
@@ -841,7 +910,8 @@ class AgentNode(Node):
     if enc_ckpt:
       if self.h2h is None or not rma_ckpt:
         raise RuntimeError('h2h_encounter needs h2h_mode and an RMA main model (rma_ckpt)')
-      self.enc_actor = RmaPolicy(os.path.join(sim_path, enc_ckpt), self.obs_dim, self.device)
+      self.enc_actor = RmaPolicy(os.path.join(sim_path, enc_ckpt), self.obs_dim, self.device,
+                                 jit=bool(self.get_parameter('policy_jit').value))
       with torch.no_grad():
         self.enc_actor(torch.zeros(self.obs_dim, dtype=torch.float32, device=self.device))
       self.enc_actor.reset()
@@ -884,6 +954,132 @@ class AgentNode(Node):
     self.stallInit()
     self.vescInit()
 
+  # (12/16 23:20) section times of the running scan callback: every `self.cb_sec = ...` on the callback thread closes the section
+  # before it (sec_acc, for the ctl log and the gap line) and notes the speed command at that point once the policy has run
+  @property
+  def cb_sec(self):
+    return self.__dict__.get('_cb_sec', '-')
+
+  @cb_sec.setter
+  def cb_sec(self, v):
+    d_ = self.__dict__
+    acc_ = d_.get('sec_acc')
+    if acc_ is not None and d_.get('cb_in') is not None and d_.get('cb_tid') == threading.get_ident():
+      t_ = time.perf_counter()
+      k_ = d_.get('_cb_sec', '-')
+      acc_[k_] = acc_.get(k_, 0.0) + t_ - d_['sec_t0']
+      d_['sec_t0'] = t_
+      ck_, act_ = d_.get('ctl_ck'), d_.get('ctl_act')
+      if ck_ is not None and act_ is not None:
+        try:
+          ck_.append((v, float(act_[1])))
+        except Exception:                 # noqa: BLE001
+          pass
+    d_['_cb_sec'] = v
+
+  CTL_SECS = (('start', 'start'), ('race', 'race'), ('preview', 'preview'), ('h2h step', 'h2h'), ('obs', 'obs'), ('policy', 'policy'),
+              ('h2h clamp', 'clamp'), ('speed stages', 'speed'), ('publish', 'publish'))
+  CTL_FIELDS = ('t,mono,pub_dt,idle,n_skip,scan_age_in,scan_age,odom_age,loc_age,pf_ms,cb_ms,cpu_ms,'
+                + ','.join(n for _, n in CTL_SECS) + ',other,wheel,pol_v,node_v,sent,cap_src,drops,bg,sec')
+
+  def ctlCapSource(self):
+    '''which stage cut the policy's speed most: (name, 'name-drop ...') in policy speed units; zero_why names a zeroing stage'''
+    ck_ = self.__dict__.get('ctl_ck')
+    if not ck_:
+      return ('-' if self.cb_sec != 'race' else 'race hold'), ''
+    names = {'h2h clamp': 'cap', 'speed stages': 'h2h', 'publish': 'stages'}   # entering X closes the stage before it
+    drops, prev = [], ck_[0][1]
+    zp_ = self.__dict__.get('zero_pol_v')
+    for sec_, v_ in ck_[1:]:
+      if sec_ == 'publish' and zp_ is not None and 'speed stages' in (q[0] for q in ck_):
+        drops.append(('pulse', prev - float(zp_)))       # 'speed stages' .. zero_pol_v: the pulse cap
+        prev = float(zp_)
+      if sec_ in names:
+        drops.append((names[sec_], prev - v_))
+        prev = v_
+    zw_ = list(self.__dict__.get('zero_why') or [])
+    drops = [(('zero:' + zw_[0].split(' ')[0].split(':')[0]) if (n_ == 'stages' and zw_) else n_, d_) for n_, d_ in drops]
+    big = max(drops, key=lambda q: q[1]) if drops else None
+    src = big[0] if big is not None and big[1] > 0.03 else 'none'
+    return src, ' '.join(f'{n_}{-d_:+.2f}' for n_, d_ in drops if abs(d_) > 0.03)
+
+  def ctlLog(self, m, prev_t, now_m):
+    '''(12/16 23:20) one row per /drive message (logs/ctl_*.csv) and a log line for a gap > ctl_gap_warn while moving: where the
+    time went (idle between callbacks / waiting for the GIL / which section), scan / odom / pose age, policy request vs sent, cap'''
+    d_ = self.__dict__
+    on_cb = d_.get('cb_in') is not None and d_.get('cb_tid') == threading.get_ident()
+    pdt_ = (now_m - prev_t) if prev_t is not None else float('nan')
+    st_ = d_.get('scan_now_t')
+    scan_age = (time.time() - st_) if st_ is not None else float('nan')
+    ot_ = d_.get('odom_time')
+    odom_age = (now_m - ot_) if ot_ is not None else float('nan')
+    lt_ = d_.get('loc_res_t')
+    loc_age = (now_m - lt_) if lt_ is not None else float('nan')
+    pf_ms = float(d_.get('loc_res_ms', float('nan')))
+    secs, cb_ms, cpu_ms, other = {}, float('nan'), float('nan'), float('nan')
+    if on_cb:
+      acc_ = dict(d_.get('sec_acc') or {})
+      t_ = time.perf_counter()
+      acc_[self.cb_sec] = acc_.get(self.cb_sec, 0.0) + t_ - d_.get('sec_t0', t_)
+      cb_ms = (now_m - d_['cb_in']) * 1e3
+      cpu_ms = (time.thread_time() - d_.get('cb_cpu0', time.thread_time())) * 1e3
+      known = {k for k, _ in self.CTL_SECS}
+      secs = {n: acc_.get(k, 0.0) * 1e3 for k, n in self.CTL_SECS}
+      other = sum(v for k, v in acc_.items() if k not in known) * 1e3
+    idle = float(d_.get('cb_idle', float('nan'))) * 1e3
+    n_skip = int(self.scan_in_n - d_.get('scan_in_at_pub', self.scan_in_n)) - 1 if on_cb else -1
+    wheel = abs(float(self.odom_speed or 0.0))
+    req_ = d_.get('ctl_req')
+    pol_v = float(self.policy_to_car_speed(req_)) if (on_cb and req_ is not None and d_.get('ctl_ck')) else float('nan')
+    node_v = float(d_.get('ctl_node_v', float('nan'))) if on_cb else float('nan')
+    sent = float(getattr(getattr(m, 'drive', None), 'speed', float('nan')))
+    src, drops = self.ctlCapSource() if on_cb else ('thread:' + threading.current_thread().name, '')
+    bg = ''
+    rc_ = d_.get('race')
+    if rc_ is not None and getattr(rc_, 'thread', None) is not None and rc_.thread.is_alive():
+      bg += 'R'                           # a race-mode global search is running
+    th_ = d_.get('start_thread')
+    if th_ is not None and th_.is_alive():
+      bg += 'S'                           # a start search (click / first pose) is running
+    lg_ = d_.get('ctl_f')
+    if lg_ is None:
+      lg_ = False
+      p_ = str(self.get_parameter('ctl_log').value or '').strip()
+      h_ = str(self.get_parameter('h2h_log').value or '').strip().lower()
+      if p_.lower() != 'none' and (p_ or h_ != 'none'):
+        p_ = p_ or os.path.join('logs', time.strftime('ctl_%m%d_%H%M%S.csv'))
+        try:
+          if os.path.dirname(p_):
+            os.makedirs(os.path.dirname(p_), exist_ok=True)
+          lg_ = open(p_, 'w', buffering=1 << 16)
+          lg_.write(self.CTL_FIELDS + '\n')
+          import atexit
+          atexit.register(lg_.close)
+          self.get_logger().info(f'[timing] per-message timing log -> {p_}')
+        except Exception as e:            # noqa: BLE001
+          lg_ = False
+          self.get_logger().error(f'[timing] ctl log off: {e!r}')
+      self.ctl_f = lg_
+    f_ = lambda x, n=1: '' if x is None or x != x else f'{x:.{n}f}'
+    if lg_:
+      lg_.write(f"{f_(st_, 4)},{now_m:.4f},{f_(pdt_ * 1e3)},{f_(idle)},{n_skip},{f_(d_.get('scan_age_in', float('nan')) * 1e3)},"
+                f"{f_(scan_age * 1e3)},{f_(odom_age * 1e3)},{f_(loc_age * 1e3)},{f_(pf_ms)},{f_(cb_ms)},{f_(cpu_ms)},"
+                + ','.join(f_(secs.get(n)) for _, n in self.CTL_SECS)
+                + f",{f_(other)},{wheel:.3f},{f_(pol_v, 3)},{f_(node_v, 3)},{f_(sent, 3)},{src},{drops},{bg},{self.cb_sec}\n")
+      self.ctl_n = d_.get('ctl_n', 0) + 1
+      if self.ctl_n % 40 == 0:
+        lg_.flush()                       # ~1 s of rows: a killed node loses at most that
+    gw_ = float(self.get_parameter('ctl_gap_warn').value or 0.0)
+    if gw_ > 0 and pdt_ == pdt_ and pdt_ > gw_ and wheel > 0.3:
+      self.ctl_gap_n = d_.get('ctl_gap_n', 0) + 1
+      sec_s = ' '.join(f'{n} {v:.0f}' for n, v in secs.items() if v >= 1.0) or '-'
+      self.get_logger().warn(
+        f'[timing] /drive {pdt_ * 1e3:.0f} ms after the previous one at {wheel:.1f} m/s (#{self.ctl_gap_n}): '
+        f'{n_skip} scan(s) without a command since, idle before this callback {f_(idle, 0)} ms, scan {f_(d_.get("scan_age_in", float("nan")) * 1e3, 0)} '
+        f'ms old at its start; this callback {f_(cb_ms, 0)} ms (CPU {f_(cpu_ms, 0)}, waiting {f_(cb_ms - cpu_ms, 0)}): {sec_s} | PF step '
+        f'{f_(pf_ms, 0)} ms, pose {f_(loc_age * 1e3, 0)} ms old, odom {f_(odom_age * 1e3, 0)} ms | cap {src} {drops} | background '
+        f'{bg or "-"}', throttle_duration_sec=0.5)
+
   def stallInit(self):
     '''(12/16 19:10) node stalls: /drive stopped for 1.5-3 s while the scans kept coming in 11 of today's runs (1404 x3, 1422 x2,
     1449 x2, 1626, 1631 x2, 1648, 1746 at 5 m/s -> the watchdog braked; the odom backlog after them moved the PF 1-2 m ahead).
@@ -900,9 +1096,15 @@ class AgentNode(Node):
       pub_ = self.drive_pub.publish
 
       def pub_t(m, _p=pub_):
+        prev_ = self.drive_pub_t
         self.drive_pub_t = time.monotonic()
         self.drive_pub_v = float(getattr(getattr(m, 'drive', None), 'speed', 0.0) or 0.0)
-        return _p(m)
+        r_ = _p(m)
+        try:
+          self.ctlLog(m, prev_, self.drive_pub_t)     # (12/16 23:20) per-message timing row + the gap line (after sending)
+        except Exception as e:            # noqa: BLE001 (never block a command)
+          self.get_logger().error(f'[timing] ctl log: {e!r}', throttle_duration_sec=10.0)
+        return r_
       self.drive_pub.publish = pub_t
     except Exception as e:                # noqa: BLE001 (a publisher without instance attributes: no /drive gap check)
       self.get_logger().warn(f'[timing] /drive gap check off: {e!r}')
@@ -1037,6 +1239,13 @@ class AgentNode(Node):
   def scanCallback(self, scan_msg: LaserScan):
     '''(12/16 19:10) the scan callback with its busy time for the stall watcher (stallInit)'''
     t_in = time.monotonic()
+    self.cb_idle = t_in - self.cb_end if getattr(self, 'cb_end', None) is not None else float('nan')
+    try:                                  # (12/16 23:20) ctl log: scan age at the start, section times, CPU of this callback
+      st_i = scan_msg.header.stamp
+      self.scan_age_in = time.time() - (float(st_i) if isinstance(st_i, (int, float)) else st_i.sec + 1e-9 * st_i.nanosec)
+    except Exception:                     # noqa: BLE001
+      self.scan_age_in = float('nan')
+    self.sec_acc, self.sec_t0, self.cb_cpu0, self.ctl_ck, self.ctl_act = {}, time.perf_counter(), time.thread_time(), None, None
     self.cb_tid, self.cb_sec, self.cb_in = threading.get_ident(), 'start', t_in
     self.scan_in_n = getattr(self, 'scan_in_n', 0) + 1
     if getattr(self, 'drive_pub_t', None) is not None and self.drive_pub_t >= getattr(self, 'cb_pub_mark', -1.0):
@@ -1046,6 +1255,7 @@ class AgentNode(Node):
       self.scanCallbackImpl(scan_msg)
     finally:
       self.cb_in = None
+      self.cb_end = time.monotonic()
       self.scan_out_n = getattr(self, 'scan_out_n', 0) + 1
       self.cb_ret = self.cb_sec
       d_cb = time.monotonic() - t_in
@@ -1165,6 +1375,7 @@ class AgentNode(Node):
       speed = self.odom_speed if self.odom_speed is not None else 0.0
       obs = make_observation(raw_scan, speed, pol.obs_cfg, pol.history, cap if cap > 0 else None, None)
     else:
+      self.cb_sec = 'obs'
       obs = self.getObs(raw_scan, self.odom_speed, preview)
 
     # model inference
@@ -1472,6 +1683,7 @@ class AgentNode(Node):
       out = np.interp(mag, smap[0], smap[1]) if mag <= smap[0][-1] else mag - smap[0][-1] + smap[1][-1]
       action[0] = np.clip(np.sign(action[0]) * out, self.steer_min, self.steer_max)
     action[1] = unnormalize_speed(action[1], pol.args.min_speed, pol.args.max_speed)
+    self.ctl_req, self.ctl_act, self.ctl_ck = float(action[1]), action, [('policy', float(action[1]))]   # (ctl log: cap source)
     if cap > 0:
       # cap after unnormalizing, so the model's output mapping stays as trained
       action[1] = min(action[1], cap)
@@ -1858,6 +2070,7 @@ class AgentNode(Node):
     msg.header.stamp = scan_msg.header.stamp
     msg.drive.steering_angle = float(action[0])
     msg.drive.speed = float(self.policy_to_car_speed(action[1]))
+    self.ctl_node_v = float(msg.drive.speed)
     self.drive_pub.publish(msg)
     if getattr(self, 'race', None) is not None:
       self.race.last_cmd, self.race.last_steer = float(msg.drive.speed), float(msg.drive.steering_angle)
@@ -2074,6 +2287,17 @@ class AgentNode(Node):
       self.get_logger().error(f'[race] crash-place anchor: {e!r}', throttle_duration_sec=2.0)
     return out
 
+  def raceSearchNice(self):
+    '''(12/16 23:20) the hold ended (restart / click) while a global search still runs: it stops at its next check (one coarse
+    chunk or one ICP seed, stop() = not in the hold), and until then it runs at nice 10 so it cannot take CPU from the control loop of
+    the moving car. During the hold itself it keeps the normal priority (nice 10 made a window pass as slow as a full one on the car)'''
+    th_ = getattr(self.race, 'thread', None)
+    if th_ is not None and th_.is_alive() and getattr(th_, 'native_id', None):
+      try:
+        os.setpriority(os.PRIO_PROCESS, th_.native_id, 10)
+      except Exception:                   # noqa: BLE001
+        pass
+
   def raceSearch(self, ranges, angles, t_scan):
     '''background: one global search; an accepted pose is stored for raceStep'''
     try:
@@ -2136,6 +2360,7 @@ class AgentNode(Node):
       self.ptk.reset()
     R.det.reset()
     R.state, R.accepted, R.t_restart = 'drive', None, now
+    self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
     R.lost_slow_v0 = None
     R.lr = None
@@ -2484,6 +2709,7 @@ class AgentNode(Node):
     R = getattr(self, 'race', None)
     if R is not None and R.state == 'hold':  # (12/16 race mode) a hand-given pose ends the hold: the normal start (s / click / r)
       R.state, R.armed, R.accepted = 'drive', False, None
+      self.raceSearchNice()
       R.det.reset()
       self.get_logger().warn('[race] hold ended by a hand-given pose (loc_gui): normal start')
     self.get_logger().info(f'[preview] initial pose from {m.header.frame_id or "?"}: x {self.pose_hint[0]:.2f} '
@@ -2858,6 +3084,7 @@ class AgentNode(Node):
           with self.loc_cv:
             self.loc_result = (None if pose is None else np.array(pose, float), valid, info, odom, stamp,
                                time.monotonic() - t0)
+            self.loc_res_t, self.loc_res_ms = time.monotonic(), (time.monotonic() - t0) * 1e3   # (ctl log)
       except Exception as e:             # noqa: BLE001 (never kill the node from this thread)
         self.get_logger().error(f'[preview] localization step failed: {e!r}', throttle_duration_sec=2.0)
         continue
