@@ -1,0 +1,10 @@
+{
+ "run": "1216_2046",
+ "model": "preview_race645g_cx178_vgm_h2h",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race645g_cx178_vgm_h2h.yaml",
+ "checkpoint": "results/rma_main1205/645/adapt/eval75M.pt",
+ "course": "Final1216L_cx178",
+ "car_commit": "170b4e3b",
+ "notes": "Run 27 (645@75M on the Codex cx178 line), H2H race config, 16.5 V. Started standing mid-straight (s 21.4): 5 s later slowed in the loop and hit the loop-exit inside wall (t 61-63), HOLD 1, re-placed, no self-restart in 26 s -> loc_gui. Laps 10.09 / 10.19 / 10.41 / 10.49 / 10.44 / 10.41 / 10.55 (median 10.41 vs 622 2018 10.27; hairpin exit +0.18, S2 +0.19 s). Then a slow leader (t 190-222): stop-and-go, gaps down to 0.035 m, 4x VESC fault 4 in 20 s (all low-speed brake by H2H). Then free lap: slowed in the loop again (4.5 -> 1.2 m/s, d +0.7) and hit the loop-exit inside wall (t 226-228), HOLD 2, user ended. P28 / docs/HANDOFF_1216_2100.md.",
+ "labels": ["final_map","h2h_active","race_mode","model_645","line_cx178","crash","no_restart","vesc_fault","h2h_following","loop_exit_crash"]
+}

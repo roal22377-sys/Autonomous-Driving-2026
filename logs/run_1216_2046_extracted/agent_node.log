@@ -1,0 +1,193 @@
+[INFO] [1797421599.777854343] [agent_node]: [drive] speed limited to 8.0 m/s
+[INFO] [1797421599.837044323] [agent_node]: [drive] steering command limits from src/f1tenth_ros/f1tenth_stack/config/vesc.yaml: right -0.499, left +0.499
+[INFO] [1797421599.892598604] [agent_node]: [torch] cuda is used.
+[INFO] [1797421600.104283958] [agent_node]: [drive] max_steer 0.5 rad, command gain left 1.000 right 1.000
+[WARN] [1797421600.116520599] [agent_node]: [speed] VESC GUARD: low-speed limit on min(odom, prev cmd) False, braking onset <= 4.0 m/s^2 for 0.30 s
+[WARN] [1797421600.119619912] [agent_node]: [speed] gentle braking below 3.0 m/s: command falls at most 3.0 m/s^2
+[INFO] [1797421600.122188566] [agent_node]: [slew] speed command limited to +6.0 / -9.0 m/s per s
+[INFO] [1797421600.124671235] [agent_node]: [drive] start kick: commands < 2.0 m/s become 2.0 m/s while odom < 0.3 m/s
+[INFO] [1797421600.128512247] [agent_node]: [obs] lidar 1080 -> 88 (min pooling, zones [[20.0, 1.25], [60.0, 2.5], [100.0, 5.0], [135.0, 8.75]]), max_range 10.0 m, speed input: /odom, action history: 12, speed-limit input: on (obs_dim 132)
+[INFO] [1797421600.624085578] [agent_node]: [preview] particle filter {'method': 'pf', 'n_particles': 1000, 'yaw_scale': (0.6, 1.5), 'gate_yaw_scale': 1.0, 'stuck_yaw_scales': (1.0, 1.3, 0.7)}
+[INFO] [1797421604.046850801] [agent_node]: [preview] course src/f1tenth/installation/maps_real/Final1216L_cx178.npz, map maps/run_1216_1335 (8627 wall cells, 3.4 s); the start pose is searched at the first scan
+[WARN] [1797421604.497733953] [agent_node]: [h2h] active: ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed; log logs/h2h_1216_204644.csv (0.30 s)
+[WARN] [1797421604.995945964] [agent_node]: [race] global search on its own map maps/run_1216_1335 (8627 wall cells, same frame as map_dir)
+[WARN] [1797421605.433784372] [agent_node]: [race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself (90350 search poses, 0.9 s)
+[INFO] [1797421610.064587812] [agent_node]: [model] RMA results/rma_main1205/645/adapt/eval75M.pt: history 240 steps, z 8
+[INFO] [1797421610.067154801] [agent_node]: [model] agent load success
+[INFO] [1797421618.673166784] [agent_node]: [timing] stall watcher on; 262243 objects frozen out of the garbage collection
+[WARN] [1797421618.679741026] [agent_node]: no /odom in the last 0.5s, not publishing drive. is vesc_to_odom_node running?
+[INFO] [1797421618.796559227] [agent_node]: [preview] initial pose from map: x 9.52 y 7.31 yaw -166 deg -> searching near it
+[ERROR] [1797421620.938081491] [agent_node]: [preview] localization: start search superseded by a newer pose hint -> discarded (localization: start at x 8.80 y 6.96 yaw -172 deg (residual 1.4 cm, 99% of the scan on the map)) (2.25 s, in the background)
+[INFO] [1797421623.588116225] [agent_node]: [preview] localization: start at x 8.80 y 6.95 yaw -172 deg (residual 1.4 cm, 99% of the scan on the map) (near the given pose) (2.63 s, in the background)
+[INFO] [1797421623.699350265] [agent_node]: [preview] valid 100.0% of 1 scans, e_y +0.44 m, step 71.0 ms
+[INFO] [1797421623.713783267] [agent_node]: [diag] PF 0.1 steps/s, accepted 1, gate rejects 0, recovered 0, PF ms p95 70.9, det 1 in 19.5 s
+[WARN] [1797421623.847598477] [agent_node]: [timing] scan - odom stamp +0.16 s
+[WARN] [1797421628.558477312] [agent_node]: [timing] scan - odom stamp +0.10 s
+[WARN] [1797421628.652101081] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797421628.712811308] [agent_node]: [preview] valid 99.0% of 98 scans, e_y +0.44 m, step 92.3 ms
+[INFO] [1797421628.736052290] [agent_node]: [diag] PF 12.9 steps/s, accepted 65, gate rejects 0, recovered 0, PF ms p95 126.6, det 65 in 5.0 s
+[INFO] [1797421630.049260426] [agent_node]: [preview] initial pose from map: x 8.58 y 7.04 yaw -174 deg -> searching near it
+[INFO] [1797421632.974397417] [agent_node]: [preview] localization: start at x 8.80 y 6.96 yaw -172 deg (residual 1.4 cm, 99% of the scan on the map) (near the given pose) (2.92 s, in the background)
+[INFO] [1797421633.733684297] [agent_node]: [preview] valid 99.3% of 146 scans, e_y +0.44 m, step 38.8 ms
+[INFO] [1797421633.749867418] [agent_node]: [diag] PF 6.8 steps/s, accepted 34, gate rejects 0, recovered 0, PF ms p95 108.6, det 34 in 5.0 s
+[WARN] [1797421636.663714917] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797421637.769908207] [agent_node]: [loc] pose step 0.30 m against the wheel odometry (1 so far)
+[INFO] [1797421638.742524246] [agent_node]: [preview] valid 99.4% of 309 scans, e_y -0.04 m, step 82.4 ms
+[INFO] [1797421638.748874389] [agent_node]: [diag] PF 15.9 steps/s, accepted 80, gate rejects 0, recovered 0, PF ms p95 98.7, det 79 in 5.0 s
+[WARN] [1797421639.650567029] [agent_node]: [loc] pose step 0.31 m against the wheel odometry (4 so far)
+[WARN] [1797421640.369352899] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797421640.988586433] [agent_node]: [race] HOLD 1: wheels turn, the scan is frozen -> speed 0, searching the pose while the car stands
+[INFO] [1797421640.993417177] [agent_node]: [race] holding 0.0 s, standing 0.0 s, moved 0, searches 0 (- ms), last -: -
+[INFO] [1797421642.005284393] [agent_node]: [race] holding 1.0 s, standing 0.3 s, moved 0, searches 0 (- ms), last -: -
+[INFO] [1797421643.024195124] [agent_node]: [race] holding 2.0 s, standing 1.3 s, moved 0, searches 1 (G 1023 ms), last global: far from the crash place, lead 0.01
+[INFO] [1797421644.024608572] [agent_node]: [race] holding 3.0 s, standing 2.3 s, moved 0, searches 2 (G 991 ms), last global: far from the crash place, lead 0.11
+[INFO] [1797421645.054841935] [agent_node]: [race] holding 4.1 s, standing 3.3 s, moved 0, searches 3 (G 964 ms), last global: far from the crash place, lead 0.06
+[INFO] [1797421646.088355178] [agent_node]: [race] holding 5.1 s, standing 4.4 s, moved 0, searches 4 (G 937 ms), last global: far from the crash place, lead 0.02
+[INFO] [1797421647.084766566] [agent_node]: [race] holding 6.1 s, standing 0.0 s, moved 0, searches 5 (G 921 ms), last global: heading -66 deg
+[WARN] [1797421647.116846787] [agent_node]: [race] the car was moved (scan changed): waiting until it stands
+[INFO] [1797421648.083000132] [agent_node]: [race] holding 7.1 s, standing 0.3 s, moved 1, searches 1 (G 838 ms), last global: far from the crash place, lead 0.03
+[INFO] [1797421649.101494206] [agent_node]: [race] holding 8.1 s, standing 1.3 s, moved 1, searches 2 (G 919 ms), last global: through 0.14
+[INFO] [1797421650.111205573] [agent_node]: [race] holding 9.1 s, standing 0.1 s, moved 1, searches 2 (G 919 ms), last global: through 0.14
+[INFO] [1797421651.137224436] [agent_node]: [race] holding 10.1 s, standing 1.1 s, moved 1, searches 3 (G 971 ms), last global: through 0.13
+[INFO] [1797421652.136736506] [agent_node]: [race] holding 11.1 s, standing 0.0 s, moved 1, searches 4 (G 995 ms), last global: res 2.6 cm
+[INFO] [1797421653.174555315] [agent_node]: [race] holding 12.2 s, standing 1.1 s, moved 1, searches 5 (G 1009 ms), last global: res 2.8 cm
+[INFO] [1797421654.171060444] [agent_node]: [race] holding 13.2 s, standing 2.1 s, moved 1, searches 6 (G 1031 ms), last global: res 2.7 cm
+[INFO] [1797421655.171064143] [agent_node]: [race] holding 14.2 s, standing 3.1 s, moved 1, searches 7 (G 1039 ms), last global: res 2.6 cm
+[INFO] [1797421656.186584933] [agent_node]: [race] holding 15.2 s, standing 4.1 s, moved 1, searches 8 (G 1047 ms), last global: res 2.7 cm
+[INFO] [1797421657.182979032] [agent_node]: [race] holding 16.2 s, standing 5.1 s, moved 1, searches 9 (G 1052 ms), last global: res 2.7 cm
+[INFO] [1797421658.183952155] [agent_node]: [race] holding 17.2 s, standing 6.1 s, moved 1, searches 10 (G 1042 ms), last global: res 2.7 cm
+[INFO] [1797421659.208377063] [agent_node]: [race] holding 18.2 s, standing 7.1 s, moved 1, searches 11 (G 1036 ms), last global: res 2.7 cm
+[INFO] [1797421660.214105938] [agent_node]: [race] holding 19.2 s, standing 8.1 s, moved 1, searches 12 (G 1039 ms), last global: res 2.7 cm
+[INFO] [1797421661.224850222] [agent_node]: [race] holding 20.2 s, standing 9.1 s, moved 1, searches 12 (G 1039 ms), last global: res 2.7 cm
+[INFO] [1797421662.252337076] [agent_node]: [race] holding 21.3 s, standing 10.1 s, moved 1, searches 13 (G 1046 ms), last global: res 2.7 cm
+[INFO] [1797421663.250828519] [agent_node]: [race] holding 22.3 s, standing 11.1 s, moved 1, searches 14 (G 1050 ms), last global: res 2.7 cm
+[INFO] [1797421664.250628859] [agent_node]: [race] holding 23.3 s, standing 12.1 s, moved 1, searches 15 (G 1043 ms), last global: res 2.7 cm
+[INFO] [1797421665.252862739] [agent_node]: [race] holding 24.3 s, standing 13.1 s, moved 1, searches 16 (G 1038 ms), last global: res 2.7 cm
+[INFO] [1797421666.273144123] [agent_node]: [race] holding 25.3 s, standing 14.2 s, moved 1, searches 17 (G 1044 ms), last global: res 2.7 cm
+[INFO] [1797421667.298809878] [agent_node]: [race] holding 26.3 s, standing 15.2 s, moved 1, searches 18 (G 1145 ms), last global: res 2.7 cm
+[INFO] [1797421668.295741217] [agent_node]: [race] holding 27.3 s, standing 16.2 s, moved 1, searches 18 (G 1145 ms), last global: res 2.7 cm
+[INFO] [1797421669.316438231] [agent_node]: [race] holding 28.3 s, standing 17.2 s, moved 1, searches 19 (G 1172 ms), last global: res 2.7 cm
+[INFO] [1797421670.336535171] [agent_node]: [race] holding 29.3 s, standing 18.2 s, moved 1, searches 20 (G 1164 ms), last global: res 2.7 cm
+[INFO] [1797421671.343361290] [agent_node]: [race] holding 30.4 s, standing 19.2 s, moved 1, searches 21 (G 1181 ms), last global: res 2.7 cm
+[INFO] [1797421672.343678795] [agent_node]: [race] holding 31.4 s, standing 20.2 s, moved 1, searches 22 (G 1195 ms), last global: res 2.7 cm
+[WARN] [1797421673.343780934] [agent_node]: [race] hold ended by a hand-given pose (loc_gui): normal start
+[INFO] [1797421673.346342674] [agent_node]: [preview] initial pose from map: x 0.04 y 0.30 yaw -1 deg -> searching near it
+[INFO] [1797421675.157555930] [agent_node]: [preview] localization: start at x -0.07 y 0.16 yaw -8 deg (residual 2.8 cm, 95% of the scan on the map) (near the given pose) (1.79 s, in the background)
+[INFO] [1797421675.224746902] [agent_node]: [preview] valid 95.0% of 383 scans, e_y +0.08 m, step 34.0 ms
+[INFO] [1797421675.242424426] [agent_node]: [diag] PF 1.1 steps/s, accepted 23, gate rejects 0, recovered 7, PF ms p95 97.4, det 24 in 36.5 s
+[WARN] [1797421676.516257179] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797421677.393128825] [agent_node]: [loc] pose step 0.59 m against the wheel odometry (7 so far)
+[WARN] [1797421679.131712576] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (10 so far)
+[INFO] [1797421680.238497157] [agent_node]: [preview] valid 96.2% of 552 scans, e_y -0.02 m, step 68.3 ms
+[INFO] [1797421680.245733543] [agent_node]: [diag] PF 15.4 steps/s, accepted 77, gate rejects 0, recovered 0, PF ms p95 82.2, det 77 in 5.0 s
+[WARN] [1797421682.402866196] [agent_node]: [loc] pose step 0.31 m against the wheel odometry (12 so far)
+[INFO] [1797421685.259727460] [agent_node]: [preview] valid 97.1% of 730 scans, e_y +0.07 m, step 59.5 ms
+[INFO] [1797421685.265894624] [agent_node]: [diag] PF 14.9 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 82.0, det 75 in 5.0 s
+[WARN] [1797421688.390546556] [agent_node]: [loc] pose step 0.52 m against the wheel odometry (13 so far)
+[INFO] [1797421690.266463378] [agent_node]: [preview] valid 97.7% of 908 scans, e_y -0.08 m, step 59.7 ms
+[INFO] [1797421690.277818598] [agent_node]: [diag] PF 14.8 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 82.4, det 74 in 5.0 s
+[WARN] [1797421694.214312076] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (16 so far)
+[INFO] [1797421695.260532351] [agent_node]: [preview] valid 98.1% of 1087 scans, e_y -0.05 m, step 80.0 ms
+[INFO] [1797421695.268735108] [agent_node]: [diag] PF 15.0 steps/s, accepted 75, gate rejects 0, recovered 0, PF ms p95 82.4, det 75 in 5.0 s
+[WARN] [1797421695.294000761] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (20 so far)
+[WARN] [1797421696.847066687] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (21 so far)
+[WARN] [1797421698.651074231] [agent_node]: [loc] pose step 0.51 m against the wheel odometry (23 so far)
+[INFO] [1797421700.271476256] [agent_node]: [preview] valid 98.3% of 1268 scans, e_y +0.00 m, step 77.9 ms
+[INFO] [1797421700.280954752] [agent_node]: [diag] PF 14.8 steps/s, accepted 73, gate rejects 0, recovered 0, PF ms p95 83.2, det 74 in 5.0 s
+[WARN] [1797421705.005255164] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (28 so far)
+[INFO] [1797421705.270550631] [agent_node]: [preview] valid 98.5% of 1446 scans, e_y -0.07 m, step 60.8 ms
+[INFO] [1797421705.283563978] [agent_node]: [diag] PF 15.0 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 82.2, det 75 in 5.0 s
+[WARN] [1797421708.883213530] [agent_node]: [loc] pose step 0.40 m against the wheel odometry (31 so far)
+[INFO] [1797421710.309424910] [agent_node]: [preview] valid 98.7% of 1626 scans, e_y +0.17 m, step 72.0 ms
+[INFO] [1797421710.315734411] [agent_node]: [diag] PF 14.9 steps/s, accepted 75, gate rejects 0, recovered 0, PF ms p95 83.0, det 75 in 5.0 s
+[WARN] [1797421712.365881869] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (37 so far)
+[WARN] [1797421714.364825800] [agent_node]: [loc] pose step 0.38 m against the wheel odometry (38 so far)
+[INFO] [1797421715.327973252] [agent_node]: [preview] valid 98.8% of 1808 scans, e_y -0.02 m, step 89.8 ms
+[INFO] [1797421715.334512579] [agent_node]: [diag] PF 14.7 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 85.0, det 74 in 5.0 s
+[WARN] [1797421715.459503259] [agent_node]: [loc] pose step 0.37 m against the wheel odometry (39 so far)
+[WARN] [1797421719.525938955] [agent_node]: [loc] pose step 0.34 m against the wheel odometry (43 so far)
+[INFO] [1797421720.337030306] [agent_node]: [preview] valid 98.9% of 1991 scans, e_y +0.07 m, step 63.4 ms
+[INFO] [1797421720.343908102] [agent_node]: [diag] PF 14.6 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 84.5, det 73 in 5.0 s
+[WARN] [1797421720.560026156] [agent_node]: [loc] pose step 0.36 m against the wheel odometry (45 so far)
+[WARN] [1797421724.801807058] [agent_node]: [loc] pose step 0.39 m against the wheel odometry (46 so far)
+[INFO] [1797421725.344047222] [agent_node]: [preview] valid 99.0% of 2172 scans, e_y +0.29 m, step 61.9 ms
+[INFO] [1797421725.352497430] [agent_node]: [diag] PF 14.8 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 85.8, det 74 in 5.0 s
+[WARN] [1797421725.935233196] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (47 so far)
+[WARN] [1797421727.018373458] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (48 so far)
+[WARN] [1797421730.038687306] [agent_node]: [loc] pose step 0.36 m against the wheel odometry (49 so far)
+[INFO] [1797421730.349975502] [agent_node]: [preview] valid 99.1% of 2356 scans, e_y -0.33 m, step 59.8 ms
+[INFO] [1797421730.357350263] [agent_node]: [diag] PF 14.8 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 84.9, det 73 in 5.0 s
+[INFO] [1797421735.378025101] [agent_node]: [preview] valid 99.2% of 2539 scans, e_y +0.23 m, step 62.5 ms
+[INFO] [1797421735.384620614] [agent_node]: [diag] PF 14.9 steps/s, accepted 73, gate rejects 0, recovered 0, PF ms p95 85.2, det 75 in 5.0 s
+[WARN] [1797421735.447886161] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (55 so far)
+[INFO] [1797421740.386599946] [agent_node]: [preview] valid 99.2% of 2724 scans, e_y -0.39 m, step 56.3 ms
+[INFO] [1797421740.392545046] [agent_node]: [diag] PF 14.6 steps/s, accepted 73, gate rejects 0, recovered 0, PF ms p95 85.8, det 73 in 5.0 s
+[WARN] [1797421740.669294542] [agent_node]: [loc] pose step 0.72 m against the wheel odometry (56 so far)
+[WARN] [1797421743.915621586] [agent_node]: [loc] pose step 0.34 m against the wheel odometry (57 so far)
+[INFO] [1797421745.410571419] [agent_node]: [preview] valid 99.3% of 2909 scans, e_y -0.11 m, step 64.4 ms
+[INFO] [1797421745.417883358] [agent_node]: [diag] PF 15.1 steps/s, accepted 76, gate rejects 0, recovered 0, PF ms p95 83.6, det 76 in 5.0 s
+[WARN] [1797421746.380801970] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (59 so far)
+[WARN] [1797421747.580065127] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (61 so far)
+[INFO] [1797421750.425199576] [agent_node]: [preview] valid 99.3% of 3093 scans, e_y -0.24 m, step 74.3 ms
+[INFO] [1797421750.436004055] [agent_node]: [diag] PF 14.5 steps/s, accepted 73, gate rejects 0, recovered 0, PF ms p95 82.5, det 73 in 5.0 s
+[WARN] [1797421751.534306903] [agent_node]: [loc] pose step 0.33 m against the wheel odometry (62 so far)
+[INFO] [1797421755.453708851] [agent_node]: [preview] valid 99.4% of 3270 scans, e_y -0.17 m, step 56.3 ms
+[INFO] [1797421755.457499605] [agent_node]: [diag] PF 14.9 steps/s, accepted 75, gate rejects 0, recovered 0, PF ms p95 81.3, det 74 in 5.0 s
+[WARN] [1797421756.084225046] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797421756.311631077] [agent_node]: [loc] standstill hold: pose 14.65 8.23 151 deg kept while the car stands
+[WARN] [1797421758.095777221] [agent_node]: [loc] standstill hold released after 1.8 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421760.459322401] [agent_node]: [preview] valid 99.4% of 3404 scans, e_y +0.02 m, step 102.0 ms
+[INFO] [1797421760.469734900] [agent_node]: [diag] PF 7.6 steps/s, accepted 37, gate rejects 0, recovered 0, PF ms p95 93.5, det 72 in 5.0 s
+[INFO] [1797421760.787555917] [agent_node]: [loc] standstill hold: pose 11.22 8.01 -177 deg kept while the car stands
+[WARN] [1797421761.881251290] [agent_node]: [loc] standstill hold released after 1.1 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421764.519765135] [agent_node]: [loc] standstill hold: pose 7.81 7.19 175 deg kept while the car stands
+[INFO] [1797421765.480297650] [agent_node]: [preview] valid 99.4% of 3539 scans, e_y -0.01 m, step 0.9 ms
+[INFO] [1797421765.484025585] [agent_node]: [diag] PF 7.0 steps/s, accepted 36, gate rejects 0, recovered 0, PF ms p95 101.9, det 75 in 5.0 s
+[WARN] [1797421765.832371785] [agent_node]: [loc] standstill hold released after 1.3 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797421766.846522464] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797421770.525516582] [agent_node]: [preview] valid 99.3% of 3661 scans, e_y +0.03 m, step 103.5 ms
+[INFO] [1797421770.537353836] [agent_node]: [diag] PF 11.3 steps/s, accepted 56, gate rejects 0, recovered 0, PF ms p95 112.0, det 63 in 5.0 s
+[INFO] [1797421773.961596298] [agent_node]: [loc] standstill hold: pose -1.14 0.57 -36 deg kept while the car stands
+[WARN] [1797421774.017435530] [agent_node]: [loc] standstill hold released after 0.1 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421775.529954126] [agent_node]: [preview] valid 99.3% of 3785 scans, e_y +0.09 m, step 70.7 ms
+[INFO] [1797421775.540265081] [agent_node]: [diag] PF 11.8 steps/s, accepted 59, gate rejects 0, recovered 0, PF ms p95 116.2, det 60 in 5.0 s
+[INFO] [1797421778.715578028] [agent_node]: [loc] standstill hold: pose 3.92 2.79 44 deg kept while the car stands
+[WARN] [1797421779.279261509] [agent_node]: [loc] standstill hold released after 0.6 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421780.536637275] [agent_node]: [preview] valid 99.4% of 3915 scans, e_y -0.18 m, step 72.4 ms
+[INFO] [1797421780.545119013] [agent_node]: [diag] PF 10.8 steps/s, accepted 53, gate rejects 0, recovered 0, PF ms p95 115.3, det 65 in 5.0 s
+[INFO] [1797421782.431189388] [agent_node]: [loc] standstill hold: pose 9.47 3.05 -6 deg kept while the car stands
+[WARN] [1797421782.759403905] [agent_node]: [loc] standstill hold released after 0.3 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421785.574414447] [agent_node]: [preview] valid 99.4% of 4047 scans, e_y -0.28 m, step 91.0 ms
+[INFO] [1797421785.581574690] [agent_node]: [diag] PF 11.3 steps/s, accepted 57, gate rejects 0, recovered 0, PF ms p95 115.3, det 62 in 5.0 s
+[WARN] [1797421787.914660330] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797421787.930057121] [agent_node]: [h2h] STOP released: localization lost for 3.0 s
+[INFO] [1797421788.351608415] [agent_node]: [loc] standstill hold: pose 14.68 4.62 129 deg kept while the car stands
+[WARN] [1797421789.548212186] [agent_node]: [loc] standstill hold released after 1.2 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421790.590982091] [agent_node]: [preview] valid 99.4% of 4205 scans, e_y -0.14 m, step 169.2 ms
+[INFO] [1797421790.604264958] [agent_node]: [diag] PF 8.8 steps/s, accepted 44, gate rejects 0, recovered 0, PF ms p95 116.6, det 67 in 5.0 s
+[WARN] [1797421795.045146383] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797421795.606939284] [agent_node]: [preview] valid 99.3% of 4353 scans, e_y +0.00 m, step 56.5 ms
+[INFO] [1797421795.613456410] [agent_node]: [diag] PF 12.7 steps/s, accepted 64, gate rejects 0, recovered 0, PF ms p95 115.0, det 63 in 5.0 s
+[INFO] [1797421796.264748532] [agent_node]: [loc] standstill hold: pose 11.67 8.00 -160 deg kept while the car stands
+[WARN] [1797421796.371202746] [agent_node]: [loc] standstill hold released after 0.1 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797421797.025784216] [agent_node]: [loc] standstill hold: pose 11.56 7.99 -162 deg kept while the car stands
+[WARN] [1797421799.508684790] [agent_node]: [loc] standstill hold released after 2.5 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797421799.960296975] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (63 so far)
+[INFO] [1797421800.627080167] [agent_node]: [preview] valid 99.3% of 4516 scans, e_y -0.10 m, step 60.3 ms
+[INFO] [1797421800.632884801] [agent_node]: [diag] PF 6.6 steps/s, accepted 32, gate rejects 0, recovered 0, PF ms p95 114.8, det 83 in 5.0 s
+[WARN] [1797421801.217650614] [agent_node]: [loc] pose step 0.36 m against the wheel odometry (65 so far)
+[WARN] [1797421804.022467596] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (67 so far)
+[WARN] [1797421805.210056289] [agent_node]: [race] HOLD 2: wheels turn, the scan is frozen -> speed 0, searching the pose while the car stands
+[INFO] [1797421805.224023416] [agent_node]: [race] holding 0.0 s, standing 0.0 s, moved 0, searches 0 (- ms), last -: -
+[INFO] [1797421806.215983750] [agent_node]: [race] holding 1.0 s, standing 0.1 s, moved 0, searches 0 (- ms), last -: -
+[INFO] [1797421807.234465509] [agent_node]: [race] holding 2.0 s, standing 1.1 s, moved 0, searches 1 (G 873 ms), last global: far from the crash place, lead 0.15
+[INFO] [1797421808.244937667] [agent_node]: [race] holding 3.0 s, standing 2.1 s, moved 0, searches 2 (G 859 ms), last global: far from the crash place, lead 0.10
+[WARN] [1797421808.803096633] [agent_node]: [race] the car was moved (scan changed): waiting until it stands
+[INFO] [1797421809.261966110] [agent_node]: [race] holding 4.1 s, standing 0.0 s, moved 1, searches 1 (G 843 ms), last global: far from the crash place, lead 0.05
+[INFO] [1797421810.269297984] [agent_node]: [race] holding 5.1 s, standing 0.7 s, moved 1, searches 1 (G 843 ms), last global: far from the crash place, lead 0.05
+[INFO] [1797421811.274161208] [agent_node]: [race] holding 6.1 s, standing 0.0 s, moved 1, searches 2 (G 901 ms), last global: through 0.11
+[INFO] [1797421812.302358059] [agent_node]: [race] holding 7.1 s, standing 0.8 s, moved 1, searches 3 (G 940 ms), last global: through 0.09
+[INFO] [1797421813.298117166] [agent_node]: [race] holding 8.1 s, standing 1.8 s, moved 1, searches 4 (G 970 ms), last global: res 3.1 cm
+[INFO] [1797421814.332944344] [agent_node]: [race] holding 9.1 s, standing 2.8 s, moved 1, searches 5 (G 983 ms), last global: res 3.8 cm
+[INFO] [1797421815.334739725] [agent_node]: [race] holding 10.1 s, standing 3.8 s, moved 1, searches 6 (G 998 ms), last global: res 3.7 cm
+[INFO] [1797421
