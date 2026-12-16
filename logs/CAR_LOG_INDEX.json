@@ -2259,6 +2259,109 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1216_2046_extracted"
+  },
+  {
+   "run": "1216_2122",
+   "model": "preview_race622g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race622g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/622/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "78e41a06",
+   "notes": "Run 24 baseline (21:15 build), no box, 16.1 V. 2 full laps 10.14 / 10.17; hairpin+S medians 1.12 / 0.98 / 0.95 / 1.24 = 4.29 s. 0 faults.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_622",
+    "baseline"
+   ],
+   "laps": [
+    10.16,
+    10.19
+   ],
+   "sum5": null,
+   "fault_t": [],
+   "auto_s": 35.7,
+   "battery_v": [
+    16.1,
+    15.8
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2122_extracted"
+  },
+  {
+   "run": "1216_2127",
+   "model": "preview_race7228g_finL_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race7228g_finL_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/7228/adapt/eval24M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "78e41a06",
+   "notes": "Run 28 = 228@24M (622 + hairpin apex-speed reward), 21:15 build, no box, 16.1 -> 15.8 V. Laps 11.25 (standing) / 10.31 / 10.19 / 10.34 / 10.24 / 10.44 (median 10.31); hairpin+S 1.15 / 1.05 / 0.90 / 1.32 = 4.42 s -> NOT better than 622. 0 faults, no crash.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_228",
+    "candidate"
+   ],
+   "laps": [
+    10.34,
+    10.22,
+    10.36,
+    10.27,
+    10.47
+   ],
+   "sum5": 51.66,
+   "fault_t": [],
+   "auto_s": 72.7,
+   "battery_v": [
+    16.0,
+    15.65
+   ],
+   "loc_valid_pct": 100.0,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2127_extracted"
+  },
+  {
+   "run": "1216_2130",
+   "model": "preview_race651g_cx178_vgm_h2h",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race651g_cx178_vgm_h2h.yaml",
+   "checkpoint": "results/rma_main1205/651/adapt/eval100M.pt",
+   "course": "Final1216L_cx178",
+   "car_commit": "78e41a06",
+   "notes": "Run 31 = 651@100M (cx178 line), 21:15 build, no box, 15.9 V (low). Laps 10.82 / 10.67 / 10.81 / 10.79 / 10.87 / 10.97 (slower each lap); hairpin+S 1.05 / 1.30 / 1.01 / 1.42 = 4.78 s. User: slides toward the wall. Loop s 32-36 d -0.32 / -0.42 (outside), car centre 0.00-0.07 m from the outer wall; 2 wall hits at s 42.6 (race HOLD 2 / 3) -> self RESTART after 9.4 / 9.8 s (crash tier, no loc_gui = the 21:15 race-recover fix works). 0 VESC faults.",
+   "labels": [
+    "final_map",
+    "h2h_active",
+    "race_mode",
+    "model_651",
+    "line_cx178",
+    "candidate",
+    "crash",
+    "self_restart_ok"
+   ],
+   "laps": [
+    10.84,
+    10.7,
+    10.84,
+    10.82,
+    10.89,
+    10.99
+   ],
+   "sum5": 54.09,
+   "fault_t": [],
+   "auto_s": 130.9,
+   "battery_v": [
+    15.8,
+    15.7
+   ],
+   "loc_valid_pct": 78.3,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1216_2130_extracted"
   }
  ]
 }

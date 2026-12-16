@@ -32,7 +32,10 @@ Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 | 24 (A) | 1940 622_vgm_h2h after the 19:25 build (9e65d72d: guard back to 4.0, standstill pose hold, odom queue 1, stall watcher), laps 1–6 no box, then **user boxes (static + pulled) laps 7–10** | 11.09 (standing) / **10.14** / 10.31 / 10.34 / 10.17 / 10.34 (no box, = 1709 level) / 14.77 / 18.13 / 16.67 (box laps) | **2× VESC fault 4, both in H2H low-speed box situations**; 1 wall contact at loop exit after the pulled-box section; following a pulled box = stop-and-go (user: "tracking is really bad") | 2 | 16.5 → 16.2 (min 15.8) |
 | 25 (B) | 2002 638_vgm_h2h (19:40 H2H build, f8800983), **user ran it like a real race with a second car** | 10.91 (standing) / 10.18 / 10.19 / 10.21 / 10.37 / 10.66 (no-contact laps ≈ 622) / 14.74 / 38.49 (crash) | **2 crashes**: (1) opponent seen on the straight → swerve → loc lost in the loop + agent frozen 1.0 s → inside loop wall; race-mode restart never found the pose (30 s), needed a loc_gui click; (2) stopped 0.1–0.25 m behind the opponent at the loop exit → pose invalidated ("lifted?") → drove blind on full lock 13 s → wall. 1× VESC fault 4 (hairpin, trailing, 15.3 V sag) | 1 | **16.2 (started below 16.4) → 16.0, min 15.3** |
 | 24 | 2018 622_vgm_h2h (19:40 build), no box, **a person walked across the straight** | 11.32 / 10.26 / 10.27 / **10.15** / 10.29 / 10.26 / 11.92 | **stopped for the person, then never restarted (30 s, H2H said go)** — user: "이번에도 안 가네… 진짜 이러면 안 된다고"; VESC fault 4 at s 40.3 | 1 | **16.0 → min 13.7** |
-| 27 | 2046 645_cx178_vgm_h2h (new line), started mid-straight, slow leader at the end | 10.09 / 10.19 / 10.41 / 10.49 / 10.44 / 10.41 / 10.55 (median 10.41 > 622) | **2 loop-exit inside-wall crashes** (5 s after start; after stop-and-go), no self-restart (loc_gui / never), **4× VESC fault 4 in 20 s** while following, gap down to 0.035 m | 4 | 16.5 → 16.3 |\n| 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
+| 27 | 2046 645_cx178_vgm_h2h (new line), started mid-straight, slow leader at the end | 10.09 / 10.19 / 10.41 / 10.49 / 10.44 / 10.41 / 10.55 (median 10.41 > 622) | **2 loop-exit inside-wall crashes** (5 s after start; after stop-and-go), no self-restart (loc_gui / never), **4× VESC fault 4 in 20 s** while following, gap down to 0.035 m | 4 | 16.5 → 16.3 |\n| 24 | 2122 622 baseline (21:15 build) | 10.14 / 10.17 | hairpin+S 4.29 | 0 | 16.1 |
+| 28 | 2127 228@24M (622 + apex-speed reward) | 10.31 / 10.19 / 10.34 / 10.24 / 10.44 (median 10.31) | hairpin+S 4.42 — not better than 622 | 0 | 16.1 → 15.8 |
+| 31 | 2130 651@100M (cx178) | 10.82 / 10.67 / 10.81 / 10.79 / 10.87 / 10.97 | **slides OUT in the loop (car 0.00–0.07 m from the outer wall), 2 wall hits at s 42.6**, self-restart 9.4 / 9.8 s OK; hairpin exit 1.30, S2 1.42 | 0 | 15.9 (low) |
+| 13 | 1422 445_vg (new battery) | **8 laps: 10.94 (car best) / 11.14 / 11.18 / 11.32 / 11.47 / 11.72 / 11.74** | start with loc invalid → wall s 9–10; lap 9 **left loop outer wall s 34** | 0 | 16.5 → 16.2 |
 
 User decisions: after 1404 the shortcut was dropped for now; 445 (step 13) was tried; laptop shut down once (session restarted, 1417 not driven). Earlier: skip the 407 repeats ("407은 할 필요 없을듯"); after 1342: upload, then the shortcut (steps 9–11). Steps 6–8 (box, rehearsal) are NOT run because step 5 failed.
 
@@ -168,6 +171,32 @@ All 12/15–12/16 logs: every auto-mode command drop of >= 1.0 m/s within 0.3 s 
 - **Revised ask (replaces P18 ask 1):** extend the brake-onset guard upward (brake_onset_vmax 4 → ~5.5 m/s, 16 of 36 faults are at 3–5 m/s) and make it stronger below 3 m/s (slew_low_down / onset), plus ramp the race-mode HOLD and the H2H v_cap. A steer term is optional. No VESC limit change.
 - By brake size (cmd drop in 0.3 s, any steer; faulted / events): **< 3 m/s: 0.5–1: 13/911 (1.4 %), 1–1.5: 2/46 (4.3 %), 1.5–2.5: 8/28 (28.6 %)**; 3–5 m/s: 0.9 / 0.9 / 1.9 / 4.2 % (>= 2.5: 1/24); **>= 5 m/s: 0 / 0.7 / 0.5 / 0 % (>= 2.5 m/s drop: 0/149)**. → the rule is "abrupt braking at LOW speed", steer does not matter (user's reading). Suggest a speed-dependent decel cap: unchanged >= 5 m/s, gentler 3–5, much gentler < 3 (e.g. <= ~1 m/s per 0.3 s).
 - Some of the 36 (12/16 01:27, 01:34, 13:42, 14:58) were around wall contacts, so the counts are approximate.
+
+### P31. (21:50) USER: "출발에서 더 가속 빠르게 주면서 갈 수 있을까? 출발에서 버리는 랩타임도 많은 것 같음" — standing start
+Measured (2122 / 2127 / 2018 / 1940, from the first wheel motion):
+- `r` → wheels turn: 0.03–0.05 s (no software delay). The command is already 7.3–8.0 m/s from the first sample (the 6 m/s² slew is not limiting).
+- Wheel speed: 2 m/s @ 0.47–0.60 s, 4 m/s @ 1.17–1.35 s → **~3 m/s² launch**. 6–7.5 m/s only after the first corner (5–7 s).
+- **VESC motor current during the launch is flat at ~30 A (26–34 A) for the whole first 1.6 s, duty 0.06 → 0.30** → the launch is limited by the motor current limit, not by our code.
+  ⚠️ User rule: do NOT raise / disable VESC protection or current limits — so the answer cannot be "more current".
+- First lap 10.9–11.3 s vs flying 10.1–10.3 → **~0.9–1.1 s lost once per race** (not per lap).
+Ask (lab PC / 5090): anything that gains at the start WITHOUT touching the VESC limits — e.g. (a) where we place the car / which line the first 10 m take
+(straightest path, no steering while current-limited), (b) traction: no wheel spin at 30 A? (check erpm vs odom in the first 0.5 s), (c) the first corner entry speed
+on lap 1 (policy brakes as if at full speed?), (d) the start kick / start gate / race-mode start logic adding any delay. Report the expected gain in seconds.
+
+### P30. (21:40) candidate runs on the 21:15 build: 622 2122 / 228 2127 / 651 2130 — no candidate beats 622 on the car
+| run | model / line | laps | hairpin entry / exit / S1 / S2 (median) | sum |
+|---|---|---|---|---|
+| 2122 | 622 / l1207 | 10.14 10.17 | 1.12 / 0.98 / 0.95 / 1.24 | **4.29** |
+| 2127 | 228 / l1207 | 10.31 10.19 10.34 10.24 10.44 | 1.15 / 1.05 / 0.90 / 1.32 | 4.42 |
+| 2130 | 651 / cx178 | 10.67–10.97 | 1.05 / **1.30** / 1.01 / **1.42** | 4.78 |
+- **651 (sim 10.12) is 0.5–0.8 s/lap slower on the car** — the cx178 family (645, 651) loses the hairpin EXIT (1.30 vs 0.98) and S2 (1.42 vs 1.24) on the car every time, and
+  651 also **slides outward in the left loop** (s 32–36 d −0.32 / −0.42, car centre 0.00–0.07 m from the outer wall; same loop line as l1207!) and hit the wall twice
+  at s 42.6. Battery was 15.9 V (low) but 622/228 at 16.1 V were 0.5 s faster — not the battery alone. **The sim over-rates the cx178 models: please find why
+  (exit traction / speed out of the apex? the car's actual turning radius at 1.0 m apex?) before more cx178 training.**
+- 228 (apex-speed reward) = 622 within noise; S1 0.90 better, hairpin exit / S2 worse.
+- **Good news: the 21:15 race-recover fix works on the car** — 651's 2 wall hits: RESTART after 9.4 s and 9.8 s by itself (crash tier, no loc_gui); HOLD 1 at the start 2.4 s.
+  Still 9–10 s per hit: can it be faster (the race lost ~10 s each)?
+- Next per RUN_TODAY: 29 (hpa hard-coded hairpin), 24 again, then the H2H tests. Fresh pack first.
 
 ### P29. (21:20) USER: do not freeze 622 as the final model — keep cutting lap time (9.x); candidate queue on top of RUN_TODAY → `docs/HANDOFF_1216_2100.md` §0
 
