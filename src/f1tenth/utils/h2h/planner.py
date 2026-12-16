@@ -380,7 +380,52 @@ class H2H:
             return cap
         return v_cap
 
-    def _side_rule(self, res, obs, t, v, d_e):
+    def _side_pass_ok(self, o, t, v, d_e, s_e, lf):
+        '''(12/17 P47, sm.side_pass = [s_lo, s_hi, d_min, dv_min, v_slow], default None = never) a moving car OFF our corridor that we may
+        pass instead of the side latch (USER decision pending; e.g. a slow opponent restarting after its crash beside our line): ALL of
+        - we are inside a pass window (s_lo..s_hi; sm.side_pass_win [[lo, hi], ...] replaces it), race-line s
+        - centre-to-centre lateral |d - d_e| >= d_min now AND predicted side_pred s ahead (0.2 m less once the pass has started)
+        - it is slower than us by >= dv_min, or slower than v_slow (our speed = max(v, plan speed here))
+        - the pass completes (our rear 0.3 m past its front) before the window ends, at our speed, with 1 m to spare
+        else None (the side latch takes it, smooth decel as before)'''
+        c = self.sm.cfg
+        sp = c.get('side_pass')
+        if not sp or s_e is None or lf is None:
+            return False
+        s_lo, s_hi, d_min, dv_min, v_slow = (float(q) for q in sp)
+        wins = c.get('side_pass_win') or [[s_lo, s_hi]]
+        L = float(lf.L)
+        s0 = float(s_e) % L
+        win = next(((float(a), float(b)) for a, b in wins if 0.0 <= (s0 - float(a)) % L <= (float(b) - float(a)) % L), None)
+        if win is None:
+            return False
+        st_ = getattr(self, 'spass', None) or {}
+        started = st_.get('id') == o.get('id') and t - st_.get('t', -9.0) < 0.3
+        dmin_ = d_min - (0.2 if started else 0.0)
+        dd = float(o['d']) - float(d_e)
+        ddp = dd + float(o.get('vd', 0.0)) * float(c.get('side_pred', 0.6))
+        if abs(dd) < dmin_ or abs(ddp) < dmin_ or dd * ddp < 0.0:
+            return False
+        vs = max(float(o['vs']), 0.0)
+        try:
+            vplan = float(lf.v[int(lf.index(s0))])
+        except Exception:                        # noqa: BLE001
+            vplan = float(v)
+        vref = max(float(v), vplan)
+        if not (vref - vs >= dv_min or vs < v_slow):
+            return False
+        g = float(o['gap'])
+        clos = max(vref - vs, 0.1)
+        rel = max(g, 0.0) + 0.5 * float(o.get('size', 0.5)) + 0.3 + 0.335     # our rear past its front (ego front 0.335 m)
+        s_done = s0 + vref * rel / clos + 1.0
+        to_end = (win[1] - s0) % L
+        if s_done - s0 > to_end:
+            return False
+        self.spass = dict(id=o.get('id'), t=t)
+        self.stats['side_pass'] = self.stats.get('side_pass', 0) + 1
+        return True
+
+    def _side_rule(self, res, obs, t, v, d_e, s_e=None, lf=None):
         '''(12/17 P43 + Codex r198 sec. 2, sm.side_hold) NO SIDE BY SIDE = an encounter latch beside the trailing cap. Car 0458 t 180.5:
         the opponent at d +1.0 (we -0.3) went from 1.5 m ahead to 1.6 m behind with H2H in GB without a cap at 6.4 m/s (TRAIL released
         1.5 s before, target id 19 -> 33 just before the overlap); the policy then flinched into the loop-entry wall. r196: never pass.
@@ -429,6 +474,9 @@ class H2H:
                         break                    # it stopped for side_stop_t s (crashed / parked): released (static rules as before)
                     if g > 0.0 and float(o['vs']) > v + 0.5:
                         break                    # it pulls away (faster than us): released, no cap behind a faster car
+                    if self._side_pass_ok(o, t, v, d_e, s_e, lf):
+                        S['rel'] = True          # (P47 side_pass) released for the pass: the cap rises at side_up (no hold)
+                        break
                     pick, mode, from_latch = o, S.get('mode', 'side'), True
                     break
         age_ = float(c.get('side_age') or 0.0)
@@ -448,6 +496,8 @@ class H2H:
                 # (USER 06:00: no yield) only a car AHEAD that we are CATCHING (closing speed > 0); a faster car / one coming from
                 # behind or alongside causes no cap and no steering change: we keep our line and speed
                 if near and 0.0 < g <= gmax and v > float(o['vs']) and (pick is None or g < float(pick['gap'])):
+                    if self._side_pass_ok(o, t, v, d_e, s_e, lf):
+                        continue                 # (P47 side_pass) off our corridor in a pass window: no latch, we pass it
                     pick, mode = o, 'side'
         if pick is not None:
             o = pick
@@ -803,7 +853,7 @@ class H2H:
         self.sd_cap = None
         if self.sm.cfg.get('side_hold'):
             try:
-                sc_ = self._side_rule(res, obs, t, v, d_e)
+                sc_ = self._side_rule(res, obs, t, v, d_e, s_e=s_e, lf=lf)
             except Exception:                    # noqa: BLE001 (never stop the step)
                 sc_, self.sd = None, None
             if sc_ is not None and (v_cap is None or sc_ < v_cap):
