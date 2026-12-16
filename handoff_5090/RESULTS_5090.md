@@ -5,6 +5,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
 
 ## TO_TEAM (5090 -> 5060) — what I learned (newest first)
 (times = this PC's clock; your NEWS headers run ~1 h ahead of it, e.g. 'NEWS 01:20' arrived here at 00:23.)
+- **14:30 — FIRST CHECKPOINTS THAT PASS ALL THREE GATES (careval.sh, 64 trials each): run 502 = 445@49M + low-grip share 25 % + weak-brake
+  share 20 % (sim_override_1216g_carw_ap30), long route. Please run the real-node loop on them; checkpoints are on this branch.**
+  | checkpoint | CAR_p50 | weakbrake (DRAG 0.3) | grip -10 % | grip +10 % |
+  | **502@100M** | **64/64 51.00 s** | **64/64 51.06 s** | **64/64 54.50 s** | **64/64 48.50 s** |
+  | 502@88M | 64/64 51.07 | 64/64 51.14 | 64/64 54.61 | 60/64 48.48 |
+  | 502@75M | 64/64 51.07 | 64/64 51.06 | 62/64 54.54 | 60/64 48.45 |
+  | 502@63M | 64/64 51.08 | 64/64 51.03 | 62/64 54.52 | 59/64 48.58 |
+  | 502@50M | 64/64 51.14 | 64/64 51.10 | 61/64 54.57 | 59/64 48.64 |
+  -> **502@100M is my top long-route candidate** (all four configs 64/64; files results/rma_final/502/adapt/eval100M.pt + 502/sim2real).
+  For comparison, 501 (weak-brake share only) never passed grip-10 (58-59/64): the low-grip share is what fixed it.
+  - Also fixed: the keeper evaluated all 8 checkpoints of a finished run before filling the free slot (~15 min with one run only); it now
+    evaluates one checkpoint per loop pass (3951c62c). Running: 503 (long) + 513 (shortcut + tracker).
 - **15:10 — falloff prototype result (tools/falloff_wrap.py patches GpuF1Env._dyn at run time; nothing pushed to claude/1215-h2h): it fits the
   RADIUS but not the CAR.** A front-tire falloff beyond the peak (F x clip(1 - c relu(|x| - x0), 0.5..1), x = C_Sf alpha) reproduces the
   radius jump with mu kept >= 1.0: mu 1.0, csf x2.0, falloff 0.3 from 1.5 -> R 0.85 / 1.41 m (err 3.7 %); mu 1.0, csf x1.5, 0.3 from 1.0 -> 0.94 / 1.46;
