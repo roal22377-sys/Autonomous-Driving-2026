@@ -136,6 +136,11 @@ OBST_SETS = {
     # (12/17 edge, A4 / B10) a crashed opponent on the line all around the track (use OBST_RM=5:10 / 13:13 + OBST_LEAVE)
     'a4': [(5.0, 0.0, 0, 0.50, 0.30), (10.8, 0.0, 0, 0.50, 0.30), (17.4, 0.0, 0, 0.50, 0.30), (23.5, 0.0, 0, 0.50, 0.30),
            (36.5, 0.0, 0, 0.50, 0.30), (40.5, 0.0, 0, 0.50, 0.30)],
+    # (12/17 edge) fixed BEFORE / AFTER set: 6 loop-entry + 6 S2-exit placements (use --paired, run counts in multiples of 12)
+    'ba': [(29.5, 0.0, 0, 0.50, 0.30), (29.5, 0.3, 0, 0.50, 0.30), (29.5, -0.3, 0, 0.50, 0.30),
+           (30.8, 0.0, 0, 0.50, 0.30), (30.8, 0.3, 0, 0.50, 0.30), (30.8, -0.3, 0, 0.50, 0.30),
+           (16.3, 0.0, 0, 0.50, 0.30), (16.3, 0.3, 0, 0.50, 0.30), (16.3, -0.19, 0, 0.50, 0.30),
+           (17.4, 0.0, 0, 0.50, 0.30), (17.4, 0.3, 0, 0.50, 0.30), (17.4, -0.14, 0, 0.50, 0.30)],
     # (12/17 edge, A5) a crashed car resting 3-5 cm off a wall, its body sticking into our path (d clipped to the wall)
     'a5': [(9.5, 0.4, 0, 0.50, 0.30), (10.8, -0.4, 0, 0.50, 0.30), (16.3, -0.4, 0, 0.50, 0.30), (17.4, -0.4, 0, 0.50, 0.30),
            (29.5, -0.5, 0, 0.50, 0.30), (36.5, 0.5, 0, 0.50, 0.30), (39.5, 0.4, 0, 0.50, 0.30), (23.5, -0.8, 0, 0.50, 0.30)],
@@ -828,6 +833,8 @@ def run_sit(a):
         sl_rel = float(os.environ.get('SL_RELEASE', '0') or 0.0) if sc_ == 'slowlead' else 0.0
         if ms_:
             dur = 25.0
+        if sc_ == 'grid' and os.environ.get('GRID_DUR'):     # (12/17 edge) following a race-speed opponent for several laps
+            dur = float(os.environ['GRID_DUR'])
         if sl_rel > 0:                             # (12/16 P25c) the leader leaves after sl_rel s: free driving for 25 s more
             dur = sl_rel + 25.0
         sl_done = False
