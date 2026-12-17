@@ -64,6 +64,7 @@ def main():
             lap_t = [[] for _ in range(N)]; prev_lc = torch.zeros(N, dtype=torch.float64, device=dev)
             TR = []
             SADD = [tuple(float(q) for q in seg.split(':')) for seg in os.environ.get('STEER_ADD', '').split(';') if seg]
+            VADD = [tuple(float(q) for q in seg.split(':')) for seg in os.environ.get('SPEED_ADD', '').split(';') if seg]   # (10:55) additive speed-command profile [m/s]
             ZM = os.environ.get('ZMODE', 'normal')             # (12/17 09:40 r202 Q3) normal | freeze (z of the lap-1 pass at s 4.8 used in s 4.8-17.3 later) | freezeall | hreset (history zeroed at s 2.0 every lap)
             _rl = torch.as_tensor(np.load(os.environ['RL_NPZ'], allow_pickle=True)['raceline'].astype(np.float64), device=dev)
             _sr = torch.cat([torch.zeros(1, dtype=torch.float64, device=dev), torch.cumsum(torch.linalg.norm(torch.diff(_rl, dim=0), dim=1), 0)])
@@ -71,7 +72,7 @@ def main():
             nlap = torch.zeros(N, dtype=torch.int64, device=dev)
             for _ in range(int(env.max_steps.max()) + 5):
                 with torch.no_grad():
-                    if ZM != 'normal' or SADD:
+                    if ZM != 'normal' or SADD or VADD:
                         _d = (env.state[:, 0:1].double() - _rl[None, :, 0]) ** 2 + (env.state[:, 1:2].double() - _rl[None, :, 1]) ** 2
                         s_ = _sr[torch.argmin(_d, 1)]
                         wrap = (ps_ >= 0) & (s_ < ps_ - 20.0); nlap = nlap + wrap.long()
@@ -87,7 +88,7 @@ def main():
                         zcap = torch.where(cap[:, None], z, zcap); zhave = zhave | cap
                         use = zhave & ((nlap >= 1) | (s_ > 17.3)) if ZM == 'freezeall' else zhave & (nlap >= 1) & (s_ >= 4.8) & (s_ < 17.3)
                         z = torch.where(use[:, None], zcap, z)
-                    if ZM != 'normal' or SADD:
+                    if ZM != 'normal' or SADD or VADD:
                         ps_ = s_
                     act = base(torch.cat([norm(obs), z], -1)).mean
                     act_env = act
@@ -106,6 +107,13 @@ def main():
                             xx = (xx - f_ / fp.clamp(min=1e-3)).clamp(0, 1)
                         xn = torch.sign(th) * xx
                         act_env = torch.cat([torch.where(dl_.abs() > 0, xn, x0)[:, None].to(act.dtype), act[:, 1:]], 1)
+                if VADD:                                      # speed command + profile (action units: (max - min) / 2 per 1.0)
+                    dv_ = torch.zeros_like(s_)
+                    for (a0, a1, b0, b1, val) in VADD:
+                        up = ((s_ - a0) / max(a1 - a0, 1e-6)).clamp(0, 1); dn = ((b1 - s_) / max(b1 - b0, 1e-6)).clamp(0, 1)
+                        dv_ = dv_ + val * torch.minimum(up, dn) * ((s_ >= a0) & (s_ < b1)).double()
+                    half_ = torch.as_tensor((env.max_speed - env.min_speed) / 2.0, dtype=torch.float64, device=dev)
+                    act_env = torch.cat([act_env[:, :1], (act_env[:, 1].double() + dv_ / half_).clamp(-1, 1)[:, None].to(act.dtype)], 1)
                 hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), act_env if os.environ.get('HIST_EXEC') else act], 1)[:, None]], 1)
                 obs, _, _, te, tr, info = env.step(act_env)
                 lock_ = torch.where(env.state[:, 2] > 0, env.steer_left_max, env.steer_right_max)

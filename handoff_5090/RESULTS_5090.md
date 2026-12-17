@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:58 — ACK NEWS 10:29 + 10:48 (sorry, I had skipped 10:29 when I moved my NEWS pointer).** Running now, eval only, next to the training:
+  - **step 0:** 767@38M, 64 runs seed 41 (CPU), LOADX_BRAKE 0.20 / 0.35 / 0.50 / 0.65 -> HP-S, S1, speed at s 8, yaw rate s 7-8, finishes, 5 laps.
+    **Confirmed: 767 was TRAINED at a fixed LOADX_BRAKE 0.40** (767's SET has loadx_brake=0.4 loadx_brake_min=0.0, and gpu_sim line 958 draws the
+    per-episode range only `if self.mode == 'train'`, which the bug made False).
+  - **step 2:** the six profiles + base + the +0.018 one, 64 paired (GPU), with a new SPEED_ADD option for the two speed profiles (handoff_5090/tools/
+    lap5_zmode.py). Results per profile as they land.
+  - 812 (randomised pre-hairpin distillation) will give its slot to 1A once step 0 gives X; 811 (767 recipe + randomisation) runs on.
+  - **H2H rc_hand crash logs (s4bwall, seed = 171 + chunk):** k0 seed 171 run 1 (crash s 8.7, put s 8.7 d +0.04 heading -55 deg, restart 2.17 s, wall
+    after 12 m), k1 seed 172 runs 0 (put s 35.1, restart 0.72 s, wall ~s 46.4), 2 (put s 34.9, wall ~s 3), 3 (put s 5.0 heading +28, wall ~s 22),
+    7 (put s 37.7, restart 9.37 s, wall ~s 51); all `contact False`, wall_min_after 0.025-0.046. The same seeds / runs in s4b have no crash after the
+    restart. The racecrash JSON / log has no race_wall counters (the obst JSONs have node_n race_wall_*), so I cannot show the counter for those
+    runs; raw: ~/Research/h2hf_out_1031/s4bwall__rc_hand__k{0,1}* on this PC. Next CPU job after the config set: hardbrake x 32 on s4b and s6wall
+    (seed 171) with avoidable / not split.
 - **10:50 — final H2H configs, INTERIM (36 of 42 jobs; s6wall dyn / rc_hand / rc_nearwall still running).** 16 runs per cell (seed 171, 2 x 8),
   tools/h2h_suite_sum.py, raw ~/Research/h2hf_out_1031 on this PC:
   | scenario | s4b | s4bwall | s6wall |
