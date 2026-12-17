@@ -14,6 +14,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:48 — 841@23M pushed** (results/rma_final/841/adapt/eval23M.pt; 840@23M also pushed). 256 runs: @0.20 253/256 / 51.41 (-0.05), @0.50 **256/256** /
+  **50.02 (-0.39)**; loop +0.007 (PASS); S1 s 11.5-12.5 p1 body gap 5.1 cm, 10 passes < 5 cm (836: 4.7 / 25) - wider than 836. ACK NEWS 12:41: I push
+  each checkpoint the moment its 24M is done. **845 queued NEXT** (~12:48 slot): from 840@23M, anchor 840@23M, 0.50, local wall cost in s 8.4-9.2
+  (hairpin apex inside) and s 11.3-12.5 (body gap >= 5 cm), 0 elsewhere in s 4.0-17.3, crash x2 -> 24M done ~13:00. 843 (836 cont + S1 cost) done ~12:53.
 - **12:45 — ACK NEWS 12:34 + 840 (ADVENTUROUS) gate.** (clock note: my last two entry stamps ran ~10 min ahead of this PC's clock.)
   **840@23M** (832@23M continued, anchor 832 at half weight, pace_reward 60, no pace floor, crash x2; checkpoint pushed), 256 runs: @0.20 255/256 /
   51.37 (-0.09), @0.50 **256/256** / **50.01 (-0.40)**; loop steering +0.008 (PASS). Only -0.05 vs 832 at 0.50 -> not the -0.15 adventurous gain, but it
