@@ -602,7 +602,7 @@ def run(a):
         pa.recv()
         steer_cmd, speed_cmd = 0.0, 0.0
         tr = []
-        pcdbg = []
+        pcdbg, ppdbg = [], []
         k = 0
         t_start = t
         max_t = a.laps * 16.0 + 10.0 + (hs['dur'] if hs else 0.0)
@@ -648,6 +648,17 @@ def run(a):
                        row.get('opp_d') if row.get('opp_d') is not None else np.nan, st['opp']['d'] if st['opp']['on'] else np.nan,
                        float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan))
             last = st
+            if os.environ.get('SIM_PP_DBG'):         # (12/17 P49) steering-source trace: Stanley / straight clamp / hand-back per step
+                ppd_ = getattr(node, 'pp_dbg', None) or (np.nan, np.nan, np.nan, False, False)
+                hbr_ = getattr(node, 'hb_ramp', None)
+                ppdbg.append([t - t_start, st['x'], st['y'], st['yaw'], st['v'], st['s'], steer_cmd, speed_cmd,
+                              float(getattr(node, 'trail_pp_hits', 0)), float(getattr(node, 'h2h_straight_hits', 0)),
+                              float(ppd_[0]), float(ppd_[1]), float(ppd_[2]), float(bool(ppd_[3])), float(bool(ppd_[4])),
+                              float(bool(getattr(node, 'pps_latch', False))), float(bool(getattr(node, 'hb_ok', True))),
+                              float(getattr(node, 'hb_n', 0)), float(hbr_[0]) if hbr_ else np.nan,
+                              float(row.get('v_cap')) if row.get('v_cap') is not None else np.nan,
+                              {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1),
+                              float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan, float(st.get('steer', np.nan))])
             if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
                 pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
                 pcdbg.append([t - t_start, st['x'], st['y'], st['yaw'], st['v'], st['steer'], st['s'], steer_cmd, speed_cmd,
@@ -668,6 +679,8 @@ def run(a):
             np.save(os.path.join(out_dir, f'{a.tag}_{a.scenario}_z_run{r}.npy'), np.array(zt, dtype=float))
         if os.environ.get('PC_DEBUG'):
             np.save(os.path.join(out_dir, f'{a.tag}_pcdbg_run{r}.npy'), np.array(pcdbg, dtype=float))
+        if os.environ.get('SIM_PP_DBG'):
+            np.save(os.path.join(out_dir, f'{a.tag}_ppdbg_run{r}.npy'), np.array(ppdbg, dtype=float))
         res = summarize(T, last, dt, L, a.scenario, done)
         from collections import Counter              # why no overtake: state-machine reasons while trailing
         cu = Counter(str(rw.get('reason') or 'none') for rw in rows if rw.get('mode') == 'TRAIL' and rw.get('ego_s') is not None
@@ -1263,7 +1276,7 @@ def node_counts(node):
                                                           'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
                                                           'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
                                                           'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'race_wall_esc_n', 'h2h_kick_block_n',
-                                                          'mask_n', 'mask_beams', 'ghost_inj', 'blip_rel_n', 'tc_release_n', 'hb_hold_n')}
+                                                          'mask_n', 'mask_beams', 'ghost_inj', 'blip_rel_n', 'tc_release_n', 'hb_hold_n', 'straight_pp_n', 'pp_guard_n')}
     hh_ = getattr(node, 'h2h', None)
     if hh_ is not None and getattr(hh_, 'trk', None) is not None:
         out['see_del'] = int(getattr(hh_.trk, 'n_see', 0) or 0)       # (12/17 A19) see-through deletions
