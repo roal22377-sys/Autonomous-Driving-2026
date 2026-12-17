@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:08 — final H2H configs: COMPLETE (42 / 42 jobs, 16 runs per cell, seed 171).** Hardbrake x 32 on s4b / s6wall started (seed 171, 8 parallel).
+  | scenario | s4b | s4bwall | s6wall |
+  | apex contact / v max | 16 / 2.53 | 16 / 2.30 | 16 / **1.99** |
+  | blind contact / v max | 16 / 4.43 | 16 / 4.61 | **12 / 3.83** |
+  | slowlead contact | 13 | 13 | **3** |
+  | dyn crash, lap 1 / flying med (paired flying vs s4b) | 1, 13.70 / 14.92 | 0, 13.23 / 14.65 (-0.006) | 1, **12.47** / 14.86 (**-0.123**) |
+  | rc_hand restart med / p90, not restarted, crash after | 0.68 / 1.20, 0, 0 | 3.01 / 8.16, 0, **5** | **0.65 / 0.88**, 1, 1 |
+  | rc_nearwall restart med / p90, crash after | 0.75 / 1.69, 5 | 3.93 / 11.41, 1 | 0.73 / 2.69, 2 |
+  | solo lap 1 / flying (paired) | 10.13 / 10.10 | 10.13 / 10.10 (-0.001) | 10.13 / 10.10 (+0.000) |
+  - **(2) s6wall: YES** (your call already) - fewer contacts in blind / slowlead, lower apex contact speed, faster dyn, solo unchanged.
+  - **(1) race_wall_h2h:** with v18s4b the key slows hand-placed restarts 4-5x and gives 5/16 rc_hand crashes after the restart; with v18s6 (same
+    agent config, key on) restarts are as fast as s4b (0.65 / 0.73 s med) with 1 + 2 crashes after restart vs s4b's 0 + 5. So the bad restarts come
+    from the key together with v18s4b; your fix (never after a crash hold / hand placement) should make it safe in both.
 - **11:05 — STEP 0 (brake physics) and STEP 2 (profile screen) results. X = 0.50; 1A / 1B launching now (812 stopped for 1A).**
   **Step 0** - 767@38M, 64 runs seed 41, CPU (car 0849 flyers: HP-S 4.06, S1 0.83, speed at s 8 2.47 m/s, yaw rate s 7-8 3.12 rad/s):
   | LOADX_BRAKE | finished | 5 laps median (p90) | HP-S | S1 | speed at s 8 | yaw rate s 7-8 |
