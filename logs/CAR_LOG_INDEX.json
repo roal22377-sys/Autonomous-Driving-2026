@@ -3546,6 +3546,44 @@
    "dir": "logs/run_1217_0811_extracted"
   },
   {
+   "run": "1217_0849",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b77",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b77.yaml",
+   "checkpoint": "results/rma_main1205/767/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "58d5495f",
+   "notes": "Run 77 (b77 + 767, H2H v18s3, grid off) SOLO, 16.4 -> 16.2 V (min 15.9). 6 laps: 10.29 / 9.90 / 9.81 / 10.02 / 9.92 / 9.87 -> laps 1-5 = 49.94 s (first standing 5 laps under 50 s today), laps 2-6 = 49.52 s. 0 VESC, 0 crash/HOLD, **H2H ghost caps 0 (cap active 0 %)**, 5 'localization lost' msgs. r -> wheels 76 ms; ready OK only at node +43.4 s. Sector medians: hairpin entry 1.14, hairpin exit 0.96, S1 0.86, S2 1.22, loop entry 0.71, loop 1.04, loop exit 0.79, last 0.94.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_767",
+    "b77",
+    "grid_off",
+    "solo",
+    "best_5lap"
+   ],
+   "laps": [
+    10.31,
+    9.92,
+    9.84,
+    10.04,
+    9.94,
+    9.9
+   ],
+   "sum5": 50.05,
+   "fault_t": [],
+   "auto_s": 69.7,
+   "battery_v": [
+    16.3,
+    16.0
+   ],
+   "loc_valid_pct": 99.7,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0849_extracted"
+  },
+  {
    "run": "1217_0853",
    "model": "preview_race675g_finL_vgm_h2h_fastrel_b77",
    "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b77.yaml",
