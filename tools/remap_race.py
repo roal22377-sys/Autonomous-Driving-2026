@@ -34,6 +34,7 @@ import json
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 
@@ -167,6 +168,7 @@ def main():
     ap.add_argument('--min_match', type=float, default=0.70, help='align: new walls within 10 cm of the ref, at least')
     ap.add_argument('--sim_laps', type=int, default=2)
     ap.add_argument('--old_sim', action='store_true', help='sim: also each build on the old course (comparison)')
+    ap.add_argument('--simlock', default='/home/daehyeok/claude_scratch_1217/simlock.sh', help='sim queue wrapper (max sims on the PC); missing = one at a time')
     ap.add_argument('--sim_py', default=os.path.expanduser('~/venv/f1tenth-gpu/bin/python'))
     ap.add_argument('--out', default=None)
     a = ap.parse_args()
@@ -368,21 +370,25 @@ def main():
         sd = os.path.join(out, 'sim')
         os.makedirs(sd, exist_ok=True)
         tracks = [('new', course)] + ([('old', a.base_course)] if a.old_sim else [])
-        for b, p in cfgs.items():
-            for tn, tr in tracks:
-                while not mem_ok():
-                    time.sleep(15)
+        lock = [a.simlock] if a.simlock and os.path.exists(a.simlock) else []
+
+        def one(job):
+            b, p, tn, tr = job
+            tg, t0 = f'b{b}_{tn}', time.time()
+            env = dict(os.environ, SIM_PHYS='car', SIM_TRACK=os.path.join(REPO, tr))
+            while not lock and not mem_ok():
+                time.sleep(15)
+            with open(os.path.join(sd, f'{tg}.log'), 'w') as lf:      # (the time limit is on the sim, not on the wait for the lock)
+                code = subprocess.call(lock + ['timeout', '900', a.sim_py, 'tools/agent_sim_h2h.py', '--scenario', 'solo', '--runs', '1',
+                                               '--laps', str(a.sim_laps + 1), '--seed', '71', '--config', os.path.relpath(p, REPO),
+                                               '--out', sd, '--tag', tg], stdout=lf, stderr=subprocess.STDOUT, env=env)
+            return code, time.time() - t0
+
+        jobs = [(b, p, tn, tr) for b, p in cfgs.items() for tn, tr in tracks]
+        with ThreadPoolExecutor(len(jobs) if lock else 1) as ex:      # the lock limits how many run at once on the whole PC
+            res = list(ex.map(one, jobs))
+        for (b, p, tn, tr), (code, el) in zip(jobs, res):
                 tg = f'b{b}_{tn}'
-                env = dict(os.environ, SIM_PHYS='car', SIM_TRACK=os.path.join(REPO, tr))
-                t0 = time.time()
-                with open(os.path.join(sd, f'{tg}.log'), 'w') as lf:
-                  try:
-                    code = subprocess.call([a.sim_py, 'tools/agent_sim_h2h.py', '--scenario', 'solo', '--runs', '1',
-                                            '--laps', str(a.sim_laps + 1), '--seed', '71', '--config', os.path.relpath(p, REPO),
-                                            '--out', sd, '--tag', tg], stdout=lf, stderr=subprocess.STDOUT, env=env,
-                                           timeout=900)
-                  except subprocess.TimeoutExpired:
-                    code = 'timeout 900 s'
                 line = [ln for ln in open(os.path.join(sd, f'{tg}.log')) if re.match(rf'\[{tg} solo run 0\]', ln)]
                 if not line:
                     problem(f'build {b} ({tn} course): no result (exit {code}, {sd}/{tg}.log)')
@@ -390,7 +396,7 @@ def main():
                 g = lambda k: (re.search(rf'{k} ([^,]+(?:\][^,]*)?)', line[0]) or [None, '?'])[1]
                 lt = re.search(r'lap_times (\[[^\]]*\])', line[0])
                 say(f'- build {b} {tn} course: crash {g("crash")}, contact {g("contact")}, laps {lt.group(1) if lt else "?"}, '
-                    f'loc_valid {g("loc_valid")} ({time.time() - t0:.0f} s)')
+                    f'loc_valid {g("loc_valid")} ({el:.0f} s)')
                 if 'crash True' in line[0] or 'contact True' in line[0] or 'success False' in line[0]:
                     problem(f'build {b} on the {tn} course: crash / contact / no success')
         say()

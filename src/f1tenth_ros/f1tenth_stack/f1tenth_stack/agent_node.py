@@ -920,6 +920,16 @@ class AgentNode(Node):
     # dur s from the last OUTPUT ('' = old). h2h_handback_from_out: every hand-back ramp starts at max(wheel, last output) (old: wheel)
     self.declare_parameter('h2h_blip_release', '')
     self.declare_parameter('h2h_handback_from_out', False)
+    # (12/17 r83, car 0853: stop -> go 0.8-1.4 s after the leader left, cap steps 0 <-> 2 m/s while following) three node stages, '' = off:
+    # h2h_follow_smooth 'tau,a_up,a_dn,g_stop,v_move': the cap of a MOVING target (followSmooth): low-pass tau s and <= a_up up, <= a_dn
+    #   down while the physical stop fits; no drop to 0 above g_stop m; urgent 2 and static targets: the planner cap unchanged
+    # h2h_quick_go 'vs_min,rise,t,gap_min': standing behind a target that moves away (vs > vs_min for t s, gap grew rise m, the kick's
+    #   stop fits behind it): STOP latch / crawl hold / start_clear gate released at once. A static target still holds
+    # h2h_away_release 'dist,open,quiet,d,psi': no cap / TRAIL for quiet s and no counted object within dist m (or it opens > open m/s)
+    #   and |d| / |heading error| to the line small: steering latch + curvature ceiling released, policy speed within the blip ramp
+    self.declare_parameter('h2h_follow_smooth', '')
+    self.declare_parameter('h2h_quick_go', '')
+    self.declare_parameter('h2h_away_release', '')
     # (12/17 v17b, Codex r194 6.7) [m] the start kick after a standing hold timed out needs the corridor this far ahead of the bumper
     # free of scan returns (raceFrontClear; 0 = old: no check)
     self.declare_parameter('h2h_kick_clear', 0.0)
@@ -2397,6 +2407,11 @@ class AgentNode(Node):
           self.get_logger().error(f'[h2h] hand-back check failed: {e!r}', throttle_duration_sec=5.0)
       bl_ = self.blipRelease(getattr(self, 'pps_ep_t0', None), getattr(self, 'pps_trail_t', None), now_p) \
         if getattr(self, 'pps_latch', False) else False
+      self.away_ok_t = getattr(self, 'away_ok_t', -1e9)
+      if not bl_ and (getattr(self, 'pps_latch', False) or getattr(self, 'tc_latch', False)) and self.awayRelease(now_p, pp_pose_, lost_for):
+        self.away_ok_t = now_p               # (12/17 h2h_away_release) the leader is gone: back to the policy now
+        self.away_n = getattr(self, 'away_n', 0) + 1
+        bl_ = getattr(self, 'pps_latch', False)
       if bl_:                                # (P46) a ghost blip: Stanley handed back without the line / alignment gate
         self.pps_latch = False
         self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
@@ -2916,6 +2931,10 @@ class AgentNode(Node):
           aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
           ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05)
           blocked = bool(ok_.any() and float(np.min(rr_[ok_])) < scm)
+        if blocked or float(self.get_parameter('start_clear_go').value or 0.0) > 0:
+          if time.monotonic() - getattr(self, 'fs_go_t', -1e9) < 0.3:      # (12/17 h2h_quick_go) the object ahead is measured driving away
+            blocked, obj_b, self.start_last_block, self.start_block_first = False, False, -1e9, None
+            self.fs_gate_n = getattr(self, 'fs_gate_n', 0) + 1
         now_g = time.monotonic()
         scr_ = float(self.get_parameter('start_clear_reset').value or 0.0)
         if scr_ > 0 and (teleop_active or (not blocked and now_g - getattr(self, 'start_last_block', -1e9) >= scr_)):
@@ -6098,8 +6117,8 @@ class AgentNode(Node):
       self.tc_trail_t = now_
     if h.v_cap is not None and getattr(self, 'tc_latch', False):
       self.tc_cap_t = now_                   # the cap episode keeps the latch's episode alive (no blip release while capped)
-    if getattr(self, 'tc_latch', False) and self.blipRelease(getattr(self, 'tc_ep_t0', None),
-                                                             max(getattr(self, 'tc_trail_t', -1e9), getattr(self, 'tc_cap_t', -1e9)), now_):
+    if getattr(self, 'tc_latch', False) and (now_ - getattr(self, 'away_ok_t', -1e9) < 0.1 or self.blipRelease(getattr(self, 'tc_ep_t0', None),
+                                                             max(getattr(self, 'tc_trail_t', -1e9), getattr(self, 'tc_cap_t', -1e9)), now_)):
       self.tc_latch = False                  # (P46) a ghost blip: released without the hand-back gate, ramp from the last output
       self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
       self.hbRampStart(now_, blip=True)
@@ -6218,6 +6237,15 @@ class AgentNode(Node):
         self.sp_warned = False
       if sb > 0 and not self.sp_on:
         self.h2hMidHold(vc, sb, now_)
+      if not self.sp_on and (self.get_parameter('h2h_follow_smooth').value or self.get_parameter('h2h_quick_go').value):
+        try:
+          fs_ = self.followSmooth(float(h.v_cap), now_)
+        except Exception as e:           # noqa: BLE001 (the planner cap stays)
+          fs_, self.fs = None, None
+          self.get_logger().error(f'[h2h] follow smoothing failed: {e!r}', throttle_duration_sec=2.0)
+        if fs_ is not None:
+          vc = float(self.car_to_policy_speed(fs_)) if fs_ > 0.0 else 0.0
+          self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
       if getattr(self, 'h2h_stopped', False):
         self.h2hStopLog(now_)
         vc = 0.0
@@ -6315,6 +6343,107 @@ class AgentNode(Node):
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
     h.write_log(before, float(action[1]), applied)
+
+  def followSmooth(self, raw, now_):
+    '''(12/17 r83) h2h_follow_smooth / h2h_quick_go: the node-level cap [car m/s] for a MOVING target, or None (static / unknown target:
+    planner cap + STOP latch unchanged). raw = the planner's cap'''
+    from collections import deque as dq_
+    h = self.h2h
+    sm_ = str(self.get_parameter('h2h_follow_smooth').value or '').strip()
+    qg_ = str(self.get_parameter('h2h_quick_go').value or '').strip()
+    tau, aup, adn, gs, vm_ = (float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(','))
+    o = (h.res or {}).get('cap_by')
+    vw = float(self.odom_speed or 0.0)
+    S = getattr(self, 'fs', None)
+    if o is None:
+      self.fs = None
+      return None
+    gap, kind, vk = float(o['gap']), o.get('kind'), float(o.get('vs', 0.0))
+    if S is None or now_ - S['t'] > 0.5 or abs(gap - S['gap']) > 0.8:
+      S = self.fs = dict(t=now_, gap=gap, vs=0.0, out=S['out'] if S is not None and now_ - S['t'] <= 0.5 else None, hist=dq_(), mv0=None)
+    dt = min(max(now_ - S['t'], 0.0), 0.1)
+    S['t'], S['gap'] = now_, gap
+    # the target's speed: KF and the gap slope (follow law) must agree (the lower one); a static / new label does not end it at once:
+    # the last measured speed decays like a braking car (4 m/s^2)
+    vm = min(vk, float(h.f_vs)) if getattr(h, 'follow_on', False) and getattr(h, 'f_vs', None) is not None else vk
+    if o.get('ghost') or kind != 'dynamic':
+      vm = 0.0
+    S['vs'] = vm if vm > vm_ else max(S['vs'] - 4.0 * dt, max(vm, 0.0))
+    vs = S['vs']
+    urg = int(getattr(self, 'h2h_urgent', 0) or 0)
+    room = gap - gs + min(vs, 3.0) ** 2 / 8.0
+    vph = 3.0 * (np.sqrt(0.16 + 0.6667 * room) - 0.4) if room > 0 else 0.0       # v 0.4 s + v^2 / 6 = room (stop at gs behind its stop)
+    S['hist'].append((now_, gap))
+    while S['hist'] and now_ - S['hist'][0][0] > 1.0:
+      S['hist'].popleft()
+    moving = vs > vm_ and gap >= gs and urg < 2
+    if vw < 0.3 and not (S['out'] is not None and moving):     # standing: planner cap + latch, unless the target is measured driving away
+      if not qg_:
+        S['out'] = None
+        return None
+      q_v, q_r, q_t, q_g = (float(q) for q in qg_.split(','))
+      S['mv0'] = (S['mv0'] if S['mv0'] is not None else now_) if vm > q_v else None
+      ok_ = S['mv0'] is not None and now_ - S['mv0'] >= q_t and gap - min(g for _, g in S['hist']) >= q_r \
+          and gap >= max(q_g, 1.02 - min(vs, 2.0) ** 2 / 8.0) and urg < 2      # the kick (~1.0 m/s) still stops behind its stop
+      if not ok_:
+        S['out'] = None
+        return None
+      if now_ - getattr(self, 'fs_go_t', -1e9) > 1.0:
+        self.fs_go_n = getattr(self, 'fs_go_n', 0) + 1
+        self.get_logger().warn(f'[h2h] quick go: the target drives away (gap {gap:.2f} m, vs {vs:.2f} m/s, moving {now_ - S["mv0"]:.2f} s, '
+                               f'planner cap {raw:.2f})')
+      self.fs_go_t = now_
+      S['out'] = max(min(vs, vph, 1.0), 0.5)         # then up at a_up with the target (the start kick turns the wheels)
+      return S['out']
+    S['mv0'] = None
+    if vw < 0.3 and moving and qg_:
+      self.fs_go_t = now_                # still standing after the go (kick, start gate): the target keeps driving away
+    if not (sm_ or (qg_ and now_ - getattr(self, 'fs_go_t', -1e9) < 0.5)) or urg >= 2 or (not moving and vs <= 0.0):
+      S['out'] = None
+      return None
+    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
+    prev = S['out']
+    if prev is not None:
+      if out > prev:
+        far_ = raw > vs + 1.0 and raw > prev + 1.0      # the planner sees free room (the lead left): no low-pass
+        if far_:
+          out = min(out, prev + 8.0 * dt)
+        elif out - prev > 0.1:
+          out = prev + min((out - prev) * min(dt / max(tau, 1e-3), 1.0), aup * dt)
+        else:
+          out = prev
+      elif moving:                       # down: low-pass / a_dn while the physical stop behind the target fits (vph), else at once
+        lp_ = prev - min((prev - out) * min(dt / max(tau, 1e-3), 1.0), adn * dt) if prev - out > 0.1 else prev
+        out = max(out, min(lp_, vph, max(vw + 0.5, raw)))
+      else:
+        out = max(out, min(prev - adn * dt, vph))
+    if not moving and out <= 0.0:
+      S['out'] = None
+      return None
+    S['out'] = float(out)
+    self.fs_n = getattr(self, 'fs_n', 0) + 1
+    return S['out']
+
+  def awayRelease(self, now_, pose, lost_for):
+    '''(12/17 r83) h2h_away_release: True = the leader is gone and the car is close enough to the line for the policy'''
+    s_ = str(self.get_parameter('h2h_away_release').value or '').strip()
+    h = self.h2h
+    if not s_ or h is None or pose is None or lost_for > 0.0 or self.carpv is None or self.carpv.hint is None:
+      return False
+    dist, op_, quiet, dm_, pm_ = (float(q) for q in s_.split(','))
+    if h.v_cap is not None or (h.res or {}).get('mode') == 'TRAIL' or getattr(self, 'h2h_stopped', False) \
+       or now_ - getattr(self, 'pps_trail_t', now_) < quiet:
+      return False
+    ol_ = getattr(h, 'obs_last', None)
+    vw = float(self.odom_speed or 0.0)
+    if ol_ is None or any(0.0 < float(o.get('gap', 99.0)) <= dist and float(o.get('vs', 0.0)) - vw <= op_ for o in ol_[1]):
+      return False
+    tp = self.carpv.tp
+    i = int(self.carpv.hint) % int(tp.n)
+    hh = float(tp.heading[i])
+    dx, dy = float(pose[0]) - float(tp.xy[i][0]), float(pose[1]) - float(tp.xy[i][1])
+    ep = (float(pose[2]) - hh + np.pi) % (2 * np.pi) - np.pi
+    return abs(-np.sin(hh) * dx + np.cos(hh) * dy) < dm_ and abs(ep) < pm_
 
   def hbRampStart(self, now_t, blip=False):
     '''(12/17) the hand-back ramp (h2h_handback_ramp) starts from the wheel speed now; (P46) h2h_handback_from_out: from max(wheel,
@@ -6884,6 +7013,8 @@ class AgentNode(Node):
     and the gap >= sm.follow_kick_gap (else a crawl cap from standstill holds 0 until the cap reaches the kick speed 2.0 m/s =
     the old restart at a 2.4 m gap); (20:45, P27) also for 1.5 s after a standing hold timed out (h2hMidHold) while the cap >= the STOP level'''
     h = self.h2h
+    if vc is not None and float(vc) > 0.0 and time.monotonic() - getattr(self, 'fs_go_t', -1e9) < 0.3:
+      return True                        # (12/17 h2h_quick_go) the target is measured driving away
     if vc is not None and time.monotonic() - getattr(self, 'h2h_kick_ok_t', -1e9) < 1.5 \
        and float(vc) >= float(self.get_parameter('h2h_stop_below').value or 0.0):
       kc_ = float(self.get_parameter('h2h_kick_clear').value or 0.0)
