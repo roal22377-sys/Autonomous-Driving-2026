@@ -799,6 +799,14 @@ class AgentNode(Node):
     # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
     # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
     self.declare_parameter('vesc_shape_drive_drop', 0.7)
+    # (12/17 P48, car 0853 t 84.86 + all 23 logs of 12/17) LOW-SPEED BRAKE GAP 'v,gap' (v2 only; '' = off): below v m/s wheel speed,
+    # while a NODE stop brakes (race HOLD, the H2H cap / stop, a zeroing stage; never the policy's own braking: solo laps untouched)
+    # and not an H2H emergency (urgent 2 / cap_emerg), the set point stays >= wheel - gap. The VESC speed PID brakes
+    # with a current that grows with (wheel - set point): the 12 low-speed fault-4 cuts of 12/17 all came 0.2-1.2 s into a held brake
+    # with the set point 0.52-1.01 below the wheels (median ~0.9; 0853 race HOLD 2: 2 m/s^2 set-point ramp, wheel 1.35 / set 0.57),
+    # fault-free braking at 1.0-2.5 m/s: p50 0.40, p90 0.72. Solo laps: hairpin braking stays above 2.0 m/s (0 / 0 / 9 messages
+    # touched in 0610 / 0716 / 0454). Slew / rate limits do not bound this gap (0403: 4 faults in the 3 m/s^2 'low' stage)
+    self.declare_parameter('vesc_shape_low_gap', '')
     # (12/17 P44, run 70) H2H CAP RAMP in the VESC shaper v2 (opt-in, default off = 66b): while the H2H cap binds (cap < the command it
     # cuts) the published set point never steps down: it falls at h2h_cap_ramp_a from min(last output, wheel + 0.1) (the drive part
     # above the wheels <= vesc_shape_drive_drop per message), never below h2h_cap_ramp_floor while the wheels turn above
@@ -6616,6 +6624,17 @@ class AgentNode(Node):
         self.cr_cap_mono, self.cr_vc = mo_, float(self.h2h_vc)
       if mo_ - (getattr(self, 'cr_cap_mono', None) or -1e9) < 0.15:     # (a one-scan cap gap does not end the ramp: 0537 t 218.81)
         out = self.capRamp(cmd, out, prev, vw, dt, mo_)
+    lg_ = str(gp_('vesc_shape_low_gap') or '').strip()
+    if lg_ and fresh:
+      lgv_, lgg_ = (float(q) for q in lg_.split(',')[:2])
+      rc_ = getattr(self, 'race', None)
+      node_ = ((rc_ is not None and getattr(rc_, 'state', '') == 'hold')                  # race HOLD (stuck / crash / lost)
+               or mo_ - (getattr(self, 'h2h_bind_mono', None) or -1e9) < 0.15            # the H2H cap / stop cut the command
+               or bool(getattr(self, 'zero_why', None)))                                  # a node stage zeroed it (start gate, ...)
+      if node_ and 0.3 < vw < lgv_ and urg_ < 2 and self.vs_stage != 'cap_emerg' and out < vw - lgg_:
+        out = vw - lgg_                            # (12/17 P48) brake with at most lgg_ below the wheels at low speed
+        self.vs_stage = (self.vs_stage + '+' if self.vs_stage else '') + 'lowgap'
+        self.vs_lowgap_n = getattr(self, 'vs_lowgap_n', 0) + 1
     # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
     deb_t = float(gp_('vesc_shape_deb_t'))
     if deb_t > 0:

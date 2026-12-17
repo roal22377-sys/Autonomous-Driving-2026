@@ -517,6 +517,80 @@ def main():
                 cap=float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None)
       ch += int(abs(step(n0, float(r.t), float(r.req), float(r.wheel), **kw) - step(n1, float(r.t), float(r.req), float(r.wheel), **kw)) > 1e-3)
     check(f'{run_} (solo): cap ramp changes no command', ch == 0, f'{ch} of {len(V)}')
+  print('M. (12/17 P48) low-speed brake gap (vesc_shape_low_gap 2.0,0.5): node stops only, urgent 2 exempt, policy braking untouched')
+  import types as ty2_
+  def mk_lg(on, **kw):
+    n_ = make(ns, clock, dict(D, vesc_shape=True, h2h_cap_ramp=True), vesc_shape_low_gap='2.0,0.5' if on else '', **kw)
+    n_.h2h = ty2_.SimpleNamespace(res={}, sm=ty2_.SimpleNamespace(cfg={'safe_a_opp': 4.5}))
+    n_.kick_cfg = {'speed': 2.0, 'below': 0.5}
+    n_.race = ty2_.SimpleNamespace(state='drive')
+    n_.zero_why = []
+    return n_
+  def ramp(n_, hold, urg=0, t0=0.0):
+    # 0853 HOLD 2: the command ramps 2.0 -> 0 at 2 m/s^2 while the wheel falls 1.9 -> 0.9 (logged pattern, open loop)
+    o_, gap_ = [], []
+    for k in range(30):
+      t_ = t0 + 0.03 * k
+      w_ = 1.9 - 1.0 * k / 29
+      n_.race.state = 'hold' if hold else 'drive'
+      o_.append(step(n_, t_, max(2.0 - 2.0 * 0.03 * k - 0.8, 0.0), w_, urg=urg))
+      gap_.append(w_ - o_[-1])
+    return np.array(o_), np.array(gap_)
+  o_off, g_off = ramp(mk_lg(False), True)
+  o_on, g_on = ramp(mk_lg(True), True)
+  check('race HOLD below 2 m/s: gap <= 0.5 with the guard', float(g_on.max()) <= 0.5 + 1e-6, f'max gap {g_on.max():.2f} (off {g_off.max():.2f})')
+  check('race HOLD: still a brake (set point below the wheels)', float(g_on.min()) > 0.0, f'min gap {g_on.min():.2f}')
+  o_pol, g_pol = ramp(mk_lg(True), False)
+  o_pol0, _ = ramp(mk_lg(False), False)
+  check("the policy's own braking (no node stop): unchanged", float(np.max(np.abs(o_pol - o_pol0))) < 1e-6, f'{np.max(np.abs(o_pol - o_pol0)):.3f}')
+  o_u, g_u = ramp(mk_lg(True), True, urg=2)
+  o_u0, _ = ramp(mk_lg(False), True, urg=2)
+  check('urgent 2: unchanged (instant)', float(np.max(np.abs(o_u - o_u0))) < 1e-6, f'{np.max(np.abs(o_u - o_u0)):.3f}')
+  nz = mk_lg(True)
+  nz.zero_why = ['start gate']
+  o_z, g_z = ramp(nz, False)
+  check('a zeroing stage (zero_why): guarded', float(g_z.max()) <= 0.5 + 1e-6, f'max gap {g_z.max():.2f}')
+  # logs: the solo runs unchanged with the guard on (no node stop); 0853 replay with its HOLD windows and H2H binds
+  import pandas as pd, re as re2_
+  for run_ in ('0454', '0610', '0716', '0853'):
+    gg = sorted(glob.glob(os.path.join(REPO, f'logs/run_1217_{run_}_extracted/vesc_*.csv')))
+    lg_ = os.path.join(REPO, f'logs/run_1217_{run_}_extracted/agent_node.log')
+    if not gg or not os.path.exists(lg_):
+      continue
+    holds, h0 = [], None
+    for ln in open(lg_):
+      m_ = re2_.match(r'\[\w+\] \[(\d+\.\d+)\].*\[race\] (HOLD|RESTART) ', ln)
+      if m_:
+        if m_.group(2) == 'HOLD':
+          h0 = float(m_.group(1))
+        elif h0 is not None:
+          holds.append((h0, float(m_.group(1))))
+          h0 = None
+    V = pd.read_csv(gg[0])
+    n0, n1 = mk_lg(False), mk_lg(True)
+    ch, big0, big1, nb = 0, 0, 0, 0
+    for r in V.itertuples():
+      t_ = float(r.t)
+      cap_ = float(r.h2h_cap) if np.isfinite(r.h2h_cap) else None
+      for n_ in (n0, n1):
+        n_.race.state = 'hold' if any(a_ <= t_ <= b_ for a_, b_ in holds) else 'drive'
+        n_.h2h.res = {}
+        if cap_ is not None and float(r.req) <= cap_ + 1e-3:
+          n_.h2h_bind_mono = t_
+      kw = dict(odom_age=float(r.odom_age) if np.isfinite(r.odom_age) else 0.0, urg=int(r.urgent), cap=cap_)
+      a0, a1 = step(n0, t_, float(r.req), float(r.wheel), **kw), step(n1, t_, float(r.req), float(r.wheel), **kw)
+      ch += int(abs(a0 - a1) > 1e-3)
+      w_ = float(r.wheel)
+      if 0.3 < w_ < 2.0 and int(r.urgent) < 2 and n1.vs_stage.find('cap_emerg') < 0 and (n1.race.state == 'hold' or (cap_ is not None and float(r.req) <= cap_ + 1e-3)):
+        nb += 1
+        big0 += int(w_ - a0 > 0.5 + 1e-3)
+        big1 += int(w_ - a1 > 0.5 + 1e-3)
+        if w_ - a1 > 0.5 + 1e-3 and os.environ.get('LG_DEBUG'):
+          print(f'    {t_:.3f} wheel {w_:.2f} req {float(r.req):.2f} out {a1:.2f} stage {n1.vs_stage} odom_age {r.odom_age} cap {cap_}')
+    if run_ == '0853':
+      check('0853 replay: node-stop rows below 2 m/s with gap > 0.5: guard on 0', big1 == 0, f'{big1} (off {big0}) of {nb} node-stop rows; {ch} commands changed')
+    else:
+      check(f'{run_} (solo): guard changes no command', ch == 0, f'{ch} of {len(V)}')
   print('FAIL: ' + ', '.join(fails) if fails else 'ALL PASS')
   return 1 if fails else 0
 
