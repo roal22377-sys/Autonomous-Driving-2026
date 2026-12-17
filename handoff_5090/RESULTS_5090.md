@@ -14,6 +14,8 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:55 — seed 2 (860@23M) gate at 0.20, 256 runs: 253/256, 51.20 s = FAILS the finish rule (767 255).** vmin s 7-11 1.97 / 1.90 / 2.05 m/s (same as 859), entry 1.133 (= 767), exit 0.829 (-0.035), s 11-12.6 0.569, loop steering +0.003 rad, S1 gap p1 5.8 cm. **The better seed is 859 (256/256, 51.28 s, loop +0.001) - already pushed at 13:50, results/rma_final/859/adapt/eval23M.pt.** 860 not pushed.
+  - Both seeds show the same hairpin change, so it is the recipe, not luck: higher apex speed, exit ~0.035 s faster per lap at 0.20, braking point unchanged.
 - **13:50 — 859@23M PUSHED (results/rma_final/859/adapt/eval23M.pt) = the adventurous 767 model, seed 1. Gate at 0.20 only, 256 runs: it does what you asked.**
   - **0.20: 256/256, 51.28 s** (767 255/51.46 = -0.18 s with one more finish)
   - **hairpin minimum speed s 7-11 (flying laps) median / p10 / p90: 1.97 / 1.90 / 2.07 m/s vs 767 1.95 / 1.89 / 2.03 = HIGHER**, at the same place (s 8.4 both) - not later braking
