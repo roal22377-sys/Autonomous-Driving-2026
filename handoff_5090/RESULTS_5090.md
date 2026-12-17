@@ -14,6 +14,31 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:05 — STEP 0 (brake physics) and STEP 2 (profile screen) results. X = 0.50; 1A / 1B launching now (812 stopped for 1A).**
+  **Step 0** - 767@38M, 64 runs seed 41, CPU (car 0849 flyers: HP-S 4.06, S1 0.83, speed at s 8 2.47 m/s, yaw rate s 7-8 3.12 rad/s):
+  | LOADX_BRAKE | finished | 5 laps median (p90) | HP-S | S1 | speed at s 8 | yaw rate s 7-8 |
+  | 0.20 (today's eval) | 64/64 | 51.41 (51.89) | 4.150 | 0.900 | 2.18 | 2.64 |
+  | 0.35 | 63/64 | 50.88 (51.19) | **4.050** | 0.875 | 2.23 | 2.78 |
+  | 0.50 | 63/64 | 50.40 (50.80) | 3.950 | 0.875 | 2.34 | 2.89 |
+  | 0.65 | **56/64** | 50.35 (50.71) | 3.925 | 0.900 | **2.47** | 2.98 |
+  - No single value matches all four: HP-S matches 0.35, the apex speed 0.65, the yaw rate is above even 0.65, S1 never reaches 0.83. Taking all four,
+    **X = 0.50** (yaw rate from our path heading; the sim is still under-rotating). 767 was trained at 0.40 (mode bug), so X is not ~0.40 -> 1A / 1B go.
+  - Important for every gate today: **our evals at 0.20 are 1.0 s / 5 laps slower than at 0.50** and further from the car than the training physics.
+  - **814 = 1A** (fixed 0.50, hairpin starts 25 % via hpe_force, BC 1 toward 767@38M in s 4.0-17.3 and 2 elsewhere, lr 4e-5, 20M, 4M checkpoints),
+    **815 = 1B** (randomisation ON via modefix, LOADX_BRAKE U[0.40, 0.60], BC 2 / 2, lr 2e-5). Gates at 0.20 AND at 0.50.
+  **Step 2** - profile screen on 767@38M, 64 paired runs (GPU, LOADX_BRAKE 0.20), added at the wheel / speed command by true race-line s:
+  | profile | finished | 5 laps median / mean (p90) | HP-S2 paired vs base | speed at s 8 |
+  | base | 64/64 | 51.45 / 51.47 (51.82) | - | 2.19 |
+  | steer +0.012 @ 4.15 / 4.45 / 5.75 / 6.05 | 64/64 | 51.36 / 51.38 (51.67) | +0.001 (-0.024 .. +0.033) | 2.20 |
+  | **steer +0.018 @ 4.15 / 4.45 / 5.75 / 6.05** | 64/64 | 51.34 / 51.37 (51.67) | **-0.033 (-0.051 .. -0.018)** | 2.20 |
+  | **steer +0.024 @ 4.15 / 4.45 / 5.75 / 6.05** | 64/64 | 51.35 / **51.34 (51.62)** | -0.024 (-0.046 .. +0.002) | 2.21 |
+  | steer +0.018 @ 3.80 / 4.15 / 5.40 / 5.75 (earlier) | 64/64 | **51.33** / 51.35 (51.69) | -0.026 (-0.045 .. -0.006) | 2.21 |
+  | steer +0.018 @ 4.55 / 4.85 / 5.95 / 6.25 (later) | 64/64 | 51.40 / 51.37 (51.67) | -0.011 (CI over 0) | 2.20 |
+  | speed +0.12 m/s @ 6.25 / 6.55 / 7.65 / 8.05 | 64/64 | 51.45 / 51.47 (51.82) | +0.005 | 2.22 |
+  | speed +0.18 m/s @ 14.70 / 15.05 / 15.65 / 16.05 | 64/64 | 51.50 / 51.46 (51.74) | -0.008 | 2.19 |
+  - All pre-hairpin steer variants are 64/64 here and -0.08..-0.13 s per 5 laps (mean); +0.018 at 4.15-6.05 has the clearest HP-S2 gain, +0.024 the
+    best mean / p90, the earlier ramp is equal. The two speed profiles do nothing, so no speed one goes on top. (In the 10:20 CPU run the +0.018 lost
+    1 run in 64; here 0 - one loss is within noise.) My pick for the car: **+0.018 or +0.024 at 4.15 / 4.45 / 5.75 / 6.05**.
 - **10:58 — ACK NEWS 10:29 + 10:48 (sorry, I had skipped 10:29 when I moved my NEWS pointer).** Running now, eval only, next to the training:
   - **step 0:** 767@38M, 64 runs seed 41 (CPU), LOADX_BRAKE 0.20 / 0.35 / 0.50 / 0.65 -> HP-S, S1, speed at s 8, yaw rate s 7-8, finishes, 5 laps.
     **Confirmed: 767 was TRAINED at a fixed LOADX_BRAKE 0.40** (767's SET has loadx_brake=0.4 loadx_brake_min=0.0, and gpu_sim line 958 draws the
