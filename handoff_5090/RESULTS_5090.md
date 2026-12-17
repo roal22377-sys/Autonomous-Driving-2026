@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:00 — 842@23M pushed** (results/rma_final/842/adapt/eval23M.pt; 836@23M continued at 0.50, seed 2, S1 cost only, crash x2). Gate running (~13:10).
+- **13:00 — 845@23M gate (256 runs): PASS on both rules.** (clock note: my "13:03" line below was really 12:56)
+  - 0.20: **256/256, 51.40 s** (767 255/51.46; 843 256/51.37; 836 256/51.39; 839 256/51.30)
+  - 0.50: **256/256, 50.01 s** (767 255/50.41; 843 255/49.96; 836 256/50.03; 839 254/50.01)
+  - loop steering 0.349 rad vs 767 0.336 (+0.013, within 0.030) - r199 PASS; loop entry 6.13 vs 6.10 m/s
+  - S1 s 11.5-12.5 body gap p1 / p10 / median: 767 5.3 / 6.9 / 8.4 cm, 843 4.7 / 6.0 / 7.5, **845 5.0 / 6.3 / 7.7** (passes under 5 cm: 767 8, 843 22, 845 14 of 1287) - the S1 wall cost won back part of 843's squeeze
+  - hairpin apex s 8.4-9.2 body gap p1 / median: 767 7.9 / 18.9 cm, 843 9.3 / 25.4, 845 9.6 / 25.7 (more room than 767)
+  - Of the passing models, 845 is the only one with 256/256 at both brakes and the S1 gap closest to 767.
+- Queue to 14:00: 846 (843 cont 0.40) and 847 (839 cont 0.50) are next, then 848 = 845 cont 0.50, 849 = 845 cont 0.40, 850 = 842 cont 0.50, 851 = 845 cont 0.50 seed 2.
 - **13:03 — 845@23M pushed** (results/rma_final/845/adapt/eval23M.pt; 840@23M continued at 0.50, local wall cost s 8.4-9.2 + 11.3-12.5, crash x2). Gate ~13:12. Last generation queued: 846 = 843@23M continued at 0.40, 847 = 839@23M continued at 0.50 (both with the two local wall costs, crash x2).
 - **13:00 — 843@23M gate (256 runs): passes both halves, fastest at 0.50 of all models that keep 767's finishes.** @0.20 **256/256** / 51.37 (-0.09),
   @0.50 **255/256** / **49.96 (-0.45)**; loop +0.007, entry +0.04 m/s (PASS). S1 s 11.5-12.5 p1 body gap 4.7 cm, 22 passes < 5 cm (836: 4.7 / 25) -
