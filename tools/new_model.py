@@ -63,9 +63,11 @@ def run_jobs(snap, cfg, out):
 
     def one(j):
         tag, sc, seed, n = j
+        t0 = time.time()
+        while subprocess.run(['pgrep', '-f', '--', f'--out {out} --tag {tag} '], stdout=subprocess.DEVNULL).returncode == 0:
+            time.sleep(2)                      # another candidate's run is making the same (base) result
         if os.path.exists(f'{out}/{tag}_{sc}.json'):
             return tag, 0, 0.0
-        t0 = time.time()
         with open(f'{out}/{tag}.log', 'w') as lf:
             rc = subprocess.call([LOCK, '-p', 'timeout', '900', PY, 'tools/agent_sim_h2h.py', '--scenario', sc, '--paired', '--seed', str(seed), '--runs',
                                   str(n), '--laps', '5', '--out', out, '--tag', tag, '--config', cfg], cwd=snap, stdout=lf, stderr=subprocess.STDOUT,
@@ -282,14 +284,29 @@ def main():
             os.makedirs(os.path.dirname(f'{snap}/{p}'), exist_ok=True); open(f'{snap}/{p}', 'wb').write(data)
         bout = f'{W}/base{a.base}_{key}'
         f_b, f_c = run_jobs(snap, CF.format(a.base), bout), run_jobs(snap, scfg, out)
-        todo = [(f_b, j) for j in JOBS] + ([] if a.base_only else [(f_c, j) for j in JOBS])
+        todo = [(f_b, j) for j in JOBS if not os.path.exists(f'{bout}/{j[0]}_{j[1]}.json')] + ([] if a.base_only else [(f_c, j) for j in JOBS])
         print(f'[new_model] prepared in {time.time() - T0:.0f} s; sims: {sum(not os.path.exists(f"{bout}/{j[0]}_{j[1]}.json") for j in JOBS)} base + '
               f'{0 if a.base_only else len(JOBS)} candidate jobs', flush=True)
-        with ThreadPoolExecutor(len(todo)) as ex:
-            list(ex.map(lambda q: q[0](q[1]), todo))
+        C, shown = Course(f'{REPO}/{P["course"]}'), set()
+
+        def go(q):
+            q[0](q[1])
+            if a.base_only or q[1][1] != 'solo':
+                return
+            try:                               # first numbers as soon as one seed is there for both
+                b, c = collect(bout, C), collect(out, C)
+                ks = sorted(set(b['solo']) & set(c['solo']))
+                if ks and len(ks) not in shown:
+                    shown.add(len(ks))
+                    txt = judge(b, c)[2]
+                    bad = [w for w in c['bad'] if 'no result' not in w]
+                    print(f'[new_model] SO FAR {name}, {len(ks)} of 6 pairs, problems {bad}:\n  ' + '\n  '.join(txt[:3]), flush=True)
+            except Exception as e:
+                print(f'[new_model] no interim numbers: {e!r}', flush=True)
+        with ThreadPoolExecutor(max(len(todo), 1)) as ex:
+            list(ex.map(go, todo))
         if a.base_only:
             return
-        C = Course(f'{REPO}/{P["course"]}')
         ok, why, txt, m, dm = judge(collect(bout, C), collect(out, C))
         V = dict(ok=ok, why=why, txt=txt, m=m, dm=dm)
         json.dump(V, open(f'{out}/verdict.json', 'w'), indent=1)
