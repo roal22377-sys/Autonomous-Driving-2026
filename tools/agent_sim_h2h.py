@@ -349,6 +349,8 @@ def run(a):
     LXO = 0.17 - float(params.get('laser_x', 0.13))       # sim LiDAR at CG + 0.17; the node assumes base_link + laser_x
     results, traces = [], []
     for r in range(a.runs):
+        if os.environ.get('RUN_ONLY'):
+            r = int(os.environ['RUN_ONLY'])
         if a.h2h_csv:                                  # one node CSV per run (the node opens it at start)
             params['h2h_log'] = os.path.join(out_dir, f'{a.tag}_{a.scenario}_h2h_run{r}.csv')
         node = mod.AgentNode()
