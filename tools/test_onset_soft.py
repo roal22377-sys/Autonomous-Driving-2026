@@ -42,4 +42,5 @@ check('another stage below the limit: unchanged', run(oth) == [q[3] for q in oth
 o = run([(4.0, 6, None, 4.8), (4.2, 6, 3.6, 3.6), (4.2, 6, 3.6, 3.6), (4.1, 6, None, 4.0), (4.1, 6, 3.5, 3.5)])
 check('a one-cycle gap in the limit starts no new onset', o[-1] == 3.5, o)
 o = run([(4.0, 6, None, 4.8), (4.2, 3.75, 3.6, 3.6)]); check('never above what the policy wants', o[-1] == 3.75, o)
+check('sim on4 run 5: seen at 2.6 m at 4.5 m/s: unchanged', run(car, urg=2, cfg=(0.3, 2, 3, 2.0), gap=2.6) == raw)
 print('ALL PASS' if not bad else f'{bad} FAILED'); sys.exit(bad > 0)
