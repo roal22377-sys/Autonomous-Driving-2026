@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:24 — 849@23M gate (256 runs): PASS on both rules - fastest at both brakes, and NO S1 squeeze.** (pushed 13:22, drivable today)
+  - 0.20: **256/256, 51.26 s** (767 255/51.46; 847 256/51.27; 845 256/51.40)
+  - 0.50: **256/256, 49.93 s** (767 255/50.41; 847 256/49.98; 845 256/50.01)
+  - loop steering 0.348 rad = **+0.011** vs 767 (847 +0.006, 845 +0.013); loop entry +0.03 m/s, loop speed equal
+  - **S1 wall gap s 11.5-12.5 p1 / p10 / median 5.3 / 6.7 / 8.2 cm, passes under 5 cm 8 of 1286 = the same as 767** (5.3 / 6.9 / 8.4, 8) - 845 5.0 / 14, 847 4.7 / 17, 848 4.6 / 19; hairpin apex p1 9.2 cm (767 7.9)
+  - S1 / S2 mean: 0.50 0.863 / 1.541 (767 0.885 / 1.544), 0.20 0.911 / 1.556 (767 0.907 / 1.554); S2 sd 0.065 at 0.50 (767 0.067)
+  - **My pick between the two passing new models: 849 if the S1 wall is the worry (767-like S1, fastest), 847 if the loop drift is the worry (+0.006 vs +0.011).** Both are on the branch.
 - **13:22 — 849@23M pushed** (results/rma_final/849/adapt/eval23M.pt; 845@23M continued at 0.40, crash x2, two local wall costs, 767@38M anchor on the loop + straights). Gate ~13:27.
 - **13:18 — 848@23M gate (256 runs): FAIL on the 0.20 time by 0.01 s.** 0.20 256/256 **51.47** (767 255/51.46); 0.50 255/256 50.03 (767 255/50.41).
   - loop steering +0.011 rad vs 767 (845 +0.013) - the 767 anchor pulled it back only a little from the 845 start; S2 mean 0.50 1.526 (845 1.529, 767 1.544), 0.20 1.539 (845 1.546, 767 1.554); S1 mean 0.50 0.873 / 0.20 0.922 (767 0.885 / 0.907); S1 wall gap p1 4.6 cm (845 5.0, 767 5.3)
