@@ -103,6 +103,8 @@ N[95]="시험용, 결선 후보 아님. 94 + 혼자 달릴 때 직선 끝에서 
 M[95]=race675g_finL_vgm_h2h_fastrel_b95
 N[96]="94 + 새 모델 823 (모델만 다름). 시뮬 5랩 -0.02~-0.16초, 완주율 같음. S 앞부분 오른쪽 벽(s 11~12)에 1~1.5 cm 더 붙음. 실차 처음"
 M[96]=race675g_finL_vgm_h2h_fastrel_b96
+N[97]="94 + 5090 새 모델 829@23M (시뮬 통과: 5랩 -0.08초, 헤어핀~S -0.006초). 모델만 다름"
+M[97]=race675g_finL_vgm_h2h_fastrel_b97
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
