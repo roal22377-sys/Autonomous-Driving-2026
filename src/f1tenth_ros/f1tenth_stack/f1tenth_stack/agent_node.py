@@ -2462,6 +2462,8 @@ class AgentNode(Node):
       if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None \
          and not away_ and (not bool(self.get_parameter('h2h_latch_in_sec').value)
               or (in_sec and float(self.odom_speed) <= float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5)):
+        if not getattr(self, 'pps_latch', False):
+          self.pps_latch_t = now_p             # (h2h_away_keep) the take-over from the policy
         self.pps_latch = True
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         if getattr(self, 'pps_latch', False) and bool(self.get_parameter('h2h_handback_fix').value):
@@ -6772,16 +6774,20 @@ class AgentNode(Node):
 
   def leadAway(self):
     '''(12/17, sim dyn 71 run 0: 3 wall contacts at s 17) h2h_away_keep 'dv,gap': True = the line steering may not START: the policy is
-    steering and rolling, and the H2H target is >= gap m ahead and >= dv m/s faster than we are. (A car 5.9 m ahead at 4.7 m/s while we
+    steering (or did until 0.4 s ago) and rolling, and the H2H target is >= gap m ahead and >= dv m/s faster than we are. (A car 5.9 m ahead at 4.7 m/s while we
     crept through the S at 1.9 m/s took the steering from the policy (full left) to the line tracker (half left) for 2 s -> wide)'''
     s_ = str(self.get_parameter('h2h_away_keep').value or '').strip()
     o = (self.h2h.res or {}).get('cap_by') if s_ and self.h2h is not None else None
-    if not o or self.odom_speed is None or getattr(self, 'pps_latch', False) or getattr(self, 'h2h_stopped', False):
+    if not o or self.odom_speed is None or getattr(self, 'h2h_stopped', False):
       return False
+    latched_ = bool(getattr(self, 'pps_latch', False))
+    if latched_ and time.monotonic() - getattr(self, 'pps_latch_t', -1e9) > 0.4:
+      return False                           # really following: the steering stays with the line tracker
     dv_, gm_ = (float(q) for q in s_.split(','))
     vw = float(self.odom_speed)
-    ok_ = vw > 0.8 and o.get('kind') == 'dynamic' and float(o.get('gap', 0.0)) >= gm_ and float(o.get('vs', 0.0)) - vw >= dv_
+    ok_ = vw > 0.8 and o.get('kind') in ('dynamic', 'new') and float(o.get('gap', 0.0)) >= gm_ and float(o.get('vs', 0.0)) - vw >= dv_
     if ok_:
+      self.pps_latch = False                 # (taken over on the first scans, before the target's speed was known: give it back)
       self.away_keep_n = getattr(self, 'away_keep_n', 0) + 1
       self.get_logger().info(f"[h2h] the target drives away (gap {float(o['gap']):.1f} m, {float(o['vs']):.1f} against {vw:.1f} m/s): the policy "
                              f"keeps the steering", throttle_duration_sec=2.0)
