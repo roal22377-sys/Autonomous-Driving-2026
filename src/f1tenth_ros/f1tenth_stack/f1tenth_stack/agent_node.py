@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+_SDBG = bool(__import__('os').environ.get('AGENT_STAGE_DBG'))   # (12/17 P49) speed-stage trace for the simulator (default off)
 import threading
 sim_path = 'src/f1tenth'
 sys.path.append(sim_path)
@@ -234,6 +235,9 @@ class AgentNode(Node):
       v = float(self.get_parameter('pf_' + k).value)
       if v >= 0:
         a[k] = v
+    om_ = str(self.get_parameter('pf_offmap_mask').value or '').strip()
+    if om_:                                  # (12/17 P49) leave object-sized off-map points near the car out of the filter
+      a['offmap_mask'] = tuple(float(q) for q in om_.split(','))
     for k in ('stuck_test', 'dir_prior', 'ms_check', 'gate'):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
@@ -288,6 +292,9 @@ class AgentNode(Node):
     # (12/13) pf_gate (default true in the code): while lost for < 15 m, re-finds only near the pose dead-reckoned from the
     # last valid one (run 1900: the course-wide search took the 180 deg look-alike pose on a stale map -> wall)
     self.declare_parameter('pf_gate', 'default')
+    # (12/17 P49, car 0811: the opponent car's points pulled the PF, 101 'localization lost' in bursts while it was close)
+    # pf_offmap_mask 'r_near,d_off,min_run,max_span,frac_max' (utils/localizer_pf.py PF_DEFAULT offmap_mask); '' = off
+    self.declare_parameter('pf_offmap_mask', '')
     # (12/13) localization lost longer than lost_cap_after [s] -> speed at most lost_cap [m/s] (the model keeps driving on
     # LiDAR with a zero preview). 0 = off
     self.declare_parameter('lost_cap', 0.0)
@@ -793,6 +800,14 @@ class AgentNode(Node):
     # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
     # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
     self.declare_parameter('vesc_shape_drive_drop', 0.7)
+    # (12/17 P48, car 0853 t 84.86 + all 23 logs of 12/17) LOW-SPEED BRAKE GAP 'v,gap' (v2 only; '' = off): below v m/s wheel speed,
+    # while a NODE stop brakes (race HOLD, the H2H cap / stop, a zeroing stage; never the policy's own braking: solo laps untouched)
+    # and not an H2H emergency (urgent 2 / cap_emerg), the set point stays >= wheel - gap. The VESC speed PID brakes
+    # with a current that grows with (wheel - set point): the 12 low-speed fault-4 cuts of 12/17 all came 0.2-1.2 s into a held brake
+    # with the set point 0.52-1.01 below the wheels (median ~0.9; 0853 race HOLD 2: 2 m/s^2 set-point ramp, wheel 1.35 / set 0.57),
+    # fault-free braking at 1.0-2.5 m/s: p50 0.40, p90 0.72. Solo laps: hairpin braking stays above 2.0 m/s (0 / 0 / 9 messages
+    # touched in 0610 / 0716 / 0454). Slew / rate limits do not bound this gap (0403: 4 faults in the 3 m/s^2 'low' stage)
+    self.declare_parameter('vesc_shape_low_gap', '')
     # (12/17 P44, run 70) H2H CAP RAMP in the VESC shaper v2 (opt-in, default off = 66b): while the H2H cap binds (cap < the command it
     # cuts) the published set point never steps down: it falls at h2h_cap_ramp_a from min(last output, wheel + 0.1) (the drive part
     # above the wheels <= vesc_shape_drive_drop per message), never below h2h_cap_ramp_floor while the wheels turn above
@@ -2616,6 +2631,8 @@ class AgentNode(Node):
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
       self.cb_sec = 'speed stages'
+    if _SDBG:
+      self.sdbg = ([] if 'in' == 'in' else getattr(self, 'sdbg', [])) + [('in', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
     if self.pulse_cfg is not None and not fb_now and preview is not None and preview[-1] > 0.5 \
        and self.carpv is not None and self.carpv.hint is not None:
@@ -2693,6 +2710,8 @@ class AgentNode(Node):
           self.get_logger().info(f'[race] gentle restart done after {d_rs:.1f} m')
         else:
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
+    if _SDBG:
+      self.sdbg = ([] if 'race' == 'in' else getattr(self, 'sdbg', [])) + [('race', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/13) no braking below nobrake_below (coast instead; off by default)
     if self.nobrake_below > 0 and self.odom_speed is not None:
       hh = getattr(self, 'h2h', None)
@@ -2731,6 +2750,8 @@ class AgentNode(Node):
         if float(action[1]) < lim:
           action[1] = lim
           self.onset_hits += 1
+    if _SDBG:
+      self.sdbg = ([] if 'guards' == 'in' else getattr(self, 'sdbg', [])) + [('guards', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     v_guard = float(action[1])            # the command after the VESC guards (the stages below may only raise it)
     self.s2_now = False
     if bool(self.get_parameter('s2_trim').value):
@@ -2811,6 +2832,8 @@ class AgentNode(Node):
         self.slip_row = None
         self.slip.cancel('error')
         self.get_logger().error(f'[slip] shaping failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'floors' == 'in' else getattr(self, 'sdbg', [])) + [('floors', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     tc_ = getattr(self, 'tc_vc', None)
     if tc_ is not None:                   # (12/16 r153) no floor / push above the ceiling; a guard-limited brake ramp is left alone
       action[1] = min(float(action[1]), max(tc_, v_guard))
@@ -2966,6 +2989,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.launch['state'] = 'done'
         self.get_logger().error(f'[rule] launch_test failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'tc_start' == 'in' else getattr(self, 'sdbg', [])) + [('tc_start', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -3001,6 +3026,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.gg_row = None
         self.get_logger().error(f'[grip] guard failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'h2hvc_grip' == 'in' else getattr(self, 'sdbg', [])) + [('h2hvc_grip', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     if lh_on:
       self.lostHoldPost(float(action[1]), time.monotonic())   # (12/17 P41 lost hold) settled reference / running minimum
@@ -3054,6 +3081,8 @@ class AgentNode(Node):
         # (12/16 P20) no steering swings while held at 0 m/s; (r174 A4) straight, not the last moving steer (a rearstart held
         # 0.457 rad from the last swerve -> the restart would launch sideways); the policy steers again with the first command
         action[0] = 0.0
+    if _SDBG:
+      self.sdbg = ([] if 'kick_gate' == 'in' else getattr(self, 'sdbg', [])) + [('kick_gate', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.cb_sec = 'publish'
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
@@ -3353,13 +3382,18 @@ class AgentNode(Node):
       if teleop_active or not R.armed:
         R.det.reset()
         return False
-      near_ = False
-      if float(R.det.c.get('push_gap', 0.0)) > 0:
+      near_, front_ = False, None
+      nr_ = float(R.det.c.get('near_r', 0.0))   # (12/17 P48, car 0853 false 'frozen' holds while trailing) race_stuck near_r: see race_mode
+      if float(R.det.c.get('push_gap', 0.0)) > 0 or nr_ > 0:
         a_ = float(scan_msg.angle_min) + float(scan_msg.angle_increment) * np.arange(len(ranges))
         own_ = (a_ >= np.radians(-132.0)) & (a_ <= np.radians(-48.0))
-        near_ = bool(np.any((np.abs(a_) <= np.radians(100.0)) & ~own_ & (ranges > 0.05)
-                            & (ranges < float(self.get_parameter('race_push_r').value))))
-      why = R.det.update(now, ranges, v, R.last_cmd, near_)
+        fm_ = (np.abs(a_) <= np.radians(100.0)) & ~own_ & (ranges > 0.05)
+        if float(R.det.c.get('push_gap', 0.0)) > 0:
+          near_ = bool(np.any(fm_ & (ranges < float(self.get_parameter('race_push_r').value))))
+        if nr_ > 0:
+          rf_ = ranges[fm_ & np.isfinite(ranges)]
+          front_ = float(rf_.min()) if rf_.size else 99.0     # the nearest return in the front +-100 deg (outside the own car)
+      why = R.det.update(now, ranges, v, R.last_cmd, near_, front_)
       if why is not None and why.startswith('pushing'):
         self.race_push_n = getattr(self, 'race_push_n', 0) + 1
       if why is None and R.get('lr') is not None:
@@ -5708,6 +5742,8 @@ class AgentNode(Node):
             pose, valid, info = held
           else:
             pose, valid, info = self.carpv.loc_step(ranges, angles, odom, stamp)
+            if os.environ.get('REPLAY_PF_MS'):       # (tools/agent_replay.py only) the car's slower PF step (Jetson ~60-100 ms)
+              time.sleep(float(os.environ['REPLAY_PF_MS']) * 1e-3)
             st0_, now_l = getattr(self, 'sh_still0', None), time.monotonic()
             res_l = float(info.get('res', np.nan)) if isinstance(info, dict) else np.nan
             good_l = bool(valid) and pose is not None and np.isfinite(res_l) and 0.0 <= res_l < 0.03
@@ -6608,6 +6644,17 @@ class AgentNode(Node):
         self.cr_cap_mono, self.cr_vc = mo_, float(self.h2h_vc)
       if mo_ - (getattr(self, 'cr_cap_mono', None) or -1e9) < 0.15:     # (a one-scan cap gap does not end the ramp: 0537 t 218.81)
         out = self.capRamp(cmd, out, prev, vw, dt, mo_)
+    lg_ = str(gp_('vesc_shape_low_gap') or '').strip()
+    if lg_ and fresh:
+      lgv_, lgg_ = (float(q) for q in lg_.split(',')[:2])
+      rc_ = getattr(self, 'race', None)
+      node_ = ((rc_ is not None and getattr(rc_, 'state', '') == 'hold')                  # race HOLD (stuck / crash / lost)
+               or mo_ - (getattr(self, 'h2h_bind_mono', None) or -1e9) < 0.15            # the H2H cap / stop cut the command
+               or bool(getattr(self, 'zero_why', None)))                                  # a node stage zeroed it (start gate, ...)
+      if node_ and 0.3 < vw < lgv_ and urg_ < 2 and self.vs_stage != 'cap_emerg' and out < vw - lgg_:
+        out = vw - lgg_                            # (12/17 P48) brake with at most lgg_ below the wheels at low speed
+        self.vs_stage = (self.vs_stage + '+' if self.vs_stage else '') + 'lowgap'
+        self.vs_lowgap_n = getattr(self, 'vs_lowgap_n', 0) + 1
     # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
     deb_t = float(gp_('vesc_shape_deb_t'))
     if deb_t > 0:
