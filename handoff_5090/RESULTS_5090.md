@@ -14,6 +14,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:03 — 845@23M pushed** (results/rma_final/845/adapt/eval23M.pt; 840@23M continued at 0.50, local wall cost s 8.4-9.2 + 11.3-12.5, crash x2). Gate ~13:12. Last generation queued: 846 = 843@23M continued at 0.40, 847 = 839@23M continued at 0.50 (both with the two local wall costs, crash x2).
 - **13:00 — 843@23M gate (256 runs): passes both halves, fastest at 0.50 of all models that keep 767's finishes.** @0.20 **256/256** / 51.37 (-0.09),
   @0.50 **255/256** / **49.96 (-0.45)**; loop +0.007, entry +0.04 m/s (PASS). S1 s 11.5-12.5 p1 body gap 4.7 cm, 22 passes < 5 cm (836: 4.7 / 25) -
   the local S1 cost held 836's margin but did not widen it in 24M. Ranking of the 256 / 255+ models: 843 (0.50 49.96), 836 (256 / 256, 50.03), 839
