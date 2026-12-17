@@ -862,7 +862,7 @@ class H2H:
         return True
 
     def _blind_slow(self, obs, t, s_e, lf, v=0.0, v_cap=None):
-        '''(12/17 P51 no. 1, car 1045 t 267.5) sm.blind_slow [s0, s1, v, s_end, hold s, age s, decel]: the loop exit hides a car until ~1.7-3 m.
+        '''(12/17 P51 no. 1, car 1045 t 267.5) sm.blind_slow [s0, s1, v, s_end, hold s, age s, decel, share, v_fast]: the loop exit hides a car until ~1.7-3 m.
         Speed limit v at the stations s0..s1 (reached with decel before s0) ONLY while a leader that was really seen (confirmed track, on
         the line, >= age s old, moving or car-sized) was lost from view in front of us < hold s ago and can still be before s_end: its last
         position + last speed * time is not past s_end (a fast opponent costs nothing; a prediction behind us = it is between us and
@@ -887,7 +887,9 @@ class H2H:
         if tau < 0.2 or s_ego > s1:                              # in view: the follow law drives
             return None
         left = (s9 - b['s'] + 0.5 * L) % L - 0.5 * L              # way from its last position to the end of the blind stretch
-        if left <= 0.0 or b['vs'] * tau > left:
+        c_ = self.sm.cfg['blind_slow']                           # [.., share, v_fast]: a leader slower than v_fast may have braked out of sight:
+        k_ = float(c_[7]) if len(c_) > 8 and b['vs'] < float(c_[8]) else 1.0      # only this share of its last speed counts (sim blon run 1)
+        if left <= 0.0 or k_ * b['vs'] * tau > left:
             self.bl = None
             return None
         if b['gap'] < 1.0 and (s_ego - b['s'] + 0.5 * L) % L - 0.5 * L > -0.3:     # (review) it was right at us and we are past the place: passed
