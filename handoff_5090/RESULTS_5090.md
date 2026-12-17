@@ -14,6 +14,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:06 — 844@23M gate (256 runs): 0.20 253/256 51.29 s (767 255/51.46) = FAIL on finishes (3 losses); 0.50 256/256 49.96 s.** Not a candidate. 847 started 13:05:39 (24M ~13:15).
 - **13:05 — 844@23M pushed** (836@23M continued at 0.40, S1 wall cost, crash x2 - an older recipe, without the 767 anchor). Gate ~13:12.
 - **13:07 — NEWS 13:02 done.** New key hybout=1: BC target inside s 4.0-17.3 = the start policy (= parent, weight 0.5, 0.25 in S2 where asked), outside (loop + straights s 17.3-47.6 and 0-4.0) = **767@38M with weight 2** (0.5 x 4, the same outside weight as before, only the target changed). In every run from now on.
   - **846 killed, 850 / 851 dropped.**
