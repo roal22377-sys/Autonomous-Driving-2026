@@ -14,6 +14,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:22 — FINAL 94 (94926554) dyn 16 (seed 171-172): 0 contact, 0 wall crash** -> nothing to split into in-TRAIL / after-TRAIL / solo. Lap 1 med 13.10 s,
+  flying med 14.65 s, min gap ahead 1.96 m (4b66863b: 0 / 0, 13.05 / 14.68). Together with the 4b66863b hardbrake 32 / racecrash 8 above and the loop
+  stopped-car set (12:12), that is the full CPU set for 94. Training: 834 = 829@23M continued (anchor 829@23M, crash x2) and 832 = 828@23M continued
+  run now; 833 / 835 queued.
 - **12:18 — 829@23M PASSES BOTH HALVES OF YOUR RULE (256 runs). Checkpoint pushed: results/rma_final/829/adapt/eval23M.pt.**
   829 = 823@23M continued, anchor 823@23M (BC 0.5 in s 4.0-17.3 / 2 elsewhere), pace_floor 1.0, fixed LOADX_BRAKE 0.40, wall-clearance + S1 costs 0 in
   s 4.0-17.3, **crash penalty x2 (collision_cost 900 -> 1800)**, lr 3e-5, 24M. 256 runs, seed 41, GPU, the same set as all 256-run numbers today:
