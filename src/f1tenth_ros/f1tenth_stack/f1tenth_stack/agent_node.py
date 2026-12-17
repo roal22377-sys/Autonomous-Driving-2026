@@ -1213,6 +1213,10 @@ class AgentNode(Node):
     # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
+    # h2h_onset_soft 'drop m/s,n cycles' (e.g. '0.3,2'; '' = off): see h2hOnset. Only softens the first n commands of a new H2H limit
+    self.declare_parameter('h2h_onset_soft', '')
+    on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
+    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1])) if on_ else None
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -3096,6 +3100,11 @@ class AgentNode(Node):
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
       self.h2h_bind_mono = time.monotonic()   # (12/17 P44 h2h_cap_ramp) the cap cut the command this scan
+    if self.on_cfg:
+      try:
+        self.h2hOnset(action, vc_, teleop_active, time.monotonic())
+      except Exception as e:              # noqa: BLE001 (the cut stays as it is)
+        self.get_logger().error(f'[h2h] onset failed: {e!r}', throttle_duration_sec=2.0)
     if self.gg_mode > 0 and self.odom_speed is not None:
       try:                                # (12/17 Codex r190 B6) grip guard: a ceiling after every other stage, before the slew memory
         self.gripGuard(action, scan_msg, now_t, teleop_active, fb_now)
@@ -6594,6 +6603,7 @@ class AgentNode(Node):
           applied = True
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
+    self.on_want = float(before)             # (h2h_onset_soft) what the car wanted before the H2H cut
     h.write_log(before, float(action[1]), applied)
 
   def followSmooth(self, raw, now_):
@@ -6740,6 +6750,30 @@ class AgentNode(Node):
     except Exception:                      # noqa: BLE001
       return False
     return True
+
+  def h2hOnset(self, action, vc, teleop_active, now_):
+    '''(12/17, car 1045 t 339.9) h2h_onset_soft 'drop,n': a NEW H2H limit while the motor still pushes (last command above the wheel
+    speed) was a step 4.87 -> 3.69 m/s at 4.5 m/s in one cycle -> VESC fault 4. The first n cycles go no lower than wheel - drop, then
+    as before. Not at urgency 2, never above the last command, never when another stage (below the H2H limit) set the command'''
+    if vc is None or teleop_active or self.odom_speed is None or self.prev_speed_cmd is None:
+      return
+    prev = float(self.prev_speed_cmd)
+    if float(vc) >= prev - 1e-3:
+      return                                # the limit does not cut anything
+    if now_ - getattr(self, 'on_bind', -1e9) > 0.2:
+      self.on_left = self.on_cfg[1] if prev > float(self.car_to_policy_speed(self.odom_speed)) else 0      # a new limit, motor pushing
+    self.on_bind = now_
+    if getattr(self, 'on_left', 0) <= 0:
+      return
+    self.on_left -= 1
+    if getattr(self, 'h2h_urgent', 0) >= 2 or float(action[1]) < float(vc) - 1e-3:
+      return
+    fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
+    if float(self.odom_speed) > 1.0 and fl > float(action[1]):
+      self.on_n = getattr(self, 'on_n', 0) + 1
+      if self.on_left == self.on_cfg[1] - 1:
+        self.get_logger().info(f'[h2h] soft onset: wheel {float(self.odom_speed):.2f}, command {prev:.2f} -> {fl:.2f} (limit {float(vc):.2f})')
+      action[1] = fl
 
   def h2hRamp(self, cmd, cut):
     '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above
