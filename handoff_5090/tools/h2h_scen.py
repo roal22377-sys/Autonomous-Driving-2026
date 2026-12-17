@@ -36,6 +36,9 @@
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
   hs_prog=f / hs_crash=f / cc_cwhs=f  (11:15, NEWS 11:06 818 / 819) inside race-line s [hs_lo, hs_hi) (4.0-17.3): progress reward x hs_prog, crash
                 penalty x hs_crash, and the sector wall-clearance cost (cc_cw) of the windows starting below hs_hi x cc_cwhs
+  hs_pace=f     (13:05, NEWS 12:52 ask 2) inside race-line s [hs_lo, hs_hi): the dense pace reward (gpu_sim pace_reward, already floored) x hs_pace
+  hybmid=s / hybs2=w  (13:05, NEWS 12:52) with hyb: the BC weight inside [hybmid, hybhi) is hybs2 instead of hyb (rest of the window keeps hyb)
+  lbr_lo / lbr_hi  (13:05, NEWS 12:52) braking load scale per episode uniform [lbr_lo, lbr_hi] WITHOUT modefix (only the brake is randomised)
   modefix=1     (10:15, NEWS 09:57 BUG) GpuH2HEnv.__init__ overwrites the base class's string self.mode ('train') with its per-env H2H mode tensor, so
                 every `self.mode == 'train'` in gpu_sim is False in --h2h runs (no s2r randomisation, no start mix / approach starts, no hpe). With
                 modefix the tensor is kept as a tensor subclass that compares to STRINGS like the base mode -> randomisation + starts ON again
@@ -99,7 +102,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
          hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0,
-         modefix=0.0, hpe_force=0.0, hs_prog=1.0, hs_crash=1.0, hs_lo=4.0, hs_hi=17.3, cc_cwhs=1.0,
+         modefix=0.0, hpe_force=0.0, hs_prog=1.0, hs_crash=1.0, hs_lo=4.0, hs_hi=17.3, cc_cwhs=1.0, hs_pace=1.0, hybmid=0.0, hybs2=0.0, lbr_lo=0.0, lbr_hi=0.0,
          hybself=0.0, hybadd1=(0.0, 0.0, 0.0, 0.0, 0.0), hybadd2=(0.0, 0.0, 0.0, 0.0, 0.0), hyblock=0.45)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
@@ -255,6 +258,12 @@ def _line_s(self):
 
 def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     out = _reset(self, idx, tracks=tracks, poses=poses, start_modes=start_modes)
+    if S['lbr_hi'] > 0 and getattr(self, 'loadx_b', None) is not None:
+        i_ = torch.arange(self.N, device=self.device) if idx is None else idx
+        self.loadx_b[i_] = float(S['lbr_lo']) + (float(S['lbr_hi']) - float(S['lbr_lo'])) * torch.rand(i_.numel(), device=self.device, dtype=self.loadx_b.dtype)
+        if not getattr(self, '_lbr_said', False):
+            self._lbr_said = True
+            print(f'[scen] lbr: braking load scale per episode uniform [{S["lbr_lo"]}, {S["lbr_hi"]}] -> mean {float(self.loadx_b.mean()):.3f} sd {float(self.loadx_b.std()):.3f}', flush=True)
     if S['modefix'] > 0 and getattr(self, 's_ok', False) and not getattr(self, '_mf_said', False):
         self._mf_said = True
         print(f"[scen] modefix: mode == 'train' -> {self.mode == 'train'} | type {type(self.mode).__name__} | mu std {float(self.mu.std()):.4f} | a_acc std {float(self.a_acc.std()):.4f} | speed_gain std {float(self.speed_gain.std()):.4f}", flush=True)
@@ -642,11 +651,13 @@ def _fstep_p(self, action):
 
 def _frew_p(self, idx, cmd, lap_done):
     rew, comps = _frew(self, idx, cmd, lap_done)
-    if (S['hs_prog'] != 1.0 or S['hs_crash'] != 1.0) and getattr(self, 's_ok', False) and isinstance(comps, dict):
+    if (S['hs_prog'] != 1.0 or S['hs_crash'] != 1.0 or S['hs_pace'] != 1.0) and getattr(self, 's_ok', False) and isinstance(comps, dict):
         ls_ = _line_s(self)[idx]
         w_ = ((ls_ >= float(S['hs_lo'])) & (ls_ < float(S['hs_hi']))).to(rew.dtype)
         if S['hs_prog'] != 1.0 and 'forward_reward' in comps:
             rew = rew + (float(S['hs_prog']) - 1.0) * comps['forward_reward'].to(rew.dtype) * w_
+        if S['hs_pace'] != 1.0 and 'pace_reward' in comps:
+            rew = rew + (float(S['hs_pace']) - 1.0) * comps['pace_reward'].to(rew.dtype) * w_
         if S['hs_crash'] != 1.0 and 'collision_cost' in comps:
             rew = rew + (1.0 - float(S['hs_crash'])) * comps['collision_cost'].to(rew.dtype) * w_
     if S['shrev'] > 0 and getattr(self, 'sh_rev', None) is not None:
@@ -834,6 +845,7 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             src = src.replace(a_, a_ + "        if len(_HYS) == T:\n"
                               "            _hs = torch.stack(_HYS).reshape(M)\n"
                               "            HYM = ((_hs >= _HYB_LO) & (_hs < _HYB_HI)).float()\n"
+                              "            HYW = torch.where(_hs >= _HYB_MID, torch.full_like(_hs, _HYB_W2R), torch.ones_like(_hs))\n"
                               "            if _HYB_SELF:\n"
                               "                _dl = torch.zeros_like(_hs)\n"
                               "                for (_a0, _a1, _b0, _b1, _v) in _HYB_ADD:\n"
@@ -848,16 +860,16 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
                               "            if it % 5 == 0:\n"
                               "                print(f'[hyb] teacher window share {100 * float(HYM.mean()):.1f} % of the rollout steps', flush=True)\n"
                               "        else:\n"
-                              "            HYM = HYT = None\n")
+                              "            HYM = HYT = HYW = None\n")
             import re as _re
             m_ = _re.search(r"\n( +)(\(\(pg \+ bc_w \* bc[^\n]*\* w_\)\.backward\(\)\n)", src)
             assert m_ is not None, 'h2h_scen hyb: loss line not found'
             ind_, line_ = m_.group(1), m_.group(2)
-            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - ((REF[idx] + HYT[idx]) if _HYB_SELF else HYT[idx])) ** 2).sum(-1) * HYM[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
+            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - ((REF[idx] + HYT[idx]) if _HYB_SELF else HYT[idx])) ** 2).sum(-1) * HYM[idx] * HYW[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
                     + ind_ + line_.replace("(pg + bc_w * bc", "(pg + bc_w * bc + _hyl", 1))
             src = src.replace(ind_ + line_, new_, 1)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc']),
-             '_HYS': [], '_HYB': _hyb, '_HYB_SELF': S['hybself'] > 0, '_HYB_ADD': [tuple(float(q) for q in S['hybadd1']), tuple(float(q) for q in S['hybadd2'])], '_HYB_LOCK': float(S['hyblock']), '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']),
+             '_HYS': [], '_HYB': _hyb, '_HYB_SELF': S['hybself'] > 0, '_HYB_ADD': [tuple(float(q) for q in S['hybadd1']), tuple(float(q) for q in S['hybadd2'])], '_HYB_LOCK': float(S['hyblock']), '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']), '_HYB_MID': (float(S['hybmid']) if S['hybmid'] > 0 else 1e9), '_HYB_W2R': ((float(S['hybs2']) / float(S['hyb'])) if (S['hybmid'] > 0 and S['hyb'] > 0) else 1.0),
              '_HYLS': ((lambda e_: _line_s(e_) + 100.0 * e_.n_laps.to(F64)) if S['hyblap'] > 0 else _line_s)}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
