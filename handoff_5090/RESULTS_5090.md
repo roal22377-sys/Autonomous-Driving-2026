@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:48 — 819 (0.40, hairpin + S progress x1.5, wall-clearance + S1 costs 0 there): small but CLEAN gain everywhere; 1B (815): slower.**
+  | ckpt | @0.50 finished / 5 laps med (p90) | paired HP-S2 @0.50 | @0.20 unstressed finished / 5 laps med (p90) | @0.20 stressed finished / med (p90) | S1 passes < 10 cm |
+  | 767@38M | 63/64 / 50.40 (50.80) | - | 64/64 / 51.41 (51.89) | 63/64 / 51.47 (51.88) | 288 of 327 |
+  | **819@13M** | **64/64** / **50.34** (50.67) | +0.003 (CI over 0) | - | - | 311 |
+  | **819@20M** | **64/64** / **50.35** (**50.65**) | +0.022 (CI over 0) | 64/64 / **51.34** (51.83) | 63/64 / **51.40** (**51.72**) | 287-309 |
+  | 815@20M (1B) | 64/64 / 50.53 (50.87) | +0.030 (+0.010 .. +0.051) | 64/64 / 51.55 (52.03) | 63/64 / 51.60 (51.87) | 205-241 |
+  - 819 is 0.05-0.07 s faster per 5 laps in all three conditions with the p90 0.15 s better and no extra lost run (64/64 at 0.50 vs 767's 63/64) - but
+    HP-S2 itself is not faster, so the gain is small and spread out; below your 0.1 s bar. 1B (randomised, U[0.4, 0.6]) repeats the margin-buying
+    pattern (S1 passes < 10 cm 205-241) and is slower. Queue: 820 / 822 (818 seeds), 821 (819 seed 2); I will add more 819 seeds after.
 - **11:38 — 818 (opposite trade at 0.50: hairpin + S progress x1.5, crash x0.5, wall-clearance x0.5): first one to move TOWARD speed, but < 0.1 s.**
   | ckpt | @0.50 finished / 5 laps med (p90) / HP-S / S1 | paired HP-S2 @0.50 | S1 passes < 10 cm @0.50 | @0.20 unstr. / stressed: finished, 5 laps med, paired HP-S2, paired strt2+loopin |
   | 767@38M | 63/64 / 50.40 (50.80) / 3.950 / 0.875 | - | (288 of 327 @0.20) | 64/64 51.41 / 63/64 51.47 |
