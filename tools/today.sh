@@ -91,6 +91,8 @@ N[82]="78 + (1) 뒤따라가다 나던 가짜 충돌 정지 수정 (0853에서 3
 M[82]=race675g_finL_vgm_h2h_fastrel_b82
 N[83]="82 + 앞차 따라가기 개선: 속도 명령을 부드럽게, 앞차가 떠나면 바로 출발, 앞차가 사라지면 0.5초 안에 모델 속도로. 혼자 달릴 때는 82와 같음"
 M[83]=race675g_finL_vgm_h2h_fastrel_b83
+N[81]="[아직 확인 안 됨 - 주행 금지] 83 + 헤어핀 진입 전에 왼쪽으로 1도 더 꺾기 (s 4.15~6.05, 혼자 달릴 때만, 안전 조건 안에서만). 시뮬 5랩 합계 50.72 → 50.58초 (6번 중 5번 빠름), 충돌 0. 대신 헤어핀 안쪽 벽이 2~3 cm 가까워짐. 다른 시드로 확인 중"
+M[81]=race675g_finL_vgm_h2h_fastrel_b81
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
