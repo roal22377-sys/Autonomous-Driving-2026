@@ -997,6 +997,19 @@ def run_sit(a):
                       float(bool(getattr(node.carpv, 'was_valid', False))), int(st['contact']), st['opp']['d'] if st['opp']['on'] else np.nan,
                       *pose_err(node, st), *trk_n(node, st), st['opp']['v'] if st['opp']['on'] else np.nan,
                       float(bool(getattr(getattr(node, 'h2h', None), 'follow_on', False)))))
+            if os.environ.get('TRKLOG') and t - t_start < 4.0:       # (12/17 edge) why no cap after a start: every track + what the planner counted
+                try:
+                    h_ = ctx_['node'].h2h
+                    ol_ = getattr(h_, 'obs_last', None)
+                    ids_ = [o['id'] for o in ol_[1]] if ol_ is not None else []
+                    tl_ = float(ol_[0]) if ol_ is not None else float('nan')
+                    print(f"[trk] run {r} t {t - t_start:.2f} now {t:.2f} v {st['v']:.2f} gap {st['gap']:.2f} step@ {tl_:.2f} det@ "
+                          f"{float(h_.last_det['stamp']) if h_.last_det is not None else -1:.2f} nobs {len(h_.last_det['obs']) if h_.last_det is not None else -1} cap {h_.v_cap} cmd {speed_cmd:.2f} "
+                          f"unconf {h_.stats.get('unconfirmed', 0)} sskip {h_.stats.get('static_skip', 0)} drops {h_.last_det.get('drops') if h_.last_det is not None else None} | "
+                          + ' ; '.join(f"id {q.id} conf {int(q.confirmed)} n {q.n} age {tl_ - float(q.t_first):.2f} size {float(q.size):.2f} static {q.static} everdyn {int(q.ever_dynamic)} "
+                                       f"vis {int(q.visible)} s {float(q.x[0]):.2f} d {float(q.x[2]):.2f} vs {float(q.x[1]):.2f} COUNTED {int(q.id in ids_)}" for q in h_.trk.tracks), flush=True)
+                except Exception as e_:      # noqa: BLE001
+                    print('[trk] failed', repr(e_), flush=True)
             if st['done']:
                 done = True
                 crash = not st['success']
