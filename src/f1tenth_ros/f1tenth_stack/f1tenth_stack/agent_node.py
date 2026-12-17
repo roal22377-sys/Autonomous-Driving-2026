@@ -1182,10 +1182,9 @@ class AgentNode(Node):
     # = the last good pose is held while the car has not moved. Replay (tools/start_gate_replay.py, gate 1.0 s): 0534 hold 5.1 -> 0.06 s,
     # 0537 0.45 -> 0.0 s, 0130 / 0236 / 0454 unchanged. False = old (needs loc_still_m > 0 to do anything)
     self.declare_parameter('race_start_gate_still', False)
-    # (12/17 14:00, sim on 94926554: put down at s 42.7 turned -60 deg -> NEVER restarted, 3 of 3) the search after a crash measures the
-    # heading of a place against this line: '' = the course CENTERLINE (old), 'race' = the RACE LINE. In corners the two differ by up to
-    # 43 deg, so a car turned 60 deg from its driving direction counted as 95 deg, beyond every heading limit. Only the race hold's
-    # search (self.race.rel) uses it; the start by click / start search is another code path (utils/localizer.py CarPreview.start)
+    # (12/17 14:00, sim on 94926554: put down at s 42.7 turned -60 deg -> NEVER restarted, 5 of 5) the search after a crash measures the
+    # HEADING of a place against: '' = the course centerline (old), 'race' = the race line (GlobalSearch.set_head_line; places, distances
+    # and progress stay on the centerline). Only the race hold's search; the start (click, start search, grid prior) is unchanged
     self.declare_parameter('race_head_line', '')
     self.declare_parameter('race_reloc', '')           # Relocator / GlobalSearch overrides 'key=value,...' (utils/relocalize.py)
     self.declare_parameter('race_stuck', '')           # StuckDetector overrides 'key=value,...' (utils/race_mode.py)
@@ -3310,16 +3309,19 @@ class AgentNode(Node):
       self.get_logger().warn(f'[race] global search on its own map {md} ({len(loc.pts)} wall cells, same frame as map_dir)')
     elif md:
       self.get_logger().error(f'[race] race_map_dir {md} not found: the global search uses map_dir')
+    gs = GlobalSearch(loc, np.load(course)['centerline'], **ov)
     hl_ = str(self.get_parameter('race_head_line').value or '')
-    if hl_ not in ('', 'race'):
+    if hl_ == 'race':
+      gs.set_head_line(np.load(course)['raceline'])
+      self.get_logger().warn('[race] the search after a crash measures headings against the RACE LINE (race_head_line)')
+    elif hl_:
       self.get_logger().error(f"[race] race_head_line '{hl_}' unknown ('' or 'race'): centerline used")
-    gs = GlobalSearch(loc, np.load(course)['raceline' if hl_ == 'race' else 'centerline'], **ov)
     self.race = EasyDict(state='drive', armed=False, det=StuckDetector(**self._kv(self.get_parameter('race_stuck').value)),
                          rel=Relocator(gs, **ov), lock=threading.Lock(), thread=None, accepted=None, why='', t0=0.0,
                          carried=False, crash_scan=None, retries=0, n_hold=0, n_restart=0, t_restart=-1e9, last_cmd=0.0,
                          last_steer=0.0, out=0.0, last_t=None, searches=0, log_t=0.0)
     self.get_logger().warn(f'[race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself '
-                           f'({len(gs.grid)} search poses, headings against the {"race line" if hl_ == "race" else "centerline"}, {time.monotonic() - t0:.1f} s)')
+                           f'({len(gs.grid)} search poses, {time.monotonic() - t0:.1f} s)')
     self.race.grid = self.raceGridInit()
 
   def raceGridInit(self):
@@ -3332,6 +3334,8 @@ class AgentNode(Node):
     R = self.race
     gs = copy.copy(R.rel.gs)              # shares the search grid / map; own ICP effort (race_grid_gs)
     gs.c = dict(gs.c, **self._kv(self.get_parameter('race_grid_gs').value))
+    if gs.head is not None:
+      gs.set_head_line(None)              # the start search keeps the centerline headings (race_head_line: after a crash only)
     spots, auto = [], False
     for it in txt.split(';'):
       if it.strip().lower() == 'auto':
