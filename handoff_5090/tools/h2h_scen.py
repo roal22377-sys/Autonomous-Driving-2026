@@ -34,6 +34,8 @@
                 k ~ U(sagr_k) (0-10 %, car 16.6 -> 15.1 V) over T ~ U(sagr_t) (20-80) s of the episode, on top of the per-episode ranges; the RMA
                 privileged extrinsics see the drifting a_acc
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
+  hs_prog=f / hs_crash=f / cc_cwhs=f  (11:15, NEWS 11:06 818 / 819) inside race-line s [hs_lo, hs_hi) (4.0-17.3): progress reward x hs_prog, crash
+                penalty x hs_crash, and the sector wall-clearance cost (cc_cw) of the windows starting below hs_hi x cc_cwhs
   modefix=1     (10:15, NEWS 09:57 BUG) GpuH2HEnv.__init__ overwrites the base class's string self.mode ('train') with its per-env H2H mode tensor, so
                 every `self.mode == 'train'` in gpu_sim is False in --h2h runs (no s2r randomisation, no start mix / approach starts, no hpe). With
                 modefix the tensor is kept as a tensor subclass that compares to STRINGS like the base mode -> randomisation + starts ON again
@@ -97,7 +99,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
          hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0,
-         modefix=0.0, hpe_force=0.0,
+         modefix=0.0, hpe_force=0.0, hs_prog=1.0, hs_crash=1.0, hs_lo=4.0, hs_hi=17.3, cc_cwhs=1.0,
          hybself=0.0, hybadd1=(0.0, 0.0, 0.0, 0.0, 0.0), hybadd2=(0.0, 0.0, 0.0, 0.0, 0.0), hyblock=0.45)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
@@ -461,13 +463,15 @@ def _cc_cost(self, idx):
             c = c + float(S['cc_hpw']) * dt * torch.where(m_h, ((thr_h - dw_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
     if S['cc_cw'] > 0:                       # (04:40, NEWS 04:30 / 04:35) SECTOR wall clearance: car centre closer than thr to a wall inside the windows
         cw_ = S['cc_cwin']                       # (triplets lo, hi, thr in race-line s; hairpin entry / hairpin exit + S1 / loop - NOT the straight or the last corner)
-        mw_ = torch.zeros_like(c, dtype=torch.bool); th_ = torch.zeros_like(c)
+        mw_ = torch.zeros_like(c, dtype=torch.bool); th_ = torch.zeros_like(c); wsc_ = torch.ones_like(c)
         for k_ in range(0, len(cw_), 3):
             m_ = (ls >= cw_[k_]) & (ls < cw_[k_ + 1])
             mw_ = mw_ | m_; th_ = torch.where(m_, torch.full_like(th_, float(cw_[k_ + 2])), th_)
+            if S['cc_cwhs'] != 1.0 and float(cw_[k_]) < float(S['hs_hi']):
+                wsc_ = torch.where(m_, torch.full_like(c, float(S['cc_cwhs'])), wsc_)
         if bool(mw_.any()):
             dw_ = self.bank.dt_lookup(tid, self.state[idx, 0], self.state[idx, 1]).to(F64)
-            c = c + float(S['cc_cw']) * dt * torch.where(mw_, ((th_ - dw_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
+            c = c + float(S['cc_cw']) * dt * wsc_ * torch.where(mw_, ((th_ - dw_) / 0.05).clamp(min=0.0, max=1.0), torch.zeros_like(c))
     if S['cc_dip'] > 0:                      # (00:20) brake-then-accelerate within 1.5 m in the zone
         vc = self.prev_speed_cmd[idx]; pk, pks, mn, din = self.cc_pk[idx], self.cc_pks[idx], self.cc_mn[idx], self.cc_in[idx]
         zone = (ls >= S['cc_dipwin'][0]) & (ls < S['cc_dipwin'][1])
@@ -638,6 +642,13 @@ def _fstep_p(self, action):
 
 def _frew_p(self, idx, cmd, lap_done):
     rew, comps = _frew(self, idx, cmd, lap_done)
+    if (S['hs_prog'] != 1.0 or S['hs_crash'] != 1.0) and getattr(self, 's_ok', False) and isinstance(comps, dict):
+        ls_ = _line_s(self)[idx]
+        w_ = ((ls_ >= float(S['hs_lo'])) & (ls_ < float(S['hs_hi']))).to(rew.dtype)
+        if S['hs_prog'] != 1.0 and 'forward_reward' in comps:
+            rew = rew + (float(S['hs_prog']) - 1.0) * comps['forward_reward'].to(rew.dtype) * w_
+        if S['hs_crash'] != 1.0 and 'collision_cost' in comps:
+            rew = rew + (1.0 - float(S['hs_crash'])) * comps['collision_cost'].to(rew.dtype) * w_
     if S['shrev'] > 0 and getattr(self, 'sh_rev', None) is not None:
         rew = rew - float(S['shrev']) * self.sh_rev[idx]
     if S['shchg'] > 0 and getattr(self, 'sh_diff', None) is not None:
