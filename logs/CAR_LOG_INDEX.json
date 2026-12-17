@@ -3496,6 +3496,181 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0720_extracted"
+  },
+  {
+   "run": "1217_0811",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b70_755_g0",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b70_755_g0.yaml",
+   "checkpoint": "results/rma_main1205/755/adapt/eval49M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "c38677b8",
+   "notes": "Run 73 (b70 + 755), agent restarted at 08:14 with race_grid OFF (_g0) because the grid prior overrode the user's loc_gui click (x 7.96 y 6.77) and the 99 % start search; after that: start at x 7.77 y 6.85 (99 %, near the given pose), r -> wheels 70 ms. 16.4 -> 15.6 V. 3 releases: solo laps 10.05 / 10.34 / 9.92 / 10.19 / 10.22 / 10.82 / 10.07 / 9.94 / 10.12 / 9.82 / 10.27 / 10.45 / 10.27 (best 9.82), then H2H with the opponent car (laps 11.66 / 13.67 / 11.35). 0 VESC faults, 0 HOLD/crash. 101 'localization lost' msgs, bursts of 25 / 13 / 23 per 30 s while the opponent car was close. Start gate: blocked > 15 s by an object (+66.8), > 2 s near a mapped wall (+131.5, +267.9), pose lost at launch held 11.1 s (+155). Opponent: following at 1.94 m/s with gap 2.37 m OK; one static stop at s 43.4 with min gap -0.72 m. Ghost caps solo: s 26.4 x2-3 (cap 5.1-7.1 at 8.5 m/s), s 43.4. agent_node_run76_0808.log = run 76 (767) node log of the lap-1 loop crash.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_755",
+    "b70",
+    "grid_off",
+    "h2h_opponent_car",
+    "localization_lost"
+   ],
+   "laps": [
+    10.07,
+    10.36,
+    9.94,
+    10.22,
+    10.24,
+    10.1,
+    11.69,
+    9.96,
+    10.14,
+    9.84,
+    10.6,
+    13.69,
+    10.29,
+    10.47,
+    10.29,
+    11.37
+   ],
+   "sum5": 50.83,
+   "fault_t": [],
+   "auto_s": 429.7,
+   "battery_v": [
+    16.3,
+    15.75
+   ],
+   "loc_valid_pct": 98.9,
+   "auto_stops": 3,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0811_extracted"
+  },
+  {
+   "run": "1217_0849",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b77",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b77.yaml",
+   "checkpoint": "results/rma_main1205/767/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "58d5495f",
+   "notes": "Run 77 (b77 + 767, H2H v18s3, grid off) SOLO, 16.4 -> 16.2 V (min 15.9). 6 laps: 10.29 / 9.90 / 9.81 / 10.02 / 9.92 / 9.87 -> laps 1-5 = 49.94 s (first standing 5 laps under 50 s today), laps 2-6 = 49.52 s. 0 VESC, 0 crash/HOLD, **H2H ghost caps 0 (cap active 0 %)**, 5 'localization lost' msgs. r -> wheels 76 ms; ready OK only at node +43.4 s. Sector medians: hairpin entry 1.14, hairpin exit 0.96, S1 0.86, S2 1.22, loop entry 0.71, loop 1.04, loop exit 0.79, last 0.94.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_767",
+    "b77",
+    "grid_off",
+    "solo",
+    "best_5lap"
+   ],
+   "laps": [
+    10.31,
+    9.92,
+    9.84,
+    10.04,
+    9.94,
+    9.9
+   ],
+   "sum5": 50.05,
+   "fault_t": [],
+   "auto_s": 69.7,
+   "battery_v": [
+    16.3,
+    16.0
+   ],
+   "loc_valid_pct": 99.7,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0849_extracted"
+  },
+  {
+   "run": "1217_0853",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b77",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b77.yaml",
+   "checkpoint": "results/rma_main1205/767/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "58d5495f",
+   "notes": "Run 77 (b77 + 767, H2H v18s3, grid off) test 4: REAL OPPONENT CAR driven by the user ahead of us (opponent 0.9-2.5 m/s). 16.3 -> 15.7 V. Laps 10.69 / 27.12 / 18.63 / 21.32 / 22.94 / 21.56 / 10.92 (middle laps = following the slow opponent). r -> wheels 79 ms, ready OK +32.9 s. 1 VESC fault-4 t 84.9 (cmd 1.17 -> 0.37 at 2.1 m/s while trailing). HOLD x3 'wheels turn, the scan is frozen' at (10.15, 7.69) / (9.48, 7.59) / (6.01, 6.93) on the top straight right after +59 s -> RESTART after 8.0 / 2.9 / 2.0 s. Following: 12 episodes, gap median 1.9-4.3 m, |ego-target| 0.45-1.5 m/s; close: t 180.6 loop exit s 41.4 opponent first seen at 0.73 m at 4.7 m/s -> min gap -0.31 m (contact); t 138.1 s 39.0 min 0.30 m; t 184.5 min 0.26 m; t 95.0 min 0.50 m. 'localization lost' 20 msgs (0811: 101). PF 10-16 steps/s while driving, p95 82-125 ms, process CPU 120-132 %.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_767",
+    "b77",
+    "grid_off",
+    "h2h_opponent_car",
+    "vesc_fault",
+    "restart"
+   ],
+   "laps": [
+    27.15,
+    18.65,
+    21.34,
+    22.96,
+    21.59
+   ],
+   "sum5": 111.69,
+   "fault_t": [
+    84.9
+   ],
+   "auto_s": 177.6,
+   "battery_v": [
+    16.2,
+    15.8
+   ],
+   "loc_valid_pct": 91.7,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_0853_extracted"
+  },
+  {
+   "run": "1217_1045",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b85",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b85.yaml",
+   "checkpoint": "results/rma_main1205/767/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "1c9a836b",
+   "notes": "Build 85 (767 + pre-hairpin steer_add), one session, 2 releases, 16.6 V start (min 15.8, end 16.1). STINT 1 (release 1, driving t 176.7): SOLO laps 10.64 / 9.92 / 9.77 / 9.95 / 10.02 / 10.04 / 10.07 -> laps 1-5 = 50.30 s, laps 2-6 = 49.70 s. Then the user's real opponent car joined (driving t ~247): laps 21.54 (following a 1.4 m/s target, gap med 2.5 m) / 12.35 / 10.32 / 14.97; loop-exit object first seen at 0.37 m at 5.8 m/s (did not stop, s 40.9, t 267.5); start-straight STOP needing 7.2 m/s^2 (t 291.7) + VESC fault-4 (t 293.0, cmd 1.89->0.85); HOLD 1 'driving command, no motion' at (15.49, 2.72), restart after 7.3 s; follow at s 40 with cap 0 share 28 %; VESC fault-4 at t 339.9 while following (s 16); stood ~16 s at the hairpin entry (6.70, 3.55) behind an object 0.22 m away (h2h STOP held 22 s) until the user took over at t 350.4. STINT 2 (release 2, start search 'near the given pose' 97 %): SOLO 10.84 / 10.05 / 9.92 / 10.07 (4 laps). Solo sector medians 85 vs 77(0849): hairpin entry 1.10 vs 1.15 (-0.05), S2 1.15 vs 1.20 (-0.05), hairpin exit +0.03, S1 +0.05, straight +0.05, loop exit +0.03 -> net same lap. steer_add applied in ~1/3 of window steps (blocked mostly by ey / epsi / h2h). Ready OK at node +19 s (3 s after the first command), was 33-43 s. 27 'localization lost' msgs. r -> wheels 109 / 100 ms.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_767",
+    "b85",
+    "steer_add",
+    "solo",
+    "h2h_real_opponent"
+   ],
+   "laps": [
+    10.66,
+    9.94,
+    9.79,
+    9.97,
+    10.04,
+    10.07,
+    10.09,
+    12.37,
+    10.35,
+    15.0,
+    10.86,
+    10.07,
+    9.94,
+    10.09
+   ],
+   "sum5": 50.4,
+   "fault_t": [
+    293.0,
+    339.9
+   ],
+   "auto_s": 268.0,
+   "battery_v": [
+    16.5,
+    16.0
+   ],
+   "loc_valid_pct": 97.6,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1045_extracted"
   }
  ]
 }

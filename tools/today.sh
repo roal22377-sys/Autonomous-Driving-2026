@@ -79,6 +79,24 @@ N[75]="74 + 5090 랩타임 후보 755@49M (73과 같은 모델)"
 M[75]=race675g_finL_vgm_h2h_fastrel_b74_755
 N[76]="74 + 5090 새 랩타임 후보 767@38M (755 계열: 헤어핀~S 755보다 0.08초 빠름(시뮬 짝 비교), 랩 갈수록 느려지는 문제 대응 학습, 루프 조향 검사 통과). 실차 처음"
 M[76]=race675g_finL_vgm_h2h_fastrel_b74_767
+N[77]="76 + H2H 유령 수정 (같은 자리 3번 이상 꽉 찬 물체 / 확정된 차에만 감속, 루프 속도 묶임 해제) + 출발 grid 고침 (클릭이 항상 이김)"
+M[77]=race675g_finL_vgm_h2h_fastrel_b77
+N[78]="77 + 출발 대기 줄임: r 출발 때 앞 물체/벽 대기 최대 1초 (전에는 15초/2초), 위치가 2초 안에 맞았으면 위치 대기 최대 1초 (전에는 10초). 충돌 뒤 재출발은 77과 같음"
+M[78]=race675g_finL_vgm_h2h_fastrel_b78
+N[79]="77과 똑같은 노드 + 모델 755 (77 vs 79 = 모델만 다른 공정 비교)"
+M[79]=race675g_finL_vgm_h2h_fastrel_b77_755
+N[80]="78 + 출발 헛돎 제한 (첫 출발만, r 뒤 0.6초: 바퀴 속도 상한 2.0→1.5→1.9 m/s, 그 뒤 +6 m/s^2로 모델 명령까지; 재출발·주행 중엔 안 씀, 나머지 78과 같음). 실차 0610/0716/0811: 출발 0.6초에 바퀴 0.59 m vs 차체 0.26 m (헛돎), 바퀴 돌고 4 m까지 1.64~1.72초. 시뮬은 헛돎이 없어서 4 m까지 0.3초 느림 = 실차로만 판단. 한 번 띄울 때 첫 r만 80 (B), 같은 세션 두 번째 r는 78과 같음 (A) -> 세션마다 B·A 한 쌍, 3세션. 로그 [rule] launch_test 줄 확인"
+M[80]=race675g_finL_vgm_h2h_fastrel_b80
+N[82]="78 + (1) 뒤따라가다 나던 가짜 충돌 정지 수정 (0853에서 3번, 13초 낭비), (2) 멈춘 상대 뒤에서 0.4 m 더 일찍 멈춤 (0811은 범퍼 8 cm까지 붙었음), (3) 저속 정지 때 VESC 전류 줄임 (0853 VESC 오류의 원인). 혼자 달릴 때 명령은 78과 같음"
+M[82]=race675g_finL_vgm_h2h_fastrel_b82
+N[83]="82 + 앞차 따라가기 개선: 속도 명령을 부드럽게, 앞차가 떠나면 바로 출발, 앞차가 사라지면 0.5초 안에 모델 속도로. 혼자 달릴 때는 82와 같음"
+M[83]=race675g_finL_vgm_h2h_fastrel_b83
+N[84]="83 + 앞차 뒤에 멈췄다가 다시 출발할 때 4초쯤 기어가던 것 제거 (0.3~0.4초로). 시뮬: 움직이는 상대 6번 접촉 0, 벽 충돌 뒤 재출발은 83과 같음. 혼자 달릴 때는 83과 같음"
+M[84]=race675g_finL_vgm_h2h_fastrel_b84
+N[81]="[아직 확인 안 됨 - 주행 금지] 83 + 헤어핀 진입 전에 왼쪽으로 1도 더 꺾기 (s 4.15~6.05, 혼자 달릴 때만, 안전 조건 안에서만). 시뮬 5랩 합계 50.72 → 50.58초 (6번 중 5번 빠름), 충돌 0. 대신 헤어핀 안쪽 벽이 2~3 cm 가까워짐. 다른 시드로 확인 중"
+M[81]=race675g_finL_vgm_h2h_fastrel_b81
+N[85]="84 + 헤어핀 진입 전에 왼쪽으로 1도 더 꺾기 (혼자 달릴 때만). 시뮬 5랩 18쌍: 평균 -0.10초 (18번 중 14번 빠름), 충돌 0. 헤어핀 안쪽 벽이 2~3 cm 가까워짐. 뒤따라가기·앞차 뒤 재출발 개선(83·84) 포함"
+M[85]=race675g_finL_vgm_h2h_fastrel_b85
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
@@ -113,6 +131,28 @@ case "${1:-}" in
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"
     if grep -qE "^ *h2h_mode: *'?active'?" "$f"; then echo "[h2h] 이 설정은 H2H 켜짐 (active) — 결선과 같음"; else echo "[경고] 이 설정은 H2H가 active가 아님! 결선은 H2H 켜고 달림 -> 랩 Claude에 알리기 (계속하려면 Enter, 그만은 Ctrl+C)"; read -r _; fi
+    # (12/17 edge-case audit) 무엇을 싣고 달리나 + 오래된 파일 막기 (잘못된 번호 / 아침에 맵을 새로 딴 뒤 옛 맵 / 12/10에 만든 race 설정)
+    yv() { sed -n "s/^ *$1: *//p" "$f" | head -1 | sed "s/ \{1,\}#.*//; s/^['\"]//; s/['\"]$//"; }
+    MD=$(yv map_dir); RMD=$(yv race_map_dir); CRS=$(yv course); HC=$(yv h2h_cfg)
+    echo "[cfg] 모델 $(yv rma_ckpt) (algo $(yv algo_idx)) · 상한 $(yv speed_limit) · race_mode $(yv race_mode) · grid '$(yv race_grid)'"
+    echo "[cfg] 맵 $MD · 재출발 맵 ${RMD:-$MD} · 코스 ${CRS##*/} · H2H ${HC##*/}"
+    for x in "$CRS" "$MD" "${RMD:-$MD}" "$HC"; do
+      [ -z "$x" ] || [ -e "$x" ] || { echo "[error] 설정이 가리키는 파일 없음: $x  ->  tools/today.sh setup (git pull) 먼저"; exit 1; }
+    done
+    [ -n "$RMD" ] && [ "$RMD" != "$MD" ] && echo "[경고] map_dir $MD 와 race_map_dir $RMD 가 다름 (재출발 검색이 다른 맵을 봄)"
+    if [ "$1" = 90 ] && [ "${RACE_YAML_OK:-0}" != 1 ]; then
+      RD=$(git log -1 --format=%cd --date=format:%m%d -- "$f" 2>/dev/null || true)
+      if git diff --quiet HEAD -- "$f" 2>/dev/null && [ "$RD" != "$(date +%m%d)" ]; then
+        echo "[error] $f 는 오늘 만든 설정이 아님 (마지막 커밋 ${RD:-?}): $(sed -n 1p "$f" | cut -c1-90)"
+        echo "        오늘 맵을 새로 따서 tools/race_day.py로 만들고 커밋했을 때만 race. 아니면 RUN_TODAY ★★★ 칸의 번호로 달리기 (예: tools/today.sh 77)"
+        echo "        (그래도 이 파일로 달리려면: RACE_YAML_OK=1 tools/today.sh race)"; exit 1
+      fi
+    fi
+    NEWM=$(ls -d maps/run_* 2>/dev/null | sort | tail -1 || true)
+    if [ -n "$MD" ] && [ -n "$NEWM" ] && [[ "${NEWM##*/}" > "${MD##*/}" ]]; then
+      echo "[경고] 더 새 맵 $NEWM 이 있음 (이 설정의 map_dir = $MD). 오늘 맵을 새로 땄으면 race_day.py로 만든 설정(tools/today.sh race)으로"
+      [ "$DRY" = 1 ] || read -p "이 설정 그대로 달리려면 Enter (그만은 Ctrl+C): " _
+    fi
     [ "$DRY" = 1 ] && exit 0
     # (12/17 Codex r191 F) 고정(freeze) 중이면 pull 안 함: 검증한 코드 그대로 달림
     FZ="$(git rev-parse --git-path race_freeze)"
@@ -125,8 +165,11 @@ case "${1:-}" in
     echo; echo "== 지금 할 것 (docs/RUN_TODAY_1216.md 맨 위)"; sed -n '/^## ★★★/,/^### 후보/p' docs/RUN_TODAY_1216.md | head -40
     read -p "확인했으면 Enter (그만두려면 Ctrl+C): "
     # (12/17 02:30) car CPU capture for 150 s in the background (cause of the start-up slowdown): top 25 lines per second -> logs/cpu_1217_HHMM.txt (upload picks it up)
-    CPUF="logs/cpu_$(date +%m%d_%H%M%S).txt"; setsid nohup ssh -o ConnectTimeout=10 "${CAR_HOST:-jowonjun@10.106.0.73}" "top -b -d 1 -n 150 -w 220 | awk '/^top -/{n=0} {n++; if(n<=25) print}'" > "$CPUF" 2>/dev/null < /dev/null &
-    echo "[cpu] 차 컴퓨터 CPU 150초 기록 중 -> $CPUF"
+    # (12/17 08:13) the car CPU capture (top, ~10 % of a core for 150 s, inside the start and lap 1) only with CPU_CAPTURE=1
+    if [ "${CPU_CAPTURE:-0}" = 1 ]; then
+      CPUF="logs/cpu_$(date +%m%d_%H%M%S).txt"; setsid nohup ssh -o ConnectTimeout=10 $([ "${SSH_MUX:-1}" = 1 ] && echo "-o ControlMaster=auto -o ControlPath=/tmp/ds-ssh-%C -o ControlPersist=1800") "${CAR_HOST:-jowonjun@10.106.0.73}" "top -b -d 1 -n 150 -w 220 | awk '/^top -/{n=0} {n++; if(n<=25) print}'" > "$CPUF" 2>/dev/null < /dev/null &
+      echo "[cpu] 차 컴퓨터 CPU 150초 기록 중 -> $CPUF"
+    fi
     MODEL="preview_${M[$1]}" exec tools/drive_session.sh ;;
   *) sed -n 2,8p "$0"; for i in $(seq 99); do [ -n "${N[$i]:-}" ] && echo "  $i  ${N[$i]}"; done ;;
 esac

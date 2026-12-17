@@ -884,6 +884,24 @@ class H2H:
             self.stats['modes'][GB] += 1
             return np.asarray(feat, np.float32) if self.active else feat      # = preview_mod without a path and a cap
         self.idle_n = 0
+        # (12/17 edge case A17) tracks expire only inside trk.update = when a NEW detection comes. A dead / hung detection process is
+        # replaced by the node's own detection within ~1 s (detect), but with no output at all (that fails too) the last opponent stayed
+        # for good = a ghost cap / STOP. No new detection over track.no_det_s s of steps in a row with a valid pose: tracks unseen that
+        # long are dropped, as empty detections would do. The time starts again after a step gap (pose lost): a track from before the
+        # loss can still be matched by the first detection after it, as before
+        nd_ = float(self.trk.cfg.get('no_det_s') or 0.0)
+        if nd_ > 0:
+            if t - getattr(self, 'nd_step_t', -1e18) > 0.5 or t < getattr(self, 'nd_step_t', -1e18) \
+               or (det is not None and det['stamp'] != self.det_used):
+                self.nd_t0 = t
+            self.nd_step_t = t
+            if self.trk.tracks and t - self.nd_t0 > nd_:
+                old_ = [tr for tr in self.trk.tracks if t - tr.t_seen > nd_]
+                if old_:
+                    self.trk.tracks = [tr for tr in self.trk.tracks if t - tr.t_seen <= nd_]
+                    self.stats['no_det_drop'] = self.stats.get('no_det_drop', 0) + len(old_)
+                    print(f'[h2h] NO DETECTION OUTPUT for {t - self.nd_t0:.1f} s: {len(old_)} old track(s) dropped, driving without '
+                          'opponent detection', flush=True)
         s_e, d_e = lf.ego(ref[0], ref[1], i)
         row = dict(t=t, valid=1, pose_x=ref[0], pose_y=ref[1], pose_yaw=ref[2], ego_s=s_e, ego_d=d_e, ego_v=v)
         if det is not None:

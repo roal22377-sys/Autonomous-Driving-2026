@@ -34,6 +34,8 @@ from loc_view import read_params, read_walls, transform, verdict    # noqa: E402
 
 CAR_HOST = os.environ.get('CAR_HOST', 'jowonjun@10.106.0.73')
 SSH = ['ssh', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3', '-o', 'BatchMode=yes']
+if os.environ.get('SSH_MUX', '1') == '1':   # (12/17 P46) share drive_session's ssh connection: no new login on the car (polkit bursts)
+    SSH += ['-o', 'ControlMaster=auto', '-o', 'ControlPath=/tmp/ds-ssh-%C', '-o', 'ControlPersist=1800']
 CAR_ENV = ('export PYTHONPATH=$HOME/venv/torch210/lib/python3.8/site-packages:$PYTHONPATH && cd ~/ros2_ws && '
            'source /opt/ros/foxy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=6')
 
@@ -44,7 +46,7 @@ def main():
     ap.add_argument('--rate', type=float, default=4.0, help='[Hz] updates from the car')
     # (12/17) the race line is drawn (pink) to place the car by eye; purple mark = the 12/17 good standing starts
     # (s 0.5-1.0, 0.33 m right of the line, 8 deg right). No placement text (user: not needed; the car-side PLACE cost CPU)
-    ap.add_argument('--target_s', type=float, default=0.75, help='[m] start point along the race line (counter-clockwise)')
+    ap.add_argument('--target_s', type=float, default=None, help='[m] start point along the race line (counter-clockwise)')
     ap.add_argument('--target_d', type=float, default=-0.33, help='[m] wanted offset from the race line (+ = left)')
     ap.add_argument('--target_yaw', type=float, default=-8.0, help='[deg] wanted heading against the line (+ = left)')
     a = ap.parse_args()
@@ -90,7 +92,7 @@ def main():
 
     def read_once():
         if True:
-            cmd = SSH + [CAR_HOST, f'{CAR_ENV} && exec python3 tools/loc_view.py --yaml {yaml_rel} --stream --rate {a.rate}']
+            cmd = SSH + [CAR_HOST, f'{CAR_ENV} && exec python3 tools/loc_view.py --yaml {yaml_rel} --stream --no_rviz --rate {a.rate}']
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
             state['proc'] = p
             for line in p.stdout:
@@ -127,13 +129,14 @@ def main():
             return p[0], p[1], float(np.arctan2(seg[i, 1], seg[i, 0]))
 
         # the start target: s target_s, target_d off the line, target_yaw against it; plus the s 0.5-1.0 band on the line
-        tx, ty, th = line_frame(a.target_s)
-        tx, ty = tx - np.sin(th) * a.target_d, ty + np.cos(th) * a.target_d
-        tyaw = th + np.radians(a.target_yaw)
-        ax.arrow(tx, ty, 0.5 * np.cos(tyaw), 0.5 * np.sin(tyaw), width=0.05, color='tab:purple', alpha=0.45, zorder=4)
-        band = np.array([line_frame(s_)[:2] for s_ in np.linspace(0.5, 1.0, 6)])
-        ax.plot(band[:, 0], band[:, 1], '-', lw=4, color='tab:purple', alpha=0.35, zorder=3)
-        ax.annotate('START', (tx, ty), xytext=(8, -14), textcoords='offset points', color='tab:purple', fontsize=9)
+        if a.target_s is not None:   # (12/17 08:30) off by default: the race start spot is not known yet (user)
+            tx, ty, th = line_frame(a.target_s)
+            tx, ty = tx - np.sin(th) * a.target_d, ty + np.cos(th) * a.target_d
+            tyaw = th + np.radians(a.target_yaw)
+            ax.arrow(tx, ty, 0.5 * np.cos(tyaw), 0.5 * np.sin(tyaw), width=0.05, color='tab:purple', alpha=0.45, zorder=4)
+            band = np.array([line_frame(s_)[:2] for s_ in np.linspace(0.5, 1.0, 6)])
+            ax.plot(band[:, 0], band[:, 1], '-', lw=4, color='tab:purple', alpha=0.35, zorder=3)
+            ax.annotate('START', (tx, ty), xytext=(8, -14), textcoords='offset points', color='tab:purple', fontsize=9)
     ax.set_aspect('equal')
     ax.grid(alpha=0.25)
     on_pts, = ax.plot([], [], '.', ms=3, color='tab:green')

@@ -2,6 +2,77 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★★★ (11:05) P51 — run 85 (10:45, b85 = 767 + pre-hairpin steer_add), one session: SOLO 7 laps → real opponent car → SOLO 4 laps. Log `logs/run_1217_1045_extracted` (car 1c9a836b)
+
+**Lap times**
+- Stint 1 SOLO (standing start): 10.64 / 9.92 / **9.77** / 9.95 / 10.02 / 10.04 / 10.07 → laps 1–5 **50.30 s**, laps 2–6 **49.70 s** (77 at 08:49: 49.94 / 49.52).
+- Stint 2 SOLO (2nd release, 4 laps): 10.84 / 10.05 / 9.92 / 10.07.
+- With the opponent car (between): 21.54 (following a 1.4 m/s target) / 12.35 / 10.32 / 14.97.
+
+**steer_add (pre-hairpin) on the car:** solo sector medians 85 vs 77 — hairpin entry 1.10 vs 1.15 (**−0.05**), S2 1.15 vs 1.20 (**−0.05**), but hairpin exit +0.03, S1 +0.05, long straight +0.05, loop exit +0.03 → **lap net ≈ same as 77** (no clear gain yet). Applied in only ~1/3 of window steps (blocked: ey, epsi, h2h, v, clear). 0 crash / 0 HOLD in the solo laps. User to report the hairpin inner (left) wall gap.
+
+**Ready (P-ready ≤ 10 s ask):** `[ready] OK` at node +19 s (3 s after the first command) — was 33–43 s. Improved, still > 10 s. One `NOT ready any more` (1 gap > 60 ms) right before r. r → wheels 109 / 100 ms. 2nd start search: "near the given pose" 97 % ✓ (click works).
+
+**Problems (H2H part — user ran the real opponent anyway, NOTE the 10:40 hold):**
+1. **Loop exit blind again** (driving t 267.5, s 40.9): object first seen at **0.37 m at 5.8 m/s**, did not stop.
+2. **Start straight hard stop** (t 291.7, s 1.6): first seen 5.1 m at 7.7 m/s, needed ~7.2 m/s² → **VESC fault-4** at t 293.0 (cmd 1.89→0.85), then **HOLD 1 "driving command, no motion"** at (15.49, 2.72), restart after 7.3 s.
+3. **(LAB CORRECTION 11:10: this was the KEYBOARD stop, not H2H. /teleop speed 0 ran from T0+173.9 s to T0+217 while our node kept commanding ~5.9 m/s without a limit; "STOP held 22 s" is a log bug, fixed)** Stood ~16 s at the hairpin entry (6.70, 3.55) behind an object 0.22 m away (`h2h STOP held 22 s`, vs −1.21 m/s) until the user took over (t 350.4).
+4. Following at loop (t 324, s 40): target 0.76 m/s, cap 0 share **28 %** (stop-go); VESC fault-4 at t 339.9 while following (s 16, accel 2.9→3.7).
+5. 27 'localization lost' msgs (0849 solo: 5).
+- VESC: 2 fault-4 total (both in the H2H part), 16.6 V → min 15.8 V.
+
+## ★★★★ (09:20) P49 — run 77 SOLO (08:49, b77 + 767) = TODAY'S BEST: laps 1–5 **49.94 s**, laps 2–6 **49.52 s** (driving PC missed this run at first, sorry)
+| laps | 10.29 / **9.90 / 9.81 / 10.02 / 9.92 / 9.87** |
+|---|---|
+| 5 laps (1–5, standing start) | **49.94 s** (0236: 50.21, 0716: 50.29) |
+| best window (2–6) | **49.52 s** |
+| VESC / crash / HOLD | 0 / 0 / 0 |
+| **H2H ghost caps** | **0** (cap active 0 % — the v18s3 fix works on the real car) |
+| localization lost | 5 msgs |
+| start | r → wheels 76 ms; but `[ready] OK` only at node **+43.4 s** (target ≤ 10 s) |
+Sector medians (s): hairpin entry 1.14 · hairpin exit 0.96 · S1 0.86 · S2 1.22 · loop entry 0.71 · loop 1.04 · loop exit 0.79 · last 0.94. Pack 16.4 → 16.2 V.
+→ 767 (77) is the race candidate; 79 (755) comparison still open in the plan. Remaining: ready time, following smoothness (P48), loop-exit blind corner, lap 1.
+
+## ★★★ (09:10) USER on run 77 test ④: "트래킹이 아직 잘 못함 — 부드럽지가 못함. 출발 오래 걸린 기록도 있음"
+Measured on `run_1217_0853` (h2h csv, TRAIL rows = 62 % of the run, 140 s):
+- **Speed cap is jerky:** |d cap/dt| median 1.5 m/s², p90 4.8, **p99 32.6 m/s²**; **55 cap steps > 0.5 m/s in one tick**; cap ≈ 0 in **13 %** of TRAIL rows (stop-go).
+- **Car speed oscillates:** acceleration sign reversals (|a| > 0.5 m/s²) **18.6 per 10 s** while trailing; speed std 0.31 m/s per 2 s window. = the "not smooth" the user sees.
+- Wanted: following like a human driver — speed target = opponent speed + gap error with a slow loop (time constant ~1 s), cap rate ≤ 3 m/s² both ways, no 0-cap unless the gap is < ~0.8 m and closing; one decision per ~0.3 s, not per scan.
+- **"출발 오래 걸림":** ready OK only at node +32.9 s (target ≤ 10 s); and the 3 HOLD/RESTARTs on the top straight cost 8.0 + 2.9 + 2.0 s (restart = a start too, must be ≤ 1.5 s).
+
+## ★★★ (09:05) P48 — run 77 (b77 + 767, v18s3) test ④ with the REAL opponent car (user drove it ahead of us)
+| part | laps | notes |
+|---|---|---|
+| solo (start / after) | 10.69 / 10.92 | not a lap-time run |
+| following the opponent | 27.12 / 18.63 / 21.32 / 22.94 / 21.56 | opponent only 0.9–2.5 m/s (slower than the 2–4 planned) |
+**Good:** following is stable — 12 episodes, gap median **1.9–4.3 m**, speed error 0.45–1.5 m/s, no stop-go on the straights; 'localization lost' only **20** (0811 with the opponent: 101) → the CPU cuts / PF help; r → wheels 79 ms.
+**Problems:**
+1. **3 HOLDs right after each other on the top straight** (+59.4 at (10.15, 7.69), +68.4 at (9.48, 7.59), +73.2 at (6.01, 6.93)), reason **"wheels turn, the scan is frozen"** → RESTART after **8.0 / 2.9 / 2.0 s**. While creeping behind a slow opponent (1–2 m/s) the scan changes little → is this a FALSE crash detection? (PF had dropped to 9.9 steps/s just before.) If it was real contact the logs should show it; please check `logs/run_1217_0853_extracted/` around +55…75 s. Either way 13 s lost.
+2. **Contact at the loop exit again:** t 180.6 (bag time) s 41.4 — opponent first seen at **0.73 m** at 4.7 m/s → min gap −0.31 m. Plus close passes 0.26–0.50 m at s 39–44. = the blind loop exit (P46): the car comes out of the loop at 4–5 m/s with the opponent just behind the corner.
+3. **VESC fault-4** t 84.9: cmd 1.17 → 0.37 at 2.1 m/s while trailing (a low-speed cap step) — the ramp still allows this.
+4. PF while driving 10–16 steps/s, p95 82–125 ms, agent CPU 120–132 % — still marginal.
+Where lap time is lost today (solo runs 0716 / 0811 / 0610): lap 1 (start + PF starvation, 0.3–0.7 s), hairpin~S x 13–15 (≈ 0.2–0.4 s/lap vs best), straight-end ghosts (0.3–0.9 s per hit, fixed in 77 — needs a solo 77 run to confirm), low packs (15.4–15.9 V: +0.2–0.5 s/lap).
+
+## ★★★ (08:35) P47 — run 73 (b70 + 755, `_g0` grid OFF) incl. a real H2H test with the opponent car; USER: "스타트 포인트 아직 모름 → 내가 지정해 준 곳 근처로 로컬 잡아야 함"
+**Start spot is NOT known yet (user).** So: no fixed start spot anywhere. Driving PC now uses `_g0` configs (`race_grid: ''`) and loc_gui no longer draws a START mark. With the grid off the click works: "initial pose x 7.96 y 6.77 → start at x 7.77 y 6.85 (99 %) (near the given pose)". **Please make this the default in the next builds: user click (/initialpose) wins, the start search runs near it, no grid prior / `auto` / fixed start spots.**
+| part | laps | notes |
+|---|---|---|
+| solo | 10.05 / 10.34 / **9.92** / 10.19 / 10.22 / 10.82 / 10.07 / **9.94** / 10.12 / **9.82** / 10.27 / 10.45 / 10.27 | 0 VESC, 0 crash; ghost caps at s 26.4 (cap 5.1–7.1 at 8.5 m/s) still on some laps |
+| H2H with the opponent car | 11.66 / 13.67 / 11.35 | following at 1.94 m/s, gap 2.37 m steady ✅; one stop at s 43.4 with **min gap −0.72 m** (contact / overlap) |
+- **Localization with the opponent car near: 101 'localization lost' messages**, bursts of 25 / 13 / 23 per 30 s while the opponent was close (solo parts: 2–6 per 30 s). The other car's points pull the PF; please mask H2H-tracked objects out of the PF scan.
+- **Start gate held long:** +66.8 "blocked > 15 s: released (object)" (standing behind the opponent car = the gate waited 15 s), +131.5 / +267.9 "blocked > 2 s near a mapped wall", +155.0 "pose lost at launch → held 11.1 s". In the final the car must start on `r` immediately even with the opponent half a lap away / nearby; please drop the object hold at the start (or ≤ 1 s) and fix the pose-lost hold (it came from the PF loss above).
+- Run 76 (767) node log of the lap-1 crash is in `logs/run_1217_0811_extracted/agent_node_run76_0808.log` (bag run_1217_0808 not extracted: 1 lap).
+
+## ★★★ (08:15) Run 76 (b74 + 767, `_g1`, 16.5 V, bag run_1217_0808) — LAP-1 CRASH at the loop again (user: "처음에 왜 박았지")
+- Start was clean: start search x 8.48 y 3.32 (97 %), GRID s 0.2 share 0.99 (the `_g1` fix works), `[ready] OK` +20.6 s, r +24.2 → wheels +88 ms.
+- Lap 1: **'localization lost' 5× in 10 s** (+25.0, 27.4, 31.1, 32.2, 33.9). `[diag]` PF **15.7 → 10.3 steps/s, PF ms p95 92 → 122**, process CPU 103–123 %, load 4.1–5.3; `[timing]` /drive gaps 106–136 ms with callbacks **waiting 53–84 ms** (CPU contention, not compute). Pose jump s 19.75 → 24.62 in 0.4 s on the straight; pose invalid at the loop-entry brake (s ~31, 7.3 m/s), back at s 33.4 with **d −0.40 → −0.56 m** → wall at (−2.78, 2.26) at 1.3 m/s → HOLD 1 "wheels turn, scan frozen" → RESTART after **8.0 s**, then HOLD 2 (lost while standing).
+- = the same lap-1 PF starvation as 0130 / 0352 / 0358, NOT fixed by `[ready] OK` (ready measured standing; the load rises once driving: H2H det + PF + policy). Needs: PF priority over H2H/obs work during lap 1, or a PF rate that does not drop below ~15 Hz when driving; and the loop entry must not be driven on a stale pose (slow ONLY when the pose is stale > 150 ms there).
+
+## ★★★ (08:10) BUG (user: "내가 찍어준 곳 근처로 위치 찍어야지, 이상한 곳으로 잡노") — grid prior locks onto the OTHER start spot and throws away the user's click
+Run 76 node start (08:03, car at our start s 0.6): the start search found **x 8.40 y 3.37 yaw −21° (97 % of the scan on the map)** and the user clicked **x 8.55 y 3.34 yaw −22°** in loc_gui, but `race_grid '0.6,0.1;27.5,-0.15;auto'` found **x 4.48 y 6.34 (s 28.3, the half-lap start spot) share 0.90, "prior weak tier"**, then `auto` made that a start spot and re-asserted it every search; both the correct result and the click were logged as `start search superseded by a newer pose hint -> discarded`. The two start corridors look alike (share 0.90 vs 0.97) → the weaker match won.
+Driving PC workaround now: `_g1` copies of 76 / 73 with `race_grid: '0.6,0.1'` only (no 27.5, no auto) — only the grid line differs.
+Needed: (1) a user click (loc_gui /initialpose) must win over the grid prior and never be discarded; (2) between start spots pick the higher share (0.97 > 0.90), not the newer hint; (3) `auto` must not learn a pose that contradicts a fresh higher-share start search; (4) for the final the start spot (ours or half a lap away) should be set per race, e.g. `race_grid` from a launch argument.
+
 ## ★★★★ (07:45) USER: "뭔가 어떤 정책이 들어가고 자꾸 헛것 보고 천천히 운행하는 듯" — every added safety rule is making the car slower
 The user feels that since the H2H / safety layers were added, the car keeps seeing things that are not there and drives slowly. The logs agree:
 | run (build) | solo? | H2H cap active (share of driving rows) | ghost hits | lost-hold cuts |

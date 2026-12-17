@@ -45,6 +45,7 @@ TRACK_DEFAULT = dict(
     near_d=0.30,                      # ... |d| below this [m]. 0 = off (a car standing behind a blind corner)
     tent_miss=2,                      # unconfirmed track: dropped after this many missed detection frames
     ttl_dyn=1.0,                      # [s] dynamic track: dropped after this long unseen
+    no_det_s=1.5,                     # (12/17 A17) [s] no detection OUTPUT at all this long (not: an empty one): old tracks dropped (H2H.step); 0 = off
     ttl_new=0.25,                     # [s] not yet classified track: dropped after this long unseen (and not moved on
                                       # meanwhile: 12/08 shadow replay, short-lived false clusters got a finite-difference
                                       # speed of 2-4 m/s and were carried ahead of the car for 1 s)

@@ -33,15 +33,46 @@ H2H_ARGS="${H2H:+ -p h2h_mode:=$H2H}"      # (12/10) '' = off (as before)
 # h2h_cfg is used (race configs: h2h_final_L_trail.yaml, TRAIL only). An explicit H2H_CFG=... still overrides it.
 H2H_ARGS="$H2H_ARGS${H2H_CFG:+ -p h2h_cfg:=$H2H_CFG}"
 H2H_ARGS="$H2H_ARGS${H2H_ENC:+ -p h2h_encounter:=$H2H_ENC}"   # (12/12) encounter controller checkpoint (drives only while TRAIL / OT, active mode)
+# (12/17 08:10 grid fix) START SPOT per race: GRID=ours (s 0.6, our start) / half (s 27.5, the half-lap start) / both (either,
+# no auto) overrides the yaml's race_grid; RACE_GRID='...' = any race_grid string; neither = the yaml's own race_grid (as before)
+case "${GRID:-}" in
+  ours) RACE_GRID=${RACE_GRID:-0.6,0.1} ;;
+  half) RACE_GRID=${RACE_GRID:-27.5,-0.15} ;;
+  both) RACE_GRID=${RACE_GRID:-0.6,0.1;27.5,-0.15} ;;
+  '') ;;
+  *) echo "[error] GRID=$GRID: use ours / half / both (or RACE_GRID='s,d;s,d')"; exit 1 ;;
+esac
+H2H_ARGS="$H2H_ARGS${RACE_GRID:+ -p race_grid:=\"$RACE_GRID\"}"
+[ -n "${RACE_GRID:-}" ] && echo "[grid] race_grid = '$RACE_GRID' (start spot override; the yaml's own race_grid is not used)"
 CAR_HOST="${CAR_HOST:-jowonjun@10.106.0.73}"
 # 11/24: Wi-Fi round trips reached 0.2 s and 5 s connects failed now and then -> 10 s and up to 3 tries
 SSH_OPTS="-o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
+# (12/17 P46 start-up, car topH 0716) every NEW ssh login made the car's polkitd (30-66 %), accounts-daemon (31-37 %) and dbus burst
+# for ~1-2 s (1:1 with each new root sshd: the 5-6 tabs, loc_gui, the cpu capture; 07:17:08 / 07:17:20 inside the ready window).
+# SSH_MUX=1 (default): one connection, every tab / helper opens a channel on it (no new login on the car). SSH_MUX=0 = old
+SSH_MUX=${SSH_MUX:-1}
+if [ "$SSH_MUX" = 1 ]; then
+  SSH_OPTS="$SSH_OPTS -o ControlMaster=auto -o ControlPath=/tmp/ds-ssh-%C -o ControlPersist=1800"
+fi
+export SSH_MUX
 CAR_ENV='export PYTHONPATH=$HOME/venv/torch210/lib/python3.8/site-packages:$PYTHONPATH && source ~/venv/torch210/bin/activate && cd ~/ros2_ws && source /opt/ros/foxy/setup.bash && source install/setup.bash && export ROS_DOMAIN_ID=6'
 # (12/17 P44 start stall, car 0610 vmstat: at node +39-45 s context switches 20k -> 250-316k/s, sys 50 %, idle 0, run queue 16-25 =
 # a thread spin / yield storm, not IO) the agent node only: OpenMP / BLAS thread pools small and passive (torch_threads in the yaml
 # sets torch's own intra-op pool). AGENT_THREAD_ENV= (empty) = the old launch environment.
 AGENT_THREAD_ENV=${AGENT_THREAD_ENV-export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_WAIT_POLICY=PASSIVE}
 AGENT_PRE=${AGENT_THREAD_ENV:+$AGENT_THREAD_ENV && }
+# (12/17 edge-case audit, LINK LOSS) every car process runs in an `ssh -t` tab; when that ssh session ends (Wi-Fi gone > 15 s and back:
+# the laptop answers the car's next packet with a reset; a tab or the window closed; the laptop crashed) sshd hangs up the tab's
+# terminal and SIGHUP killed bringup (VESC driver, LiDAR, mux, watchdog), the agent, the keyboard and the bag at once = the car
+# stops mid-race, and nobody may press a key again. KEEP_ON_HUP=1 (not used: the user decided against it, 12/17): those 4 tabs ignore SIGHUP (`trap "" HUP`, inherited
+# by every child): they keep running after the laptop link is gone (lab test: a node logging 20 lines/s to the hung-up terminal and
+# ros2 launch + child kept publishing; without the trap all died at once). key_teleop keeps its state: held by s = keeps holding
+# (never released by a lost link), released by r = stays silent. STOP the car: s in the TELEOP tab, or tools/today.sh end
+# (pkill on the car) -- closing the laptop window does NOT stop it any more. After a link loss: tools/drive_session.sh --teleop
+# opens a new keyboard (s = stop). KEEP_ON_HUP=0 (default) = old: everything dies with its tab, closing the laptop window stops the car.
+KEEP_ON_HUP=${KEEP_ON_HUP:-0}
+HUP_PRE=""
+[ "$KEEP_ON_HUP" = 1 ] && HUP_PRE='trap "" HUP; '
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 REACHED=0
@@ -136,13 +167,18 @@ case "$1" in
       echo "[error] agent_node already running on the car"; exit 1
     fi
     read -p "Press s in the TELEOP tab first, then Enter here to start the agent: "
-    exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && ${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" ;;
+    exec ssh $SSH_OPTS -t "$CAR_HOST" "$HUP_PRE$CAR_ENV && ${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" ;;
+  --teleop)
+    # (12/17 edge-case audit) a new keyboard after the laptop link was lost (the old key_teleop keeps running on the car, unreachable):
+    # s = stop (holds the car), r = release (only this keyboard's own hold). An old keyboard that was HOLDING keeps holding:
+    # then tools/today.sh end and start again
+    exec ssh $SSH_OPTS -t "$CAR_HOST" "$HUP_PRE$CAR_ENV && ros2 run key_teleop key_teleop" ;;
   --loc)
     # live localization check of the plan-B models in this terminal (read-only; tools/loc_view.py): OK / CHECK /
     # WRONG / LOST + the map around the car with the scan on it. Run in a second PC terminal next to the session.
     exec ssh $SSH_OPTS -t "$CAR_HOST" "$CAR_ENV && python3 tools/loc_view.py --yaml src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML" ;;
   "") ;;
-  *) echo "usage: $0 [-m msg|--no-deploy] [--circle [radius] | --speed [v ...] | --straight [--trim x]] | --finish [--circle|--speed] | --stop | --fetch | --fetch-all [run_MMDD] | --agent | --loc"; exit 1 ;;
+  *) echo "usage: $0 [-m msg|--no-deploy] [--circle [radius] | --speed [v ...] | --straight [--trim x]] | --finish [--circle|--speed] | --stop | --fetch | --fetch-all [run_MMDD] | --agent | --teleop | --loc"; exit 1 ;;
 esac
 
 
@@ -157,10 +193,10 @@ fi
 
 # each tab runs a small script: ssh to the car with the env set up, run one command, keep the tab open
 TABS="$(mktemp -d /tmp/drive_session.XXXX)"
-mktab() {  # name, local pre-step, remote command
+mktab() {  # name, local pre-step, remote command, [keep: ignore SIGHUP (KEEP_ON_HUP)]
   cat > "$TABS/$1.sh" <<EOF
 $2
-ssh $SSH_OPTS -t $CAR_HOST '$CAR_ENV && $3'
+ssh $SSH_OPTS -t $CAR_HOST '${4:+$HUP_PRE}$CAR_ENV && $3'
 echo; read -p "[ended] Enter to close this tab"
 EOF
 }
@@ -168,19 +204,31 @@ EOF
 # second trip, course -> heading check). Before, the watchdog read the default config/agent.yaml (no race_mode): a double trip
 # latched the car at 0 = DNF under the one-`r` race rule. The watchdog log line says 'RACE MODE' / 'NOT race mode'.
 [ -f "$REPO/src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML" ] || { echo "[error] no config/$AGENT_YAML"; exit 1; }
-mktab bringup  ""                 'ros2 launch f1tenth_stack bringup_launch.py vesc_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/vesc.yaml use_agent:=false agent_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/'"$AGENT_YAML"
-mktab teleop   "sleep 4"          'ros2 run key_teleop key_teleop'
+mktab bringup  ""                 'ros2 launch f1tenth_stack bringup_launch.py vesc_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/vesc.yaml use_agent:=false agent_config:=$HOME/ros2_ws/src/f1tenth_ros/f1tenth_stack/config/'"$AGENT_YAML" keep
+mktab teleop   "sleep 4"          'ros2 run key_teleop key_teleop' keep
 # a session restarted within the same minute would reuse the folder name and ros2 bag record would refuse -> add seconds then
 # BAG_TOPICS="..." overrides the recorded topics (e.g. without /scan, the biggest one, to keep recording light)
 # (12/17 r191 F) + the release / ack topics (fast release, watchdog handoff) so a handover can be checked from the bag
 BAG_TOPICS=${BAG_TOPICS:-/scan /odom /drive /teleop /ackermann_cmd /sensors/core /loc_pose /watchdog /teleop_release /teleop_release_mux /teleop_release_ack /watchdog_release}
-mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) && { [ ! -e ~/bags/$N ] || N=${N}_$(date +%S); } && ros2 bag record -o ~/bags/$N '"$BAG_TOPICS"
+mktab bag      "sleep 6"          'mkdir -p ~/bags && N=run_$(date +%m%d_%H%M) && { [ ! -e ~/bags/$N ] || N=${N}_$(date +%S); } && ros2 bag record -o ~/bags/$N '"$BAG_TOPICS" keep
 # (12/17 P44) light status tab (raw subscriptions, 4 Hz decode, no /scan, no PLACE: the PLACE helper cost 29-42 % car CPU at the start;
 # user 05:55: no placement helper, the race line is drawn in loc_gui). STATUS_ARGS adds options, e.g. '--scan' (front/left/right)
 # or '--config <agent yaml> --place_only' (PLACE line until the car drives, then the tool exits)
 STATUS_ARGS=${STATUS_ARGS:-}
-mktab status   "sleep 6"          'python3 tools/live_status.py '"$STATUS_ARGS"
-mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
+# (12/17 08:13 run 76 lap-1 crash = PF starved by CPU: python3 tabs 17-18 % each while driving) the status tab is OFF by default too;
+# STATUS=1 = the old live_status tab (close it before r)
+if [ "${STATUS:-0}" = 1 ]; then
+  mktab status   "sleep 6"          'python3 tools/live_status.py '"$STATUS_ARGS"
+else
+  printf '%s\n' "echo 'live status OFF (car CPU while driving). STATUS=1 tools/drive_session.sh = old tab.'" 'read -p "Enter to close this tab"' > "$TABS/status.sh"
+fi
+# (12/17 P46) the cmd monitor (ros2 topic echo /ackermann_cmd, 40 Hz printing) took ~28 % of a car core for the whole run, also during
+# the ready window. Off by default (the status tab shows cmd_v / steer at 4 Hz); MONITOR=1 = the old echo tab
+if [ "${MONITOR:-0}" = 1 ]; then
+  mktab monitor  "sleep 6"          'ros2 topic echo /ackermann_cmd'
+else
+  printf '%s\n' "echo 'cmd monitor OFF (P46: ros2 topic echo = ~28 % car CPU; the agent tab and the bag have the commands). MONITOR=1 tools/drive_session.sh = old tab.'" 'read -p "Enter to close this tab"' > "$TABS/monitor.sh"
+fi
 if [ $STRAIGHT = 1 ]; then
   LAST="6 STRAIGHT test"
   mktab agent  "echo 'Straight alignment: wait for bringup, press r in the TELEOP tab (s = emergency stop).'; sleep 6" \
@@ -196,7 +244,7 @@ elif [ $CIRCLE = 1 ]; then
 else
   LAST="6 agent"
   mktab agent  "echo 'Wait for bringup, press s in the TELEOP tab, put the car on the track,'; read -p 'then press Enter here to start the agent: '" \
-               "${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS"
+               "${AGENT_PRE}ros2 run f1tenth_stack agent_node --ros-args --params-file src/f1tenth_ros/f1tenth_stack/config/$AGENT_YAML$H2H_ARGS" keep
 fi
 
 if ! command -v gnome-terminal >/dev/null 2>&1; then

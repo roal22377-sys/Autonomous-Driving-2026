@@ -689,7 +689,8 @@ def run_sit(a):
             st = pa.recv()
         t = 0.0
         feed(st, t)
-        click(st)
+        if os.environ.get('SIM_NO_CLICK') != '1':     # (12/17 grid fix) SIM_NO_CLICK=1: no click, the start search + grid prior alone
+            click(st)
         t, d, t_valid0 = hold(st, t, 2.0 if sc_ == 'grid' else 1.0, need_drive=True)
         if d is None:
             results.append(dict(run=r, error='no localization in 30 s'))
