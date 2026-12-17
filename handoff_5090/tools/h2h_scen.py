@@ -38,6 +38,8 @@
                 penalty x hs_crash, and the sector wall-clearance cost (cc_cw) of the windows starting below hs_hi x cc_cwhs
   hs_pace=f     (13:05, NEWS 12:52 ask 2) inside race-line s [hs_lo, hs_hi): the dense pace reward (gpu_sim pace_reward, already floored) x hs_pace
   hybmid=s / hybs2=w  (13:05, NEWS 12:52) with hyb: the BC weight inside [hybmid, hybhi) is hybs2 instead of hyb (rest of the window keeps hyb)
+  hybout=1      (13:05, NEWS 13:02) swap the two BC targets: INSIDE [hyblo, hybhi) the start policy (bc_ref start = parent, weight hyb, split by hybmid/hybs2),
+                OUTSIDE the teacher hybrun@hybck (e.g. 767@38M, weight hyb x hyba) = anchor the loop + straights to 767, the hairpin + S to the parent
   lbr_lo / lbr_hi  (13:05, NEWS 12:52) braking load scale per episode uniform [lbr_lo, lbr_hi] WITHOUT modefix (only the brake is randomised)
   modefix=1     (10:15, NEWS 09:57 BUG) GpuH2HEnv.__init__ overwrites the base class's string self.mode ('train') with its per-env H2H mode tensor, so
                 every `self.mode == 'train'` in gpu_sim is False in --h2h runs (no s2r randomisation, no start mix / approach starts, no hpe). With
@@ -102,7 +104,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
          hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0,
-         modefix=0.0, hpe_force=0.0, hs_prog=1.0, hs_crash=1.0, hs_lo=4.0, hs_hi=17.3, cc_cwhs=1.0, hs_pace=1.0, hybmid=0.0, hybs2=0.0, lbr_lo=0.0, lbr_hi=0.0,
+         modefix=0.0, hpe_force=0.0, hs_prog=1.0, hs_crash=1.0, hs_lo=4.0, hs_hi=17.3, cc_cwhs=1.0, hs_pace=1.0, hybmid=0.0, hybs2=0.0, lbr_lo=0.0, lbr_hi=0.0, hybout=0.0,
          hybself=0.0, hybadd1=(0.0, 0.0, 0.0, 0.0, 0.0), hybadd2=(0.0, 0.0, 0.0, 0.0, 0.0), hyblock=0.45)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
@@ -865,11 +867,11 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             m_ = _re.search(r"\n( +)(\(\(pg \+ bc_w \* bc[^\n]*\* w_\)\.backward\(\)\n)", src)
             assert m_ is not None, 'h2h_scen hyb: loss line not found'
             ind_, line_ = m_.group(1), m_.group(2)
-            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - ((REF[idx] + HYT[idx]) if _HYB_SELF else HYT[idx])) ** 2).sum(-1) * HYM[idx] * HYW[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
+            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - ((REF[idx] + HYT[idx]) if _HYB_SELF else HYT[idx])) ** 2).sum(-1) * HYM[idx] * HYW[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if (HYM is not None and not _HYB_OUT) else ((_HYB_W * ((((d.mean - REF[idx]) ** 2).sum(-1) * HYM[idx] * HYW[idx]).mean() + _HYB_A * (((d.mean - HYT[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0)\n"
                     + ind_ + line_.replace("(pg + bc_w * bc", "(pg + bc_w * bc + _hyl", 1))
             src = src.replace(ind_ + line_, new_, 1)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc']),
-             '_HYS': [], '_HYB': _hyb, '_HYB_SELF': S['hybself'] > 0, '_HYB_ADD': [tuple(float(q) for q in S['hybadd1']), tuple(float(q) for q in S['hybadd2'])], '_HYB_LOCK': float(S['hyblock']), '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']), '_HYB_MID': (float(S['hybmid']) if S['hybmid'] > 0 else 1e9), '_HYB_W2R': ((float(S['hybs2']) / float(S['hyb'])) if (S['hybmid'] > 0 and S['hyb'] > 0) else 1.0),
+             '_HYS': [], '_HYB': _hyb, '_HYB_SELF': S['hybself'] > 0, '_HYB_ADD': [tuple(float(q) for q in S['hybadd1']), tuple(float(q) for q in S['hybadd2'])], '_HYB_LOCK': float(S['hyblock']), '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']), '_HYB_OUT': S['hybout'] > 0, '_HYB_MID': (float(S['hybmid']) if S['hybmid'] > 0 else 1e9), '_HYB_W2R': ((float(S['hybs2']) / float(S['hyb'])) if (S['hybmid'] > 0 and S['hyb'] > 0) else 1.0),
              '_HYLS': ((lambda e_: _line_s(e_) + 100.0 * e_.n_laps.to(F64)) if S['hyblap'] > 0 else _line_s)}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
