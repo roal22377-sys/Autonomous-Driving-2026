@@ -86,6 +86,12 @@ SL_REPLAY2002 = [0.7, 0.7, 1.16, 1.11, 1.16, 0.9, 1.15, 1.32, 1.0, 0.76, 0.69, 0
                  1.24, 1.53, 1.36, 1.44, 1.26, 1.79, 1.85, 1.47, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 0.66, 1.32, 1.5, 1.5]
 
 
+def jl_dump(a, res):
+    '''(12/17 edge) one JSON line per finished run (a killed job keeps its finished runs)'''
+    with open(os.path.join(a.out, f'{a.tag}.jsonl'), 'a') as f_:
+        f_.write(json.dumps(dict(res, _cfg=os.path.basename(a.config), _h2h=os.path.basename(a.h2h_cfg or '')), default=float) + '\n')
+
+
 def lead_speed(spec, te):
     if spec.startswith('standwalk'):              # (12/16 20:45, car 2018 P27) 'standwalk:T:V': stands T s (a person / marshal), then V m/s away
         _, t_, v_ = spec.split(':')
@@ -574,6 +580,7 @@ def run(a):
                                                                modes={str(kk): int(v) for kk, v in node.h2h.stats['modes'].items()}),
                    loc_valid=float(node.carpv.n_valid / max(node.carpv.n, 1)))
         results.append(res)
+        jl_dump(a, res)
         traces.append(T)
         print(f"[{a.tag} {a.scenario} run {r}] " + ', '.join(f'{kk} {v}' for kk, v in res.items() if kk not in ('first_det', 'approach', 'phantom_events', 'h2h_stats', 'trail_reasons_all')), flush=True)
         try:
@@ -781,6 +788,7 @@ def run_sit(a):
         if sc_ == 'obst':
             res = obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car_ang)
             results.append(res)
+            jl_dump(a, res)
             print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
             try:
                 if ctx_['node'].h2h is not None:
@@ -792,6 +800,7 @@ def run_sit(a):
             res = race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st, t, vmid, vhalf, LXO, car_ang)
             res['t_valid_start'] = None if t_valid0 is None else round(t_valid0, 2)
             results.append(res)
+            jl_dump(a, res)
             print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
             try:
                 if ctx_['node'].h2h is not None:
@@ -1072,6 +1081,7 @@ def run_sit(a):
                                                                         err=round(float(T[big[0], 13]), 2), valid=int(T[big[0], 10]))
         np.save(os.path.join(out_dir, f'{a.tag}_{sc_}_run{r}.npy'), T)       # t x y v s gap cmd_v cmd_st mode cap valid contact o_d err_xy err_yaw
         results.append(res)
+        jl_dump(a, res)
         print(f'[{a.tag} {sc_} run {r}] ' + ', '.join(f'{kk} {vv}' for kk, vv in res.items()), flush=True)
         try:
             if ctx_['node'].h2h is not None:
