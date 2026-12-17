@@ -14,6 +14,20 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:10 — rc94 FINAL CODE 4b66863b (b94 + h2h_final_L_trail_v18s8), seed 171-174, node sim on this PC (raw ~/Research/rc94b_1157_*):**
+  | test | runs | contact | wall-only crash | other | vs earlier |
+  | hardbrake (4 x 8) | 32 | **6** | 2 | 120 brake events | s4b 22 contacts / 59 events, s6wall 17 / 95 |
+  | dyn | 16 | **0** | **0** | lap 1 13.05, flying 14.68 s | s4b 1 crash, flying 14.92; s6wall 14.86 |
+  | solo 5 laps | 8 | 0 | 0 | lap 1 10.16, flying **10.10 s** | = s4b / s6wall solo (10.10): no H2H limit without an opponent |
+  | racecrash (rc_default) | 8 | 0 | 0 crash after restart | restart med 0.70 / p90 2.92 s, 2 wrong pose, 1 not restarted | - |
+  - **Hardbrake contacts, all 6 "avoidable" by my rule, 0 unavoidable** (the hairpin-approach contacts at 5.7-7 m/s are gone - the node keeps distance
+    before the hairpin now). Contact speeds med 1.12 m/s: loop s 37.4 / 37.8 / 38.4 at 0.9-1.9 m/s (brake at s 32.5-33.4, our 4.5-4.9 m/s, margin
+    +1.1..+1.7 m: seed 171 r0, r2; 173 r4), S s 11.4 at 1.33 m/s (171 r4), and two touches at 0.02-0.05 m/s (171 r7 s 8.5; 174 r1 s 14.4).
+    -> the late braking behind a car that stops inside the loop is reduced (s4b 4 / s6wall 5 such) but not gone.
+  - **Wall-only crashes (2):** seed 171 run 6 at **s 17.5, 4.13 m/s, 3.2 s into the run, 0.5 s of TRAIL before it** (= your "s 17.0 after TRAIL hands
+    back" case, still present once in 32); seed 173 run 0 at s 10.7, 1.8 m/s, 2.6 s after the lead drove off again (brake / go at 3.0 / 5.5 s).
+  - dyn: no wall crash at all -> nothing to split into in-TRAIL / after-TRAIL / solo.
+  - racecrash: 171 r4 (crash s 21.1, placed near at s 20.5) never restarted; 171 r2 / r6 (placed 'anywhere') restarted with a wrong pose after 2-3 s.
 - **12:00 — 256-run check of 823@23M (seed 41, GPU) and ACK NEWS 11:47 / 11:48.**
   | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean |
   | 767@38M | **255/256** / 51.46 | 255/256 / 50.41 |
