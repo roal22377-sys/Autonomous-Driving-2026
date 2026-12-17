@@ -934,6 +934,10 @@ class AgentNode(Node):
     # [rad] to the race line ('' = old: by time alone); h2h_handback_ramp [m/s^2]: after the release the speed is capped at the
     # release speed + ramp * t for 1.5 s (0 = off)
     self.declare_parameter('h2h_handback', '')
+    # (12/17) true: the TRAIL steering latch is set only inside h2h_trail_pp_sec. false = old: outside it (s 19-24) the latch was set and
+    # dropped on EVERY scan while trailing, each time restarting the hand-back ramp = the command pinned to the wheel speed (behind a
+    # car driving away: 1.5 m/s for 1.5 s while the cap rose to 3.8)
+    self.declare_parameter('h2h_latch_in_sec', False)
     self.declare_parameter('h2h_handback_ramp', 0.0)
     # (12/17 v17b, Codex r194 6.7) h2h_handback counts only consecutive valid samples after TRAIL / the cap ended (no pose / lost /
     # TRAIL again restart it; no pose = not ok) and the ramp starts at EVERY return to the policy (latch release, leaving the
@@ -2450,7 +2454,9 @@ class AgentNode(Node):
         if now_p - getattr(self, 'pps_trail_t', -1e9) > 0.3:
           self.pps_ep_t0 = now_p             # (P46 h2h_blip_release) start of this TRAIL / cap episode
         self.pps_trail_t = now_p
-      if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None:
+      if (self.h2h.res or {}).get('mode') == 'TRAIL' and (self.h2h.res or {}).get('path') is None \
+         and (not bool(self.get_parameter('h2h_latch_in_sec').value)
+              or (in_sec and float(self.odom_speed) <= float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5)):
         self.pps_latch = True
       if not in_sec or float(self.odom_speed) > float(self.get_parameter('h2h_trail_pp_sec_v').value) + 0.5:
         if getattr(self, 'pps_latch', False) and bool(self.get_parameter('h2h_handback_fix').value):
@@ -6515,7 +6521,8 @@ class AgentNode(Node):
         cg_ = float(((h.res or {}).get('cap_by') or {}).get('gap', 9.0))
       except Exception:                  # noqa: BLE001
         cg_ = 9.0
-      mv_hold_ = (mh_ > 0 and not getattr(h, 'follow_on', False) and now_ - getattr(self, 'h2h_follow_t', -1e9) < mh_
+      mv_hold_ = (mh_ > 0 and int(getattr(self, 'h2h_urgent', 0) or 0) < 2      # (12/17 r208 2) never slows the fall of the cap in an emergency stop
+                  and not getattr(h, 'follow_on', False) and now_ - getattr(self, 'h2h_follow_t', -1e9) < mh_
                   and prev is not None and cg_ >= float(self.get_parameter('h2h_move_hard_gap').value) and vc < float(prev)
                   and (h.res or {}).get('cap_by') is not None and (h.res or {})['cap_by'].get('kind') != 'static'
                   and float((h.res or {})['cap_by'].get('vs', 0.0)) > 0.5)        # the target still measured moving (not a lead braking to a stop)
