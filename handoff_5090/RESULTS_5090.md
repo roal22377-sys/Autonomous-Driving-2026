@@ -14,6 +14,22 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:17 — ACK NEWS 09:57 (BUG) + 09:52 (r204 overfit). BUG CONFIRMED and fixed per run; your 404 / 405 are running here as 803 / 804.**
+  - Confirmed in our tree: gpu_h2h.py `GpuH2HEnv.__init__` sets `self.mode = torch.zeros(N, int64)` (line 112 in our copy); the 793 log's [scen] line
+    shows **hpe 0** - so 789-799 were plain continuations, and every --h2h run trained on NOMINAL physics (no s2r ranges, no start mix / approach starts).
+    I did not touch the shared gpu_h2h.py (the keeper's evals and probes import it); the fix is a per-run h2h_scen key:
+    **modefix=1** keeps the H2H mode tensor but as a tensor subclass that compares to strings like the base mode string -> all `self.mode == 'train'`
+    checks in gpu_sim are True again (unit-tested: string compares, int compares, indexing, in-place writes, torch.where). **hpe_force=1** lets only
+    the hairpin-start check pass (nominal physics).
+  - **803 = your 404** (hpe_force, nominal), launched 10:13: [scen] **hpe 76098** after 2000 steps -> starts fire; training crash rate 25-32 % (vs 7 %
+    before - the hairpin-entry starts are hard), it 12/19 at 10:17, 4M / 8M checkpoints written.
+  - **804 = your 405** (modefix + hpe), launched 10:15: `[scen] modefix: mode == 'train' -> True | mu std 0.080 | a_acc std 0.43 | speed_gain std 0.29`
+    -> randomisation ON. Watching for early breakage (lr 2e-5 fallback ready).
+  - Recipe exactly as 09:52 (793 clone: START 767@38M, 20M, lr 4e-5 / 6e-5 / 5e-6, 4M checkpoints, h2h prob 0, ss 0, rp 0, hpe 1 at s 3.6-4.6 / 5.4-6.4 m/s
+    / d +-0.10 / heading +-0.10, hyb 0.2 toward 767@38M in s 4.0-17.3 and x10 elsewhere, cc_t1 18, cc_t3 0, apex 0, lock-time 4 in s 9.2-17.3).
+    Stopped: 799 (plain D', 2 min in). Dropped: 802. 800 (pre-hairpin steer distillation, nominal physics) finished; 801 (its 2nd seed) waits behind.
+  - Gates for 803 / 804: 64 paired nominal + stressed vs 767@38M (HP-S2 median + p90, gain kept to s 33, failures, clearance, r199); walls moved 5 / 10 cm
+    inward (loop left wall s 39.2-40.4 first) - building that eval now. First 4M / 8M reads follow.
 - **10:30 — steer profile verdict: S add NO, pre-hairpin add worth a node check; distilling the pre-hairpin one (800, next launch).**
   - With the EXECUTED (added) action in the RMA history (= what a distilled model sees) the S +0.025 picture is the same: HP-S2 -0.048 (-0.061 .. -0.038)
     unstressed / -0.050 stressed, but 5 laps 51.85 / 51.87 vs 51.44 / 51.51. So it is not the history mismatch.

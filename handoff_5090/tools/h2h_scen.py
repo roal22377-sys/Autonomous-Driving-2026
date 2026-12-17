@@ -34,6 +34,10 @@
                 k ~ U(sagr_k) (0-10 %, car 16.6 -> 15.1 V) over T ~ U(sagr_t) (20-80) s of the episode, on top of the per-episode ranges; the RMA
                 privileged extrinsics see the drifting a_acc
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
+  modefix=1     (10:15, NEWS 09:57 BUG) GpuH2HEnv.__init__ overwrites the base class's string self.mode ('train') with its per-env H2H mode tensor, so
+                every `self.mode == 'train'` in gpu_sim is False in --h2h runs (no s2r randomisation, no start mix / approach starts, no hpe). With
+                modefix the tensor is kept as a tensor subclass that compares to STRINGS like the base mode -> randomisation + starts ON again
+  hpe_force=1   (10:15) hpe fires even when the mode check fails (= hairpin starts with the old nominal physics, NEWS 09:57 run 404)
   hybself=1     (10:10, NEWS 09:46 r202 ask 2) with hyb=w: the BC target is the START policy's own action PLUS an additive wheel-angle steer profile
                 (trapezoids hybadd1 / hybadd2 = a0:a1:b0:b1:rad on race-line s, converted to action units / hyblock 0.45) where the profile is non-zero,
                 and the start policy (weight w x hyba) elsewhere = distil e.g. Codex's +0.025 rad S1->S2 left steer into the model
@@ -93,6 +97,7 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
          hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0,
+         modefix=0.0, hpe_force=0.0,
          hybself=0.0, hybadd1=(0.0, 0.0, 0.0, 0.0, 0.0), hybadd2=(0.0, 0.0, 0.0, 0.0, 0.0), hyblock=0.45)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
@@ -248,6 +253,9 @@ def _line_s(self):
 
 def reset_p(self, idx=None, tracks=None, poses=None, start_modes=None):
     out = _reset(self, idx, tracks=tracks, poses=poses, start_modes=start_modes)
+    if S['modefix'] > 0 and getattr(self, 's_ok', False) and not getattr(self, '_mf_said', False):
+        self._mf_said = True
+        print(f"[scen] modefix: mode == 'train' -> {self.mode == 'train'} | type {type(self.mode).__name__} | mu std {float(self.mu.std()):.4f} | a_acc std {float(self.a_acc.std()):.4f} | speed_gain std {float(self.speed_gain.std()):.4f}", flush=True)
     if not getattr(self, 's_ok', False):
         return out
     if idx is None:
@@ -683,7 +691,7 @@ _spo = _F._start_pose
 
 def _start_pose_p(self, tid, modes=None):
     pose = _spo(self, tid, modes)
-    if S['hpe'] <= 0 or self.mode != 'train' or not getattr(self, 's_ok', False) or getattr(self, 'line', None) is None:
+    if S['hpe'] <= 0 or (self.mode != 'train' and S['hpe_force'] <= 0) or not getattr(self, 's_ok', False) or getattr(self, 'line', None) is None:
         return pose
     n = tid.numel()
     sel = self._u(n) < float(S['hpe'])
@@ -708,6 +716,41 @@ def _start_pose_p(self, tid, modes=None):
 
 
 E._start_pose = _start_pose_p
+
+# (10:15, NEWS 09:57 BUG) modefix: keep GpuH2HEnv's mode TENSOR, but make it compare to strings like the base class's mode string
+class _ModeT(torch.Tensor):
+    _ms = 'train'
+
+    def __eq__(self, o):
+        if isinstance(o, str):
+            return type(self)._ms == o
+        return super().__eq__(o)
+
+    def __ne__(self, o):
+        if isinstance(o, str):
+            return type(self)._ms != o
+        return super().__ne__(o)
+
+    __hash__ = torch.Tensor.__hash__
+
+
+def _mode_get(self):
+    d = self.__dict__
+    return d['_mode_t'] if '_mode_t' in d else d.get('_mode_s')
+
+
+def _mode_set(self, v):
+    d = self.__dict__
+    if isinstance(v, str):
+        d['_mode_s'] = v; d.pop('_mode_t', None)
+    else:
+        ms = d.get('_mode_s', 'train')
+        cls = type('_ModeT_' + str(ms), (_ModeT,), {'_ms': ms})
+        d['_mode_t'] = v.as_subclass(cls)
+
+
+if S['modefix'] > 0:
+    E.mode = property(_mode_get, _mode_set)
 
 E.__init__, E._opp_pose_update, E._spawn, E._opp_advance, E.reset, E.step, E._reward = \
     __init__, _opp_pose_update, _spawn_p, _opp_advance_p, reset_p, step_p, _reward_p
