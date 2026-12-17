@@ -2400,7 +2400,9 @@ class AgentNode(Node):
       rv_, rm_p = float(rq_[0]), float(rq_[1])
       if self.rr_dist == 0.0 and len(rq_) > 2:     # 's0:s1': only for a restart inside this part of the lap (sim: loop 4 -> 0 of 6, S no gain)
         s_rr = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds) if self.carpv is not None and self.carpv.hint is not None else -1.0
-        if not float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1]):
+        in_ = float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1])
+        self.get_logger().info(f"[race] restart at s {s_rr:.1f}: line-following steering {'ON' if in_ else 'off (outside ' + rq_[2] + ')'}")
+        if not in_:
           self.rr_dist = None
     if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
       self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
