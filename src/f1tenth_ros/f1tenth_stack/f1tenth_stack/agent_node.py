@@ -1182,6 +1182,12 @@ class AgentNode(Node):
     # the rest of the run = the car never restarted) after race_wall_block_t s BLOCKED the steering with the LARGEST swept clearance
     # is taken at <= race_wall_v (a touch at walking pace instead of standing forever; every hold must end by itself). 0 = blocked forever (default; 12/17 restart: cherry-picked from h2h-verify e192f646, default off)
     self.declare_parameter('race_wall_block_t', 0.0)
+    # (12/17 P50, car 0853 t 55.9-57.6 / 0720 t 262.6-265.6 + sim dyn s 16.4) race_wall_h2h 'd,psi': a standstill made by the H2H cap / STOP
+    # (normal stop behind the car ahead: localized, within d [m] of the race line and psi [rad] of its heading) arms only the STEERING check:
+    # no speed limit from a wall nearby (in the hairpin the walls are always < race_wall_near -> 1.0 m/s for 2 m + 5 scans after the leader
+    # had gone), and the window ends once the car rolls (>= 0.8 m/s) with the arc of the policy's own steering clear for 3 scans. Every
+    # other standstill and every restart after a crash: as before. '' = old
+    self.declare_parameter('race_wall_h2h', '')
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -3555,7 +3561,27 @@ class AgentNode(Node):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
-    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False)
+    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False, soft=False, sw_n=0)
+
+  def rwgSoft(self, W, now_t):
+    '''(12/17 P50, race_wall_h2h) this standstill = a normal H2H stop: the H2H cap / STOP held the car when it came to rest, and it is
+    localized, on the race line and aligned with it'''
+    cfg_ = str(self.get_parameter('race_wall_h2h').value or '')
+    W['ed'], W['ep'] = float('nan'), float('nan')
+    if not cfg_ or W.get('h2h_t') is None or W.get('st0') is None or not -1.0 <= W['h2h_t'] - W['st0']:
+      return False
+    lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
+    if lvp is None or self.carpv.hint is None:
+      return False
+    dm_, pm_ = (float(q) for q in cfg_.split(','))
+    tp_ = self.carpv.tp
+    i_ = int(self.carpv.hint) % int(tp_.n)
+    h_ = float(tp_.heading[i_])
+    dx_, dy_ = float(lvp[0]) - float(tp_.xy[i_][0]), float(lvp[1]) - float(tp_.xy[i_][1])
+    ed_ = -np.sin(h_) * dx_ + np.cos(h_) * dy_
+    ep_ = (float(lvp[2]) - h_ + np.pi) % (2 * np.pi) - np.pi
+    W['ed'], W['ep'] = float(ed_), float(ep_)
+    return bool(abs(ed_) < dm_ and abs(ep_) < pm_)
 
   def raceWallGuard(self, action, scan_msg, now_t, teleop_active):
     '''(12/17 v17b, Codex r194 6.5) see race_wall_clear; action = (steering [rad], speed [policy units]) about to be published'''
@@ -3565,10 +3591,19 @@ class AgentNode(Node):
     if teleop_active or self.odom_speed is None:
       W['st0'] = None
       return
+    hc_ = getattr(self, 'h2h_vc', None)
+    if getattr(self, 'h2h_stopped', False) or (hc_ is not None and float(hc_) <= 1.0):
+      W['h2h_t'] = now_t                             # (P50) the H2H holds / stops the car now
     if wheel < 0.3:
       W['st0'] = W['st0'] if W.get('st0') is not None else now_t
       if W['drove'] and not W['armed'] and now_t - W['st0'] >= float(P('race_wall_stand')):
         self.rwgArm('standstill')
+        if self.rwgSoft(W, now_t):
+          W['soft'], W['why'] = True, 'H2H stop'
+          self.race_wall_soft_n = getattr(self, 'race_wall_soft_n', 0) + 1
+        elif str(P('race_wall_h2h') or ''):
+          self.get_logger().info(f"[wall] guard window (standstill) starts, not an H2H stop on the line: H2H {now_t - W['h2h_t'] if W.get('h2h_t') else -1.0:.1f} s "
+                                 f"ago, {W.get('ed', float('nan')):+.2f} m / {W.get('ep', float('nan')):+.2f} rad from the line")
     else:
       W['st0'] = None
     if wheel >= 1.0:
@@ -3649,7 +3684,7 @@ class AgentNode(Node):
     if blocked:
       action[1] = 0.0
       self.race_wall_hold_n = getattr(self, 'race_wall_hold_n', 0) + 1
-    elif near or changed:
+    elif (near and not W.get('soft')) or changed:
       vmax = float(self.car_to_policy_speed(float(P('race_wall_v'))))
       if wheel < 0.3 and self.kick_cfg:
         vmax = max(vmax, float(self.kick_cfg['speed']))
@@ -3660,6 +3695,13 @@ class AgentNode(Node):
         W['warned'] = True
         self.get_logger().warn(f"[wall] guard ({W.get('why')}): body {c0:.2f} m from a return, steering {d0:+.2f} -> "
                                + ('BLOCKED: speed 0' if blocked else f"{float(action[0]):+.2f} rad, <= {float(P('race_wall_v')):.1f} m/s"))
+    if W.get('soft'):                                # (P50) rolling with the commanded arc clear: the window is over
+      W['sw_n'] = W.get('sw_n', 0) + 1 if (wheel >= 0.8 and float(action[1]) > 0.0 and not changed and not blocked) else 0
+      if W['sw_n'] >= 3:
+        W['armed'] = False
+        self.get_logger().info(f"[wall] guard window (H2H stop) ends: rolling {wheel:.1f} m/s, the arc is clear (body {c0:.2f} m from a "
+                               f"return, {W.get('ed', 0.0):+.2f} m / {W.get('ep', 0.0):+.2f} rad from the line at the stop)")
+        return
     W['ok_n'] = W.get('ok_n', 0) + 1 if not near else 0
     moved = (float(np.hypot(lvp[0] - W['p0'][0], lvp[1] - W['p0'][1])) if (lvp is not None and W.get('p0') is not None) else 0.0)
     if moved >= float(P('race_wall_m')) and W['ok_n'] >= 5:
