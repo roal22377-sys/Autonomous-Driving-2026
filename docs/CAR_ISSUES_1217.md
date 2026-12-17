@@ -16,7 +16,7 @@ All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extr
 **Problems (H2H part — user ran the real opponent anyway, NOTE the 10:40 hold):**
 1. **Loop exit blind again** (driving t 267.5, s 40.9): object first seen at **0.37 m at 5.8 m/s**, did not stop.
 2. **Start straight hard stop** (t 291.7, s 1.6): first seen 5.1 m at 7.7 m/s, needed ~7.2 m/s² → **VESC fault-4** at t 293.0 (cmd 1.89→0.85), then **HOLD 1 "driving command, no motion"** at (15.49, 2.72), restart after 7.3 s.
-3. **Stood ~16 s at the hairpin entry** (6.70, 3.55) behind an object 0.22 m away (`h2h STOP held 22 s`, vs −1.21 m/s) until the user took over (t 350.4).
+3. **(LAB CORRECTION 11:10: this was the KEYBOARD stop, not H2H. /teleop speed 0 ran from T0+173.9 s to T0+217 while our node kept commanding ~5.9 m/s without a limit; "STOP held 22 s" is a log bug, fixed)** Stood ~16 s at the hairpin entry (6.70, 3.55) behind an object 0.22 m away (`h2h STOP held 22 s`, vs −1.21 m/s) until the user took over (t 350.4).
 4. Following at loop (t 324, s 40): target 0.76 m/s, cap 0 share **28 %** (stop-go); VESC fault-4 at t 339.9 while following (s 16, accel 2.9→3.7).
 5. 27 'localization lost' msgs (0849 solo: 5).
 - VESC: 2 fault-4 total (both in the H2H part), 16.6 V → min 15.8 V.
