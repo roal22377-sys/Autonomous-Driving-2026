@@ -554,7 +554,8 @@ def run(a):
                        row.get('opp_id') if row.get('opp_id') is not None else -1,
                        int(row.get('n_tracks') or 0), int(st['contact']), st['lap_count'],
                        row.get('opp_d') if row.get('opp_d') is not None else np.nan, st['opp']['d'] if st['opp']['on'] else np.nan,
-                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan))
+                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan,
+                       st['yaw'], float(getattr(node, 'race_wall_soft_n', 0) or 0), float(bool(getattr(node, 'h2h_stopped', False)))))   # (12/17 edge) 24-26
             last = st
             if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
                 pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
