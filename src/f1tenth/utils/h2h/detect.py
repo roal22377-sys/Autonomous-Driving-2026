@@ -99,6 +99,7 @@ DETECT_DEFAULT = dict(
     # seen at the same map place (+- intrude_win_fix [m]) in >= intrude_win_conf of the last 5 scans before: a wall seen with a pose that
     # slips (car 0130, braking into the hairpin: 0.3 m in 0.2 s) does not stay in place. () = off
     intrude_win=(), intrude_win_d=0.20, intrude_win_n=5, intrude_win_size=0.10, intrude_win_conf=3, intrude_win_fix=0.12,
+    intrude_win_lat=0.0,   # [m] > 0: only objects whose centre is this close to the race line (a wall piece at s 29.8 d +1.25 passed in 5 car logs)
 )
 
 
@@ -312,6 +313,9 @@ class Detector:
                     v = a2_ + h if a2_ > 0 else (b2_ - h if b2_ < 0 else 0.5 * (a2_ + b2_))
                     ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
                     gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
+                    lat_ = float(c['intrude_win_lat'] or 0.0)
+                    if lat_ > 0 and float(self.cmap.rl_tree.query([gx, gy])[0]) > lat_:
+                        continue
                     new.append([gx, gy, size, len(P), float(np.hypot(P[:, 0], P[:, 1]).mean()), float(self.cmap.dist(gx, gy)), wrap(th + yaw)])
         n_int = 0
         for o in new:
