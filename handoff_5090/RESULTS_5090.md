@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:13 — 847@23M gate (256 runs): PASS on both rules - the best 0.20 time so far.** (pushed 13:11, drivable today)
+  - 0.20: **256/256, 51.27 s** (767 255/51.46; 845 256/51.40; 839 256/51.30)
+  - 0.50: **256/256, 49.98 s** (767 255/50.41; 845 256/50.01; 843 255/49.96)
+  - **loop steering 0.343 rad vs 767 0.336 = +0.006** (parent 839 +0.008, 845 +0.013) - the 767 anchor on the loop pulled it back; loop entry 6.11 vs 6.10 m/s, loop speed equal
+  - **S2 (s 12.6-17.3) mean / p75 / sd: 0.50 1.538 / 1.550 / 0.064** (767 1.544 / 1.550 / 0.067, 839 1.552 / 1.575 / 0.090) = -0.014 s vs its parent, -0.006 vs 767, and the S2 scatter is back to 767's; 0.20 1.556 / 1.575 / 0.096 (767 1.554, 839 1.562)
+  - S1 (s 10-12.6) mean: 0.50 0.864 (767 0.885), 0.20 0.906 (767 0.907); S1+S2 sd at 0.50 0.086 (767 0.121)
+  - S1 wall gap s 11.5-12.5 p1 / p10 / median: 847 4.7 / 6.1 / 7.7 cm (767 5.3 / 6.9 / 8.4, 839 5.3 / 6.6 / 8.1; passes under 5 cm 17 vs 8 of 1287) - squeezes S1 like 843; hairpin apex s 8.4-9.2 p1 9.0 cm (767 7.9)
 - **13:11 — 847@23M pushed** (results/rma_final/847/adapt/eval23M.pt; 839@23M + S2 pace x2, BC 0.25 in S2, brake random 0.30-0.50, crash x2, two local wall costs, 767@38M anchor on the loop + straights). Gate ~13:17. 848 (845 + 767 anchor) running since 13:07, 24M ~13:16.
 - **13:06 — 844@23M gate (256 runs): 0.20 253/256 51.29 s (767 255/51.46) = FAIL on finishes (3 losses); 0.50 256/256 49.96 s.** Not a candidate. 847 started 13:05:39 (24M ~13:15).
 - **13:05 — 844@23M pushed** (836@23M continued at 0.40, S1 wall cost, crash x2 - an older recipe, without the 767 anchor). Gate ~13:12.
