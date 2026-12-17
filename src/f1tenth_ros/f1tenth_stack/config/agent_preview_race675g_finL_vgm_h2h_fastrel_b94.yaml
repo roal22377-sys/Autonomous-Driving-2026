@@ -1,4 +1,4 @@
-# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s6 + race_restart_pp (loop only) + h2h_onset_soft. No steer_add. Revert: run 83.
+# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s6 + race_restart_pp (loop only). No steer_add. Revert: run 83.
 # 12/17 RUN 84 = RUN 83 + race_wall_h2h '0.35,0.55' (only value that differs). Not tested: hitting a wall right after stopping behind the lead. Revert: run 83.
 # 12/17 RUN 83 = RUN 82 + node stages for following (h2h only, solo commands unchanged): h2h_follow_smooth (the cap of a MOVING target:
 # low-pass 0.5 s, <= 3 m/s^2, no 0 above 0.8 m gap; urgent 2 / static targets raw), h2h_quick_go (the target measured driving away: STOP
@@ -260,7 +260,7 @@ agent_node:
     race_stuck: 'push_gap=1.0,near_r=0.4,free_frac=0.06,free_dist=0.5'   # (b82, restart aeeb0ef8) + near-wall gate: no false 'scan is frozen' HOLD while trailing (car 0853: 3 HOLDs, 13 s); no wheel_vmax (a hand-held car with fast wheels must still HOLD, 0134 t 229); old 'push_gap=1.0'
     race_wall_h2h: '0.35,0.55'   # (b84; h2h-verify bbcfc082) ON: no 1.0 m/s wall cap after a normal H2H stop (creep ~4 s -> 0.3-0.4 s)
     race_restart_pp: '2.5,5.0,30:42'   # (h2h-verify 10abf9ec) line-following steering for the first metres after an AUTOMATIC restart only (loop: re-crashes 5 of 8 -> 0 of 8)
-    h2h_onset_soft: '0.3,2,3,2.0'   # (b94, car 1045 VESC fault 4 at t 339.9) a new H2H limit while the motor pushes: 2 cycles no lower than wheel - 0.3 m/s; not below a 2 m gap
+    h2h_onset_soft: ''   # (b94) OFF: no gain or loss shown in the sim; on only in the test build 95 ('0.3,2,3,2.0')
     race_wall_clear: 0.06
     race_restart_clear: 0.5
     race_restart_mmax: 4.0
