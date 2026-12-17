@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+_SDBG = bool(__import__('os').environ.get('AGENT_STAGE_DBG'))   # (12/17 P49) speed-stage trace for the simulator (default off)
 import threading
 sim_path = 'src/f1tenth'
 sys.path.append(sim_path)
@@ -2607,6 +2608,8 @@ class AgentNode(Node):
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
       self.cb_sec = 'speed stages'
+    if _SDBG:
+      self.sdbg = ([] if 'in' == 'in' else getattr(self, 'sdbg', [])) + [('in', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
     if self.pulse_cfg is not None and not fb_now and preview is not None and preview[-1] > 0.5 \
        and self.carpv is not None and self.carpv.hint is not None:
@@ -2684,6 +2687,8 @@ class AgentNode(Node):
           self.get_logger().info(f'[race] gentle restart done after {d_rs:.1f} m')
         else:
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
+    if _SDBG:
+      self.sdbg = ([] if 'race' == 'in' else getattr(self, 'sdbg', [])) + [('race', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/13) no braking below nobrake_below (coast instead; off by default)
     if self.nobrake_below > 0 and self.odom_speed is not None:
       hh = getattr(self, 'h2h', None)
@@ -2722,6 +2727,8 @@ class AgentNode(Node):
         if float(action[1]) < lim:
           action[1] = lim
           self.onset_hits += 1
+    if _SDBG:
+      self.sdbg = ([] if 'guards' == 'in' else getattr(self, 'sdbg', [])) + [('guards', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     v_guard = float(action[1])            # the command after the VESC guards (the stages below may only raise it)
     self.s2_now = False
     if bool(self.get_parameter('s2_trim').value):
@@ -2802,6 +2809,8 @@ class AgentNode(Node):
         self.slip_row = None
         self.slip.cancel('error')
         self.get_logger().error(f'[slip] shaping failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'floors' == 'in' else getattr(self, 'sdbg', [])) + [('floors', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     tc_ = getattr(self, 'tc_vc', None)
     if tc_ is not None:                   # (12/16 r153) no floor / push above the ceiling; a guard-limited brake ramp is left alone
       action[1] = min(float(action[1]), max(tc_, v_guard))
@@ -2953,6 +2962,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.launch['state'] = 'done'
         self.get_logger().error(f'[rule] launch_test failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'tc_start' == 'in' else getattr(self, 'sdbg', [])) + [('tc_start', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -2988,6 +2999,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.gg_row = None
         self.get_logger().error(f'[grip] guard failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'h2hvc_grip' == 'in' else getattr(self, 'sdbg', [])) + [('h2hvc_grip', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     if lh_on:
       self.lostHoldPost(float(action[1]), time.monotonic())   # (12/17 P41 lost hold) settled reference / running minimum
@@ -3041,6 +3054,8 @@ class AgentNode(Node):
         # (12/16 P20) no steering swings while held at 0 m/s; (r174 A4) straight, not the last moving steer (a rearstart held
         # 0.457 rad from the last swerve -> the restart would launch sideways); the policy steers again with the first command
         action[0] = 0.0
+    if _SDBG:
+      self.sdbg = ([] if 'kick_gate' == 'in' else getattr(self, 'sdbg', [])) + [('kick_gate', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.cb_sec = 'publish'
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
