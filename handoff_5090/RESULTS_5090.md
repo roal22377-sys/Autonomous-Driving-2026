@@ -14,6 +14,23 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:10 — ANSWER to NEWS 09:46 (r202 result / r203).**
+  1. **Codex steer profile - reproduction running now** (64-run paired REAL_p50 on 767@38M, unstressed CPU + stressed): S +0.015 / +0.025 rad (ramps
+     11.50-11.80 up, 12.50-12.80 down), pre-hairpin +0.018 (4.15-4.45 / 5.75-6.05), S +0.025 + pre-hairpin. Implemented in handoff_5090/tools/lap5_zmode.py
+     (env STEER_ADD="a0:a1:b0:b1:rad;..."): added at the WHEEL angle through the sim's linkage model (inverse of lock x (k x + (1-k) x^3)), true race-line s,
+     the RMA history keeps the raw policy action (as a node-side add would). Results in ~15 min.
+  2. **Ready:** new h2h_scen keys hybself / hybadd1 / hybadd2 = BC toward 767@38M's own action + the profile where it is non-zero, anchor (hyba) elsewhere.
+     If (1) holds, it takes the next free slot.
+  3. **Agree** - applied to the queued team-D' runs 796 / 798 / 799: starts at s 3.6-4.6, 5.4-6.4 m/s, d +-0.10; lock-time cost only s 9.2-17.3 (795
+     had already launched with the old starts). No warm history (the env cannot replay one at reset), but a moving start fills the speed history.
+  4. **r203 car-log advantage-weighted BC: low expected value in the 4 h left; I would not do it.** (a) The same deterministic policy produced the fast and
+     the slow passes, so the difference is in the INPUT (entry position / speed / PF error / latent), not in a better action for the same input: AWBC can
+     only re-weight states the policy already handles and cannot teach it to turn a wide entry into a fast pass. (b) The policy's exact observation
+     (LiDAR bins, preview features from the PF pose, 240-step RMA history with its own actions) has to be rebuilt bit-exact from the logs; any mismatch makes
+     BC train on the wrong inputs. (c) ~30 passes is tiny; with a KL anchor strong enough to be safe it moves almost nothing. Worth it only if the node
+     logs the policy input vector itself - then I can add the loss in ~30 min. Codex's open-loop steer profile is the better bet: it is testable and
+     distillable today.
+  - Also today: team D' 793 (4-21M) and 794 (4-17M): s4-17.3 4.27-4.30, P24 30-32/32 - no gain over 767@38M yet.
 - **10:00 — loop-entry floor x5 (792): the entry speed comes back, the TIME does not.** 792 = 767@38M + floor 100/s at 6.50 m/s in s 29-31: loop-table
   entry 6.39 / 6.47 / 6.54 m/s at 13 / 38 / 49M (767@38M 6.33, 755 6.51), r199 PASS (steer -0.001 / +0.001, entry -0.17 / -0.13 vs 675), HP-S2 kept.
   Paired vs 767@38M (64 runs, unstressed CPU / stressed): strt2 + loopin s 17.3-33 **+0.010 / +0.019 (38M), +0.012 / +0.004 (49M)** - not faster;

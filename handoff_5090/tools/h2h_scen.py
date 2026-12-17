@@ -34,6 +34,9 @@
                 k ~ U(sagr_k) (0-10 %, car 16.6 -> 15.1 V) over T ~ U(sagr_t) (20-80) s of the episode, on top of the per-episode ranges; the RMA
                 privileged extrinsics see the drifting a_acc
   hyblap=1      (05:45, NEWS 05:30 r198) the hybrid window counts laps (s + 100 x laps): hyblo 0 / hybhi 19 = 738 only on the FIRST lap's s 0-19 (standing start)
+  hybself=1     (10:10, NEWS 09:46 r202 ask 2) with hyb=w: the BC target is the START policy's own action PLUS an additive wheel-angle steer profile
+                (trapezoids hybadd1 / hybadd2 = a0:a1:b0:b1:rad on race-line s, converted to action units / hyblock 0.45) where the profile is non-zero,
+                and the start policy (weight w x hyba) elsewhere = distil e.g. Codex's +0.025 rad S1->S2 left steer into the model
   hyb=w         (05:35, NEWS 05:22, needs --set bc_ref=start) HYBRID distillation: BC (weight w) toward results/rma_final/<hybrun>/adapt/eval<hybck>M.pt
                 in race-line s [hyblo, hybhi) and toward the start policy elsewhere (weight w x hyba)
   hpe=p         (08:55, NEWS 08:41 recipe D) share of TRAINING episode starts at the HAIRPIN ENTRY: race-line s U(hpe_s) (4-7), offset d U(hpe_d)
@@ -89,7 +92,8 @@ S = dict(a5=0.0, a5_win=(7.5, 10.5, 12.0, 16.5, 35.0, 38.5), a6=0.0, b3=0.0, b3_
          cc_s1w=0.0, cc_s1=(11.0, 13.2, 0.12), shape=0.0, shrev=0.0, shchg=0.0, shhist=1.0, shbc=0.0, shanc=0.0,
          cc_lpw=0.0, cc_lpv=(29.0, 31.0, 6.60, 31.0, 32.0, 5.58), cc_lpd=(33.0, 34.0, -0.16, 34.0, 35.5, -0.12), cc_lpi=0.0, cc_hpw=0.0, cc_hp=(6.5, 10.5, 0.27),
          cc_cw=0.0, cc_cwin=(5.0, 8.0, 0.30, 8.6, 13.0, 0.30, 30.0, 41.0, 0.30), pfz=0.0, pfz_late=0.2, pfz_len=(0.2, 0.6), pfz_back=(0.15, 0.25),
-         hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0)
+         hyb=0.0, hyba=0.5, hyblo=4.8, hybhi=17.3, hybrun=738.0, hybck=49.0, hyblap=0.0,
+         hybself=0.0, hybadd1=(0.0, 0.0, 0.0, 0.0, 0.0), hybadd2=(0.0, 0.0, 0.0, 0.0, 0.0), hyblock=0.45)
 for kv in filter(None, os.environ.get('H2H_SCEN', '').split(',')):
     k, v = kv.split('=')
     assert k in S, f'h2h_scen: unknown key {k}'
@@ -762,10 +766,11 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             # (05:35, NEWS 05:22) HYBRID DISTILLATION: BC toward the teacher's (results/rma_final/<hybrun>/adapt/eval<hybck>M.pt) actions inside race-line
             # s [hyblo, hybhi) (738's hairpin / S) and toward the frozen START policy (bc_ref start, e.g. 675) elsewhere (weight hyb x hyba); the teacher
             # base gets the current policy's adaptation latent (738's base on 675's latent drives 32/32 50.39 s = 738's own lap, checked 05:28)
-            _tp = 'results/rma_final/%d/adapt/eval%dM.pt' % (int(S['hybrun']), int(S['hybck']))
-            _hyb['net'] = torch.load(_tp, map_location='cpu', weights_only=False)['base_module'].eval()
-            for _p in _hyb['net'].parameters():
-                _p.requires_grad_(False)
+            if S['hybself'] <= 0:
+                _tp = 'results/rma_final/%d/adapt/eval%dM.pt' % (int(S['hybrun']), int(S['hybck']))
+                _hyb['net'] = torch.load(_tp, map_location='cpu', weights_only=False)['base_module'].eval()
+                for _p in _hyb['net'].parameters():
+                    _p.requires_grad_(False)
             a_ = "            nobs, npriv, rew, term, trunc, info = env.step(torch.clamp(a, -1, 1))\n"
             assert src.count(a_) == 1; src = src.replace(a_, "            _HYS.append(_HYLS(env).float())\n" + a_)
             a_ = "        rows, dmom = [], torch.empty(T, 2, dtype=F64, device=dev)\n"
@@ -775,9 +780,17 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             src = src.replace(a_, a_ + "        if len(_HYS) == T:\n"
                               "            _hs = torch.stack(_HYS).reshape(M)\n"
                               "            HYM = ((_hs >= _HYB_LO) & (_hs < _HYB_HI)).float()\n"
-                              "            _HYB['net'] = _HYB['net'].to(S.device)\n"
-                              "            with torch.no_grad():\n"
-                              "                HYT = torch.cat([_HYB['net'](torch.cat([S[i:i + 262144], ZB[i:i + 262144]], -1)).mean for i in range(0, M, 262144)])\n"
+                              "            if _HYB_SELF:\n"
+                              "                _dl = torch.zeros_like(_hs)\n"
+                              "                for (_a0, _a1, _b0, _b1, _v) in _HYB_ADD:\n"
+                              "                    if _v != 0.0:\n"
+                              "                        _dl = _dl + _v * torch.minimum(((_hs - _a0) / max(_a1 - _a0, 1e-6)).clamp(0, 1), ((_b1 - _hs) / max(_b1 - _b0, 1e-6)).clamp(0, 1)) * ((_hs >= _a0) & (_hs < _b1)).float()\n"
+                              "                HYM = (_dl != 0).float()\n"
+                              "                HYT = torch.stack([_dl / _HYB_LOCK, torch.zeros_like(_dl)], 1)\n"
+                              "            else:\n"
+                              "                _HYB['net'] = _HYB['net'].to(S.device)\n"
+                              "                with torch.no_grad():\n"
+                              "                    HYT = torch.cat([_HYB['net'](torch.cat([S[i:i + 262144], ZB[i:i + 262144]], -1)).mean for i in range(0, M, 262144)])\n"
                               "            if it % 5 == 0:\n"
                               "                print(f'[hyb] teacher window share {100 * float(HYM.mean()):.1f} % of the rollout steps', flush=True)\n"
                               "        else:\n"
@@ -786,11 +799,11 @@ if __name__ == '__main__':          # (22:30) spawned worker processes (track ba
             m_ = _re.search(r"\n( +)(\(\(pg \+ bc_w \* bc[^\n]*\* w_\)\.backward\(\)\n)", src)
             assert m_ is not None, 'h2h_scen hyb: loss line not found'
             ind_, line_ = m_.group(1), m_.group(2)
-            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - HYT[idx]) ** 2).sum(-1) * HYM[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
+            new_ = (ind_ + "_hyl = (_HYB_W * ((((d.mean - ((REF[idx] + HYT[idx]) if _HYB_SELF else HYT[idx])) ** 2).sum(-1) * HYM[idx]).mean() + _HYB_A * (((d.mean - REF[idx]) ** 2).sum(-1) * (1 - HYM[idx])).mean())) if HYM is not None else 0.0\n"
                     + ind_ + line_.replace("(pg + bc_w * bc", "(pg + bc_w * bc + _hyl", 1))
             src = src.replace(ind_ + line_, new_, 1)
         g = {'__name__': '__main__', '__file__': os.path.abspath(args[0]), '_SHL': [], '_SHBC_W': float(S['shbc']),
-             '_HYS': [], '_HYB': _hyb, '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']),
+             '_HYS': [], '_HYB': _hyb, '_HYB_SELF': S['hybself'] > 0, '_HYB_ADD': [tuple(float(q) for q in S['hybadd1']), tuple(float(q) for q in S['hybadd2'])], '_HYB_LOCK': float(S['hyblock']), '_HYB_W': float(S['hyb']), '_HYB_A': float(S['hyba']), '_HYB_LO': float(S['hyblo']), '_HYB_HI': float(S['hybhi']),
              '_HYLS': ((lambda e_: _line_s(e_) + 100.0 * e_.n_laps.to(F64)) if S['hyblap'] > 0 else _line_s)}
         print('[scen] train_rma_gpu.py patched: held steps are not pushed into the RMA history' + (' | SHAPED command into the RMA history' if 0 < S['shape'] < 2 and S['shhist'] > 0 else '') + (f' | shaper distillation shbc {S["shbc"]}' if S['shbc'] > 0 else ''), flush=True)
         exec(compile(src, os.path.abspath(args[0]), 'exec'), g)
