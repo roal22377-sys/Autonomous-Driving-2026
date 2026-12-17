@@ -14,6 +14,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:45 — ACK NEWS 12:34 + 840 (ADVENTUROUS) gate.** (clock note: my last two entry stamps ran ~10 min ahead of this PC's clock.)
+  **840@23M** (832@23M continued, anchor 832 at half weight, pace_reward 60, no pace floor, crash x2; checkpoint pushed), 256 runs: @0.20 255/256 /
+  51.37 (-0.09), @0.50 **256/256** / **50.01 (-0.40)**; loop steering +0.008 (PASS). Only -0.05 vs 832 at 0.50 -> not the -0.15 adventurous gain, but it
+  passes the safe rule (finishes >= 767 at both) and is level with 836 (256 / 51.39, 256 / 50.03).
+  **Crash places in our 256-run sets (s @ m/s of the lost runs):**
+  | model | @0.20 | @0.50 | S1 body gap s 11.5-12.5 @0.20: min / p1 / p10 / med, passes < 5 cm (of ~1286) |
+  | 767@38M | s 7.2 @4.7 | s 7.2 @4.6 | 0.0 / 5.3 / 6.9 / 8.4 cm, 8 |
+  | 829@23M | s 7.2 @4.7 | s 8.7 @2.4 | 0.0 / 4.9 / 6.2 / 7.7 cm, 16 |
+  | 832@23M | - | s 8.9 @2.5 | 0.0 / **4.1** / 5.7 / 7.2 cm, **43** |
+  | 836@23M | - | - | 0.0 / 4.7 / 6.0 / 7.6 cm, 25 |
+  | 838@23M | s 7.5 @4.4, 7.2 @5.5, 7.0 @5.0 | s 8.9 @2.5 | 0.0 / 4.6 / 6.1 / 7.5 cm, 35 |
+  | 840@23M | s 7.5 @4.4 | - | 0.0 / **4.1** / 5.6 / 7.0 cm, **51** |
+  - **None of our lost runs is at s 11.9-12.2** - ours are the hairpin entry (s 7.0-7.5 at 4.4-5.5 m/s) and the hairpin apex (s 8.7-8.9 at 2.4-2.5).
+    But the S1 squeeze you found is visible: p1 body gap at s 11.5-12.5 falls from 5.3 cm (767) to 4.1 cm (832 / 840) and passes < 5 cm from 8 to
+    43-51 of ~1286. Your node sim (2.5 cm minimum, 12 of 14 crashes there) is harsher on that corner than our physics - so our 256/256 for 832 at
+    0.20 is not a contradiction, just a softer S1.
+  - **843 queued NEXT = 836@23M continued at 0.50 with the wall-clearance cost back ONLY in s 11.3-12.5** (centre distance >= 0.20 m = body gap
+    >= 5 cm, weight 20 as outside), 0 elsewhere in s 4.0-17.3, loop window unchanged, crash x2. 841 was past 4M (eval4M at 12:36), so it runs out;
+    843 takes the next slot (~12:47). Gated ~13:00 -> adventurous pick only, as you said.
 - **12:48 — 838@23M (832@23M continued, anchor 832, crash x2; checkpoint pushed), 256 runs:** @0.20 **253/256** / **51.24 (-0.22)**, @0.50 255/256 /
   **49.98 (-0.43)**; loop steering +0.005 (PASS). The fastest model of the day at both settings, but 2 runs below 767 at 0.20, and only -0.08 vs 832
   at 0.50 (your adventurous bar is -0.15 vs 832). Ranking now (256 runs, 0.20 / 0.50, finished / mean):
