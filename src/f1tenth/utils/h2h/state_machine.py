@@ -103,7 +103,7 @@ SM_DEFAULT = dict(
     # (12/17 P44) planner._stop_curve [a_min, a_max, gap_stop, t_react, hold_s] (None = off); follow_gap_slow [v_below, gap] (None = off);
     # follow_cont_vmin: the follow law's measured speed above which a 'static' label does not stop a followed target (old 0.5)
     side_age=0.0, side_lost_gap=None, side_pass=None, side_pass_win=None, ghost_zone=None, cap_confirm=None, cap_persist=None, cap_persist_thin=None,   # (12/17 P45) side latch: min confirmed track age [s] (0 = off); release when lost > side_pred s ahead by > this [m] (None = off)
-    stop_curve=None, stop_hold_gap=5.0, stop_curve_vlow=1.5, follow_gap_slow=None, follow_cont_vmin=0.5,   # (12/17 P41 / r196 v18) planner.follow; off = old
+    stop_curve=None, stop_hold_gap=5.0, stop_curve_vlow=1.5, stop_ghost_free=False, follow_gap_slow=None, follow_cont_vmin=0.5,   # (12/17 P41 / r196 v18) planner.follow; off = old
     follow_kick_min=0.3, follow_kick_gap=1.3,
     static_line_ego=0.0,   # (12/17 r191 #8) [m] a never-moving object off the line still counts when |d - d_e| - size/2 < this (planner)
     static_line_pred=0.0,  # (12/17) [s] ... or when its lateral motion brings it within static_line_tol in this time (a person walking in)
@@ -111,6 +111,11 @@ SM_DEFAULT = dict(
     # the trailing cap also replaces the policy's preview speeds (min with the cap); False = the speed features are left as they are and
     # only the command cap slows the car (the offset path's curvature speeds still apply)
     feat_cap=True,
+    # (12/17 P51, car 0853 t 180.6 loop exit: the car ahead at d -0.39, our real path there d -0.25 .. -0.38, the race line d 0 -> dropped
+    # as a wall piece until it moved) path_prof: lateral offset [m] we really drive, uniform bins over the lap (planner._path_d); path_tol:
+    # a never-moving object counts when its edge is within this of that path (besides static_line_tol about the line); path_lat: the same for
+    # the trailing cap (besides safe_lat); near_confirm: planner._near_car. None / 0 = old
+    path_prof=None, path_tol=0.0, path_lat=0.0, near_confirm=None,
     follow_strict=False,   # (12/17 h2h-verify, GPT r191 #10A) follow state per target id; a static target gets no follow credit (planner.follow)
 )
 
@@ -293,6 +298,8 @@ class StateMachine:
                     near = near or abs(d_e - o['d']) - 0.5 * o['size'] < c['safe_lat']
                 if trail_all and any(o is q for q in on_line):
                     near = True
+                if float(c.get('path_lat') or 0.0) > 0 and o.get('d_path') is not None:     # (12/17 P51) the path we really drive
+                    near = near or abs(float(o['d_path']) - o['d']) - 0.5 * o['size'] < float(c['path_lat'])
                 if near:
                     v = trailing_speed(o['gap'], o['vs'], o['visible'], c)
                     if v_trail is None or v < v_trail:

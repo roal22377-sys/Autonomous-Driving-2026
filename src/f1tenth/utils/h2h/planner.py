@@ -344,9 +344,18 @@ class H2H:
             if not same:
                 a_req = v * v / (2.0 * max(g - gs - v * tr, 0.05))
                 S = self.sc = dict(id=o.get('id'), a=min(max(a_req, a_min), a_max), t0=t)
+            S['real'] = bool(S.get('real')) or not o.get('ghost')     # (P55) a measured object set this stop (at least once)
             S.update(id=o.get('id'), gap=g, s=float(o['s']), t=t, vs=max(float(o['vs']), 0.0) if o.get('kind') == 'dynamic' else 0.0,
                      n=(int(S.get('n', 0)) + 1) if same else 1)     # planner steps with this object as the cap target
             vo = S['vs']
+        elif S is not None and c.get('stop_ghost_free') and not S.get('real') and S['t'] - 0.1 <= getattr(self, 'occl_gone', (-1e9,))[0] \
+                and not any(q['visible'] and not q.get('ghost') and 0.0 < float(q['gap']) < S['gap'] + 1.0 and float(q['vs']) < 1.0
+                            and abs(float(q['d'])) - 0.5 * float(q['size']) < 0.45 for q in obs):
+            # (12/17 P55, b83 catch-up: cap 0 for exactly 1.0 s more in 7 of 7 hairpin stops) only the memory of a hidden leader set this stop and
+            # the scan showed that the car is not there: no hold. Not when anything slow is seen on our path up to 1 m beyond that place
+            self.sc = None
+            self.stats['sc_ghost_free'] = self.stats.get('sc_ghost_free', 0) + 1
+            return v_cap
         elif S is not None and t - S['t'] < hold and S.get('n', 0) >= 3 and S['gap'] <= float(c.get('stop_hold_gap', 5.0)):
             # (held only for an object that set the cap in >= 3 steps within stop_hold_gap m: solo 0534 / 0236 phantoms at 4-10 m seen once or
             # far away (loop entry s 33, hairpin apex) would have braked the car for 1 s)
@@ -628,6 +637,8 @@ class H2H:
             if near_ or tau > float(c['occl_hold']) or gap_g < -0.3 or g.get('see_n', 0) >= 2:
                 if _DBG:
                     print(f'[occl-dbg] t {t:.2f} ghost END near {len(near_)} tau {tau:.2f} gap_g {gap_g:.2f} see_n {g.get("see_n", 0)}', flush=True)
+                if g.get('see_n', 0) >= 2 or any(o.get('dyn') and not o.get('ghost') and float(o['vs']) > 1.0 for o in near_):
+                    self.occl_gone = (t, g['id'])    # (12/17 P55) ended on evidence: the scan passes through it / the car is seen driving
                 self.occl = None
             else:
                 mine = [o for o in obs if o['id'] == g['id']]
@@ -773,6 +784,62 @@ class H2H:
             self.stats['persist_new'] = self.stats.get('persist_new', 0) + 1
         return ok_
 
+    def _view_fwd(self, s, L):
+        '''(12/17 P52) the farthest gap counted per detection: view_fwd, or view_fwd_far at the stations detect.far_obj'''
+        v0, v1 = float(self.trk.cfg['view_fwd']), float(self.trk.cfg.get('view_fwd_far') or 0.0)
+        wins = self.cfg['detect'].get('far_obj')
+        if v1 <= v0 or not wins:
+            return v0
+        sm_ = np.asarray(s, float) % L
+        far = np.zeros(sm_.shape, bool)
+        for a, b in wins:
+            a, b = float(a), float(b)
+            far |= ((sm_ >= a) & (sm_ <= b)) if a <= b else ((sm_ >= a) | (sm_ <= b))
+        return np.where(far, v1, v0)
+
+    def _path_d(self, s, L):
+        '''(12/17 P51, sm.path_prof) the lateral offset we really drive at station s (median of clean solo laps, uniform bins over the lap;
+        the policy leaves the race line by up to 0.4 m on purpose, the same every lap) or None'''
+        pp_ = self.sm.cfg.get('path_prof')
+        if not pp_:
+            return None
+        n_ = len(pp_)
+        x_ = (float(s) % L) / L * n_ - 0.5
+        k_ = int(np.floor(x_))
+        f_ = x_ - k_
+        return float((1.0 - f_) * float(pp_[k_ % n_]) + f_ * float(pp_[(k_ + 1) % n_]))
+
+    def _near_car(self, tr, t, L, gap):
+        '''(12/17 P51) sm.near_confirm [n_scans, window s, size_min, size_max, fill_min, lat m, gap_max m]: an object first seen CLOSE (behind
+        a blind exit) counts after n_scans scans instead of cap_confirm's time when it is car-sized, solid (fill) and on the path we really
+        drive (path_prof) or on the line: |d - path| - size/2 < lat. Once counted it stays counted while the track lives'''
+        nc_ = self.sm.cfg.get('near_confirm')
+        if not nc_:
+            return False
+        ids_ = self.__dict__.setdefault('near_ids', {})
+        if tr.id in ids_:
+            return True
+        n_, win_, smin_, smax_, fmin_, lat_, gmax_ = (float(x) for x in nc_[:7])
+        if not tr.visible or not 0.0 < float(gap) <= gmax_:
+            return False
+        s0, d0 = float(tr.hs[-1]), float(tr.hd[-1])
+        dp_ = self._path_d(s0, L)
+        k_ = 0
+        for st_, D in self.det_hist:
+            if t - st_ > win_ or not len(D):
+                continue
+            off_ = np.abs(D[:, 1]) if dp_ is None else np.minimum(np.abs(D[:, 1]), np.abs(D[:, 1] - dp_))
+            m = (np.abs(wrap_s(D[:, 0] - s0, L)) <= 0.5) & (np.abs(D[:, 1] - d0) <= 0.35) & (D[:, 2] >= smin_) & (D[:, 2] <= smax_) \
+                & (D[:, 3] >= fmin_) & (off_ - 0.5 * D[:, 2] < lat_)
+            k_ += int(m.any())
+        if k_ < n_:
+            return False
+        if len(ids_) > 200:
+            ids_.clear()
+        ids_[tr.id] = t
+        self.stats['near_car'] = self.stats.get('near_car', 0) + 1
+        return True
+
     def step(self, feat, tp, i, ref, v, t):
         t0 = time.perf_counter()
         lf = self.frame(tp)
@@ -832,10 +899,10 @@ class H2H:
                 g = lf.gap(s, s_e)
                 c = self.trk.cfg
                 inside = (d <= lf.bl[j] + 0.3) & (d >= -lf.br[j] - 0.3)
-                m = (g >= c['view_back']) & (g <= c['view_fwd']) & inside
+                m = (g >= c['view_back']) & (g <= self._view_fwd(s, lf.L)) & inside
                 return np.column_stack([s[m], d[m], O[m, 2]])
             dets = gate_(det['obs'])
-            if self.sm.cfg.get('cap_persist'):
+            if self.sm.cfg.get('cap_persist') or self.sm.cfg.get('near_confirm'):
                 # [s, d, size, fill] of the gated detections; fill = points / beams the cluster's width spans at its range (car LiDAR
                 # 1081 beams over 270 deg): a solid box / car 1.0-1.4, the loop-entry floor ghost median 0.55 (0610 / 0716: 39 hits)
                 O_ = np.asarray(det['obs'], float).reshape(-1, 7) if len(det['obs']) else np.zeros((0, 7))
@@ -843,7 +910,7 @@ class H2H:
                 if len(O_):
                     s_, d_, j_ = lf.sd(O_[:, 0], O_[:, 1], i, back=2.0, fwd=12.0)
                     g_ = lf.gap(s_, s_e)
-                    m_ = (g_ >= self.trk.cfg['view_back']) & (g_ <= self.trk.cfg['view_fwd']) \
+                    m_ = (g_ >= self.trk.cfg['view_back']) & (g_ <= self._view_fwd(s_, lf.L)) \
                         & (d_ <= lf.bl[j_] + 0.3) & (d_ >= -lf.br[j_] - 0.3)
                     f_ = O_[:, 3] * 0.0043633 * O_[:, 4] / np.maximum(O_[:, 2], 0.05)
                     H_ = np.column_stack([s_[m_], d_[m_], O_[m_, 2], f_[m_]])
@@ -866,7 +933,8 @@ class H2H:
                 if nn <= 0 or tr.n < nn or tr.consec < nn or not tr.visible or abs(tr.x[2]) > self.trk.cfg['near_d'] \
                    or not 0.0 < float(lf.gap(tr.x[0], s_e)) <= self.sm.cfg['safe_gap'] + v * self.trk.cfg['near_t'] \
                    + v * v / (2.0 * self.sm.cfg['safe_a_ego']):
-                    if not (self.sm.cfg.get('cap_persist') and self._persist_ok(tr, t, lf.L, float(lf.gap(tr.x[0], s_e)))):
+                    if not (self.sm.cfg.get('cap_persist') and self._persist_ok(tr, t, lf.L, float(lf.gap(tr.x[0], s_e)))) \
+                       and not self._near_car(tr, t, lf.L, float(lf.gap(tr.x[0], s_e))):
                         continue             # (12/16) else: near fast path, see TRACK_DEFAULT near_n; (P46b) or seen in place
                 else:
                     self.stats['near'] = self.stats.get('near', 0) + 1
@@ -879,7 +947,7 @@ class H2H:
                 # stay out by static_line_tol as before. Third value 0: a confirmed track not voted yet ('new') counts too
                 strict_ = len(cc_) < 3 or bool(cc_[2])
                 if not tr.confirmed or (strict_ and kind == 'new') or t - float(tr.t_first) < float(cc_[0]) or float(tr.size) < float(cc_[1]):
-                    if not self._persist_ok(tr, t, lf.L, float(lf.gap(s, s_e))):
+                    if not self._persist_ok(tr, t, lf.L, float(lf.gap(s, s_e))) and not self._near_car(tr, t, lf.L, float(lf.gap(s, s_e))):
                         self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
                         continue
                     self.stats['persist'] = self.stats.get('persist', 0) + 1
@@ -903,6 +971,8 @@ class H2H:
                 lp_ = float(self.sm.cfg.get('static_line_pred') or 0.0)
                 keep_ = (le_ > 0 and abs(d - d_e) - 0.5 * tr.size < le_) or \
                         (lp_ > 0 and abs(d + float(vd) * lp_) - 0.5 * tr.size < tol)
+                pt_, dp_ = float(self.sm.cfg.get('path_tol') or 0.0), self._path_d(s, lf.L)
+                keep_ = keep_ or (pt_ > 0 and dp_ is not None and abs(d - dp_) - 0.5 * tr.size < pt_)    # (P51) on the path we really drive
                 if not keep_:
                     self.stats['static_skip'] = self.stats.get('static_skip', 0) + 1
                     continue                 # (12/12) never moved and off the line: a wall piece, not a car
@@ -916,7 +986,7 @@ class H2H:
                 if len(self.vs_ema) > 200:
                     self.vs_ema = {k: e for k, e in self.vs_ema.items() if t - e[0] < 2.0}
             obs.append(dict(id=tr.id, s=s, d=d, vs=vs, vd=vd, size=tr.size, kind=kind, visible=tr.visible,
-                            dyn=bool(tr.ever_dynamic or kind == 'dynamic'),
+                            dyn=bool(tr.ever_dynamic or kind == 'dynamic'), d_path=self._path_d(s, lf.L),
                             gap=float(lf.gap(s, s_e))))
         self.obs_last = (t, obs, float(s_e), float(d_e), lf)     # (12/17 P46) for the node's policy-input masking (h2h_mask_side)
         nr_ = float(self.sm.cfg.get('new_inherit_r') or 0.0)
