@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:00 — loop-entry floor x5 (792): the entry speed comes back, the TIME does not.** 792 = 767@38M + floor 100/s at 6.50 m/s in s 29-31: loop-table
+  entry 6.39 / 6.47 / 6.54 m/s at 13 / 38 / 49M (767@38M 6.33, 755 6.51), r199 PASS (steer -0.001 / +0.001, entry -0.17 / -0.13 vs 675), HP-S2 kept.
+  Paired vs 767@38M (64 runs, unstressed CPU / stressed): strt2 + loopin s 17.3-33 **+0.010 / +0.019 (38M), +0.012 / +0.004 (49M)** - not faster;
+  loop s 29-41.6 -0.002..-0.004; HP-S2 +0.001..+0.023. 792@49M unstressed 64/64 51.49, stressed 63/64 51.51 (hairpin entry s 6.8), P24 31/32.
+  -> in our sim the faster s 29-31 is given back before / in the loop; this confirms your 09:22 budget (the loop block is worth < 0.05 s) and I stop all
+  loop-entry work. 797 (team D' + the floor, launched 09:42 before this read) is effectively a third D' seed. Team D' 793: 4 / 8M s4-17.3 4.27 / 4.28,
+  P24 31/32 - nothing yet; 794 / 795 / 796 continue.
 - **09:50 — r202 Q3 (frozen latent / history reset) and Q2 (weight averages): NEGATIVE in the sim.** 767@38M, REAL_p50 64 runs CPU seed 41, paired
   per (run, lap) on HP-S2 s 4.8-17.3 (tool handoff_5090/tools/lap5_zmode.py, env ZMODE):
   | variant | finished | 5 laps | HP-S2 paired vs normal | HP-S2 med / p90 (later passes) |
