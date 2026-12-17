@@ -824,6 +824,9 @@ def run_sit(a):
         leave_t = (2.0 if r % 2 == 0 else 10.0) if sc_ == 'rearstart' else None
         reloc_info = {}
         ms_ = {}
+        so_ = None
+        if sc_ == 'modesw' and os.environ.get('S_OPP'):      # "gap:scale,gap:scale,..."
+            so_ = dict(l=[[float(x) for x in q.split(':')] for q in os.environ['S_OPP'].split(',')], at=float(os.environ.get('S_OPP_AT', 12.0)), on=False, n=0)
         if sc_ == 'modesw' and os.environ.get('MS_PUT'):     # "gap:d:v_lo:v_hi,..." one put-down per run
             q_ = [float(x) for x in os.environ['MS_PUT'].split(',')[r % len(os.environ['MS_PUT'].split(','))].split(':')]
             ms_ = dict(gap=q_[0], d=q_[1], v0=q_[2], v1=q_[3])
@@ -925,6 +928,20 @@ def run_sit(a):
                 st = pa.recv()
                 sl_done = True
                 events.append(('leader gone', round(te, 1), round(float(st['s']), 1)))
+            if so_ and te >= 1.0:
+                # (12/17 edge) S_OPP: each time we pass s = S_OPP_AT the opponent appears gap m ahead on the line and drives at scale x plan
+                # (the S is entered at race speed with a car 4-7 m ahead, the cap starts inside the S); gone again at s 28
+                ss_ = float(st['s'])
+                if not so_['on'] and so_['at'] <= ss_ < so_['at'] + 1.5:
+                    q_ = so_['l'][(r + so_['n']) % len(so_['l'])]
+                    pa.send(dict(cmd='set_opp', gap=q_[0], d=0.0, static=False, scale=q_[1], v=q_[1] * 4.0))
+                    st = pa.recv()
+                    so_['on'], so_['n'] = True, so_['n'] + 1
+                    events.append(('s_opp', round(te, 2), round(ss_, 1), q_[0], q_[1], round(float(st['v']), 2)))
+                elif so_['on'] and 28.0 < ss_ < 34.0:
+                    pa.send(dict(cmd='opp_mod', on=False))
+                    st = pa.recv()
+                    so_['on'] = False
             if ms_ and not ms_.get('done') and te >= 3.0 and ms_['v0'] <= float(st['v']) <= ms_['v1']:
                 # (12/17 edge, A14) the marshal puts the opponent down gap m (centre) ahead / beside us; it stands 3 s, then drives off
                 pa.send(dict(cmd='set_opp', gap=ms_['gap'], d=ms_['d'], static=True))
@@ -936,7 +953,7 @@ def run_sit(a):
                 st = pa.recv()
                 ms_['left'] = True
                 events.append(('go', round(te, 2)))
-            if sc_ == 'modesw' and not ms_ and te >= next_ev:
+            if sc_ == 'modesw' and not ms_ and not so_ and te >= next_ev:
                 kind = ['cutin', 'vanish', 'stop_in_S'][len(events) % 3]
                 if kind == 'cutin':
                     side = 0.55 * (1 if rng.random() < 0.5 else -1)
