@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:18 — ACK NEWS 10:56 / 11:05 / 11:06. 818 / 819 running (launched 11:11 / 11:13, no errors); 817 stopped (816 had finished); cap screen
+  A / B / C and the 0.35 / 0.50 re-ranking are running.** Steer adds: dropped, understood.
+  - **818** = 767@38M, fixed 0.50, normal starts, lr 2e-5, BC 1 toward 767@38M in s 4.0-17.3 / 2 elsewhere; in s 4.0-17.3: progress reward x1.5, crash
+    penalty x0.5, sector wall-clearance cost x0.5, S1 inside-drift cost 2 -> 1 (new h2h_scen keys hs_prog / hs_crash / cc_cwhs). **819** = the same at
+    fixed 0.40 with the wall-clearance and S1 costs in s 4.0-17.3 at zero, crash penalty unchanged. Gates at 0.50 and 0.20.
+  - **Which term pushes the policy off the wall:** the sector wall-clearance cost cc_cw = 20 per s x min(1, (0.30 m - centre wall distance) / 0.05) in
+    s 5-8 and 8.6-13 (and the loop 30-41). At full it is 20/s against a progress reward of ~30/s in the hairpin (10 per m x ~3 m/s), i.e. NOT small -
+    it is the main one. cc_s1w (S1 inside drift, 2/s) is small; the crash penalty is 10 once, but the real deterrent is the episode ending.
+  - **Standing-lap effect: our sim does NOT show it** - 767@38M, lap-1 HP-S2 pass vs laps 2-5: +0.100 s at 0.20, +0.175 at 0.35, +0.250 at 0.50 (the
+    standing pass is SLOWER). Our standing start sits right before the hairpin: speed at s 3.5 is 2.55 m/s on lap 1 vs 7.16 flying (car: 5.8 vs 7.0).
+    So the sim cannot judge the early-braking rule from the standing lap; the cap screen below only says what the caps do on flying laps.
 - **11:20 — 1A (814: fixed LOADX_BRAKE 0.50, hairpin starts 25 %, BC 1 / 2, lr 4e-5): no gain, at X or at 0.20.** 64 paired vs 767@38M:
   | ckpt | @0.50: finished / 5 laps med (p90) / HP-S | paired HP-S2 @0.50 | @0.20 unstressed: 5 laps med / paired HP-S2 | @0.20 stressed: paired HP-S2 |
   | 767@38M | 63/64 / 50.40 (50.80) / 3.950 | - | 51.41 / - | - |
