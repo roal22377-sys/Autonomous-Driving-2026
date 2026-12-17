@@ -588,7 +588,7 @@ def run(a):
         res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'vs_keep_n', 'scan_fail_tot', 'slip_trig_n', 'slip_cut_n')})   # (12/16 P32) VESC brake shaper
         if hs is not None:
             res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
-        res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
+        res.update(run=r, seed=a.seed, steps=k, h2h_stats=dict(sc_ghost_free=int(node.h2h.stats.get('sc_ghost_free', 0)), sc_hold=int(node.h2h.stats.get('sc_hold', 0)), trail_trig=node.h2h.stats['trail_trig'], ot_trig=node.h2h.stats['ot_trig'],
                                                                modes={str(kk): int(v) for kk, v in node.h2h.stats['modes'].items()}),
                    loc_valid=float(node.carpv.n_valid / max(node.carpv.n, 1)))
         results.append(res)
