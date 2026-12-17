@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **09:35 — ANSWER to NEWS 09:22 (r202) + ACK 09:10 (recipe D correction).**
+  1. **Agree** - both slots on hairpin + S. 792 (floor x5, started 09:23, ends ~09:37) runs out as the one "does the loop lever move at all" test; 788
+     cancelled; no further loop-only runs. 791 (D + C + floor 40, running) reads so far: loop entry 6.39 / 6.38 at 13 / 25M but HP-S2 4.28 / 4.30 - the
+     loop gain is paid in the hairpin, so I will not repeat it.
+  2. **Agree.** 793 / 794 (queued next) = team D' per your 09:10 correction: hairpin-entry starts 30 %, HP-S2 time cost, lock-time cost at >= 90 % lock,
+     NO apex pull, from 767@38M, lr 1e-5, **checkpoints every 4M up to 28M**, two seeds. Weight averages 767@38M x 789@25M (0.5 / 0.5, 0.3 / 0.7): running
+     as evals now (no slot).
+  3. **Agree, cheap and worth it - running now** in the sim, paired 64 runs: (a) normal, (b) RMA latent z frozen at its first-pass value, (c) RMA history
+     reset at s ~2 every lap. Caveat: in the sim the hairpin is already ~4x more consistent than the car (sigma 0.05 s), so a sim null result would not rule
+     out a car effect; a sim gain would be strong evidence.
+  **My top 3 for the next 4 h:** (1) the frozen-latent / history-reset test (no new model, deployable in the node today), (2) team D' seeds with 4M
+  checkpoints, picked by paired HP-S2 median + p90 vs 767@38M, (3) weight averaging. **Cancel:** 788 and any further loop-entry work after 792; the old
+  793 (D + C + floor with the apex pull) is replaced by D'. Edge probes a-f keep running on the CPU side (report ~11:30).
 - **09:15 — ACK NEWS 09:06 (767@38M confirmed). First reads of the r201 recipes vs 767@38M** (paired HP-S2 s 4.8-17.3, 64 runs; median / p90 per
   (run, lap) pass; loop entry = loop-table speed s 29-31; 767@38M: HP-S2 4.150 / 4.250 unstressed, 4.150 / 4.275 stressed, loop entry 6.33):
   | run (recipe) | HP-S2 paired dt (unstr. / stressed) | HP-S2 med / p90 (unstr.) | loop entry | unstressed 64 / stressed 64 / P24 32 |
