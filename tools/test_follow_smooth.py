@@ -9,7 +9,7 @@ FN = {}
 for c in ast.parse(SRC).body:
     if isinstance(c, ast.ClassDef):
         for f in c.body:
-            if isinstance(f, ast.FunctionDef) and f.name in ('followSmooth',):
+            if isinstance(f, ast.FunctionDef) and f.name in ('followSmooth', 'awayRelease'):
                 ns = dict(np=np, time=time)
                 exec(compile(ast.Module([f], []), 'agent_node', 'exec'), ns)
                 FN[f.name] = ns[f.name]
@@ -84,6 +84,20 @@ for i in range(80):
 check('leader brakes to a stop: centre gap left', g > 0.7, f'{g:.2f} m')
 # 6 off = untouched
 check("both '' -> clamp never calls it (guard in h2hClamp)", "get_parameter('h2h_follow_smooth').value or self.get_parameter('h2h_quick_go').value" in SRC)
+
+# 7 away release: no cap / TRAIL for 0.2 s, nothing within 8 m (or opening > 0.5 m/s), near the line and aligned
+def away(v_cap=None, mode='GB', obs=(), quiet=0.3, pose=(5.0, 0.1, 0.05), lost=0.0, stopped=False, key='8,0.5,0.2,0.30,0.30', vw=3.0):
+    n = node(); n.P['h2h_away_release'] = key; n.odom_speed, n.h2h_stopped, n.pps_trail_t = vw, stopped, 100.0 - quiet
+    n.h2h.v_cap, n.h2h.res, n.h2h.obs_last = v_cap, dict(mode=mode), (100.0, list(obs))
+    n.carpv = types.SimpleNamespace(hint=50, tp=types.SimpleNamespace(n=100, ds=0.1, heading=np.zeros(100), xy=np.c_[np.arange(100) * .1, np.zeros(100)]))
+    return bool(FN['awayRelease'](n, 100.0, pose, lost))
+
+
+check('away release: leader gone, on the line', away())
+check('away release: leader 5 m ahead opening 1 m/s', away(obs=[dict(gap=5.0, vs=4.0)]))
+check('no away release: leader 5 m ahead at our speed', not away(obs=[dict(gap=5.0, vs=3.2)]))
+check('no away release: cap / TRAIL / STOP / just ended / off', not any((away(v_cap=2.0), away(mode='TRAIL'), away(stopped=True), away(quiet=0.1), away(key=''))))
+check('no away release: 0.5 m off the line / 30 deg / no pose / lost', not any((away(pose=(5.0, .5, 0)), away(pose=(5.0, 0, .52)), away(pose=None), away(lost=.2))))
 
 # replay (open loop: the logged wheel speed)
 d_ = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'logs/run_1217_0853_extracted')
