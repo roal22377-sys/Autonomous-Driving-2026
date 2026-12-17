@@ -152,7 +152,7 @@ class H2H:
         self.f_hist.clear()
         self.vs_ema = {}
         self.f_vs, self.f_moving, self.follow_on = None, False, False
-        self.occl, self.bl = None, None
+        self.occl = None
 
     def follow(self, res, t, v_e):
         '''(12/16 20:20, car run 1940 P25) SPEED-MATCHING FOLLOW LAW (sm.follow_k > 0) for a MOVING target (the obstacle that sets the RSS
@@ -864,56 +864,6 @@ class H2H:
         self.stats['launch_car'] = self.stats.get('launch_car', 0) + 1
         return True
 
-    def _blind_slow(self, obs, t, s_e, lf, v=0.0, v_cap=None):
-        '''(12/17 P51 no. 1, car 1045 t 267.5) sm.blind_slow [s0, s1, v, s_end, hold s, age s, decel, share, v_fast]: the loop exit hides a car until ~1.7-3 m.
-        Speed limit v at the stations s0..s1 (reached with decel before s0) ONLY while a leader that was really seen (confirmed track, on
-        the line, >= age s old, moving or car-sized) was lost from view in front of us < hold s ago and can still be before s_end: its last
-        position + last speed * time is not past s_end (a fast opponent costs nothing; a prediction behind us = it is between us and
-        s_end, unless it was last seen < 1 m ahead and we are past that place = passed). Ends at once when the scan passes through every line position up to s_end. No leader seen =
-        no limit (solo laps). -> limit [m/s] or None'''
-        s0, s1, vl, s9, hold, age, dec = (float(x) for x in self.sm.cfg['blind_slow'][:7])
-        L = lf.L
-        age_ = {tr.id: t - float(tr.t_first) for tr in self.trk.tracks if tr.confirmed}
-        for o in sorted(obs, key=lambda q: -q['gap']):           # the nearest one wins
-            if o.get('ghost') or not o['visible'] or not 0.0 < o['gap'] < 12.0 or age_.get(o['id'], 0.0) < age:
-                continue
-            if abs(o['d']) - 0.5 * o['size'] >= 0.6 or not (o.get('dyn') or 0.2 <= o['size'] <= 0.8):
-                continue
-            self.bl = dict(t=t, s=float(o['s']) % L, vs=max(float(o['vs']), 0.0), gap=float(o['gap']), free=0, det=None)
-        b = getattr(self, 'bl', None)
-        if b is None:
-            return None
-        tau, s_ego = t - b['t'], float(s_e) % L
-        if tau > hold:
-            self.bl = None
-            return None
-        if tau < 0.2 or s_ego > s1:                              # in view: the follow law drives
-            return None
-        left = (s9 - b['s'] + 0.5 * L) % L - 0.5 * L              # way from its last position to the end of the blind stretch
-        c_ = self.sm.cfg['blind_slow']                           # [.., share, v_fast]: a leader slower than v_fast may have braked out of sight:
-        k_ = float(c_[7]) if len(c_) > 8 and b['vs'] < float(c_[8]) else 1.0      # only this share of its last speed counts (sim blon run 1)
-        if left <= 0.0 or k_ * b['vs'] * tau > left:
-            self.bl = None
-            return None
-        if b['gap'] < 1.0 and (s_ego - b['s'] + 0.5 * L) % L - 0.5 * L > -0.3:     # (review) it was right at us and we are past the place: passed
-            self.bl = None
-            return None
-        if v_cap is None and v < 0.3:                            # (review) standing: never a running limit that could open the STOP latch
-            return None
-        v_ = vl if s_ego >= s0 else float(np.sqrt(vl * vl + 2.0 * dec * (s0 - s_ego)))
-        if v_ > 6.5:
-            return None
-        det = self.last_det
-        if det is not None and det.get('stamp') != b['det']:
-            b['det'] = det.get('stamp')
-            f_ = self._see_sd(lf, det)
-            b['free'] = b['free'] + 1 if f_ is not None and all(f_(float(q), 0.0) == 'through' for q in np.arange(s_ego + 1.0, s9, 0.4)) else 0
-            if b['free'] >= 2:
-                self.bl = None
-                return None
-        self.stats['blind_slow'] = self.stats.get('blind_slow', 0) + 1
-        return v_
-
     def step(self, feat, tp, i, ref, v, t):
         t0 = time.perf_counter()
         lf = self.frame(tp)
@@ -1116,21 +1066,12 @@ class H2H:
                 v_cap = self._stop_curve(res, obs, t, v, s_e, d_e, v_cap, lf)
             except Exception:                    # noqa: BLE001 (never stop the step)
                 self.sc = None
-        self.bl_cap = None
-        if self.sm.cfg.get('blind_slow'):
-            try:
-                self.bl_cap = self._blind_slow(obs, t, s_e, lf, v, v_cap)
-            except Exception:                    # noqa: BLE001 (never stop the step)
-                self.bl = None
-            if self.bl_cap is not None and (v_cap is None or self.bl_cap < v_cap):
-                v_cap = self.bl_cap
-                self.follow_on = True            # a running limit, never a STOP latch in the node
         self.sd_last = (t, v_cap)
         f2, vmin = preview_mod(feat, lf, self.spl, int(i), res['path'], tp.ck, tp.cv,
                                v_cap if self.cfg['sm'].get('feat_cap', True) else None, self.to_policy)
         self.v_cap = v_cap
         self.idle = not self.trk.tracks and res['mode'] == GB and res['path'] is None and res['v_trail'] is None and self.sm.frozen is None \
-            and (v_cap is None or not self.sm.cfg.get('side_hold')) and getattr(self, 'bl', None) is None     # (side_hold) its hold / release ramp needs full steps
+            and (v_cap is None or not self.sm.cfg.get('side_hold'))     # (side_hold) its hold / release ramp needs full steps
         st = self.stats
         st['steps'] += 1
         st['modes'][res['mode']] = st['modes'].get(res['mode'], 0) + 1
