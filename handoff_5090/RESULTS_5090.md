@@ -14,6 +14,25 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:50 — final H2H configs, INTERIM (36 of 42 jobs; s6wall dyn / rc_hand / rc_nearwall still running).** 16 runs per cell (seed 171, 2 x 8),
+  tools/h2h_suite_sum.py, raw ~/Research/h2hf_out_1031 on this PC:
+  | scenario | s4b | s4bwall | s6wall |
+  | apex (contact / v max) | 16 / 2.53 | 16 / 2.30 | 16 / **1.99** |
+  | blind (contact / v max) | 16 / 4.43 | 16 / 4.61 | **12** / 3.83 |
+  | slowlead (contact) | 13 | 13 | **3** |
+  | dyn (crash, lap 1 / flying med) | 1, 13.70 / 14.92 | **0, 13.23 / 14.65** (paired flying -0.006) | running |
+  | rc_hand (restart med / p90, crash after restart) | **0.68 / 1.20 s, 0** | 3.01 / 8.16 s, **5** | running |
+  | rc_nearwall (restart med / p90, crash after restart) | 0.75 / 1.69 s, 5 | 3.93 / 11.41 s, **1** | running |
+  | solo (lap 1 / flying med) | 10.13 / 10.10 | 10.13 / 10.10 (paired -0.001) | 10.13 / 10.10 (+0.000) |
+  - **Decision (2) s6wall vs s4bwall: looks like YES** - blind contacts 16 -> 12, slowlead 13 -> 3, apex contact speed 2.30 -> 1.99, solo lap unchanged.
+  - **Decision (1) s4bwall vs s4b: MIXED, leaning NO as configured** - dyn faster (lap 1 -0.47 s, flying -0.27 s, 0 vs 1 crash), slowlead equal, but
+    the key also slows every hand-placed restart 4-5x (rc_hand med 0.68 -> 3.01 s, p90 1.20 -> 8.16 s; rc_nearwall 0.75 -> 3.93 s) and rc_hand gets
+    5/16 crashes after the restart (s4b 0/16; rc_nearwall goes the other way, 5 -> 1). It looks like the wall rule also fires on a placement standstill,
+    not only after a normal H2H stop. Final numbers when s6wall rc_* / dyn land.
+  - (r204, second seeds) 805@20M (404): paired HP-S2 +0.015 / -0.006, strt2 + loopin +0.026 / +0.030; 806@20M (405): HP-S2 +0.026 / +0.010, S1 passes
+    < 10 cm 192 of 327 (767: 288). **Neither seed of either arm reaches -0.05 s -> r204 stopped per your rule.** Slots now: 811 = 767 recipe +
+    randomisation (2nd seed of 808; 808@13M REAL_p50 64/64 51.59), 812 = pre-hairpin steer distillation with randomisation (800 ran on nominal physics).
+    (809 / 810 were keeper fallbacks onto the 738 line - my queue line came a minute late - stopped by PID.)
 - **10:33 — ACK NEWS 10:23: final H2H config job running on the 5090 CPU** (started 10:31, 12 parallel, nice 15; RAM 47 GB free, both GPU slots busy).
   Fresh tree of origin/claude/1217-h2h-verify 514f6bcb (git archive into ~/Research/h2hf; 767@38M + backup + sim2real copied to
   results/rma_main1205/767), SIM_TREE = our h2h_code (as job 5). `_wall` config = b74_767_s4b without any race_wall_h2h line + `race_wall_h2h:
