@@ -474,6 +474,11 @@ class AgentNode(Node):
     # steer_lead_epsi, steer_lead_v, steer_lead_clear, ab_pattern. An entry may carry its own limits instead: ...:s3:ey:epsi:v0:v1:clear
     # (|e_y| m, heading deg left at most, speed range m/s, left clearance m at least), e.g. for the hairpin approach at 4-6 m/s. '' = off
     self.declare_parameter('steer_add', '')
+    # (12/17 11:10) earlier, gentler braking before the hairpin: 's0:s1:v,...' [m course race-line s, car m/s] speed caps as section_cap, but SOLO
+    # only (ruleClear: no H2H cap / following / restart / hold / lost / teleop) and switched per lap by ab_pattern ('-BAABBA' with ab_gate 20:
+    # lap 1 off, laps 2-7 on off off on on off; no pattern = always on). Only lowers the command, before every speed guard; one [acap] line
+    # per pass. The speed actually sent goes into the model history. '' = off
+    self.declare_parameter('approach_cap', '')
     self.declare_parameter('steer_lead', 0.0)              # [s] lead time (0.015 / 0.025; 0 = off)
     self.declare_parameter('steer_lead_win', '11.90:12.15:12.65:12.90')   # [m] course race-line s
     self.declare_parameter('steer_lead_max', 0.09)         # [rad] largest added angle
@@ -1377,6 +1382,13 @@ class AgentNode(Node):
     self.launch_hits = 0
     self.lead_hist, self.lead_on, self.lead_now, self.steer_lead_hits, self.steer_lead_n, self.lead_max = deque(maxlen=40), False, False, 0, 0, 0.0
     self.lead_steer = None
+    self.acap, self.acap_now, self.acap_p = [], False, None
+    for q_ in str(self.get_parameter('approach_cap').value or '').split(','):
+      if q_.strip():
+        v_ = [float(z_) for z_ in q_.split(':')]
+        if len(v_) != 3 or not v_[0] < v_[1] or not 4.0 <= v_[2] <= 8.0:
+          raise RuntimeError(f"approach_cap '{q_}': needs s0:s1:v with s0 < s1 and v 4-8 m/s")
+        self.acap.append(v_)
     self.sadd, self.sadd_hits, self.sadd_blk, self.sadd_in, self.sadd_w = [], 0, {}, False, 0
     for q_ in str(self.get_parameter('steer_add').value or '').split(','):
       if q_.strip():
@@ -2410,7 +2422,10 @@ class AgentNode(Node):
         if not in_:
           self.rr_dist = None
     if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
-      self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
+      now_rr = time.monotonic()              # (r208 no. 6) the real step time: a fixed 25 ms made 5 m 6.7 m at 30 Hz
+      dt_rr = min(max(now_rr - getattr(self, 'rr_t', now_rr), 0.0), 0.2) if self.rr_dist > 0.0 else 0.0
+      self.rr_t = now_rr
+      self.rr_dist += max(abs(float(self.odom_speed)) * dt_rr, 1e-6)
       if self.rr_dist >= rm_p:
         self.rr_dist = None                # done until the next automatic restart
       elif float(self.odom_speed) < rv_ + 0.5:
@@ -2724,6 +2739,12 @@ class AgentNode(Node):
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
       self.cb_sec = 'speed stages'
+    self.acap_now = False
+    if self.acap:
+      try:                                # (12/17) solo approach cap with the per-lap A/B, before all speed guards
+        self.approachCap(action, preview, fb_now, teleop_active, lost_for)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[acap] failed: {e!r}', throttle_duration_sec=2.0)
     if _SDBG:
       self.sdbg = ([] if 'in' == 'in' else getattr(self, 'sdbg', [])) + [('in', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
@@ -3241,7 +3262,7 @@ class AgentNode(Node):
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
-    s2h_ = self.s2_now and bool(self.get_parameter('s2_trim_hist').value)
+    s2h_ = (self.s2_now and bool(self.get_parameter('s2_trim_hist').value)) or self.acap_now
     if (s2h_ or self.lead_now) and not fb_now and hasattr(pol.actor, 'override_last') \
        and getattr(pol.actor, 'prev_hist', None) is not None:     # (not after a held step's undo_last)
       try:                      # (12/16 r186 A5, r187 4.2) the RMA history gets the speed / steering actually sent on a rule step
@@ -3813,6 +3834,8 @@ class AgentNode(Node):
     moved = (float(np.hypot(lvp[0] - W['p0'][0], lvp[1] - W['p0'][1])) if (lvp is not None and W.get('p0') is not None) else 0.0)
     if moved >= float(P('race_wall_m')) and W['ok_n'] >= 5:
       W['armed'] = False
+      if W.get('free_m') is not None:
+        W['free_m'] = 5.0                    # (r208 no. 5) the crash guard ended clear of the wall: the next H2H stop is a normal one again
       self.get_logger().info(f"[wall] guard window ({W.get('why')}) ends after {moved:.1f} m")
 
   def raceFrontClear(self, ranges, scan_msg, length=None, half=None):
@@ -4654,6 +4677,36 @@ class AgentNode(Node):
     action[0] = d / ms_
     self.lead_now, self.lead_steer = True, float(action[0])      # the sent command -> the model history
     self.sadd_hits += 1
+
+  def approachCap(self, action, preview, fb_now, teleop_active, lost_for):
+    '''(12/17) see approach_cap: action[1] = min(action[1], cap(s))'''
+    if self.carpv is None or self.carpv.hint is None:
+      return
+    s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    v_c = min([q[2] for q in self.acap if q[0] <= s_c <= q[1]], default=None)
+    P_ = self.acap_p
+    if v_c is None:
+      if P_ is not None:
+        ab_ = f"segment {getattr(self, 'ab_seg', 0)} arm {self.ab_arm}" if self.get_parameter('ab_pattern').value else 'no A/B'
+        self.get_logger().warn(f"[acap] {'ON' if P_['on'] else 'off'} ({ab_}): {P_['hits']} of {P_['n']} steps capped, wheels {P_['v0']:.2f} -> "
+                               f"{float(self.odom_speed or 0.0):.2f} m/s at s {s_c:.1f}, blocked by {P_['blk']}")
+      self.acap_p = None
+      return
+    if P_ is None:
+      P_ = self.acap_p = dict(n=0, hits=0, on=self.abOn(), v0=float(self.odom_speed or 0.0), blk={})
+    P_['n'] += 1
+    clear, blk = self.ruleClear(preview, fb_now, teleop_active, lost_for)
+    if not clear:
+      for k_ in (blk or ['unsafe']):
+        P_['blk'][k_] = P_['blk'].get(k_, 0) + 1
+      return
+    if not self.abOn():
+      return
+    u = float(self.car_to_policy_speed(v_c))
+    if float(action[1]) > u:
+      action[1] = u
+      self.acap_now = True
+      P_['hits'] += 1
 
   def ruleClear(self, preview, fb_now, teleop_active, lost_for):
     '''(12/16 r186) the solo-clear test of the single-section rules: (clear, reasons) -- nothing else intervenes (H2H cap / trail /
