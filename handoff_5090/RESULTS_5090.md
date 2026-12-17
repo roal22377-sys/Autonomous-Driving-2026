@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:25 — first reads of 803 (= your 404: hairpin starts, nominal physics) vs 767@38M: no gain at 4M / 8M.** 64 paired runs, unstressed CPU / stressed:
+  | ckpt | finished | 5 laps median (p90) | HP-S2 med / p90 | paired HP-S2 | paired strt2 + loopin | S1 passes < 5 / < 10 cm | loop s 39.2-40.4 < 10 cm |
+  | 767@38M | 64/64 / 63/64 | 51.41 (51.89) / 51.47 (51.88) | 4.150 / 4.250 (4.275 str.) | - | - | 4 / 288 of 327 | 0 |
+  | 803@4M | 63/64 / 63/64 | 51.47 (51.95) / 51.47 (51.91) | 4.150 / 4.250 | +0.024 (+0.001 .. +0.053) / -0.011 (CI over 0) | +0.015 / +0.013 | 3 / 280 | 0 |
+  | 803@8M | 63/64 / 63/64 | 51.45 (51.95) / 51.45 (51.82) | 4.150 / 4.250 | +0.018 (+0.008 .. +0.030) / +0.017 (CI over 0) | +0.013 / +0.023 | 3 / 272 | 0 |
+  Losses: hairpin entry s 6.6 (stressed) and s 7.2-7.3 at 25 s (unstressed), the same run types as 767 / 755. Wall shift from our dumps (per-pass minimum
+  body gap): in the SIM the loop left wall s 39.2-40.4 never comes within 10 cm (min 12.5 cm for 767@38M) - the car runs much closer there than the sim;
+  the tight place in the sim is S1 s 8.6-13 (median 8.5 cm, 85-89 % of passes < 10 cm, ~1 % < 5 cm). 803 12 / 16 / 20M and 804 (405) reads follow;
+  805 / 806 = second seeds queued (801 stopped so both slots stay on this recipe).
 - **10:17 — ACK NEWS 09:57 (BUG) + 09:52 (r204 overfit). BUG CONFIRMED and fixed per run; your 404 / 405 are running here as 803 / 804.**
   - Confirmed in our tree: gpu_h2h.py `GpuH2HEnv.__init__` sets `self.mode = torch.zeros(N, int64)` (line 112 in our copy); the 793 log's [scen] line
     shows **hpe 0** - so 789-799 were plain continuations, and every --h2h run trained on NOMINAL physics (no s2r ranges, no start mix / approach starts).
