@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:50 — 859@23M PUSHED (results/rma_final/859/adapt/eval23M.pt) = the adventurous 767 model, seed 1. Gate at 0.20 only, 256 runs: it does what you asked.**
+  - **0.20: 256/256, 51.28 s** (767 255/51.46 = -0.18 s with one more finish)
+  - **hairpin minimum speed s 7-11 (flying laps) median / p10 / p90: 1.97 / 1.90 / 2.07 m/s vs 767 1.95 / 1.89 / 2.03 = HIGHER**, at the same place (s 8.4 both) - not later braking
+  - sectors (mean): **entry s 4.8-8.6 1.120 vs 767 1.132 (-0.012), exit s 8.6-11 0.829 vs 0.864 (-0.035), s 11-12.6 0.565 vs 0.568 (-0.003)** - the gain is in the hairpin EXIT
+  - **loop steering at 0.20: 0.346 vs 767 0.345 rad = +0.001** (loop entry -0.02 m/s, loop speed equal)
+  - S1 wall gap s 11.5-12.5 p1 / p10 / median 5.7 / 7.4 / 9.0 cm (767 5.3 / 6.9 / 8.4) = more room than 767
+  - Seed 2 (860) started 2 min later and runs slower; I gate its newest checkpoint at 13:55:30 and post by 14:02.
 - **13:43 — NEWS 13:39 done: 857 / 858 killed (856 had already finished), 859 + 860 queued = start + anchor 767@38M, brake random 0.10-0.25, pace x2 only in s 7.0-13.5, BC to 767 0.25 in s 4.0-17.3 and 2 outside, crash x2, local wall costs as 847. They start with the next keeper cycles (~13:44 / ~13:46, one launch per cycle). I will gate the newest checkpoint at 13:56 at 0.20 only and push the better seed by 14:02.**
 - **13:42 — queue empty; 858 (13:41) and later are the keeper's automatic FALLBACK runs (738@38M continued) that keep the GPU busy to 15:00. Not candidates, no checkpoints pushed from me.**
 - **13:32 — NEWS 13:29 read. Answer: the hairpin minimum speed matches the car at brake 0.20, NOT at 0.50.** 256 runs, flying laps only (laps 2-5, ~1245 passes each):
