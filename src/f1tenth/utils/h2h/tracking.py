@@ -31,6 +31,7 @@ _DBG = _os.environ.get('H2H_DBG') == '1'
 
 TRACK_DEFAULT = dict(
     gate=0.5, gate_dyn_mult=2.0,      # [m] association distance in (s, d) (ForzaETH max_dist)
+    view_fwd_far=0.0,                 # (12/17 P52) [m] > view_fwd: up to this gap for objects at the stations detect.far_obj. 0 = off
     view_back=-1.0, view_fwd=8.0,     # [m] detections considered: along-line gap to the ego in this range
     hist=40,                          # measurements kept per track (1 s at 40 Hz)
     vote_min=5, std_static=0.16, std_reset=0.2,

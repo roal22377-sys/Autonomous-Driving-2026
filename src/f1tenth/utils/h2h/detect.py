@@ -24,6 +24,12 @@ Changes (design A1):
 '''
 import numpy as np
 
+def in_win(s, wins):
+    '''station s inside one of the windows [[s0, s1], ...] (s0 > s1 wraps)'''
+    return s is not None and any((float(a) <= s <= float(b)) if float(a) <= float(b) else (s >= float(a) or s <= float(b))
+                                 for a, b in wins)
+
+
 DETECT_DEFAULT = dict(
     lam_deg=10.0,          # breakpoint lambda [deg] (ForzaETH)
     sigma=0.03,            # range noise [m] (ForzaETH)
@@ -36,6 +42,10 @@ DETECT_DEFAULT = dict(
     # was detected every frame from 10.7 m (14-20 points, 1940 t150); single-frame ghosts only on 35 solo laps. 0 = off
     far_view=0.0,
     far_win=(),
+    # (12/17 P52, edge tester loop entry: a car stopped at s 29.5 / 30.8 hit 6/6 at 2-6.5 m/s with the 8 m view, 1/6 with 11 m) far_obj
+    # [[s0, s1], ...]: beyond max_view only objects AT these race-line stations count (the fixed floor return at s 32.5-33.6 behind the
+    # loop entry, the ghost caps of far_view in P45, stays out). () = every object, as before
+    far_obj=(),
     nmin_width=0.10,       # adaptive min points: clip(nmin_width / (r * dphi), nmin_lo, nmin_hi)
     nmin_lo=3, nmin_hi=10,
     max_size=0.6,          # [m] fitted side above this -> not an obstacle (box diagonal; ForzaETH code 0.5, yaml 1.0)
@@ -260,6 +270,24 @@ class Detector:
         return n_int
 
     def detect(self, ranges, angles, pose, keep_cand=8):
+        out = self._detect(ranges, angles, pose, keep_cand)
+        fo_ = self.cfg.get('far_obj')
+        if fo_ and float(self.cfg.get('far_view') or 0.0) > 0:
+            for k_ in ('obs', 'soft'):
+                O = out.get(k_)
+                if O is None or not len(O):
+                    continue
+                O = np.asarray(O, float).reshape(-1, 7)
+                far = np.hypot(O[:, 0] - out['laser'][0], O[:, 1] - out['laser'][1]) > float(self.cfg['max_view'])
+                if not far.any():
+                    continue
+                keep = np.array([(not f) or in_win(self.cmap.station(q[0], q[1]), fo_) for f, q in zip(far, O)], bool)
+                if not keep.all():
+                    out['drops']['farobj'] = out['drops'].get('farobj', 0) + int((~keep).sum())
+                    out[k_] = O[keep]
+        return out
+
+    def _detect(self, ranges, angles, pose, keep_cand=8):
         '''-> dict: obs (k, 7) [x, y, size, n_pts, range, edt, theta] in the map frame, the clusters considered (for
         the log, <= keep_cand: x, y, n, size, edt, reason), the number of raw clusters, drop counts, alignment'''
         c = self.cfg
