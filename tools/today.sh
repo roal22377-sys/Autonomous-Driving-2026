@@ -89,6 +89,8 @@ N[80]="78 + 출발 헛돎 제한 (첫 출발만, r 뒤 0.6초: 바퀴 속도 상
 M[80]=race675g_finL_vgm_h2h_fastrel_b80
 N[82]="78 + (1) 뒤따라가다 나던 가짜 충돌 정지 수정 (0853에서 3번, 13초 낭비), (2) 멈춘 상대 뒤에서 0.4 m 더 일찍 멈춤 (0811은 범퍼 8 cm까지 붙었음), (3) 저속 정지 때 VESC 전류 줄임 (0853 VESC 오류의 원인). 혼자 달릴 때 명령은 78과 같음"
 M[82]=race675g_finL_vgm_h2h_fastrel_b82
+N[83]="82 + 앞차 따라가기 개선: 속도 명령을 부드럽게, 앞차가 떠나면 바로 출발, 앞차가 사라지면 0.5초 안에 모델 속도로. 혼자 달릴 때는 82와 같음"
+M[83]=race675g_finL_vgm_h2h_fastrel_b83
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
