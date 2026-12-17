@@ -1,10 +1,15 @@
-# 12/17 09:00 BUILD 80 = build 77 + LAUNCH SLIP (Codex r187 7.3 launch B; node code already on car-next, never run on the car):
+# 12/17 09:10 BUILD 80 = build 78 + LAUNCH SLIP (was 77 + launch at 6f6b1d4b; rebased on 78 = the new base, so 80 vs 78 differs only
+# in the launch keys below). Codex r187 7.3 launch B; node code already on car-next, never run on the car:
 # the FIRST launch after the keyboard r only (fast_release ack arms it; never a race-mode hold / restart): wheel-speed ceiling
 # max(2.0 - 2.0 (t - 0.10), 3.0 (t - 0.12) + 0.45, wheels + 0.12) for 0.60 s, rate-limited +6 / -2 m/s^2, then +6 m/s^2 up to
 # the policy (done when the policy is below it, at most 3 s). Car 0610 / 0716 / 0811: wheels 2x the body at 0.6 s (0.59 vs 0.26 m,
-# scan registration), 30 A pinned, body 4 m at 1.73-1.81 s after the release. The VESC speed PID (kp 0.006 / 20) gives full
-# 30 A only above ~1.1 m/s error: the ceiling cuts the current while the wheels run ahead of the body model. Everything else = 77.
-# Car A/B vs 77: alternate starts, same spot + heading, judge time to 4 m and the hairpin exit. Revert: run 77.
+# scan registration), 30 A pinned, body 4 m at 1.64-1.72 s after the wheels move. The VESC speed PID (kp 0.006 / 20) gives full
+# 30 A only above ~1.1 m/s error: the ceiling cuts the current while the wheels run ahead of the body model. Everything else = 78.
+# Car A/B vs 78: alternate starts, same spot + heading, judge time to 4 m and the hairpin exit (scratchpad lap/launch_ab.py). Revert: run 78.
+# 12/17 09:00 RUN 78 = RUN 77 + P47 start-gate fix (car 0811, user: start on r at once, opponent nearby; node code): at the `r` LAUNCH
+# race_launch_clear_max 1.0 (the forward-clearance hold, object or wall, was up to 15 / 2 s) and race_start_gate_recent 2.0 / _max 1.0
+# (pose lost at the launch but valid < 2 s ago, car standing -> 1 s hold, was up to 10 s). The H2H stop / cap still holds behind a car.
+# Restarts after a crash and standstills in the race keep 77's limits (object 15 s, wall 2 s, pose hold). Revert: run 77.
 # 12/17 08:30 b77 race_grid '' (user P47: no fixed start spots; click + start search only, as the _g0 configs).
 # 12/17 08:25 RUN 77 = build 76 + H2H P46 fix (h2h-verify 0f5168bd: v18s3 = v18q + sm.cap_confirm [0.3, 0.2, 0] + sm.cap_persist
 # [3, 0.4, 0.8, 0.45, 0.1, 0.2, 3.0, 0.95]; h2h_blip_release '0.3,0.3,0.5'; h2h_handback_from_out true) + the grid-prior fix 16cda45f (code;
@@ -153,7 +158,7 @@ agent_node:
     start_clear_align: true     # (b66 = v17a, r191 #1) start gate wall test on the wall-aligned laser pose (P27 replay: 1119/1119 -> 0 false blocks)
     start_clear_det_age: 0.5    # (b66 = v17a) H2H detections older than 0.5 s do not hold the start (old 0 = no check)
     start_clear_reset: 2.0      # (b66 = v17a) a block episode ends after 2 s clear / while the keyboard holds the car (old 0)
-    start_clear_max: 2.0        # (b66, deformed track) a NON-object block (moved cone / wall) holds at most 2 s (default 15); objects: race_start_obj_max
+    start_clear_max: 2.0
     h2h_log: ''
     h2h_trail_pp_below: 2.5
     h2h_trail_pp_gains: '2.0,0.8,0.10'
@@ -202,6 +207,9 @@ agent_node:
     vesc_shape_v2: true          # (12/17 05:30) VESC shaper v2 (opt-in; the node default = v1 of the car build = run 53)
     h2h_cap_ramp: true           # (b70, P44) H2H cap ramp in the shaper (see the header; node defaults for the rates)
     race_start_gate_max: 10.0    # (sg)
+    race_start_gate_recent: 2.0  # (b78, P47) at the r launch, standing, pose valid < 2 s ago -> the pose hold ends after 1 s (was up to 10 s)
+    race_start_gate_recent_max: 1.0
+    race_launch_clear_max: 1.0   # (b78, P47) the r LAUNCH only: the forward-clearance hold (object 15 s / wall 2 s before) ends after 1 s; the H2H stop holds behind a car. Restarts after a crash keep 15 / 2 s
     loc_still_m: 0.03            # (b70 = restart 03865b26, P44) standing exception to the loc_max_age gate (scan-checked)
     race_start_gate_still: true  # (b70 = restart 03865b26) the start gate honours it (0534: 5.1 -> 0.06 s hold)
     lost_hold_stale: 0.3         # (b70 = restart eba9f442, P45) one stale-but-good PF result (age <= 0.3 s, explained >= lost_hold_expl)
