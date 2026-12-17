@@ -5,6 +5,18 @@ Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.
 H2H log of 1342: `logs/run_1216_1342_extracted/h2h_1216_134314.csv`.
 Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 
+## ★★★★ (09:20) P49 — run 77 SOLO (08:49, b77 + 767) = TODAY'S BEST: laps 1–5 **49.94 s**, laps 2–6 **49.52 s** (driving PC missed this run at first, sorry)
+| laps | 10.29 / **9.90 / 9.81 / 10.02 / 9.92 / 9.87** |
+|---|---|
+| 5 laps (1–5, standing start) | **49.94 s** (0236: 50.21, 0716: 50.29) |
+| best window (2–6) | **49.52 s** |
+| VESC / crash / HOLD | 0 / 0 / 0 |
+| **H2H ghost caps** | **0** (cap active 0 % — the v18s3 fix works on the real car) |
+| localization lost | 5 msgs |
+| start | r → wheels 76 ms; but `[ready] OK` only at node **+43.4 s** (target ≤ 10 s) |
+Sector medians (s): hairpin entry 1.14 · hairpin exit 0.96 · S1 0.86 · S2 1.22 · loop entry 0.71 · loop 1.04 · loop exit 0.79 · last 0.94. Pack 16.4 → 16.2 V.
+→ 767 (77) is the race candidate; 79 (755) comparison still open in the plan. Remaining: ready time, following smoothness (P48), loop-exit blind corner, lap 1.
+
 ## ★★★ (09:05) P48 — run 77 (b77 + 767, v18s3) test ④ with the REAL opponent car (user drove it ahead of us)
 | part | laps | notes |
 |---|---|---|
