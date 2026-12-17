@@ -133,6 +133,12 @@ OBST_SETS = {
     'blind_loop': [(33.5, 0.0, 0, 0.50, 0.30), (33.5, 0.3, 0, 0.50, 0.30), (33.5, -0.3, 0, 0.50, 0.30),
                    (36.5, 0.0, 0, 0.50, 0.30), (36.5, 0.3, 0, 0.50, 0.30), (36.5, -0.3, 0, 0.50, 0.30),
                    (39.5, 0.0, 0, 0.50, 0.30), (39.5, 0.3, 0, 0.50, 0.30), (39.5, -0.3, 0, 0.50, 0.30)],
+    # (12/17 edge, A4 / B10) a crashed opponent on the line all around the track (use OBST_RM=5:10 / 13:13 + OBST_LEAVE)
+    'a4': [(5.0, 0.0, 0, 0.50, 0.30), (10.8, 0.0, 0, 0.50, 0.30), (17.4, 0.0, 0, 0.50, 0.30), (23.5, 0.0, 0, 0.50, 0.30),
+           (36.5, 0.0, 0, 0.50, 0.30), (40.5, 0.0, 0, 0.50, 0.30)],
+    # (12/17 edge, A5) a crashed car resting 3-5 cm off a wall, its body sticking into our path (d clipped to the wall)
+    'a5': [(9.5, 0.4, 0, 0.50, 0.30), (10.8, -0.4, 0, 0.50, 0.30), (16.3, -0.4, 0, 0.50, 0.30), (17.4, -0.4, 0, 0.50, 0.30),
+           (29.5, -0.5, 0, 0.50, 0.30), (36.5, 0.5, 0, 0.50, 0.30), (39.5, 0.4, 0, 0.50, 0.30), (23.5, -0.8, 0, 0.50, 0.30)],
     # (12/17 edge tester) a car seen EDGE-ON / at a grazing angle (yaw 10-30 deg: the long side foreshortened, beam fill < 0.95)
     'edge': [(23.5, 0.0, 10, 0.50, 0.30), (23.5, 0.0, 20, 0.50, 0.30), (23.5, 0.0, 30, 0.50, 0.30), (10.0, 0.0, 15, 0.50, 0.30),
              (17.0, 0.0, 20, 0.50, 0.30), (30.0, 0.0, 15, 0.50, 0.30), (36.5, 0.0, 20, 0.50, 0.30), (23.5, 0.2, -15, 0.50, 0.30)],
@@ -811,11 +817,17 @@ def run_sit(a):
         ev_t = {'reloc': float(rng.uniform(5.0, 12.0)), 'reloc_fresh': float(rng.uniform(5.0, 12.0))}.get(sc_, None)
         leave_t = (2.0 if r % 2 == 0 else 10.0) if sc_ == 'rearstart' else None
         reloc_info = {}
+        ms_ = {}
+        if sc_ == 'modesw' and os.environ.get('MS_PUT'):     # "gap:d:v_lo:v_hi,..." one put-down per run
+            q_ = [float(x) for x in os.environ['MS_PUT'].split(',')[r % len(os.environ['MS_PUT'].split(','))].split(':')]
+            ms_ = dict(gap=q_[0], d=q_[1], v0=q_[2], v1=q_[3])
         events, next_ev = [], 3.0
         dur = {'reloc': ev_t + 2.0 + 14.0 if ev_t else 30.0, 'reloc_fresh': (ev_t or 8.0) + 2.0 + 14.0, 'rearstart': (leave_t or 2) + 20.0,
                'modesw': 45.0, 'passby': 18.0, 'grid': 25.0, 'hardbrake': 40.0,
                'slowlead': 42.0 if a.lead_v == 'replay2002' else 30.0}[sc_]
         sl_rel = float(os.environ.get('SL_RELEASE', '0') or 0.0) if sc_ == 'slowlead' else 0.0
+        if ms_:
+            dur = 25.0
         if sl_rel > 0:                             # (12/16 P25c) the leader leaves after sl_rel s: free driving for 25 s more
             dur = sl_rel + 25.0
         sl_done = False
@@ -898,7 +910,18 @@ def run_sit(a):
                 st = pa.recv()
                 sl_done = True
                 events.append(('leader gone', round(te, 1), round(float(st['s']), 1)))
-            if sc_ == 'modesw' and te >= next_ev:
+            if ms_ and not ms_.get('done') and te >= 3.0 and ms_['v0'] <= float(st['v']) <= ms_['v1']:
+                # (12/17 edge, A14) the marshal puts the opponent down gap m (centre) ahead / beside us; it stands 3 s, then drives off
+                pa.send(dict(cmd='set_opp', gap=ms_['gap'], d=ms_['d'], static=True))
+                st = pa.recv()
+                ms_.update(done=True, te=round(te, 2), s=round(float(st['s']), 1), v=round(float(st['v']), 2))
+                events.append(('put', round(te, 2), ms_['s'], ms_['gap'], ms_['d'], ms_['v']))
+            if ms_ and ms_.get('done') and not ms_.get('left') and te >= ms_['te'] + 3.0:
+                pa.send(dict(cmd='opp_mod', static=False, scale=0.7))
+                st = pa.recv()
+                ms_['left'] = True
+                events.append(('go', round(te, 2)))
+            if sc_ == 'modesw' and not ms_ and te >= next_ev:
                 kind = ['cutin', 'vanish', 'stop_in_S'][len(events) % 3]
                 if kind == 'cutin':
                     side = 0.55 * (1 if rng.random() < 0.5 else -1)
@@ -933,6 +956,9 @@ def run_sit(a):
             t += dt
             rows = ctx_['rows']
             row = rows[-1] if rows else {}
+            if bool(st['contact']) and not contact_any:          # (12/17 edge) who hit whom: gap < 0 = the opponent came from behind
+                ctx_['hit'] = dict(t=round(t - t_start, 2), s=round(float(st['s']), 1), gap=round(float(st['gap']), 2), v=round(float(st['v']), 2),
+                                   v_opp=round(float(st['opp']['v']), 2), d_opp=round(float(st['opp']['d']), 2))
             contact_any |= bool(st['contact'])
             T.append((t - t_start, st['x'], st['y'], st['v'], st['s'], st['gap'] if st['opp']['on'] else np.nan, speed_cmd, steer_cmd,
                       {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1), row.get('v_cap') if row.get('v_cap') is not None else np.nan,
@@ -948,6 +974,12 @@ def run_sit(a):
         res = dict(run=r, scenario=sc_, seed=a.seed, s0=round(s0, 1), sim_time=round(float(T[-1, 0]), 1) if len(T) else 0.0,
                    crash=bool(crash), contact=bool(contact_any), events=events, t_valid_start=None if t_valid0 is None else round(t_valid0, 2))
         res.update(reloc_info)
+        if ctx_.get('hit'):
+            res['hit'] = ctx_['hit']
+        if getattr(ctx_['node'], 'race', None) is not None:
+            res.update(race_holds=int(ctx_['node'].race.n_hold), race_why=str(ctx_['node'].race.why) if ctx_['node'].race.n_hold else None)
+        if ms_:
+            res['put'] = dict(ms_, start=None)
         if len(T):
             v = T[:, 3]
             acc = np.diff(v) / dt
@@ -1150,6 +1182,15 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         d_obj = side * (wall_t(side) - half - 0.03 - extra)      # 3 cm: the course map cell / the wall surface
     else:
         d_obj = float(d_spec)
+        # (12/17 edge) never inside a wall: shift toward the line until every corner is >= 3 cm off the mapped walls
+        for _ in range(60):
+            hh_ = h + math.radians(yaw_deg)
+            u_c, v_c = np.array([1, 1, -1, -1]) * bl / 2, np.array([1, -1, -1, 1]) * bw / 2
+            xc = line[i, 0] - math.sin(h) * d_obj + u_c * math.cos(hh_) - v_c * math.sin(hh_)
+            yc = line[i, 1] + math.cos(h) * d_obj + u_c * math.sin(hh_) + v_c * math.cos(hh_)
+            if float(np.min(cm.signed(xc, yc)[0])) >= 0.03 or abs(d_obj) < 0.01:
+                break
+            d_obj -= math.copysign(0.01, d_obj)
     ref = os.environ.get('OBST_REF') == '1'
     # (12/17 edge tester) OBST_PERSON: legs (2 circles r LEG_R, LEG_SEP apart) instead of / next to the box
     #   legs        person standing ON the spot, legs side by side across the line (facing the car), no box
@@ -1236,6 +1277,9 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         st = pa.recv()
         t += dt
         tt = t - t0
+        v_last, v_now = (v_now if tt > 1.5 * dt else 0.0), float(st['v'])
+        if st['done'] and not st['success'] and 'hit_v' not in res and clear_min < 0.25:
+            res['hit_v'], res['hit_t'] = round(v_last, 2), round(tt, 2)          # (the auto-reset turned the object off)
         gap_true = (s_obj - float(st['s']) + L / 2) % L - L / 2
         cr_ = P_['cross']
         if cr_ is not None and not ref:            # (edge) the crossing person starts walking at our gap G, leaves past the right wall
@@ -1260,6 +1304,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                 res['legs_clear_min'] = round(min(res.get('legs_clear_min', 9.0), lg_), 3)
                 cg = min(cg, lg_)
             clear_min = min(clear_min, cg)
+            if (cg <= 0.0 or st['contact'] or (st['done'] and not st['success'] and clear_min < 0.25)) and 'hit_v' not in res:
+                res['hit_v'], res['hit_t'] = round(v_last, 2), round(tt, 2)      # our speed just before the contact
             box_hit |= cg <= 0.0
             contact |= bool(st['contact'])
             h2 = node.h2h
@@ -1322,6 +1368,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
         if t_reach is not None or (t_rm is not None and tt - t_rm > 12.0):
             break
         d = feed(st, t, mod=mod)
+    if getattr(node, 'race', None) is not None:          # (12/17 edge, B10) the stuck / crash logic must not fire behind a stopped car
+        res.update(race_holds=int(node.race.n_hold), race_restarts=int(node.race.n_restart), race_why=str(node.race.why) if node.race.n_hold else None)
     res.update(first_seen=first_any, first_counted=first_cnt, first_cap=first_cap, stopped=t_stop is not None, stop_gap=stop_gap,
                stop_clear=stop_clear, clear_min=round(clear_min, 3) if clear_min < 9 else None, box_contact=bool(box_hit),
                sim_contact=bool(contact), crash=bool(crash), crash_s=round(float(st['s']), 1) if crash else None, passed=bool(passed),
@@ -1565,13 +1613,6 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
         res["opp_leave_s"] = round(t_leave, 2)
         behind = True
         res['opp_front_gap'] = round(g_c, 2)
-    if os.environ.get('RC_PASS') and not behind:
-        # (12/17 edge) RC_PASS=gap:d:scale an opponent passes us right after the put-down: gap m BEHIND (negative), d m beside the
-        # line, at scale x the plan speed (its driver does not avoid us)
-        q_ = [float(x) for x in os.environ['RC_PASS'].split(':')]
-        pa.send(dict(cmd='set_opp', gap=-abs(q_[0]), d=q_[1], static=False, scale=q_[2], v=2.0))
-        st = pa.recv()
-        res['rc_pass'] = os.environ['RC_PASS']
     pa.send(dict(cmd='go'))
     pa.recv()
     bx, by, yw = base(st)
@@ -1619,9 +1660,20 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
             e_xy, e_yaw = pose_err(node, st)
             err_rs = (round(e_xy, 3), round(float(np.degrees(e_yaw)), 1))
             n_hold_rs = R.n_hold
+            if os.environ.get('RC_PASS') and not behind:
+                # (12/17 edge, B8) RC_PASS=gap:d:scale[,...] (per run): the opponent passes just as we restart: gap m BEHIND us, d m beside
+                # the line, at scale x the plan speed (it does not avoid us)
+                o_ = os.environ['RC_PASS'].split(',')
+                q_ = [float(x) for x in o_[r % len(o_)].split(':')]
+                pa.send(dict(cmd='set_opp', gap=-abs(q_[0]), d=q_[1], static=False, scale=q_[2], v=3.0))
+                st = pa.recv()
+                res['rc_pass'] = o_[r % len(o_)]
         pa.send(dict(cmd='step', a=to_sim(cmd)))
         st = pa.recv()
         t += dt
+        if bool(st['contact']) and not contact:
+            res['hit'] = dict(t_after_put=round(tt, 2), s=round(float(st['s']), 1), gap=round(float(st['gap']), 2), v=round(float(st['v']), 2),
+                              v_opp=round(float(st['opp']['v']), 2))
         contact |= bool(st['contact'])
         if st['opp']['on'] and st['gap'] > 0:
             gap_min = st['gap'] if gap_min is None else min(gap_min, st['gap'])
