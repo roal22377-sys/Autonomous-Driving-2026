@@ -1209,7 +1209,7 @@ class AgentNode(Node):
     # had gone), and the window ends once the car rolls (>= 0.8 m/s) with the arc of the policy's own steering clear for 3 scans. Every
     # other standstill and every restart after a crash: as before. '' = old
     self.declare_parameter('race_wall_h2h', '')
-    # (12/17 P54, sim: put down in the loop at s 37.5 +0.23 m -25 deg -> second crash at s 41-42 in 6 of 6) race_restart_pp 'v,m': only after an
+    # (12/17 P54, sim: put down in the loop at s 37.5 +0.23 m -25 deg -> second crash at s 41-42 in 6 of 6) race_restart_pp 'v,m[,s0:s1]': only after an
     # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
@@ -2396,8 +2396,14 @@ class AgentNode(Node):
     rrp_ = str(self.get_parameter('race_restart_pp').value or '')
     rr_w = None                            # (P54) hand-back over the last metre
     if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
-      rv_, rm_p = (float(q) for q in rrp_.split(','))
-      self.rr_dist += abs(float(self.odom_speed)) * 0.025
+      rq_ = rrp_.split(',')
+      rv_, rm_p = float(rq_[0]), float(rq_[1])
+      if self.rr_dist == 0.0 and len(rq_) > 2:     # 's0:s1': only for a restart inside this part of the lap (sim: loop 4 -> 0 of 6, S no gain)
+        s_rr = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds) if self.carpv is not None and self.carpv.hint is not None else -1.0
+        if not float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1]):
+          self.rr_dist = None
+    if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
+      self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
       if self.rr_dist >= rm_p:
         self.rr_dist = None                # done until the next automatic restart
       elif float(self.odom_speed) < rv_ + 0.5:
@@ -3642,6 +3648,8 @@ class AgentNode(Node):
 
   def rwgArm(self, why):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
+    if why == 'restart':
+      W['free_m'], W['free_t'] = 0.0, None   # (P50b) a crash hold: no 'H2H stop' window until the car has driven freely again (rwgSoft)
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
     W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False, soft=False, sw_n=0)
@@ -3651,6 +3659,8 @@ class AgentNode(Node):
     localized, on the race line and aligned with it'''
     cfg_ = str(self.get_parameter('race_wall_h2h').value or '')
     W['ed'], W['ep'] = float('nan'), float('nan')
+    if float(W.get('free_m', 1e9)) < 5.0:   # (P50b) a crash hold / automatic restart, and not 5 m driven at >= 2 m/s since: the old guard
+      return False
     if not cfg_ or W.get('h2h_t') is None or W.get('st0') is None or not -1.0 <= W['h2h_t'] - W['st0']:
       return False
     lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
@@ -3691,6 +3701,10 @@ class AgentNode(Node):
       W['st0'] = None
     if wheel >= 1.0:
       W['drove'] = True
+    if W.get('free_m') is not None and W['free_m'] < 5.0:
+      if wheel >= 2.0 and not W['armed']:
+        W['free_m'] += wheel * min(max(now_t - (W.get('free_t') or now_t), 0.0), 0.1)
+      W['free_t'] = now_t
     if not W['armed']:
       return
     lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
@@ -7218,6 +7232,9 @@ class AgentNode(Node):
     if (self.odom_speed or 0.0) > 0.1:
       self.h2h_stoplog_t0 = None
       return
+    if now_ - getattr(self, 'h2h_stoplog_call', -1e9) > 1.0:
+      self.h2h_stoplog_t0 = None         # (12/17) another STOP than the last one: it kept the old start time ('held 22 s' after 0.3 s, car 1045)
+    self.h2h_stoplog_call = now_
     if getattr(self, 'h2h_stoplog_t0', None) is None:
       self.h2h_stoplog_t0, self.h2h_stoplog_last = now_, now_ - 2.0
     if now_ - self.h2h_stoplog_t0 >= 3.0 and now_ - self.h2h_stoplog_last >= 5.0:
