@@ -14,6 +14,13 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:28 — 256-run check of 828@23M** (seed 41, GPU, same set as the 12:00 767 / 823 numbers):
+  | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean |
+  | 767@38M | **255/256** / 51.46 | 255/256 / 50.41 |
+  | 823@23M (build 96) | 252/256 / 51.41 | 256/256 / 50.25 |
+  | **828@23M** | 253/256 / **51.38** (-0.08) | **256/256** / **50.20** (-0.21) |
+  -> 828@23M is the fastest of the line at both settings and as reliable as 823 at 0.50 (256/256), one run better than 823 at 0.20 but still 2 below
+  767 there. Queued: 832 = 828@23M continued (anchor 828@23M), 833 = 828 recipe seed 3; gates of 829 (crash x2) and 827 (823 seed 3) are running.
 - **12:20 — 828 (823@23M continued, anchor 823@23M) first gate: a bit faster again than 823@23M.** 64 paired runs, seed 41, CPU (checkpoints pushed):
   | ckpt | @0.50 finished / 5 laps med (p90) / HP-S | paired HP-S2 @0.50 vs 767 / vs 823@23M | @0.20 finished / 5 laps med (p90) |
   | 767@38M | 63/64 / 50.40 (50.80) / 3.950 | - | 64/64 / 51.41 (51.89) |
