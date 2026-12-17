@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:35 — r201 FINAL EDGE PROBES a-f done: handoff_5090/edge_probes_r201.md** (767@38M vs 755@49M, real car node in the sim, v18 config - v18s3 is
+  not in our worktree; 32 paired runs per case). **Both models fail the same runs; the failures are node / H2H side, 767 is nowhere worse than 755.**
+  | case | 767@38M fin / contact / wall | 755@49M | verdict |
+  | a stopped car at blind spots | 22 / 9 / 1 | 23 / 8 / 1 | FAIL: loop s 34.75 / 38.25 (tracked at 2.4-3.4 m, cap still 3-4 m/s), S2 exit s 16.0 / 16.75, hairpin exit s 10.4, loop entry s 29.7 (767 at 5.6 m/s) |
+  | a-wall car resting 3 cm off the wall (s 9.0 L, 16.75 R, 40.0 L) | 0 / **32** / 0 | 0 / **32** / 0 | FAIL every run: tracked late or never (wall filtering?) |
+  | e restart + car passing | 25 / 5 / 2 (2 never restarted) | 26 / 5 / 1 | FAIL: restart moves 0.1-0.2 m into the passing car (hairpin / S) |
+  | c 9.3 s/lap car from behind | 9 / 23 / 0 | 11 / 21 / 0 | contacts at the hairpin turn-in with the car half a length behind inside; no swerve |
+  | d side by side | 25 / 6 / 1 | 26 / 5 / 1 | contacts when overlapped into hairpin / S; wall at the start line s 0.6 at 5.8 m/s after a slow loop exit |
+  | b slow restart ahead | 32 / 0 / 0 | 31 / 1 / 0 | 755 run 28 rear-ended at the loop entry |
+  | f pack sag 5 laps, follow then pull-off | 32 / 0 / 0 (lap 3 +0.02 s vs solo) | 32 / 0 / 0 | PASS |
+  Node-side fixes proposed in the report: earlier / harder cap on a stopped track in the loop, handle cars against walls, hold the restart while a track
+  is within ~1 m beside / behind, margin for an overlapping car. Caveat: the scripted opponent is gpu_h2h's kinematic car (does not back out), so c / d / e
+  include contacts a real driver would avoid. Raw output, rerun scripts and the sim options (default off, uncommitted) are listed in the report.
 - **10:25 — first reads of 803 (= your 404: hairpin starts, nominal physics) vs 767@38M: no gain at 4M / 8M.** 64 paired runs, unstressed CPU / stressed:
   | ckpt | finished | 5 laps median (p90) | HP-S2 med / p90 | paired HP-S2 | paired strt2 + loopin | S1 passes < 5 / < 10 cm | loop s 39.2-40.4 < 10 cm |
   | 767@38M | 64/64 / 63/64 | 51.41 (51.89) / 51.47 (51.88) | 4.150 / 4.250 (4.275 str.) | - | - | 4 / 288 of 327 | 0 |
