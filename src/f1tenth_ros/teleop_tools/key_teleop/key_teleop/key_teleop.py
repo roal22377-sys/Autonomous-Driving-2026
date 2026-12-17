@@ -220,7 +220,12 @@ class SimpleKeyTeleop(Node):
 
     def _key_pressed(self, keycode):
         self._is_key_pressed = True
-        if keycode == ord('q'):
+        if keycode == ord('q') and self._is_start:
+            # (12/17 edge-case audit) q while s holds the car used to quit this keyboard = no more /key_vel = the mux released the
+            # car after 0.2 s and the agent DROVE (an unintended start, e.g. on the grid). Held: q is ignored (r releases,
+            # tools/today.sh end stops everything)
+            self.get_logger().warn('q ignored while s holds the car (r = go, tools/today.sh end = stop all)')
+        elif keycode == ord('q'):
             self._running = False
             # TODO(artivis) no rclpy.signal_shutdown ?
             os.kill(os.getpid(), signal.SIGINT)

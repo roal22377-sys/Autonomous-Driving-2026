@@ -117,6 +117,28 @@ case "${1:-}" in
     [ -n "${M[$1]:-}" ] || { echo "[error] $1번 없음"; exit 1; }; f="src/f1tenth_ros/f1tenth_stack/config/agent_preview_${M[$1]}.yaml"; [ -f "$f" ] || { echo "[error] 설정 없음: $f  ->  tools/today.sh setup 먼저"; exit 1; }
     echo "== $1. ${N[$1]}   (MODEL=preview_${M[$1]})"
     if grep -qE "^ *h2h_mode: *'?active'?" "$f"; then echo "[h2h] 이 설정은 H2H 켜짐 (active) — 결선과 같음"; else echo "[경고] 이 설정은 H2H가 active가 아님! 결선은 H2H 켜고 달림 -> 랩 Claude에 알리기 (계속하려면 Enter, 그만은 Ctrl+C)"; read -r _; fi
+    # (12/17 edge-case audit) 무엇을 싣고 달리나 + 오래된 파일 막기 (잘못된 번호 / 아침에 맵을 새로 딴 뒤 옛 맵 / 12/10에 만든 race 설정)
+    yv() { sed -n "s/^ *$1: *//p" "$f" | head -1 | sed "s/ \{1,\}#.*//; s/^['\"]//; s/['\"]$//"; }
+    MD=$(yv map_dir); RMD=$(yv race_map_dir); CRS=$(yv course); HC=$(yv h2h_cfg)
+    echo "[cfg] 모델 $(yv rma_ckpt) (algo $(yv algo_idx)) · 상한 $(yv speed_limit) · race_mode $(yv race_mode) · grid '$(yv race_grid)'"
+    echo "[cfg] 맵 $MD · 재출발 맵 ${RMD:-$MD} · 코스 ${CRS##*/} · H2H ${HC##*/}"
+    for x in "$CRS" "$MD" "${RMD:-$MD}" "$HC"; do
+      [ -z "$x" ] || [ -e "$x" ] || { echo "[error] 설정이 가리키는 파일 없음: $x  ->  tools/today.sh setup (git pull) 먼저"; exit 1; }
+    done
+    [ -n "$RMD" ] && [ "$RMD" != "$MD" ] && echo "[경고] map_dir $MD 와 race_map_dir $RMD 가 다름 (재출발 검색이 다른 맵을 봄)"
+    if [ "$1" = 90 ] && [ "${RACE_YAML_OK:-0}" != 1 ]; then
+      RD=$(git log -1 --format=%cd --date=format:%m%d -- "$f" 2>/dev/null || true)
+      if git diff --quiet HEAD -- "$f" 2>/dev/null && [ "$RD" != "$(date +%m%d)" ]; then
+        echo "[error] $f 는 오늘 만든 설정이 아님 (마지막 커밋 ${RD:-?}): $(sed -n 1p "$f" | cut -c1-90)"
+        echo "        오늘 맵을 새로 따서 tools/race_day.py로 만들고 커밋했을 때만 race. 아니면 RUN_TODAY ★★★ 칸의 번호로 달리기 (예: tools/today.sh 77)"
+        echo "        (그래도 이 파일로 달리려면: RACE_YAML_OK=1 tools/today.sh race)"; exit 1
+      fi
+    fi
+    NEWM=$(ls -d maps/run_* 2>/dev/null | sort | tail -1 || true)
+    if [ -n "$MD" ] && [ -n "$NEWM" ] && [[ "${NEWM##*/}" > "${MD##*/}" ]]; then
+      echo "[경고] 더 새 맵 $NEWM 이 있음 (이 설정의 map_dir = $MD). 오늘 맵을 새로 땄으면 race_day.py로 만든 설정(tools/today.sh race)으로"
+      [ "$DRY" = 1 ] || read -p "이 설정 그대로 달리려면 Enter (그만은 Ctrl+C): " _
+    fi
     [ "$DRY" = 1 ] && exit 0
     # (12/17 Codex r191 F) 고정(freeze) 중이면 pull 안 함: 검증한 코드 그대로 달림
     FZ="$(git rev-parse --git-path race_freeze)"
