@@ -5,6 +5,25 @@ Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.
 H2H log of 1342: `logs/run_1216_1342_extracted/h2h_1216_134314.csv`.
 Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 
+## ★★★★ (11:05) P51 — run 85 (10:45, b85 = 767 + pre-hairpin steer_add), one session: SOLO 7 laps → real opponent car → SOLO 4 laps. Log `logs/run_1217_1045_extracted` (car 1c9a836b)
+
+**Lap times**
+- Stint 1 SOLO (standing start): 10.64 / 9.92 / **9.77** / 9.95 / 10.02 / 10.04 / 10.07 → laps 1–5 **50.30 s**, laps 2–6 **49.70 s** (77 at 08:49: 49.94 / 49.52).
+- Stint 2 SOLO (2nd release, 4 laps): 10.84 / 10.05 / 9.92 / 10.07.
+- With the opponent car (between): 21.54 (following a 1.4 m/s target) / 12.35 / 10.32 / 14.97.
+
+**steer_add (pre-hairpin) on the car:** solo sector medians 85 vs 77 — hairpin entry 1.10 vs 1.15 (**−0.05**), S2 1.15 vs 1.20 (**−0.05**), but hairpin exit +0.03, S1 +0.05, long straight +0.05, loop exit +0.03 → **lap net ≈ same as 77** (no clear gain yet). Applied in only ~1/3 of window steps (blocked: ey, epsi, h2h, v, clear). 0 crash / 0 HOLD in the solo laps. User to report the hairpin inner (left) wall gap.
+
+**Ready (P-ready ≤ 10 s ask):** `[ready] OK` at node +19 s (3 s after the first command) — was 33–43 s. Improved, still > 10 s. One `NOT ready any more` (1 gap > 60 ms) right before r. r → wheels 109 / 100 ms. 2nd start search: "near the given pose" 97 % ✓ (click works).
+
+**Problems (H2H part — user ran the real opponent anyway, NOTE the 10:40 hold):**
+1. **Loop exit blind again** (driving t 267.5, s 40.9): object first seen at **0.37 m at 5.8 m/s**, did not stop.
+2. **Start straight hard stop** (t 291.7, s 1.6): first seen 5.1 m at 7.7 m/s, needed ~7.2 m/s² → **VESC fault-4** at t 293.0 (cmd 1.89→0.85), then **HOLD 1 "driving command, no motion"** at (15.49, 2.72), restart after 7.3 s.
+3. **Stood ~16 s at the hairpin entry** (6.70, 3.55) behind an object 0.22 m away (`h2h STOP held 22 s`, vs −1.21 m/s) until the user took over (t 350.4).
+4. Following at loop (t 324, s 40): target 0.76 m/s, cap 0 share **28 %** (stop-go); VESC fault-4 at t 339.9 while following (s 16, accel 2.9→3.7).
+5. 27 'localization lost' msgs (0849 solo: 5).
+- VESC: 2 fault-4 total (both in the H2H part), 16.6 V → min 15.8 V.
+
 ## ★★★★ (09:20) P49 — run 77 SOLO (08:49, b77 + 767) = TODAY'S BEST: laps 1–5 **49.94 s**, laps 2–6 **49.52 s** (driving PC missed this run at first, sorry)
 | laps | 10.29 / **9.90 / 9.81 / 10.02 / 9.92 / 9.87** |
 |---|---|

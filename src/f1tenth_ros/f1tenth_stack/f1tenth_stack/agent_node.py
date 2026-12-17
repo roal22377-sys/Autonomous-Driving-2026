@@ -1209,6 +1209,15 @@ class AgentNode(Node):
     # had gone), and the window ends once the car rolls (>= 0.8 m/s) with the arc of the policy's own steering clear for 3 scans. Every
     # other standstill and every restart after a crash: as before. '' = old
     self.declare_parameter('race_wall_h2h', '')
+    # (12/17 P54, sim: put down in the loop at s 37.5 +0.23 m -25 deg -> second crash at s 41-42 in 6 of 6) race_restart_pp 'v,m[,s0:s1]': only after an
+    # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
+    # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
+    self.declare_parameter('race_restart_pp', '')
+    # h2h_onset_soft 'drop m/s,n cycles' [,level[,gap m]] (e.g. '0.3,2,3,2.0'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
+    # exempt: the car's fault at 1045 t 339.9 WAS level 2) and below `gap` m (centre gap, default 2.0) / without a measured gap. Only softens the first n commands of a new H2H limit
+    self.declare_parameter('h2h_onset_soft', '')
+    on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
+    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2]), float((on_.split(',') + ['2', '2.0'])[3])) if on_ else None
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -2384,6 +2393,23 @@ class AgentNode(Node):
         self.rs_dist = float(getattr(self, 'rs_dist', 1e9)) + float(self.odom_speed) * 0.025
       restart_ok = float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
         and float(self.odom_speed) < rpb + 0.5
+    rrp_ = str(self.get_parameter('race_restart_pp').value or '')
+    rr_w = None                            # (P54) hand-back over the last metre
+    if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
+      rq_ = rrp_.split(',')
+      rv_, rm_p = float(rq_[0]), float(rq_[1])
+      if self.rr_dist == 0.0 and len(rq_) > 2:     # 's0:s1': only for a restart inside this part of the lap (sim: loop 4 -> 0 of 6, S no gain)
+        s_rr = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds) if self.carpv is not None and self.carpv.hint is not None else -1.0
+        if not float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1]):
+          self.rr_dist = None
+    if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
+      self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
+      if self.rr_dist >= rm_p:
+        self.rr_dist = None                # done until the next automatic restart
+      elif float(self.odom_speed) < rv_ + 0.5:
+        rr_w = float(np.clip(rm_p - self.rr_dist, 0.0, 1.0)) if not restart_ok else None
+        restart_ok, rpb = True, max(rpb, rv_)
+        self.race_restart_pp_n = getattr(self, 'race_restart_pp_n', 0) + 1
     pp_pose_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
     trail_ok = tpb > 0 and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
        and (self.h2h.res or {}).get('path') is None and self.odom_speed is not None and self.odom_speed < tpb + 0.5
@@ -2523,6 +2549,8 @@ class AgentNode(Node):
         delta = np.arctan(Lwb * kl) + float(self.get_parameter('h2h_trail_kus').value or 0.0) * v * v * float(np.clip(kl, -0.35, 0.35)) \
           - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
         w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
+        if rr_w is not None and not (trail_ok or sec_ok or side_pp_):
+          w = min(w, rr_w)
         lk_t = str(self.get_parameter('h2h_trail_link').value or '')
         if lk_t:                                   # (12/16) invert the steering linkage (as the passage controller)
           lock_l, lock_r, k_l, k_r = (float(q) for q in lk_t.split(','))
@@ -3079,6 +3107,11 @@ class AgentNode(Node):
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
       self.h2h_bind_mono = time.monotonic()   # (12/17 P44 h2h_cap_ramp) the cap cut the command this scan
+    if self.on_cfg:
+      try:
+        self.h2hOnset(action, vc_, teleop_active, time.monotonic())
+      except Exception as e:              # noqa: BLE001 (the cut stays as it is)
+        self.get_logger().error(f'[h2h] onset failed: {e!r}', throttle_duration_sec=2.0)
     if self.gg_mode > 0 and self.odom_speed is not None:
       try:                                # (12/17 Codex r190 B6) grip guard: a ceiling after every other stage, before the slew memory
         self.gripGuard(action, scan_msg, now_t, teleop_active, fb_now)
@@ -3615,6 +3648,8 @@ class AgentNode(Node):
 
   def rwgArm(self, why):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
+    if why == 'restart':
+      W['free_m'], W['free_t'] = 0.0, None   # (P50b) a crash hold: no 'H2H stop' window until the car has driven freely again (rwgSoft)
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
     W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False, soft=False, sw_n=0)
@@ -3624,6 +3659,8 @@ class AgentNode(Node):
     localized, on the race line and aligned with it'''
     cfg_ = str(self.get_parameter('race_wall_h2h').value or '')
     W['ed'], W['ep'] = float('nan'), float('nan')
+    if float(W.get('free_m', 1e9)) < 5.0:   # (P50b) a crash hold / automatic restart, and not 5 m driven at >= 2 m/s since: the old guard
+      return False
     if not cfg_ or W.get('h2h_t') is None or W.get('st0') is None or not -1.0 <= W['h2h_t'] - W['st0']:
       return False
     lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
@@ -3664,6 +3701,10 @@ class AgentNode(Node):
       W['st0'] = None
     if wheel >= 1.0:
       W['drove'] = True
+    if W.get('free_m') is not None and W['free_m'] < 5.0:
+      if wheel >= 2.0 and not W['armed']:
+        W['free_m'] += wheel * min(max(now_t - (W.get('free_t') or now_t), 0.0), 0.1)
+      W['free_t'] = now_t
     if not W['armed']:
       return
     lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
@@ -3855,6 +3896,7 @@ class AgentNode(Node):
     R.state, R.accepted, R.t_restart = 'drive', None, now
     self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
+    self.rr_dist = 0.0                    # (12/17 P54) race_restart_pp
     self.rwgArm('restart')                # (12/17 v17b) wall guard after an automatic restart (race_wall_clear)
     self.sgArm('restart')                 # (12/17 P41) start gate hysteresis (race_start_gate)
     gg_ = getattr(self, 'gg', None)
@@ -6576,6 +6618,7 @@ class AgentNode(Node):
           applied = True
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
+    self.on_want = float(before)             # (h2h_onset_soft) what the car wanted before the H2H cut
     h.write_log(before, float(action[1]), applied)
 
   def followSmooth(self, raw, now_):
@@ -6585,7 +6628,9 @@ class AgentNode(Node):
     h = self.h2h
     sm_ = str(self.get_parameter('h2h_follow_smooth').value or '').strip()
     qg_ = str(self.get_parameter('h2h_quick_go').value or '').strip()
-    tau, aup, adn, gs, vm_ = (float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(','))
+    p_ = [float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(',')]
+    tau, aup, adn, gs, vm_ = p_[:5]
+    bp_ = len(p_) > 5 and p_[5] > 0      # (12/17 b88, hardbrake contacts) 6th value 1: a falling limit passes at once when the stop needs it
     o = (h.res or {}).get('cap_by')
     vw = float(self.odom_speed or 0.0)
     S = getattr(self, 'fs', None)
@@ -6602,10 +6647,10 @@ class AgentNode(Node):
     vm = min(vk, float(h.f_vs)) if getattr(h, 'follow_on', False) and getattr(h, 'f_vs', None) is not None else vk
     if o.get('ghost') or kind != 'dynamic':
       vm = 0.0
-    S['vs'] = vm if vm > vm_ else max(S['vs'] - 4.0 * dt, max(vm, 0.0))
+    S['vs'] = vm if vm > vm_ else max(S['vs'] - (8.0 if bp_ else 4.0) * dt, max(vm, 0.0))
     vs = S['vs']
     urg = int(getattr(self, 'h2h_urgent', 0) or 0)
-    room = gap - gs + min(vs, 3.0) ** 2 / 8.0
+    room = gap - gs + min(vs, 3.0) ** 2 / (12.0 if bp_ else 8.0)
     vph = 3.0 * (np.sqrt(0.16 + 0.6667 * room) - 0.4) if room > 0 else 0.0       # v 0.4 s + v^2 / 6 = room (stop at gs behind its stop)
     S['hist'].append((now_, gap))
     while S['hist'] and now_ - S['hist'][0][0] > 1.0:
@@ -6635,8 +6680,11 @@ class AgentNode(Node):
     if not (sm_ or (qg_ and now_ - getattr(self, 'fs_go_t', -1e9) < 0.5)) or urg >= 2 or (not moving and vs <= 0.0):
       S['out'] = None
       return None
-    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     prev = S['out']
+    if bp_ and raw < vw and (not moving or vph < vw) and (prev is None or raw <= prev):      # gap / closing speed ask for braking: planner cap as it is
+      S['out'] = float(raw) if vw >= 0.3 else None      # (the way up again is smoothed from here)
+      return None
+    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     if prev is not None:
       if out > prev:
         far_ = raw > vs + 1.0 and raw > prev + 1.0      # the planner sees free room (the lead left): no low-pass
@@ -6717,6 +6765,33 @@ class AgentNode(Node):
     except Exception:                      # noqa: BLE001
       return False
     return True
+
+  def h2hOnset(self, action, vc, teleop_active, now_):
+    '''(12/17, car 1045 t 339.9) h2h_onset_soft 'drop,n': a NEW H2H limit while the motor still pushes (last command above the wheel
+    speed) was a step 4.87 -> 3.69 m/s at 4.5 m/s in one cycle -> VESC fault 4. The first n cycles go no lower than wheel - drop, then
+    as before. Not at urgency >= the third value (2), never above the last command, never when another stage (below the H2H limit) set the command'''
+    if vc is None or teleop_active or self.odom_speed is None or self.prev_speed_cmd is None:
+      return
+    prev = float(self.prev_speed_cmd)
+    if float(vc) >= prev - 1e-3:
+      return                                # the limit does not cut anything
+    if now_ - getattr(self, 'on_bind', -1e9) > 0.2:
+      self.on_left = self.on_cfg[1] if prev > float(self.car_to_policy_speed(self.odom_speed)) else 0      # a new limit, motor pushing
+    self.on_bind = now_
+    if getattr(self, 'on_left', 0) <= 0:
+      return
+    self.on_left -= 1
+    if getattr(self, 'h2h_urgent', 0) >= self.on_cfg[2] or float(action[1]) < float(vc) - 1e-3:
+      return
+    gap = ((getattr(self.h2h, 'res', None) or {}).get('cap_by') or {}).get('gap')
+    if gap is None or float(gap) < self.on_cfg[3]:
+      return
+    fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
+    if float(self.odom_speed) > 1.0 and fl > float(action[1]):
+      self.on_n = getattr(self, 'on_n', 0) + 1
+      if self.on_left == self.on_cfg[1] - 1:
+        self.get_logger().info(f'[h2h] soft onset: wheel {float(self.odom_speed):.2f}, command {prev:.2f} -> {fl:.2f} (limit {float(vc):.2f})')
+      action[1] = fl
 
   def h2hRamp(self, cmd, cut):
     '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above
@@ -7160,6 +7235,9 @@ class AgentNode(Node):
     if (self.odom_speed or 0.0) > 0.1:
       self.h2h_stoplog_t0 = None
       return
+    if now_ - getattr(self, 'h2h_stoplog_call', -1e9) > 1.0:
+      self.h2h_stoplog_t0 = None         # (12/17) another STOP than the last one: it kept the old start time ('held 22 s' after 0.3 s, car 1045)
+    self.h2h_stoplog_call = now_
     if getattr(self, 'h2h_stoplog_t0', None) is None:
       self.h2h_stoplog_t0, self.h2h_stoplog_last = now_, now_ - 2.0
     if now_ - self.h2h_stoplog_t0 >= 3.0 and now_ - self.h2h_stoplog_last >= 5.0:

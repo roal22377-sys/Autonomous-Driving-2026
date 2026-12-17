@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-'''(12/17) ONE COMMAND: a 5090 checkpoint -> a car build on top of build 85, checked in the node simulator. Nothing is pushed.
+'''(12/17) ONE COMMAND: a 5090 checkpoint -> a car build on top of build 94, checked in the node simulator. Nothing is pushed.
 
-    ~/venv/f1tenth/bin/python tools/new_model.py 804@12M                 # newest commit of the 5090 branch, next free build number >= 86
+    ~/venv/f1tenth/bin/python tools/new_model.py 804@12M                 # newest commit of the 5090 branch, next free build number >= 96
     ~/venv/f1tenth/bin/python tools/new_model.py 804@latest --wait 30    # wait up to 30 min until a checkpoint is there
     ~/venv/f1tenth/bin/python tools/new_model.py 804@12M --commit_only   # car-next moved: the same commit on its new tip (sims kept)
-    ~/venv/f1tenth/bin/python tools/new_model.py 800@27M --base 84       # 800 / 801 learned the pre-hairpin steer: never on 85 (it adds it again)
+    ~/venv/f1tenth/bin/python tools/new_model.py 800@27M --base 85       # on another base build
 
 1 takes results/rma_final/<run>/adapt/eval<step>M.pt from origin/claude/1214-rtx5090 (the car package is a byte copy: 767@38M was made so),
   refuses an old file (run numbers were reused: 404 / 405 of 12/15), another network layout or observation scale than the base model
@@ -179,8 +179,8 @@ def commit(a, files, msg, branch):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('model', help='<run>@<step>M or <run>@latest')
-    ap.add_argument('--build', type=int, default=0, help='0 = next free >= 86')
-    ap.add_argument('--base', type=int, default=85)
+    ap.add_argument('--build', type=int, default=0, help='0 = next free >= 96')
+    ap.add_argument('--base', type=int, default=94)
     ap.add_argument('--wait', type=float, default=0, help='minutes to wait for the checkpoint')
     ap.add_argument('--since', default='2026-12-17 09:57', help='refuse a checkpoint committed before this (KST); --allow_old')
     ap.add_argument('--allow_old', action='store_true')
@@ -247,7 +247,8 @@ def main():
         own = {int(q) for q in re.findall(r'^M\[(\d+)\]=', git('show', f'{b}:tools/today.sh'), re.M)} - used
         num = num or (min(own) if b == branch and own else 0)
         used |= own if b != branch else set()
-    num = num or next(k for k in range(86, 200) if k not in used)
+    used.add(90)          # 90 = the final (today.sh race), never a test build
+    num = num or next(k for k in range(96, 200) if k not in used)
     if num in used:
         raise SystemExit(f'[new_model] build {num} is taken')
     y = re.sub(r'^    algo_idx: \d+', f'    algo_idx: {dest}', base_yaml, count=1, flags=re.M)

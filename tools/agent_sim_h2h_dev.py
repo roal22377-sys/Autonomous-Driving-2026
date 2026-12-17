@@ -694,7 +694,7 @@ def run(a):
                                                                          's2_trim_hits', 's2_trim_n', 'loop_trim_hits', 'loop_trim_n', 'launch_hits',
                                                                          'steer_lead_hits', 'steer_lead_n', 'ab_seg')}
         res['node_n'].update({k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'hb_hold_n', 'hb_ramp_hits',
-                                                                             'h2h_static_hold_n', 'h2h_lost_hold_n')})   # (12/16 P32) VESC brake shaper
+                                                                             'h2h_static_hold_n', 'h2h_lost_hold_n', 'race_restart_pp_n', 'race_wall_soft_n')})   # (12/16 P32) VESC brake shaper
         res['drive_gaps60'], res['wall_min'] = gaps60_, round(float(wmin_), 3)
         if hs is not None:
             res['hold'] = dict(kind=hs['kind'], s_on=hs['s_on'], t_on=hs['t_on'], s_off=hs['s_off'], t_off=hs['t_off'])
@@ -1276,7 +1276,7 @@ def node_counts(node):
     out = {k_: int(getattr(node, k_, 0) or 0) for k_ in ('vs_hits', 'vs_big', 'h2h_straight_hits', 'trail_pp_hits', 'rma_hold_n',
                                                           'pps_release_n', 'h2h_stop_gentle_n', 'h2h_static_hold_n', 'race_inhibit_n',
                                                           'h2h_lost_hold_n', 'h2h_mid_release_n', 'hb_hold_n', 'hb_ramp_hits',
-                                                          'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'race_wall_esc_n', 'race_wall_soft_n', 'h2h_kick_block_n',
+                                                          'tc_release_n', 'start_align_n', 'race_push_n', 'race_wall_n', 'race_wall_hold_n', 'race_wall_esc_n', 'race_wall_soft_n', 'race_restart_pp_n', 'h2h_kick_block_n',
                                                           'mask_n', 'mask_beams', 'ghost_inj', 'blip_rel_n', 'tc_release_n', 'hb_hold_n', 'straight_pp_n', 'pp_guard_n')}
     hh_ = getattr(node, 'h2h', None)
     if hh_ is not None and getattr(hh_, 'trk', None) is not None:
@@ -1950,6 +1950,9 @@ def race_crash_episode(a, r, pa, rng, ctx_, feed, odom_pose, pose_err, dt, L, st
             s_t = float(rng.uniform(0.0, L)) if place in ('anywhere', 'lookalike') else (s_c + float(rng.uniform(-3.0, 1.0))) % L
             d_t = float(rng.uniform(-0.9, 0.9))
             dy_t = float(rng.uniform(-40.0, 40.0))
+        if os.environ.get('RC_PUT'):            # (12/17 h2h-verify) fixed put-down spots 's:d:dyaw_deg,...' (run r takes entry r): same spot in every config
+            pt_ = os.environ['RC_PUT'].split(',')
+            s_t, d_t, dy_t = (float(q) for q in pt_[r % len(pt_)].split(':'))
         pa.send(dict(cmd='reset_at', s=s_t, d=d_t, dyaw_deg=dy_t))
         st_t = pa.recv()
         bx, by, yw = base(st_t)
