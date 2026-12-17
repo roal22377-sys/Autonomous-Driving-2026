@@ -1,4 +1,4 @@
-# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s6 + race_restart_pp (loop only). No steer_add. Revert: run 83.
+# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s8 + race_restart_pp (loop only). No steer_add. Revert: run 83.
 # 12/17 RUN 84 = RUN 83 + race_wall_h2h '0.35,0.55' (only value that differs). Not tested: hitting a wall right after stopping behind the lead. Revert: run 83.
 # 12/17 RUN 83 = RUN 82 + node stages for following (h2h only, solo commands unchanged): h2h_follow_smooth (the cap of a MOVING target:
 # low-pass 0.5 s, <= 3 m/s^2, no 0 above 0.8 m gap; urgent 2 / static targets raw), h2h_quick_go (the target measured driving away: STOP
@@ -142,7 +142,7 @@ agent_node:
     # (12/16 GPT r141) RACE H2H: trail only, light detection, NO encounter model (CPU / localization), measured-yaw Stanley below
     # 2.5 m/s, VESC guard kept while trailing, stop/go hysteresis, cap fall 3.5 m/s^2 (real-stack closed loop: wall 1-2/10, contacts 0)
     h2h_mode: 'active'
-    h2h_cfg: src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18s6.yaml   # (b94; h2h-verify a372ab23 + 514f6bcb) v18s6, WITHOUT stop_ghost_free / launch_confirm
+    h2h_cfg: src/f1tenth_ros/f1tenth_stack/config/h2h_final_L_trail_v18s8.yaml   # (b94; h2h-verify 3f575b3c) v18s6 + a visible car counts sooner (a car measured 0.17 m wide had no limit for 1.6 s at a start: contact at 5.2 m/s)
     h2h_straight_vs: 0.0        # (b66 = v18 / v17a, 0024 swerve) straight steering clamp also behind a stopped target (old 1.0)
     h2h_straight_urgent: true   # (b66 = v18 / v17a) ... and while braking is urgent (old false)
     h2h_stop_leave_vs: 0.2      # (b66 = v18 / v17a) 'moves away' needs the target's speed >= 0.2 m/s (old 0 = gap only)
