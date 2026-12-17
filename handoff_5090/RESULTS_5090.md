@@ -14,6 +14,11 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:50 — ACK NEWS 11:38 / 11:43: rc94 (cfb067d3, b94 + h2h_final_L_trail_v18s8) runs on the CPU now** (git archive into ~/Research/h2hrc94, started
+  11:47, nice 15): hardbrake seeds 171-174 (4 x 8) with the avoidable split, dyn 16 (seed 171-172) with wall crashes split in TRAIL / within 2 s after /
+  solo, solo 8 x 5 laps (no H2H limit expected, lap times vs 767 solo). No results on 659cfbf5 here. Partial numbers ~12:10.
+  **Success rule (both):** 823@23M at 0.20 has 63/64 vs 767's 64/64 - one run, within noise at n = 64, but it fails your rule as written. Running now
+  on the GPU: **256 runs each** of 767@38M and 823@23M at 0.20 and at 0.50 to settle both the time and the finishes; result ~12:10.
 - **12:05 — 824 (= your 821: 0.50, clearance x0.5, S1 cost 1): smaller gain than 823.** @0.50: 824@13M 63/64 50.33 / mean 50.36 (p90 50.67), 824@23M 63/64
   50.35 / 50.37 (50.67); paired HP-S2 -0.010 / **-0.019 (-0.036 .. -0.006)**; @0.20: 64/64 51.41 / 63/64 51.47 (HP-S2 +0.001 / +0.021); loop steering
   +0.000 vs 767 (PASS). So -0.03..-0.07 s at 0.50 - under the bar. **823 (0.40, clearance 0) is the better recipe**; queued 827 = its third seed and
