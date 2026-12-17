@@ -2706,3 +2706,180 @@ I removed the fixed START mark from the localization window. Now uploading the r
 
 - `08:24` 도구: Upload run 73 logs, analysis, loc_gui change; push
 
+### 08:26 Claude
+이번 주행(73번, 755, grid 끔)을 분석해서 로그와 함께 GitHub에 올렸습니다(커밋 **34779847**, md5 확인 완료).
+
+## 스타트 포인트 → 이제 찍어 준 곳 근처에서 위치를 잡습니다
+- 고정된 출발 자리는 **전부 없앴습니다.**
+  - 차 쪽: grid 기능을 끈 `_g0` 설정으로만 띄웁니다.
+  - 로컬 창: 보라색 START 표시를 지웠습니다. 이제 레이스 라인만 보입니다.
+- 이번 주행에서 확인한 로그: 찍어 준 위치는 x 7.96, y 6.77이었고, 그 근처 x 7.77, y 6.85에서 **99% 일치로 위치를 잡았습니다**("near the given pose").
+- 학습 PC에도 "출발 자리는 아직 모름. 찍어 준 위치가 무조건 이기고, 고정 출발 자리는 쓰지 말 것"을 다음 빌드의 기본으로 해 달라고 보냈습니다.
+
+## 랩타임
+| 구간 | 랩 |
+|---|---|
+| 혼자 | 10.05 / 10.34 / **9.92** / 10.19 / 10.22 / 10.82 / 10.07 / **9.94** / 10.12 / **9.82** / 10.27 / 10.45 / 10.27 |
+| 상대 차와 H2H | 11.66 / 13.67 / 11.35 |
+- VESC 꺼짐 0번, 혼자 달릴 때 벽 충돌 0번입니다. 가장 빠른 랩은 **9.82초**입니다.
+- 직선 끝(s 26) 헛것 감속은 아직 몇 랩에서 걸렸습니다.
+
+## 상대 차와 H2H에서 나온 문제
+1. **상대 차가 가까이 오면 위치를 자주 잃습니다.**
+   - 상대가 가까울 때 30초 동안 '위치 잃음'이 13~25번 떴습니다. 혼자일 때는 2~6번입니다.
+   - 상대 차에 맞은 라이다 점이 위치 계산을 흔드는 것으로 보입니다. **추적 중인 상대 차의 점은 위치 계산에서 빼 달라고** 요청했습니다.
+2. **출발이 오래 붙잡혔습니다.**
+   - 앞에 상대 차가 서 있을 때 **15초** 대기
+   - 벽 근처에서 2초 대기
+   - `r`을 눌렀을 때 위치를 잃은 상태여서 **11초** 대기
+   - 결선에서는 `r`을 누르면 바로 출발해야 하니, 출발 때 물체를 기다리는 규칙을 빼거나 1초 이하로 줄여 달라고 했습니다.
+3. **따라가기:** 1.94 m/s로 가는 상대를 2.4 m 간격으로 안정적으로 따라갔습니다. 다만 마지막 코너(s 43)에서 멈춘 상대에게 **0.7 m 겹칠 만큼 붙은 적이 한 번** 있습니다.
+
+76번(767) 첫 랩 루프 충돌 로그도 같이 올렸습니다.
+
+배터리는 이번 주행이 끝날 때 15.9 V였으니, 다음 주행 전에 갈아 주세요.
+
+### 08:41 사용자
+주행계획 확인하고 빌드해줘
+
+- `08:41` 도구: Pull and read latest plan
+
+- `08:41` 도구: Pull on car, build, verify 77/79
+
+### 08:43 Claude
+빌드 끝났고 확인도 마쳤습니다. **배터리 갈고 오시면 됩니다.**
+
+## 빌드 확인
+- 차 코드는 **58d5495f**(08:38 최신)입니다. 차에서 GitHub로 직접 받아서 바로 끝났습니다.
+- 모델 노드와 워치독 파일이 소스와 같은 것을 확인했습니다.
+- **77번(767)과 79번(755) 설정, 모델 파일 모두 차에 있습니다.**
+- **둘 다 grid가 꺼져 있습니다.** 고정 출발 자리 없이 찍어 준 곳 근처에서 위치를 잡습니다.
+
+## 주행 계획 (08:38 최신, H2H 켬)
+| 순서 | 번호 | 모델 | 목적 |
+|---|---|---|---|
+| **① ← 다음** | **77** | **767** | 5랩(가능하면 7랩). 767 실차 확인과 헛것 수정 확인 |
+| ② | 79 | 755 | 노드·H2H·설정 전부 같고 **모델만 다름**. 공정 비교 |
+| ③ | 77 | 767 | 재현 |
+| ④ | 77 + 상대 차 | | 상대가 앞에서 2~4 m/s로 천천히 2~3랩, 빠지면 혼자 2랩 |
+
+**이번 빌드(77)에서 바뀐 것:**
+- **헛것 수정:** 같은 자리에서 0.4초 안에 3번 이상 보인 꽉 찬 물체나, 확정된 차에만 감속합니다. 오늘 혼자 달린 로그 6개를 다시 돌렸더니 헛것 감속이 **0번**이었습니다. 실제 상자와 차에는 그대로 감속합니다.
+- **출발 위치:** 찍어 준 곳 근처만 찾습니다. **차를 놓은 뒤 로컬 창에서 꼭 위치를 찍어 주세요.**
+- **차 CPU 줄이기:** 76번 첫 랩 충돌 대책입니다.
+  - 4번·5번 탭은 이제 처음부터 안 뜹니다.
+  - 워치독 CPU를 절반으로 줄였습니다.
+  - **위치를 찍은 뒤에는 로컬 창을 닫아 달라고** 학습 PC가 적어 놨습니다(녹화는 계속됩니다).
+
+**볼 것:** 5랩 합계, 가장 빠른 랩, 헤어핀~S 구간 랩별 시간, 직선 끝에서 헛것 감속이 없는지, 첫 랩 위치 계산이 초당 15번 이상인지.
+
+**참고:** 학습 PC가 다시 재 보니 0716의 실제 5랩은 `r`부터 5바퀴까지 **51.08초**였습니다. 50초 안으로 들어가려면 랩당 0.2초가 더 필요합니다.
+
+배터리는 **16.6 V 이상**으로 갈고 "77번 창 띄워줘" 하시면 됩니다.
+
+### 08:45 사용자
+배터리 갈았음 77번 창 띄워줘
+
+- `08:45` 도구: Launch run 77 after car boot and verify
+
+- `08:47` 도구: Check launch progress
+
+- `08:47` 도구: Check whether the car is on the network
+
+- `08:47` 도구: Wait for car and launch result
+
+- `08:47` 도구: Recheck car connectivity and launch task
+
+- `08:47` 도구: Read status outputs
+
+- `08:47` 도구: Wait for run 77 launch to complete
+
+- `08:49` 도구: Check car connection and launch status
+
+- `08:49` 도구: Wait for the 77 launch result
+
+- `08:50` 도구: Close the status and monitor tabs
+
+### 08:50 Claude
+The run ① 77 window is up.
+
+## Window status
+- Config is `race675g_finL_vgm_h2h_fastrel_b77` (car code 58d5495f).
+- LiDAR, watchdog, mux, and log recording (`run_1217_0849`) are all normal. There is one localization window.
+- **Battery is 16.4 V.** That's the start threshold. If this pack was supposed to be fresh it's a bit low, but it's fine to drive.
+- Tabs 4 and 5 now open as empty screens (they don't use the car CPU). I closed them anyway.
+
+## Plan (08:38)
+| Order | Run | Model | Status |
+|---|---|---|---|
+| **① ← now** | **77** | **767** | 5 laps (7 if possible) |
+| ② | 79 | 755 | Same build, only the model differs |
+| ③ | 77 | 767 | Repeat |
+| ④ | 77 + opponent car | | Opponent drives slowly ahead of us |
+
+## This run: 77 (767 + ghost fix + localizes near your click)
+- First real-car check of 767. Also checks whether the false-object slowdown on the end of the straight is gone.
+- **Things to watch:**
+  - total time for the 5 laps
+  - hairpin–S section time
+  - whether it slows down suddenly at the end of the straight
+  - whether the first lap loses position
+
+## How to run it
+1. Put the car down and **click its position in the localization window**. Check that the arrow sits near where you placed the car. There's no fixed start spot, so the click is required.
+2. **Once the position is right, close the localization window.** This is the lab PC's instruction to free up car CPU; recording keeps going.
+3. Press Enter in the agent tab, then press `r` as soon as `[ready] OK` appears.
+4. 5 laps from a standing start. Stop on a single wall hit, VESC cutting out twice, or odd steering (`s`).
+
+### 08:52 사용자
+바로 4번 주행 해보자 내가 달리면서 상대 해줄게
+
+### 08:52 Claude
+④번은 지금 띄워 둔 **77번 창 그대로** 하면 됩니다. 같은 설정이라 다시 띄울 필요가 없습니다.
+
+## ④ 상대 차 시험 (77, 767 + 새 H2H)
+**목적:** 새 H2H가 헛것은 무시하면서 **진짜 차는 늦지 않게 잡는지** 확인합니다. 새 H2H는 같은 물체를 3번 확인한 뒤에 감속합니다.
+
+**순서:**
+1. 차를 놓고 로컬 창에서 위치를 찍습니다. 화살표가 맞으면 로컬 창을 닫습니다.
+2. agent 탭에서 Enter를 누르고, `[ready] OK`가 뜨면 `r`을 누릅니다.
+3. **상대 차는 우리 차 앞에서 천천히(2~4 m/s) 2~3랩** 달려 주세요.
+4. 그다음 **상대가 라인에서 빠지고**, 우리 차 혼자 2랩을 달립니다.
+
+**볼 것:**
+- 상대를 몇 m 앞에서 보고 감속을 시작하는지
+- **접촉 0번**
+- 상대가 빠진 뒤 바로 제 속도로 돌아오는지
+- 상대 옆이나 뒤에 있을 때 위치를 얼마나 잃는지 (지난번에는 101번)
+
+**조심:**
+- 루프 출구처럼 코너 바로 뒤에 상대가 **서 있으면** 물리적으로 못 섭니다. 상대는 서지 말고 계속 움직여 주세요.
+- 박을 것 같으면 바로 `s`를 누르세요. VESC가 2번 꺼지면 그만합니다.
+
+끝나면 "주행 끝"이라고 해 주세요. 상대를 처음 본 거리, 감속, 접촉 여부, 위치 잃은 횟수를 정리해 드리겠습니다.
+
+### 08:52 사용자
+창의 껐음 다시 띄워줘
+
+- `08:53` 도구: Relaunch run 77 window and verify
+
+### 08:54 Claude
+77번 창을 다시 띄웠습니다. ④번 상대 차 시험을 그대로 하시면 됩니다.
+
+- 설정은 `race675g_finL_vgm_h2h_fastrel_b77`입니다.
+- 라이다, 워치독, mux, 로그 녹화(`run_1217_0853`) 모두 정상입니다. 탭 4개, 로컬 창 1개입니다.
+- 배터리는 16.2 V입니다.
+
+**순서:**
+1. 로컬 창에서 위치를 찍고, 화살표가 맞으면 로컬 창을 닫습니다.
+2. agent 탭에서 Enter를 누르고, `[ready] OK`가 뜨면 `r`을 누릅니다.
+3. 상대 차가 앞에서 2~4 m/s로 2~3랩 달립니다. 그다음 상대가 빠지고, 우리 차 혼자 2랩을 달립니다.
+4. 박을 것 같으면 `s`를 누르세요. 상대는 코너 바로 뒤에 서 있지 말아 주세요.
+
+### 08:57 사용자
+주행 끝 주행 기록 전체적으로 분석해줘 ㄱㄱㄱ 문제 있었는는지 어디서 랩타임 손해 보고 있는지 전체적으로 랩타임도 알려주고 h2ㅗ
+
+- `08:58` 도구: Stop session; extract and fully analyze run 0853
+
+- `08:59` 도구: Upload run 0853 logs and analysis; push
+
