@@ -101,6 +101,8 @@ N[94]="결선 주력 후보. 지금까지의 767 모델 + 상대 차 대응 수�
 M[94]=race675g_finL_vgm_h2h_fastrel_b94
 N[95]="시험용, 결선 후보 아님. 94 + 혼자 달릴 때 직선 끝에서 조금 일찍 감속 (2·5·6랩 켬, 3·4·7랩 끔) + 앞차 때문에 처음 감속할 때 나눠서 감속 (VESC 꺼짐 대책 시험)"
 M[95]=race675g_finL_vgm_h2h_fastrel_b95
+N[96]="94 + 새 모델 823 (모델만 다름). 시뮬 5랩 -0.02~-0.16초, 완주율 같음. S 앞부분 오른쪽 벽(s 11~12)에 1~1.5 cm 더 붙음. 실차 처음"
+M[96]=race675g_finL_vgm_h2h_fastrel_b96
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
