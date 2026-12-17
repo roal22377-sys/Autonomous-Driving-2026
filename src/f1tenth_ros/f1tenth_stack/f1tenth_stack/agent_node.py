@@ -3382,13 +3382,18 @@ class AgentNode(Node):
       if teleop_active or not R.armed:
         R.det.reset()
         return False
-      near_ = False
-      if float(R.det.c.get('push_gap', 0.0)) > 0:
+      near_, front_ = False, None
+      nr_ = float(R.det.c.get('near_r', 0.0))   # (12/17 P48, car 0853 false 'frozen' holds while trailing) race_stuck near_r: see race_mode
+      if float(R.det.c.get('push_gap', 0.0)) > 0 or nr_ > 0:
         a_ = float(scan_msg.angle_min) + float(scan_msg.angle_increment) * np.arange(len(ranges))
         own_ = (a_ >= np.radians(-132.0)) & (a_ <= np.radians(-48.0))
-        near_ = bool(np.any((np.abs(a_) <= np.radians(100.0)) & ~own_ & (ranges > 0.05)
-                            & (ranges < float(self.get_parameter('race_push_r').value))))
-      why = R.det.update(now, ranges, v, R.last_cmd, near_)
+        fm_ = (np.abs(a_) <= np.radians(100.0)) & ~own_ & (ranges > 0.05)
+        if float(R.det.c.get('push_gap', 0.0)) > 0:
+          near_ = bool(np.any(fm_ & (ranges < float(self.get_parameter('race_push_r').value))))
+        if nr_ > 0:
+          rf_ = ranges[fm_ & np.isfinite(ranges)]
+          front_ = float(rf_.min()) if rf_.size else 99.0     # the nearest return in the front +-100 deg (outside the own car)
+      why = R.det.update(now, ranges, v, R.last_cmd, near_, front_)
       if why is not None and why.startswith('pushing'):
         self.race_push_n = getattr(self, 'race_push_n', 0) + 1
       if why is None and R.get('lr') is not None:
