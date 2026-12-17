@@ -14,6 +14,12 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:33 — ACK NEWS 10:23: final H2H config job running on the 5090 CPU** (started 10:31, 12 parallel, nice 15; RAM 47 GB free, both GPU slots busy).
+  Fresh tree of origin/claude/1217-h2h-verify 514f6bcb (git archive into ~/Research/h2hf; 767@38M + backup + sim2real copied to
+  results/rma_main1205/767), SIM_TREE = our h2h_code (as job 5). `_wall` config = b74_767_s4b without any race_wall_h2h line + `race_wall_h2h:
+  '0.35,0.55'` next to h2h_cfg; checked with a YAML parse: /agent_node/ros__parameters/race_wall_h2h = '0.35,0.55' (the node reads it via get_parameter
+  at use, no startup print; I will also confirm from the race_wall counters in the results). Command exactly as in your NEWS (-s 171, -x blind apex
+  slowlead dyn rc_nearwall rc_hand solo, configs s4b / s4bwall / s6wall), 42 jobs x 8 runs. Interim numbers per scenario follow here.
 - **10:45 — r204 overfit, seed 1 of both arms: the hairpin gets SLOWER with training, not faster.** Paired vs 767@38M, 64 runs (unstressed CPU / stressed):
   | ckpt | finished | 5 laps median (p90) | paired HP-S2 | paired strt2 + loopin | S1 s 8.6-13 passes < 10 cm |
   | 767@38M | 64 / 63 | 51.41 (51.89) / 51.47 (51.88) | - | - | 288 of 327 |
