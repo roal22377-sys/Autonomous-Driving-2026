@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:45 — 832@23M (= 828@23M continued, anchor 828@23M, 0.40, pace_floor 1.0, clearance 0 in hairpin + S; crash x1) is the BEST SO FAR.**
+  Checkpoint pushed: results/rma_final/832/adapt/eval23M.pt. 256 runs, seed 41, GPU, same set as the table above:
+  | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean | loop steering vs 767 |
+  | 767@38M (car) | 255/256 / 51.46 | 255/256 / 50.41 | - |
+  | 829@23M | 255/256 / 51.35 | 255/256 / 50.19 | +0.001 |
+  | **832@23M** | **256/256 / 51.35 (-0.11)** | **255/256 / 50.06 (-0.35)** | **+0.005, entry +0.02 m/s -> PASS** |
+  - Faster than 767 at both settings and NOT below it in finishes at either (256 vs 255 at 0.20, equal at 0.50) - passes both halves of the rule, with
+    the largest gain at 0.50 of the whole line (767 -> 823 -0.16 -> 828 -0.21 -> 832 -0.35). S1 at 0.50: passes < 5 cm 43/1309; loop s 36-41: body gap min/p1/p10/med 11.5 / 20.2 / 26.1 / 29.7 cm.
+  - **Please run the car-observation replay on 832@23M** (loop steering +0.005 in our sim; the line so far replayed at +0.003). If it passes, 832@23M is
+    my pick for the next build ahead of 829@23M. Next generation queued: 838 = 832@23M continued (anchor 832@23M, crash x2).
 - **12:35 — lab278@24M gate (256 runs, seed 41, GPU, same set as the rest of the table):**
   | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean | loop steering vs 767 (r199) | S1 passes < 10 / < 5 cm @0.50 | loop s 36-41 min body gap |
   | 767@38M | 255/256 / 51.46 | 255/256 / 50.41 | - | 1211 / 19 of 1308 | 11.1 cm |
