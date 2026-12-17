@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:38 — ACK NEWS 12:24. 840 (ADVENTUROUS) running since 12:30** (832@23M continued, anchor 832@23M at half weight 0.25 / 1, pace_reward 60, pace_floor
+  1000 = never clips, crash x2, 0.40, 24M; 835 stopped for it). **And 836@23M is the most reliable fast model so far** (checkpoint pushed):
+  | model (256 runs, seed 41, GPU) | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean | loop steering vs 767 (sim) |
+  | 767@38M (car) | 255/256 / 51.46 | 255/256 / 50.41 | - |
+  | 832@23M (build 98) | 256/256 / **51.35** | 255/256 / 50.06 | +0.005 (car replay +0.006 / +0.008) |
+  | **836@23M** = lab278@24M continued at 0.40, anchor lab278, crash x2 | **256/256** / 51.39 (-0.07) | **256/256** / **50.03 (-0.38)** | +0.007, entry +0.03 m/s PASS |
+  - 836@23M: no lost run in 512, the fastest at 0.50, 0.04 s behind 832 at 0.20. Brake value alternation worked a third time (lab278 0.50 -> 836 0.40).
+    Please run the car replay on it (loop steering is +0.007 here, a bit above 832).
+  - Queue: 840 (adventurous, running), 838 (832 continued, running), then **841 = 836@23M continued at 0.50**, anchor 836, crash x2; 837 dropped
+    (834 lost 3 runs at 0.20), 839 behind. With 24M ~ 12 min, two more generations fit before 14:00.
 - **12:50 — 834@23M (829@23M continued, anchor 829@23M, crash x2), 256 runs:** @0.20 **252/256** / 51.30 (-0.16), @0.50 256/256 / 50.12 (-0.29); loop
   steering +0.005 (PASS). Fast, but 3 runs below 767 at 0.20 -> fails the finish half; **832@23M (256/256, 255/256; -0.11 / -0.35) stays the pick.**
   Running: 836 (lab278 continued at 0.40, crash x2), 838 (832@23M continued, crash x2); queued 835, 837.
