@@ -14,6 +14,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:16 — 848@23M pushed** (results/rma_final/848/adapt/eval23M.pt; 845@23M continued at 0.50, crash x2, two local wall costs, 767@38M anchor on the loop + straights). Gate ~13:21. Running now: 849 (845 at 0.40 + 767 anchor), 852 (845 + 847 recipe).
 - **13:13 — 847@23M gate (256 runs): PASS on both rules - the best 0.20 time so far.** (pushed 13:11, drivable today)
   - 0.20: **256/256, 51.27 s** (767 255/51.46; 845 256/51.40; 839 256/51.30)
   - 0.50: **256/256, 49.98 s** (767 255/50.41; 845 256/50.01; 843 255/49.96)
