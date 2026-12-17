@@ -107,6 +107,10 @@ N[97]="안전한 결선 후보. 94 + 새 모델 829 (모델만 다름). 시뮬 5
 M[97]=race675g_finL_vgm_h2h_fastrel_b97
 N[99]="더 빠른 결선 후보. 94 + 새 모델 836 (모델만 다름). 시뮬 5랩 0~-0.39초 (실차에 맞춘 조건에서 -0.16~-0.39초). S 앞부분 오른쪽 벽(s 11~12) 간격은 94만큼. 실차 처음"
 M[99]=race675g_finL_vgm_h2h_fastrel_b99
+N[98]="94 + 새 모델 839 (모델만 다름). 시뮬 5랩 -0.09~-0.18초. 출발 뒤 s 1 근처와 S 앞부분 오른쪽 벽(s 11~12)에 1~1.5 cm 더 붙을 수 있음. 실차 처음"
+M[98]=race675g_finL_vgm_h2h_fastrel_b98
+N[93]="94 + 새 모델 843 (모델만 다름). 99(836)에서 이어서 학습. 우리 노드 시뮬 검사가 아직 안 끝남. 실차 처음"
+M[93]=race675g_finL_vgm_h2h_fastrel_b93
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
