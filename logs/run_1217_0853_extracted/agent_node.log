@@ -1,0 +1,247 @@
+[INFO] [1797465219.126601715] [agent_node]: [drive] speed limited to 8.0 m/s
+[INFO] [1797465219.176883170] [agent_node]: [drive] steering command limits from src/f1tenth_ros/f1tenth_stack/config/vesc.yaml: right -0.499, left +0.499
+[INFO] [1797465219.211385726] [agent_node]: [torch] cuda is used.
+[INFO] [1797465219.410186347] [agent_node]: [drive] max_steer 0.5 rad, command gain left 1.000 right 1.000
+[WARN] [1797465219.413867749] [agent_node]: [grip] grip guard SHADOW (log only): R right exit steer <= -0.43, u >= 3.60, wheel 2.35:4.5, right gap <= 0.35 -> 2.80; L -> 3.10; H restart 2.0 s (also after any standstill: True, wheels >= 2.0) -> 2.50; T 2 invalid -> 3.00 m/s (never below wheel + max(0.10, 6.0 x odom age)); rules on: RLHT; standing PF age exception 0.03 m
+[WARN] [1797465219.424944790] [agent_node]: [speed] VESC GUARD: low-speed limit on min(odom, prev cmd) False, braking onset <= 4.0 m/s^2 for 0.30 s
+[WARN] [1797465219.428088653] [agent_node]: [speed] VESC BRAKE SHAPER v2 (12/17, vesc_shape_v2): taper 4.5-4.5 m/s, stale wheel 0.15 s, coast 0.00 s below 4.0 m/s (0 = off), debounce 0.00 s (0 = off), step kept after the onset: off, re-onset only within 0.30 m/s of the wheels, dt max 0.10 s, raise cap off, drive drop <= 0.70 m/s per message (0 = off)
+[WARN] [1797465219.431667752] [agent_node]: [speed] VESC BRAKE SHAPER (all sources, last stage) below 4.5 m/s: brake onset <= 0.7 m/s below the wheels, <= 0.30 m/s per message for 0.30 s, then 9.0 / 3.0 (< 3.0 m/s) / 2.0 (< 1.0 m/s) m/s^2, crawl hold 0.4 s
+[WARN] [1797465219.434580765] [agent_node]: [speed] gentle braking below 3.0 m/s: command falls at most 3.0 m/s^2
+[INFO] [1797465219.437090191] [agent_node]: [slew] speed command limited to +6.0 / -9.0 m/s per s
+[INFO] [1797465219.439565793] [agent_node]: [drive] start kick: commands < 2.0 m/s become 2.0 m/s while odom < 0.3 m/s
+[INFO] [1797465219.443769216] [agent_node]: [obs] lidar 1080 -> 88 (min pooling, zones [[20.0, 1.25], [60.0, 2.5], [100.0, 5.0], [135.0, 8.75]]), max_range 10.0 m, speed input: /odom, action history: 12, speed-limit input: on (obs_dim 132)
+[INFO] [1797465219.943005183] [agent_node]: [preview] particle filter {'method': 'pf', 'n_particles': 1000, 'yaw_scale': (0.6, 1.5), 'gate_yaw_scale': 1.0, 'stuck_yaw_scales': (1.0, 1.3, 0.7)}
+[INFO] [1797465222.784493655] [agent_node]: [preview] course src/f1tenth/installation/maps_real/Final1216L_l1207.npz, map maps/run_1216_1335 (8627 wall cells, 2.8 s); the start pose is searched at the first scan
+[INFO] [1797465222.787325450] [agent_node]: [preview] race direction locked (race_lock_dir): no switch to the reversed course
+[WARN] [1797465223.133362457] [agent_node]: [h2h] active: ACTIVE: the preview follows the evasion path and the trailing cap clamps the speed; log logs/h2h_1217_085342.csv (0.31 s)
+[WARN] [1797465223.672062606] [agent_node]: [race] global search on its own map maps/run_1216_1335 (8627 wall cells, same frame as map_dir)
+[WARN] [1797465224.085493989] [agent_node]: [race] RACE MODE: stuck / lost while standing -> hold, global relocalization, restart by itself (90350 search poses, 0.9 s)
+[INFO] [1797465228.705265683] [agent_node]: [model] RMA results/rma_main1205/767/adapt/eval38M.pt: history 240 steps, z 8; TorchScript (one call per step, = eager to 0e+00; 2.84 ms here, no fusion); torch threads 2; load 9.3 s = torch.load 0.20, to_device 3.94, first_call 4.58, trace 0.04, check 0.43, warm 0.01 s, warm call 0.00 s
+[INFO] [1797465228.707949955] [agent_node]: [model] agent load success
+[INFO] [1797465228.711600186] [agent_node]: [model] loaded in a thread from node start: ready 9.3 s after it started, the init waited 4.6 s for it
+[WARN] [1797465228.747885724] [agent_node]: [launch] FAST RELEASE: the keyboard's r (teleop_release) is forwarded to the mux (teleop_release_mux); this node drives from the mux ack, not 0.20 s after the last /teleop
+[INFO] [1797465229.127717007] [agent_node]: [timing] stall watcher on; 263135 objects frozen out of the garbage collection
+[WARN] [1797465229.133644276] [agent_node]: no /odom in the last 0.5s, not publishing drive. is vesc_to_odom_node running?
+[ERROR] [1797465231.003679591] [agent_node]: [preview] localization: ambiguous start, x 9.44 y 3.33 or x -1.78 y 3.44 explain the scan about equally: following 4 candidates while the car moves (1.85 s, in the background)
+[INFO] [1797465235.793014543] [agent_node]: [preview] initial pose from map: x 9.28 y 3.28 yaw -22 deg -> searching near it
+[ERROR] [1797465235.803785962] [agent_node]: [preview] localization: start search superseded by a newer pose hint -> discarded (None) (0.09 s, in the background)
+[INFO] [1797465237.470199742] [agent_node]: [preview] localization: start at x 9.29 y 3.39 yaw -28 deg (residual 1.8 cm, 95% of the scan on the map) (near the given pose) (1.66 s, in the background)
+[INFO] [1797465237.566876639] [agent_node]: [preview] valid 100.0% of 1 scans, e_y +0.06 m, step 58.2 ms
+[INFO] [1797465237.593967119] [agent_node]: [diag] PF 0.1 steps/s, accepted 1, gate rejects 0, recovered 0, PF ms p95 58.1, det 1 in 14.8 s
+[WARN] [1797465237.664483973] [agent_node]: [speed] VESC shaper log -> logs/vesc_1217_085357.csv
+[INFO] [1797465237.670984200] [agent_node]: [timing] per-message timing log -> logs/ctl_1217_085357.csv
+[WARN] [1797465237.677610155] [agent_node]: [timing] scan - odom stamp +0.13 s
+[INFO] [1797465238.690172936] [agent_node]: [ready] NOT OK: PF 17.9 Hz, cmd 40.8 Hz, invalid 0, gaps 0 (1/3 good s, 1 s since the first command)
+[INFO] [1797465239.693801686] [agent_node]: [ready] NOT OK: PF 17.8 Hz, cmd 39.5 Hz, invalid 0, gaps 0 (2/3 good s, 2 s since the first command)
+[WARN] [1797465239.993579348] [agent_node]: [timing] scan - odom stamp +0.13 s
+[INFO] [1797465240.699723507] [agent_node]: [ready] NOT OK: PF 13.9 Hz, cmd 27.8 Hz, invalid 0, gaps 2 (0/3 good s, 3 s since the first command) <- cmd 27.8 Hz < 30; 2 gaps > 60 ms
+[INFO] [1797465241.723585387] [agent_node]: [ready] NOT OK: PF 15.7 Hz, cmd 37.3 Hz, invalid 0, gaps 0 (1/3 good s, 4 s since the first command)
+[INFO] [1797465242.590024619] [agent_node]: [preview] valid 100.0% of 177 scans, e_y +0.06 m, step 59.3 ms
+[INFO] [1797465242.614335361] [agent_node]: [diag] PF 16.6 steps/s, accepted 83, gate rejects 0, recovered 0, PF ms p95 89.8, det 82 in 5.0 s | process CPU 120 %, load 2.0, invol. switches 3212, mem free 3.29 GB | top -
+[INFO] [1797465242.731093271] [agent_node]: [ready] NOT OK: PF 15.8 Hz, cmd 29.6 Hz, invalid 0, gaps 1 (0/3 good s, 5 s since the first command) <- cmd 29.6 Hz < 30; 1 gaps > 60 ms
+[INFO] [1797465243.807824178] [agent_node]: [ready] NOT OK: PF 12.2 Hz, cmd 16.0 Hz, invalid 0, gaps 9 (0/3 good s, 6 s since the first command) <- cmd 16.0 Hz < 30; 9 gaps > 60 ms
+[INFO] [1797465244.856093540] [agent_node]: [ready] NOT OK: PF 10.4 Hz, cmd 16.1 Hz, invalid 0, gaps 7 (0/3 good s, 7 s since the first command) <- PF 10.4 Hz < 12; cmd 16.1 Hz < 30; 7 gaps > 60 ms
+[INFO] [1797465245.894831180] [agent_node]: [ready] NOT OK: PF 9.8 Hz, cmd 14.7 Hz, invalid 0, gaps 10 (0/3 good s, 8 s since the first command) <- PF 9.8 Hz < 12; cmd 14.7 Hz < 30; 10 gaps > 60 ms
+[INFO] [1797465246.921394691] [agent_node]: [ready] NOT OK: PF 11.5 Hz, cmd 15.3 Hz, invalid 0, gaps 7 (0/3 good s, 9 s since the first command) <- PF 11.5 Hz < 12; cmd 15.3 Hz < 30; 7 gaps > 60 ms
+[INFO] [1797465247.603937458] [agent_node]: [preview] valid 100.0% of 255 scans, e_y +0.06 m, step 60.7 ms
+[INFO] [1797465247.608220901] [agent_node]: [diag] PF 10.7 steps/s, accepted 54, gate rejects 0, recovered 0, PF ms p95 124.7, det 54 in 5.0 s | process CPU 62 %, load 3.3, invol. switches 2738, mem free 3.28 GB | top -
+[INFO] [1797465247.983396319] [agent_node]: [ready] NOT OK: PF 11.3 Hz, cmd 16.0 Hz, invalid 0, gaps 10 (0/3 good s, 10 s since the first command) <- PF 11.3 Hz < 12; cmd 16.0 Hz < 30; 10 gaps > 60 ms
+[WARN] [1797465248.931322609] [agent_node]: [timing] scan - odom stamp +0.13 s
+[INFO] [1797465249.009422627] [agent_node]: [ready] NOT OK: PF 12.8 Hz, cmd 15.8 Hz, invalid 0, gaps 9 (0/3 good s, 11 s since the first command) <- cmd 15.8 Hz < 30; 9 gaps > 60 ms
+[INFO] [1797465250.007428732] [agent_node]: [ready] NOT OK: PF 13.9 Hz, cmd 32.8 Hz, invalid 0, gaps 0 (1/3 good s, 12 s since the first command)
+[INFO] [1797465251.022595309] [agent_node]: [ready] NOT OK: PF 18.7 Hz, cmd 39.4 Hz, invalid 0, gaps 0 (2/3 good s, 13 s since the first command)
+[INFO] [1797465252.048919163] [agent_node]: [ready] OK: PF 18.7 Hz, cmd 40.3 Hz, invalid 0, gaps 0 (3/3 good s, 14 s since the first command)
+[WARN] [1797465252.053023308] [agent_node]: [ready] OK to release (3 s in a row: PF >= 12 Hz, cmd >= 30 Hz, 0 invalid, 0 gaps)
+[INFO] [1797465252.630606625] [agent_node]: [preview] valid 100.0% of 414 scans, e_y +0.06 m, step 51.7 ms
+[INFO] [1797465252.641531533] [agent_node]: [diag] PF 16.5 steps/s, accepted 83, gate rejects 0, recovered 0, PF ms p95 119.1, det 80 in 5.0 s | process CPU 109 %, load 3.9, invol. switches 2942, mem free 3.31 GB | top python3  4822 385 %, python3 agent_node agent_preview_race675g_finL_v 4532 62 %, python3 ros2 bag 4423 20 %
+[INFO] [1797465253.058483127] [agent_node]: [ready] OK: PF 20.8 Hz, cmd 39.5 Hz, invalid 0, gaps 0 (3/3 good s, 15 s since the first command)
+[INFO] [1797465254.073942845] [agent_node]: [ready] OK: PF 15.8 Hz, cmd 36.4 Hz, invalid 0, gaps 0 (3/3 good s, 16 s since the first command)
+[INFO] [1797465255.067599555] [agent_node]: [ready] OK: PF 21.0 Hz, cmd 40.0 Hz, invalid 0, gaps 0 (3/3 good s, 17 s since the first command)
+[INFO] [1797465256.104070882] [agent_node]: [ready] OK: PF 20.4 Hz, cmd 39.9 Hz, invalid 0, gaps 0 (3/3 good s, 18 s since the first command)
+[INFO] [1797465257.116757309] [agent_node]: [ready] OK: PF 19.7 Hz, cmd 39.5 Hz, invalid 0, gaps 0 (3/3 good s, 19 s since the first command)
+[WARN] [1797465257.235826481] [agent_node]: [launch] release 'release 1' (keyboard r): forwarded to the mux, last /teleop 43 ms before, wheels 0.00 m/s, launch off
+[WARN] [1797465257.262884372] [agent_node]: [launch] mux handover (ack 'release 1') +27 ms after the release: this node drives now
+[WARN] [1797465257.293774725] [agent_node]: [launch] first command 6.91 m/s +52 ms after the release (mux ack, ack +27 ms), launch off
+[WARN] [1797465257.304010346] [agent_node]: [ready] released (after 8 good s in a row)
+[WARN] [1797465257.316984506] [agent_node]: [launch] wheels moving +79 ms after the release 'release 1' (first command +52 ms, stragglers ignored 0)
+[INFO] [1797465257.635102310] [agent_node]: [preview] valid 100.0% of 609 scans, e_y +0.04 m, step 51.1 ms
+[INFO] [1797465257.643033795] [agent_node]: [diag] PF 20.0 steps/s, accepted 100, gate rejects 0, recovered 0, PF ms p95 100.2, det 92 in 5.0 s | process CPU 132 %, load 3.8, invol. switches 2539, mem free 3.31 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 117 %, python3 ros2 bag 4423 23 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 21 %
+[WARN] [1797465257.764021310] [agent_node]: [loc] pose step 0.41 m against the wheel odometry (1 so far)
+[WARN] [1797465258.802616256] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797465258.884444134] [agent_node]: [loc] pose step 0.41 m against the wheel odometry (2 so far)
+[WARN] [1797465262.152664065] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (3 so far)
+[INFO] [1797465262.644784453] [agent_node]: [preview] valid 99.8% of 806 scans, e_y +0.16 m, step 48.0 ms
+[INFO] [1797465262.650896153] [agent_node]: [diag] PF 14.8 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 82.5, det 74 in 5.0 s | process CPU 132 %, load 3.6, invol. switches 1524, mem free 3.31 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 ros2 bag 4423 22 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %
+[WARN] [1797465263.944301832] [agent_node]: [loc] pose step 0.93 m against the wheel odometry (5 so far)
+[WARN] [1797465266.274940806] [agent_node]: [loc] pose step 0.39 m against the wheel odometry (7 so far)
+[INFO] [1797465267.664320235] [agent_node]: [preview] valid 99.8% of 1005 scans, e_y -0.37 m, step 77.8 ms
+[INFO] [1797465267.670572510] [agent_node]: [diag] PF 14.8 steps/s, accepted 72, gate rejects 0, recovered 0, PF ms p95 98.9, det 74 in 5.0 s | process CPU 132 %, load 3.5, invol. switches 1499, mem free 3.31 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[WARN] [1797465268.127743416] [agent_node]: [loc] pose step 0.36 m against the wheel odometry (9 so far)
+[INFO] [1797465272.656664103] [agent_node]: [preview] valid 99.8% of 1204 scans, e_y +0.13 m, step 77.6 ms
+[INFO] [1797465272.662931960] [agent_node]: [diag] PF 14.0 steps/s, accepted 70, gate rejects 0, recovered 0, PF ms p95 106.3, det 70 in 5.0 s | process CPU 131 %, load 3.5, invol. switches 1507, mem free 3.31 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[INFO] [1797465273.216570033] [agent_node]: [speed] VESC shaper: cmd 0.17 -> 0.70 m/s at wheel 1.52 (urgent, n 1)
+[INFO] [1797465274.161031234] [agent_node]: [loc] standstill hold: pose 12.30 8.10 170 deg kept while the car stands
+[WARN] [1797465274.612749600] [agent_node]: [wall] guard (standstill): body 0.23 m from a return, steering -0.25 -> +0.08 rad, <= 1.0 m/s
+[WARN] [1797465274.712684933] [agent_node]: [loc] standstill hold released after 0.6 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465274.722423646] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[WARN] [1797465275.814892509] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465277.684957915] [agent_node]: [preview] valid 99.5% of 1368 scans, e_y +0.03 m, step 68.3 ms
+[INFO] [1797465277.692232044] [agent_node]: [diag] PF 9.9 steps/s, accepted 50, gate rejects 0, recovered 0, PF ms p95 112.6, det 60 in 5.0 s | process CPU 129 %, load 3.3, invol. switches 1150, mem free 3.31 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 129 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 17 %
+[INFO] [1797465278.126132977] [agent_node]: [wall] guard window (standstill) ends after 2.1 m
+[WARN] [1797465278.535572843] [agent_node]: [race] HOLD 1: wheels turn, the scan is frozen -> speed 0, searching the pose while the car stands; crash place (10.15, 7.69) (window -3.5 .. +0.5 m of race-line progress)
+[INFO] [1797465278.550081166] [agent_node]: [race] holding 0.0 s, standing 0.0 s, moved 0, searches 0 (- ms), last -: -; crash tier: -
+[INFO] [1797465279.551813663] [agent_node]: [race] holding 1.0 s, standing 0.4 s, moved 0, searches 1 (L 181 ms), last prior: prior: lead 0.00; crash tier: prior tier: prior: lead 0.00
+[INFO] [1797465280.541597411] [agent_node]: [race] holding 2.0 s, standing 1.4 s, moved 0, searches 6 (L 166 ms), last prior: prior: lead 0.01; crash tier: prior tier: prior: lead 0.01
+[INFO] [1797465281.546412793] [agent_node]: [race] holding 3.0 s, standing 2.4 s, moved 0, searches 9 (L 192 ms), last prior: prior ok; crash tier: prior tier: ok
+[INFO] [1797465282.582486915] [agent_node]: [race] holding 4.0 s, standing 3.4 s, moved 0, searches 13 (L 193 ms), last prior: prior ok; crash tier: prior tier: ok
+[INFO] [1797465283.575414046] [agent_node]: [race] holding 5.0 s, standing 4.4 s, moved 0, searches 17 (L 192 ms), last prior: prior ok; crash tier: prior tier: ok
+[INFO] [1797465284.575755259] [agent_node]: [race] holding 6.0 s, standing 5.4 s, moved 0, searches 21 (L 191 ms), last prior: prior ok; crash tier: prior tier: ok
+[INFO] [1797465285.597349397] [agent_node]: [race] holding 7.1 s, standing 6.5 s, moved 0, searches 25 (L 189 ms), last prior: prior: lead 0.04; crash tier: prior tier: prior: lead 0.04
+[WARN] [1797465286.546462926] [agent_node]: [race] RESTART 1 after 8.0 s (wheels turn, the scan is frozen; moved 0): pose x 10.69 y 7.78 yaw -172 deg, share 0.98, lead nan, 29 searches, - tier (prior: lead 0.04), standing 7.4 s
+[INFO] [1797465286.630225272] [agent_node]: [preview] valid 99.5% of 1397 scans, e_y +0.09 m, step 31.6 ms
+[INFO] [1797465286.642780402] [agent_node]: [diag] PF 1.3 steps/s, accepted 12, gate rejects 0, recovered 0, PF ms p95 114.8, det 12 in 8.9 s | process CPU 89 %, load 3.2, invol. switches 2037, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 97 %, python3 ros2 bag 4423 16 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 14 %
+[WARN] [1797465286.778939622] [agent_node]: [grip] restart window H starts (2.0 s, after race restart)
+[WARN] [1797465287.511109150] [agent_node]: [race] HOLD 2: wheels turn, the scan is frozen -> speed 0, searching the pose while the car stands; crash place (9.48, 7.59) (window -3.5 .. +0.5 m of race-line progress)
+[INFO] [1797465287.530682437] [agent_node]: [race] holding 0.0 s, standing 0.0 s, moved 0, searches 0 (- ms), last -: -; crash tier: -
+[WARN] [1797465288.001281643] [agent_node]: [race] the car was moved (scan changed): waiting until it stands
+[INFO] [1797465288.491425732] [agent_node]: [race] holding 1.0 s, standing 0.0 s, moved 1, searches 0 (- ms), last -: -; crash tier: -
+[INFO] [1797465289.500678807] [agent_node]: [race] holding 2.0 s, standing 0.0 s, moved 1, searches 0 (- ms), last -: -; crash tier: -
+[WARN] [1797465290.406404607] [agent_node]: [race] RESTART 2 after 2.9 s (wheels turn, the scan is frozen; moved 1): pose x 7.37 y 7.19 yaw -169 deg, share 0.95, lead nan, 4 searches, prior fast tier (prior ok), standing 0.8 s
+[INFO] [1797465290.752419266] [agent_node]: [loc] standstill hold: pose 7.19 7.17 -169 deg kept while the car stands
+[WARN] [1797465291.624899581] [agent_node]: [loc] standstill hold released after 0.9 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797465291.656995671] [agent_node]: [preview] valid 99.5% of 1475 scans, e_y -0.12 m, step 3.3 ms
+[INFO] [1797465291.663301347] [agent_node]: [diag] PF 4.0 steps/s, accepted 20, gate rejects 0, recovered 0, PF ms p95 114.8, det 37 in 5.0 s | process CPU 76 %, load 3.0, invol. switches 1028, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 97 %, python3 ros2 bag 4423 16 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 12 %
+[WARN] [1797465291.686260396] [agent_node]: [grip] restart window H starts (2.0 s, after race restart)
+[WARN] [1797465292.358457571] [agent_node]: [race] HOLD 3: wheels turn, the scan is frozen -> speed 0, searching the pose while the car stands; crash place (6.01, 6.93) (window -3.5 .. +0.5 m of race-line progress)
+[INFO] [1797465292.368750485] [agent_node]: [race] holding 0.0 s, standing 0.0 s, moved 0, searches 0 (- ms), last -: -; crash tier: -
+[WARN] [1797465292.973082439] [agent_node]: [race] the car was moved (scan changed): waiting until it stands
+[INFO] [1797465293.381286220] [agent_node]: [race] holding 1.0 s, standing 0.0 s, moved 1, searches 0 (- ms), last -: -; crash tier: -
+[INFO] [1797465294.381627174] [agent_node]: [race] holding 2.0 s, standing 0.7 s, moved 1, searches 3 (L 165 ms), last prior: prior ok; crash tier: prior tier: ok
+[WARN] [1797465294.389186739] [agent_node]: [race] RESTART 3 after 2.0 s (wheels turn, the scan is frozen; moved 1): pose x 3.81 y 6.54 yaw -166 deg, share 0.95, lead nan, 3 searches, prior fast tier (prior ok), standing 0.7 s
+[WARN] [1797465294.556637743] [agent_node]: [grip] restart window H starts (2.0 s, after race restart)
+[INFO] [1797465295.451055819] [agent_node]: [race] gentle restart done after 1.5 m
+[INFO] [1797465295.789261531] [agent_node]: [wall] guard window (restart) ends after 2.1 m
+[INFO] [1797465296.663212203] [agent_node]: [preview] valid 99.6% of 1591 scans, e_y +0.01 m, step 54.4 ms
+[INFO] [1797465296.674837982] [agent_node]: [diag] PF 10.2 steps/s, accepted 51, gate rejects 0, recovered 0, PF ms p95 112.6, det 52 in 5.0 s | process CPU 99 %, load 3.2, invol. switches 1252, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 71 %, python3 ros2 bag 4423 16 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 15 %
+[WARN] [1797465297.588553423] [agent_node]: [loc] pose step 0.31 m against the wheel odometry (13 so far)
+[INFO] [1797465299.555426793] [agent_node]: [speed] VESC shaper: cmd 0.07 -> 0.74 m/s at wheel 1.73 (urgent, n 8)
+[INFO] [1797465300.401517303] [agent_node]: [loc] standstill hold: pose 8.04 3.65 -13 deg kept while the car stands
+[INFO] [1797465301.672572463] [agent_node]: [preview] valid 99.6% of 1776 scans, e_y +0.02 m, step 1.5 ms
+[INFO] [1797465301.677033557] [agent_node]: [diag] PF 9.2 steps/s, accepted 44, gate rejects 0, recovered 0, PF ms p95 112.9, det 71 in 5.0 s | process CPU 125 %, load 3.0, invol. switches 1442, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 108 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 17 %
+[WARN] [1797465301.932477764] [agent_node]: [h2h] standing hold released after 0.0 s (it moves away): the cap 1.02 m/s allows motion but stayed below the restart level 2.0 m/s (obstacle 2.71 m, dynamic, vs 2.73 m/s) -> start kick allowed
+[WARN] [1797465301.979792328] [agent_node]: [loc] standstill hold released after 1.6 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465301.990600344] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[WARN] [1797465303.200612338] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797465303.729834086] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (17 so far)
+[INFO] [1797465303.776978311] [agent_node]: [wall] guard window (standstill) ends after 2.5 m
+[INFO] [1797465303.790941946] [agent_node]: [speed] VESC shaper: cmd 0.52 -> 1.24 m/s at wheel 2.21 (urgent, n 14)
+[WARN] [1797465304.252007241] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465306.687564941] [agent_node]: [preview] valid 99.0% of 1949 scans, e_y +0.07 m, step 70.5 ms
+[INFO] [1797465306.695636151] [agent_node]: [diag] PF 10.4 steps/s, accepted 52, gate rejects 0, recovered 0, PF ms p95 116.4, det 58 in 5.0 s | process CPU 131 %, load 3.4, invol. switches 1401, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 125 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465309.860325973] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465311.691661298] [agent_node]: [preview] valid 99.1% of 2146 scans, e_y +0.02 m, step 60.5 ms
+[INFO] [1797465311.699252122] [agent_node]: [diag] PF 13.2 steps/s, accepted 65, gate rejects 0, recovered 0, PF ms p95 116.6, det 65 in 5.0 s | process CPU 131 %, load 3.3, invol. switches 1425, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465315.128978853] [agent_node]: [speed] VESC shaper: cmd 0.90 -> 1.44 m/s at wheel 2.38 (urgent, n 16)
+[WARN] [1797465315.368915604] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465316.697906318] [agent_node]: [preview] valid 99.1% of 2328 scans, e_y -0.00 m, step 84.1 ms
+[INFO] [1797465316.710917178] [agent_node]: [diag] PF 11.4 steps/s, accepted 57, gate rejects 0, recovered 0, PF ms p95 125.1, det 57 in 5.0 s | process CPU 131 %, load 3.1, invol. switches 1437, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465321.162689041] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465321.711403228] [agent_node]: [preview] valid 99.0% of 2504 scans, e_y +0.00 m, step 144.3 ms
+[INFO] [1797465321.718398338] [agent_node]: [diag] PF 11.0 steps/s, accepted 55, gate rejects 0, recovered 0, PF ms p95 123.7, det 54 in 5.0 s | process CPU 131 %, load 3.2, invol. switches 1346, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465326.230435048] [agent_node]: [loc] standstill hold: pose 1.44 0.40 23 deg kept while the car stands
+[WARN] [1797465326.255734106] [agent_node]: [loc] standstill hold released after 0.0 s: the wheels moved -> PF restarts at the held pose
+[INFO] [1797465326.318500071] [agent_node]: [speed] VESC shaper: cmd 0.09 -> 0.68 m/s at wheel 0.65 (on+crawl, n 17)
+[INFO] [1797465326.747255353] [agent_node]: [preview] valid 99.0% of 2688 scans, e_y +0.03 m, step 76.4 ms
+[INFO] [1797465326.759270466] [agent_node]: [diag] PF 12.0 steps/s, accepted 60, gate rejects 0, recovered 0, PF ms p95 122.0, det 61 in 5.0 s | process CPU 131 %, load 3.1, invol. switches 1289, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465329.998499069] [agent_node]: [loc] pose step 0.41 m against the wheel odometry (19 so far)
+[INFO] [1797465331.748705772] [agent_node]: [preview] valid 99.1% of 2883 scans, e_y -0.58 m, step 67.6 ms
+[INFO] [1797465331.754868976] [agent_node]: [diag] PF 15.1 steps/s, accepted 75, gate rejects 0, recovered 0, PF ms p95 108.8, det 76 in 5.0 s | process CPU 130 %, load 3.0, invol. switches 1458, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 133 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465336.757498691] [agent_node]: [preview] valid 99.2% of 3079 scans, e_y +0.10 m, step 65.6 ms
+[INFO] [1797465336.763508518] [agent_node]: [diag] PF 13.0 steps/s, accepted 65, gate rejects 0, recovered 0, PF ms p95 107.7, det 65 in 5.0 s | process CPU 132 %, load 2.9, invol. switches 1455, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[WARN] [1797465338.583668223] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797465341.463413768] [agent_node]: [loc] pose step 0.39 m against the wheel odometry (20 so far)
+[INFO] [1797465341.775034148] [agent_node]: [preview] valid 99.1% of 3264 scans, e_y +0.17 m, step 83.5 ms
+[INFO] [1797465341.786691496] [agent_node]: [diag] PF 12.6 steps/s, accepted 62, gate rejects 0, recovered 0, PF ms p95 109.5, det 64 in 5.0 s | process CPU 131 %, load 2.9, invol. switches 1417, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 20 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465341.931516706] [agent_node]: [speed] VESC shaper: cmd 2.08 -> 2.98 m/s at wheel 4.38 (urgent, n 31)
+[INFO] [1797465343.228168267] [agent_node]: [loc] standstill hold: pose 2.79 1.74 47 deg kept while the car stands
+[WARN] [1797465344.556752352] [agent_node]: [loc] standstill hold released after 1.3 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465344.567727684] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[INFO] [1797465346.389190165] [agent_node]: [wall] guard window (standstill) ends after 2.0 m
+[INFO] [1797465346.782105934] [agent_node]: [preview] valid 99.2% of 3434 scans, e_y +0.00 m, step 103.0 ms
+[INFO] [1797465346.788848112] [agent_node]: [diag] PF 9.2 steps/s, accepted 45, gate rejects 0, recovered 0, PF ms p95 105.9, det 71 in 5.0 s | process CPU 125 %, load 2.8, invol. switches 1115, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 125 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465349.021048875] [agent_node]: [loc] pose step 0.57 m against the wheel odometry (21 so far)
+[WARN] [1797465349.797616978] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465351.786972584] [agent_node]: [preview] valid 99.2% of 3612 scans, e_y +0.07 m, step 87.9 ms
+[INFO] [1797465351.793424138] [agent_node]: [diag] PF 11.2 steps/s, accepted 56, gate rejects 0, recovered 0, PF ms p95 110.8, det 56 in 5.0 s | process CPU 131 %, load 2.7, invol. switches 1411, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 17 %
+[WARN] [1797465355.574569403] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465356.806055159] [agent_node]: [preview] valid 99.1% of 3807 scans, e_y +0.05 m, step 80.0 ms
+[INFO] [1797465356.816965017] [agent_node]: [diag] PF 13.0 steps/s, accepted 66, gate rejects 0, recovered 0, PF ms p95 110.5, det 65 in 5.0 s | process CPU 131 %, load 3.1, invol. switches 1440, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465359.031778036] [agent_node]: [loc] pose step 1.15 m against the wheel odometry (23 so far)
+[INFO] [1797465359.056732471] [agent_node]: [speed] VESC shaper: cmd 1.99 -> 2.60 m/s at wheel 3.45 (urgent, n 49)
+[WARN] [1797465361.648167687] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465361.832994197] [agent_node]: [preview] valid 99.1% of 3996 scans, e_y +0.02 m, step 117.5 ms
+[INFO] [1797465361.853623351] [agent_node]: [diag] PF 11.8 steps/s, accepted 58, gate rejects 0, recovered 0, PF ms p95 117.5, det 58 in 5.0 s | process CPU 132 %, load 3.0, invol. switches 1339, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465364.001888693] [agent_node]: [speed] VESC shaper: cmd 3.28 -> 3.92 m/s at wheel 4.12 (on, n 52)
+[INFO] [1797465365.450343205] [agent_node]: [loc] standstill hold: pose 2.76 1.65 73 deg kept while the car stands
+[WARN] [1797465366.384377975] [agent_node]: [loc] standstill hold released after 0.9 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465366.396620087] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[INFO] [1797465366.824572700] [agent_node]: [preview] valid 99.2% of 4173 scans, e_y +0.09 m, step 62.6 ms
+[INFO] [1797465366.839165693] [agent_node]: [diag] PF 10.8 steps/s, accepted 53, gate rejects 0, recovered 0, PF ms p95 116.0, det 71 in 5.0 s | process CPU 125 %, load 3.0, invol. switches 1083, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465367.339509918] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465368.284342970] [agent_node]: [wall] guard window (standstill) ends after 2.0 m
+[INFO] [1797465371.826971179] [agent_node]: [preview] valid 99.2% of 4348 scans, e_y -0.01 m, step 71.9 ms
+[INFO] [1797465371.834826826] [agent_node]: [diag] PF 11.6 steps/s, accepted 59, gate rejects 0, recovered 0, PF ms p95 116.0, det 57 in 5.0 s | process CPU 132 %, load 2.9, invol. switches 1172, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 127 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 17 %
+[WARN] [1797465373.151676411] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465376.832795991] [agent_node]: [preview] valid 99.1% of 4540 scans, e_y +0.19 m, step 62.7 ms
+[INFO] [1797465376.842809110] [agent_node]: [diag] PF 13.2 steps/s, accepted 66, gate rejects 0, recovered 0, PF ms p95 110.3, det 66 in 5.0 s | process CPU 131 %, load 2.9, invol. switches 1366, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465381.835129112] [agent_node]: [preview] valid 99.2% of 4723 scans, e_y -0.16 m, step 96.0 ms
+[INFO] [1797465381.848990005] [agent_node]: [diag] PF 11.4 steps/s, accepted 56, gate rejects 0, recovered 0, PF ms p95 113.3, det 56 in 5.0 s | process CPU 132 %, load 3.0, invol. switches 1361, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465384.475929360] [agent_node]: [speed] VESC shaper: cmd 0.00 -> 2.81 m/s at wheel 4.40 (urgent, n 64)
+[WARN] [1797465384.787645654] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (24 so far)
+[WARN] [1797465385.221140451] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465385.891912353] [agent_node]: [loc] standstill hold: pose 4.66 3.16 6 deg kept while the car stands
+[INFO] [1797465386.841175136] [agent_node]: [preview] valid 99.2% of 4904 scans, e_y -0.09 m, step 4.4 ms
+[INFO] [1797465386.846422847] [agent_node]: [diag] PF 10.8 steps/s, accepted 54, gate rejects 0, recovered 0, PF ms p95 117.9, det 73 in 5.0 s | process CPU 126 %, load 2.9, invol. switches 1234, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465387.642916758] [agent_node]: [loc] standstill hold released after 1.8 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465387.653307028] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[WARN] [1797465388.524366454] [agent_node]: [wall] guard (standstill): body 0.17 m from a return, steering +0.08 -> +0.00 rad, <= 1.0 m/s
+[INFO] [1797465389.150866313] [agent_node]: [loc] standstill hold: pose 5.23 3.38 26 deg kept while the car stands
+[WARN] [1797465390.412191650] [agent_node]: [loc] standstill hold released after 1.3 s: the wheels moved -> PF restarts at the held pose
+[WARN] [1797465390.519591464] [agent_node]: [grip] restart window H starts (2.0 s, after standstill 0.5 s)
+[WARN] [1797465391.155444847] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465391.863876959] [agent_node]: [preview] valid 99.2% of 5068 scans, e_y -0.09 m, step 76.7 ms
+[INFO] [1797465391.875696572] [agent_node]: [diag] PF 7.2 steps/s, accepted 35, gate rejects 0, recovered 0, PF ms p95 117.9, det 75 in 5.0 s | process CPU 121 %, load 2.9, invol. switches 804, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 117 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 18 %, python3 ros2 bag 4423 17 %
+[INFO] [1797465391.960293927] [agent_node]: [wall] guard window (standstill) ends after 2.0 m
+[WARN] [1797465393.190415178] [agent_node]: [loc] pose step 0.32 m against the wheel odometry (25 so far)
+[WARN] [1797465396.740592275] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465396.872408653] [agent_node]: [preview] valid 99.2% of 5254 scans, e_y -0.25 m, step 112.5 ms
+[INFO] [1797465396.878336715] [agent_node]: [diag] PF 12.0 steps/s, accepted 60, gate rejects 0, recovered 0, PF ms p95 117.9, det 59 in 5.0 s | process CPU 132 %, load 2.7, invol. switches 1331, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[INFO] [1797465401.915591564] [agent_node]: [preview] valid 99.2% of 5447 scans, e_y +0.07 m, step 78.0 ms
+[INFO] [1797465401.930142663] [agent_node]: [diag] PF 13.9 steps/s, accepted 70, gate rejects 0, recovered 0, PF ms p95 111.3, det 70 in 5.0 s | process CPU 130 %, load 2.6, invol. switches 1293, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465402.177458837] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[WARN] [1797465405.002205648] [agent_node]: [loc] pose step 0.56 m against the wheel odometry (26 so far)
+[WARN] [1797465405.407103168] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465406.918339851] [agent_node]: [preview] valid 99.1% of 5628 scans, e_y -0.23 m, step 75.6 ms
+[INFO] [1797465406.932514298] [agent_node]: [diag] PF 12.2 steps/s, accepted 61, gate rejects 0, recovered 0, PF ms p95 112.5, det 61 in 5.0 s | process CPU 130 %, load 3.1, invol. switches 1369, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465408.497153941] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465408.833176056] [agent_node]: [speed] VESC shaper: cmd 2.50 -> 3.10 m/s at wheel 4.23 (mid, n 82)
+[WARN] [1797465411.086118902] [agent_node]: [preview] localization lost: driving on LiDAR only (preview valid = 0)
+[INFO] [1797465411.922919437] [agent_node]: [preview] valid 99.1% of 5818 scans, e_y -0.13 m, step 74.2 ms
+[INFO] [1797465411.934438843] [agent_node]: [diag] PF 11.8 steps/s, accepted 60, gate rejects 0, recovered 0, PF ms p95 125.4, det 59 in 5.0 s | process CPU 132 %, load 3.1, invol. switches 1406, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 20 %, python3 ros2 bag 4423 19 %
+[WARN] [1797465414.362595597] [agent_node]: [loc] pose step 0.35 m against the wheel odometry (27 so far)
+[INFO] [1797465416.943872122] [agent_node]: [preview] valid 99.1% of 6014 scans, e_y -0.47 m, step 50.2 ms
+[INFO] [1797465416.953928738] [agent_node]: [diag] PF 14.7 steps/s, accepted 72, gate rejects 0, recovered 0, PF ms p95 118.8, det 73 in 5.0 s | process CPU 132 %, load 3.3, invol. switches 1469, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 132 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 18 %
+[WARN] [1797465419.976342818] [agent_node]: [loc] pose step 0.46 m against the wheel odometry (32 so far)
+[WARN] [1797465421.409354570] [agent_node]: [loc] pose step 0.30 m against the wheel odometry (34 so far)
+[INFO] [1797465421.960717334] [agent_node]: [preview] valid 99.2% of 6211 scans, e_y -0.08 m, step 62.4 ms
+[INFO] [1797465421.969458461] [agent_node]: [diag] PF 15.6 steps/s, accepted 78, gate rejects 0, recovered 0, PF ms p95 114.4, det 78 in 5.0 s | process CPU 130 %, load 3.3, invol. switches 1477, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 131 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[WARN] [1797465423.261629688] [agent_node]: [loc] pose step 0.41 m against the wheel odometry (35 so far)
+[WARN] [1797465425.387520994] [agent_node]: [loc] pose step 0.96 m against the wheel odometry (39 so far)
+[INFO] [1797465426.966263501] [agent_node]: [preview] valid 99.2% of 6408 scans, e_y -0.35 m, step 56.4 ms
+[INFO] [1797465426.977224280] [agent_node]: [diag] PF 15.2 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 89.9, det 76 in 5.0 s | process CPU 130 %, load 3.4, invol. switches 1573, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[WARN] [1797465431.223694072] [agent_node]: [loc] pose step 0.53 m against the wheel odometry (41 so far)
+[INFO] [1797465431.999786840] [agent_node]: [preview] valid 99.2% of 6609 scans, e_y -0.19 m, step 60.8 ms
+[INFO] [1797465432.015932824] [agent_node]: [diag] PF 15.5 steps/s, accepted 74, gate rejects 0, recovered 0, PF ms p95 97.5, det 78 in 5.0 s | process CPU 132 %, load 3.3, invol. switches 1371, mem free 3.29 GB | top python3 agent_node agent_preview_race675g_finL_v 4532 130 %, python3 loc_view.py agent_preview_race675g_finL_ 4536 19 %, python3 ros2 bag 4423 19 %
+[INFO] [1797465435.930827713] [agent_node]: [loc] standstill hold: pose 6.41 3.66 13 deg kept while the car stands
+[INFO] [1797465437.002868756] [agent_node]: [preview] valid 99.2% of 6807 scans, e_y -0.06 m, step 1.2 ms
+[INFO] [1797465437.007742728] [agent_node]: [diag] PF 12.4 steps/s, accepted 57, gate rejects 0, recovered 0, PF ms p95 90.7, det 84 in 5
