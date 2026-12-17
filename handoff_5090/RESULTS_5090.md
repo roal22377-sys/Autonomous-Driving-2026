@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:12 — FINAL 94 (94926554): stopped car INSIDE the loop** (obst box 0.50 x 0.30 on the line, we start standing 18 m before it, 24 runs seed 171-173;
+  raw ~/Research/rc94f_1215_loop3):
+  | car at s | runs | contact (speed) | stopped behind | first seen: centre gap med (min) at our speed | first cap: gap med |
+  | **33.5** (loop entry) | 9 | **9 of 9 at 3.1-3.4 m/s** | 0 | 4.30 m (3.90) at **6.84 m/s** | 3.20 m |
+  | 36.5 | 9 | 0 | **9** (min clearance 12.8 cm) | 4.30 m (4.10) at 5.10 m/s | 3.60 m |
+  | 39.5 | 6 | 3 at 0.1-0.7 m/s (touches) | 3 (min 7 cm) | 3.40 m (3.30) at 4.29 m/s | 2.95 m |
+  - **s 33.5 is a certain hit:** at 6.8 m/s a stop needs ~6.8 m (0.25 s reaction + 4.5 m/s^2), but the car is first seen at 4.3 m and capped at 3.2 m.
+    Inside the loop (36.5) everything stops; at 39.5 (late loop) half of the runs touch slowly. The loop-entry case needs detection at >= 7 m (or a
+    lower speed into the loop when the view is blocked) - that is a node / detection-range issue, not the policy.
+  - dyn 16 on 94926554 still running (results ~12:25).
 - **12:28 — 256-run check of 828@23M** (seed 41, GPU, same set as the 12:00 767 / 823 numbers):
   | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean |
   | 767@38M | **255/256** / 51.46 | 255/256 / 50.41 |
