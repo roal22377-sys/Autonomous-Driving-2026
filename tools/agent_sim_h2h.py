@@ -419,7 +419,7 @@ def run(a):
     car_ang = CAR_A0 + np.arange(CAR_N) * CAR_INC
     LXO = 0.17 - float(params.get('laser_x', 0.13))       # sim LiDAR at CG + 0.17; the node assumes base_link + laser_x
     results, traces = [], []
-    for r in range(a.runs):
+    for r in ([int(q) for q in os.environ['RUN_IDX'].split(',')] if os.environ.get('RUN_IDX') else range(a.runs)):
         if a.h2h_csv:                                  # one node CSV per run (the node opens it at start)
             params['h2h_log'] = os.path.join(out_dir, f'{a.tag}_{a.scenario}_h2h_run{r}.csv')
         node = mod.AgentNode()
@@ -637,7 +637,7 @@ def run_sit(a):
     Scan = AR._msg(header=AR._msg(stamp=0.0), ranges=None, angle_min=float(CAR_A0), angle_increment=float(CAR_INC), range_max=30.0)
     S_LIST = [1.0, 5.0, 7.5, 9.0, 11.0, 13.5, 15.0, 17.0, 22.0, 28.0, 31.0, 34.0, 37.0, 40.0, 43.0, 46.0]
     results = []
-    for r in range(a.runs):
+    for r in ([int(q) for q in os.environ['RUN_IDX'].split(',')] if os.environ.get('RUN_IDX') else range(a.runs)):
         ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[], line=line)
         if a.paired:                                # (12/16) run r starts the same in every config
             rng = np.random.default_rng(a.seed * 1000 + r)

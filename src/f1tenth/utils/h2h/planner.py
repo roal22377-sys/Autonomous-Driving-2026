@@ -861,12 +861,12 @@ class H2H:
         self.stats['launch_car'] = self.stats.get('launch_car', 0) + 1
         return True
 
-    def _blind_slow(self, obs, t, s_e, lf):
+    def _blind_slow(self, obs, t, s_e, lf, v=0.0, v_cap=None):
         '''(12/17 P51 no. 1, car 1045 t 267.5) sm.blind_slow [s0, s1, v, s_end, hold s, age s, decel]: the loop exit hides a car until ~1.7-3 m.
         Speed limit v at the stations s0..s1 (reached with decel before s0) ONLY while a leader that was really seen (confirmed track, on
         the line, >= age s old, moving or car-sized) was lost from view in front of us < hold s ago and can still be before s_end: its last
         position + last speed * time is not past s_end (a fast opponent costs nothing; a prediction behind us = it is between us and
-        s_end, we cannot have passed it). Ends at once when the scan passes through every line position up to s_end. No leader seen =
+        s_end, unless it was last seen < 1 m ahead and we are past that place = passed). Ends at once when the scan passes through every line position up to s_end. No leader seen =
         no limit (solo laps). -> limit [m/s] or None'''
         s0, s1, vl, s9, hold, age, dec = (float(x) for x in self.sm.cfg['blind_slow'][:7])
         L = lf.L
@@ -876,7 +876,7 @@ class H2H:
                 continue
             if abs(o['d']) - 0.5 * o['size'] >= 0.6 or not (o.get('dyn') or 0.2 <= o['size'] <= 0.8):
                 continue
-            self.bl = dict(t=t, s=float(o['s']) % L, vs=max(float(o['vs']), 0.0), free=0, det=None)
+            self.bl = dict(t=t, s=float(o['s']) % L, vs=max(float(o['vs']), 0.0), gap=float(o['gap']), free=0, det=None)
         b = getattr(self, 'bl', None)
         if b is None:
             return None
@@ -889,6 +889,11 @@ class H2H:
         left = (s9 - b['s'] + 0.5 * L) % L - 0.5 * L              # way from its last position to the end of the blind stretch
         if left <= 0.0 or b['vs'] * tau > left:
             self.bl = None
+            return None
+        if b['gap'] < 1.0 and (s_ego - b['s'] + 0.5 * L) % L - 0.5 * L > -0.3:     # (review) it was right at us and we are past the place: passed
+            self.bl = None
+            return None
+        if v_cap is None and v < 0.3:                            # (review) standing: never a running limit that could open the STOP latch
             return None
         v_ = vl if s_ego >= s0 else float(np.sqrt(vl * vl + 2.0 * dec * (s0 - s_ego)))
         if v_ > 6.5:
@@ -1109,7 +1114,7 @@ class H2H:
         self.bl_cap = None
         if self.sm.cfg.get('blind_slow'):
             try:
-                self.bl_cap = self._blind_slow(obs, t, s_e, lf)
+                self.bl_cap = self._blind_slow(obs, t, s_e, lf, v, v_cap)
             except Exception:                    # noqa: BLE001 (never stop the step)
                 self.bl = None
             if self.bl_cap is not None and (v_cap is None or self.bl_cap < v_cap):
