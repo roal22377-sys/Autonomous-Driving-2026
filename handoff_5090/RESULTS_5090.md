@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:38 — 818 (opposite trade at 0.50: hairpin + S progress x1.5, crash x0.5, wall-clearance x0.5): first one to move TOWARD speed, but < 0.1 s.**
+  | ckpt | @0.50 finished / 5 laps med (p90) / HP-S / S1 | paired HP-S2 @0.50 | S1 passes < 10 cm @0.50 | @0.20 unstr. / stressed: finished, 5 laps med, paired HP-S2, paired strt2+loopin |
+  | 767@38M | 63/64 / 50.40 (50.80) / 3.950 / 0.875 | - | (288 of 327 @0.20) | 64/64 51.41 / 63/64 51.47 |
+  | 818@13M | 63/64 / **50.30** (50.62) / 3.925 / **0.850** | -0.019 (-0.042 .. +0.003) | 300 of 322 | 62/64 51.42, +0.002, **+0.037** / 62/64 51.47, -0.017, +0.027 |
+  | 818@20M | 62/64 / 50.33 (50.72) / 3.925 / 0.850 | -0.018 (-0.043 .. +0.007) | 311 of 321 | 63/64 51.47, +0.009, +0.014 / 62/64 51.51, -0.005, +0.024 |
+  - The margin trade reverses as intended (S1 0.875 -> 0.850 s, more passes close to the S1 wall, S1 passes < 5 cm 8-20 of 323), and the 5 laps at 0.50
+    gain 0.07-0.10 s, but that is under your 0.1 s bar, it gives 0.02-0.04 s back on the straight / loop entry at 0.20, and it loses 1 more run in 64
+    at 0.20. **Not a candidate.** 819 (0.40, margin terms 0) and 1B (815) gates are next; 820 / 822 = more 818 seeds, 821 = 819 seed 2 queued.
 - **11:30 — CAP SCREEN A / B / C: no effect in the sim. RE-RANKING at 0.35 / 0.50: 753 and 738 are far ahead of 767 (and 753 keeps 63-64/64).**
   **Cap screen** (767@38M, 64 paired, CPU; caps on the speed command by true race-line s):
   | cap | @0.20 finished / 5 laps med (p90) / paired HP-S2 | @0.50 finished / 5 laps med (p90) / paired HP-S2 | speed at s 8 (0.20 / 0.50) |
