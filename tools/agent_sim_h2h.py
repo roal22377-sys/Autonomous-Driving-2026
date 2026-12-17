@@ -785,7 +785,8 @@ def run_sit(a):
             grid_ev['legs'] = legs_g
             ctx_['scan_mod'] = lambda rr, st_, f=legs_g: legs_scan(rr, st_, f(), car_ang)
         if sc_ == 'hardbrake':                     # (12/16) a moving car 3-6 m ahead (frozen until 'go')
-            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(3.0, 6.0)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
+            gl_, gh_ = (float(q) for q in os.environ.get('HB_GAP', '3:6').split(':'))
+            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(gl_, gh_)), d=0.0, static=False, scale=float(rng.uniform(0.6, 0.8)), v=0.0))
             st = pa.recv()
         t = 0.0
         feed(st, t)
@@ -911,13 +912,15 @@ def run_sit(a):
                 else:
                     go_ = 1.0 < gb_ < 5.0
                 if hb_['state'] == 'run' and te >= next_ev and go_ and float(st['opp']['v']) > 1.0:
-                    pa.send(dict(cmd='opp_mod', scale=0.0))
+                    cr_ = [float(q) for q in os.environ.get('HB_CRAWL', '0').split(',')]     # (12/17 edge) plan-speed share after the brake, by run
+                    hb_['crawl'] = cr_[r % len(cr_)]
+                    pa.send(dict(cmd='opp_mod', scale=hb_['crawl']))
                     st = pa.recv()
                     hb_['state'], hb_['t_stand'] = 'brake', None
                     events.append(('brake', round(te, 1), round(float(st['s']), 1), round(gb_, 2), round(float(st['opp']['v']), 2), round(float(st['v']), 2)))
-                elif hb_['state'] == 'brake' and float(st['opp']['v']) < 0.05:
+                elif hb_['state'] == 'brake' and float(st['opp']['v']) < (1.6 if hb_.get('crawl') else 0.05):
                     hb_['t_stand'] = hb_['t_stand'] if hb_['t_stand'] is not None else te
-                    if te - hb_['t_stand'] >= 2.0:
+                    if te - hb_['t_stand'] >= float(os.environ.get('HB_HOLD', '2.0')):
                         pa.send(dict(cmd='opp_mod', scale=float(rng.uniform(0.6, 0.8))))
                         st = pa.recv()
                         hb_['state'] = 'run'
