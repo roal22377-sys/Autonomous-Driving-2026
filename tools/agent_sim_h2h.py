@@ -900,7 +900,14 @@ def run_sit(a):
             if sc_ == 'hardbrake' and st['opp']['on']:
                 gb_ = float(st['gap'])
                 hb_ = ctx_.setdefault('hb', dict(state='run', t_stand=None))
-                if hb_['state'] == 'run' and te >= next_ev and 1.0 < gb_ < 5.0 and float(st['opp']['v']) > 1.0:
+                hid_ = os.environ.get('HB_AT')       # (12/17 edge) "s1,s2,..": brake when the OPPONENT passes s = s_k (k cycles per run and event):
+                if hid_:                             # a car that really stops out of sight behind the hairpin wall
+                    hl_ = [float(q) for q in hid_.split(',')]
+                    sb_ = hl_[(r + sum(1 for e in events if e[0] == 'brake')) % len(hl_)]
+                    go_ = 1.0 < gb_ < 8.0 and 0.0 <= float(st['s']) + gb_ - sb_ < 0.4
+                else:
+                    go_ = 1.0 < gb_ < 5.0
+                if hb_['state'] == 'run' and te >= next_ev and go_ and float(st['opp']['v']) > 1.0:
                     pa.send(dict(cmd='opp_mod', scale=0.0))
                     st = pa.recv()
                     hb_['state'], hb_['t_stand'] = 'brake', None
