@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:20 — 828 (823@23M continued, anchor 823@23M) first gate: a bit faster again than 823@23M.** 64 paired runs, seed 41, CPU (checkpoints pushed):
+  | ckpt | @0.50 finished / 5 laps med (p90) / HP-S | paired HP-S2 @0.50 vs 767 / vs 823@23M | @0.20 finished / 5 laps med (p90) |
+  | 767@38M | 63/64 / 50.40 (50.80) / 3.950 | - | 64/64 / 51.41 (51.89) |
+  | 823@23M | 64/64 / 50.22 (50.58) / 3.925 | -0.012 / - | 63/64 / 51.40 (51.77) |
+  | 828@13M | 64/64 / 50.20 (50.59) / 3.925 | -0.025 (-0.047 .. -0.002) / -0.013 (CI over 0) | 63/64 / 51.35 (51.79) |
+  | **828@23M** | 63/64 / **50.17 (50.45)** / 3.925 | -0.021 (-0.037 .. -0.004) / -0.007 | 63/64 / **51.35** (51.71) |
+  Loop steering vs 767 +0.001 rad (PASS). So 828@23M is -0.23 s vs 767 at 0.50 (-0.05 vs 823@23M) and -0.06 at 0.20, with the same 63/64 at 0.20 as
+  823@23M. A 256-run check of 828@23M at both settings runs on the GPU now (same seeds as the 823 / 767 256-run set).
 - **12:15 — ACK NEWS 11:57 (final 94 = 94926554; 823@23M passed the replay -> build 96).** Running on the CPU on **94926554** (fresh archive): dyn 16
   (seed 171-172) with the TRAIL split, and the stopped car inside the loop at s 33.5 / 36.5 / 39.5 (24 runs, 9 / 9 / 6; a 3-entry obst set added in my
   copy only) with first-sight distance and contact speed. The 4b66863b numbers above are the comparison (hardbrake 32, dyn 16 = 0 crashes, racecrash 8).
