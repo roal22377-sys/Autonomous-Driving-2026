@@ -658,7 +658,8 @@ def run(a):
                               float(getattr(node, 'hb_n', 0)), float(hbr_[0]) if hbr_ else np.nan,
                               float(row.get('v_cap')) if row.get('v_cap') is not None else np.nan,
                               {'GB': 0, 'TRAIL': 1, 'OT': 2}.get(row.get('mode'), -1),
-                              float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan, float(st.get('steer', np.nan))])
+                              float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan, float(st.get('steer', np.nan))]
+                             + [float(v_) for _, v_ in (list(getattr(node, 'sdbg', []) or []) + [('x', np.nan)] * 8)[:8]])
             if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
                 pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
                 pcdbg.append([t - t_start, st['x'], st['y'], st['yaw'], st['v'], st['steer'], st['s'], steer_cmd, speed_cmd,

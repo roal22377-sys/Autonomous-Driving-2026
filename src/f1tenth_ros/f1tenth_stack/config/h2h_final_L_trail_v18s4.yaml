@@ -1,3 +1,4 @@
+# NOT FOR THE CAR (USER 12/17: no person / leg detection): use h2h_final_L_trail_v18s4b.yaml. Kept for the record (person fix test).
 # 12/17 v18s4 = v18s3 + sm.safe_gap_static 0.2 -> 0.6 (P49, car 0811 s 47: stopped 0.58 m centre gap (~8 cm bumper) behind a stopped object
 # first seen 4.4 m ahead at 4.7 m/s; the car's real braking there ~2.9 m/s^2 vs the law's 4.0). Only a target slower than static_v_gap
 # 0.3 m/s: solo laps (no target) and a moving opponent are unchanged.
