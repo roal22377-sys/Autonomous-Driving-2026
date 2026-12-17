@@ -266,7 +266,10 @@ class Relocator:
                pt=0, pt_r=1.0, pt_rmax=2.0, pt_head=np.radians(45), pt_head_max=np.radians(75), pt_grow_s=2.0, pt_still=0.5,
                pt_n=2, pt_share=0.75, pt_through=0.10, pt_err=0.15, pt_res=0.04, pt_lead=0.05, pt_fast_share=0.93,
                pt_fast_through=0.04, pt_fast_err=0.06, pt_corr=1.0, pt_full_s=6.0, pt_per_full=3, pt_weak_s=0.0,
-               pt_weak_share=0.6, pt_weak_through=0.2, pt_edge=0.15, pt_score=0.3)
+               pt_weak_share=0.6, pt_weak_through=0.2, pt_edge=0.15, pt_score=0.3, pt_rev_s=0.0, pt_rev_m=0.15)
+    # (12/17 14:00) pt_rev_s > 0 (0 = off): standing >= pt_rev_s without an accept, ONE pass of the prior window with REVERSED headings.
+    #   An excellent fit there (pt_fast_* limits), pt_rev_m better than the best race-direction place of this standing = the car stands
+    #   backwards: no tier accepts until it is moved (sim: put down at 180 deg, the prior / weak tier started it on a wrong pose, 3 of 3)
     # pt_score: the prior tier also needs this search score (share - 1.5 through - 2 err - front term): on the long straight a
     #   place slid 1-3 m along it fits share 0.75-0.77 / err 0.09 but scores 0.05-0.2 (the true place 0.3-1.0 on the car logs)
     # pt_edge (car 0403 HOLD 2, lost hold: the anchors 2.1 m behind the true place, the best place of the pass was pulled to the
@@ -383,6 +386,7 @@ class Relocator:
         self.pt_hist, self.pt_last, self.pt_k, self.pending_pt = [], None, 0, False   # (12/17) prior tier
         self.pt_wide, self.pt_best = False, None
         self.backwards, self.pending_rev, self.n_rev = None, False, 0
+        self.pt_rev_t, self.pending_ptrev, self.pt_fwd, self.pt_fwd_t = None, False, -9.0, None   # (pt_rev_s)
         self.crash_last = None          # the last crash-tier verdict (for the log)
         self.ok_hist = []               # (t, pose) of consecutive passing searches
         self.still_since, self.ref, self.ref_t = None, None, None
@@ -449,6 +453,10 @@ class Relocator:
         if self.c['pt'] and self.anchors:
             st = self.standing_for()
             pw = self.pt_window(st)
+            if (self.c['pt_rev_s'] > 0 and self.still_since is not None and st >= float(self.c['pt_rev_s'])
+                    and self.pt_rev_t != self.still_since and not getattr(self, 'grid', None)):
+                self.pt_rev_t, self.pending_ptrev = self.still_since, True
+                return (pw[0], pw[1], float(self.c['pt_rmax']) + 0.5 * self.crash_extra, 'rev')
             self.pt_k = getattr(self, 'pt_k', 0) + 1
             if st < float(self.c['pt_full_s']) or self.pt_k % (int(self.c['pt_per_full']) + 1) != 0:
                 self.pending_pt = True
@@ -744,6 +752,14 @@ class Relocator:
             self.ms[kind] = ms if kind not in self.ms else 0.7 * self.ms[kind] + 0.3 * ms
         ts = t if t_scan is None else t_scan
         standing = self.still_since is not None and ts >= self.still_since
+        if self.pending_ptrev:                     # (12/17 14:00, pt_rev_s) the reversed prior pass: refuses, never accepts
+            self.pending_ptrev = False
+            b = max(hyps, key=lambda h: h['score']) if hyps else None
+            if (b is not None and standing and self.pt_rev_t == self.still_since and open_share >= c['open_min']
+                    and b['share'] >= c['pt_fast_share'] and b['through'] <= c['pt_fast_through'] and b['err'] <= c['pt_fast_err']
+                    and abs(self.gs.course_error(b['pose'])[1]) > np.radians(100) and b['score'] >= self.pt_fwd + c['pt_rev_m']):
+                self.backwards = (ts, np.asarray(b['pose'], float))
+            return None
         if getattr(self, 'pending_rev', False):    # (12/17) the reversed-heading window pass: report only
             self.pending_rev = False
             b = max(hyps, key=lambda h: h['score']) if hyps else None
@@ -753,6 +769,14 @@ class Relocator:
             return None
         if getattr(self, 'pending_pt', False):     # (12/17) a prior pass: feeds only the prior tier
             self.pending_pt = False
+            if c['pt_rev_s'] > 0:
+                if self.backwards is not None and self.still_since is not None and self.backwards[0] >= self.still_since:
+                    self.last = dict(t=ts, why='put down backwards: turn the car to the race direction', best=None, kind='prior')
+                    return None
+                if self.pt_fwd_t != self.still_since:
+                    self.pt_fwd_t, self.pt_fwd = self.still_since, -9.0
+                if hyps and standing:
+                    self.pt_fwd = max(self.pt_fwd, max(float(h['score']) for h in hyps))
             return self.pt_add(t, ts, hyps, standing, open_share)
         if (self.backwards is not None and self.still_since is not None and self.backwards[0] >= self.still_since):
             # (12/17) standing backwards: every forward-heading place is wrong -> no tier may accept until the car is moved
