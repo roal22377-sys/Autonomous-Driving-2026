@@ -1209,6 +1209,10 @@ class AgentNode(Node):
     # had gone), and the window ends once the car rolls (>= 0.8 m/s) with the arc of the policy's own steering clear for 3 scans. Every
     # other standstill and every restart after a crash: as before. '' = old
     self.declare_parameter('race_wall_h2h', '')
+    # (12/17 P54, sim: put down in the loop at s 37.5 +0.23 m -25 deg -> second crash at s 41-42 in 6 of 6) race_restart_pp 'v,m': only after an
+    # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
+    # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
+    self.declare_parameter('race_restart_pp', '')
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -2384,6 +2388,17 @@ class AgentNode(Node):
         self.rs_dist = float(getattr(self, 'rs_dist', 1e9)) + float(self.odom_speed) * 0.025
       restart_ok = float(getattr(self, 'rs_dist', 1e9)) < float(self.get_parameter('restart_pp_dist').value) \
         and float(self.odom_speed) < rpb + 0.5
+    rrp_ = str(self.get_parameter('race_restart_pp').value or '')
+    rr_w = None                            # (P54) hand-back over the last metre
+    if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
+      rv_, rm_p = (float(q) for q in rrp_.split(','))
+      self.rr_dist += abs(float(self.odom_speed)) * 0.025
+      if self.rr_dist >= rm_p:
+        self.rr_dist = None                # done until the next automatic restart
+      elif float(self.odom_speed) < rv_ + 0.5:
+        rr_w = float(np.clip(rm_p - self.rr_dist, 0.0, 1.0)) if not restart_ok else None
+        restart_ok, rpb = True, max(rpb, rv_)
+        self.race_restart_pp_n = getattr(self, 'race_restart_pp_n', 0) + 1
     pp_pose_ = getattr(self, 'h2h_pose', None) if getattr(self, 'h2h_pose', None) is not None else getattr(self, 'pp_pose', None)
     trail_ok = tpb > 0 and self.h2h is not None and self.h2h.active and (self.h2h.res or {}).get('mode') == 'TRAIL' \
        and (self.h2h.res or {}).get('path') is None and self.odom_speed is not None and self.odom_speed < tpb + 0.5
@@ -2523,6 +2538,8 @@ class AgentNode(Node):
         delta = np.arctan(Lwb * kl) + float(self.get_parameter('h2h_trail_kus').value or 0.0) * v * v * float(np.clip(kl, -0.35, 0.35)) \
           - kpsi * epsi - np.arctan(ke * ey / (v + 0.5))
         w = float(np.clip((tpb + 0.5 - v) / 0.5, 0.0, 1.0))
+        if rr_w is not None and not (trail_ok or sec_ok or side_pp_):
+          w = min(w, rr_w)
         lk_t = str(self.get_parameter('h2h_trail_link').value or '')
         if lk_t:                                   # (12/16) invert the steering linkage (as the passage controller)
           lock_l, lock_r, k_l, k_r = (float(q) for q in lk_t.split(','))
@@ -3855,6 +3872,7 @@ class AgentNode(Node):
     R.state, R.accepted, R.t_restart = 'drive', None, now
     self.raceSearchNice()
     R.rs_odom = None if self.odom_pose is None else tuple(self.odom_pose)   # (12/16 20:45) gentle restart (race_restart_cap)
+    self.rr_dist = 0.0                    # (12/17 P54) race_restart_pp
     self.rwgArm('restart')                # (12/17 v17b) wall guard after an automatic restart (race_wall_clear)
     self.sgArm('restart')                 # (12/17 P41) start gate hysteresis (race_start_gate)
     gg_ = getattr(self, 'gg', None)
