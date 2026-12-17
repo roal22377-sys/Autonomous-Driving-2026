@@ -471,7 +471,8 @@ class AgentNode(Node):
     # d0 70 ms ago) / 0.07) from the UNMODIFIED policy steering; w = 0 -> 1 -> 1 -> 0 over the 4 window points
     # (12/17 r202 sec. 2) additive steering 'rad:s0:s1:s2:s3[,...]' [rad physical, + = left; course race-line s: ramp s0 -> s1, full, ramp
     # s2 -> s3], at most 0.04 rad, the sent command goes into the model history. Same checks as steer_lead: solo clear, steer_lead_ey,
-    # steer_lead_epsi, steer_lead_v, steer_lead_clear, ab_pattern. '' = off
+    # steer_lead_epsi, steer_lead_v, steer_lead_clear, ab_pattern. An entry may carry its own limits instead: ...:s3:ey:epsi:v0:v1:clear
+    # (|e_y| m, heading deg left at most, speed range m/s, left clearance m at least), e.g. for the hairpin approach at 4-6 m/s. '' = off
     self.declare_parameter('steer_add', '')
     self.declare_parameter('steer_lead', 0.0)              # [s] lead time (0.015 / 0.025; 0 = off)
     self.declare_parameter('steer_lead_win', '11.90:12.15:12.65:12.90')   # [m] course race-line s
@@ -1366,8 +1367,8 @@ class AgentNode(Node):
     for q_ in str(self.get_parameter('steer_add').value or '').split(','):
       if q_.strip():
         v_ = [float(z_) for z_ in q_.split(':')]
-        if len(v_) != 5 or abs(v_[0]) > 0.04 or not v_[1] < v_[2] <= v_[3] < v_[4]:
-          raise RuntimeError(f"steer_add '{q_}': needs rad:s0:s1:s2:s3 with |rad| <= 0.04 and rising s")
+        if len(v_) not in (5, 10) or abs(v_[0]) > 0.04 or not v_[1] < v_[2] <= v_[3] < v_[4]:
+          raise RuntimeError(f"steer_add '{q_}': needs rad:s0:s1:s2:s3[:ey:epsi:v0:v1:clear] with |rad| <= 0.04 and rising s")
         self.sadd.append(v_)
     self.ab_seg, self.ab_prev_s, self.ab_arm = 0, None, '-'
     self.s2_latch = None
@@ -4557,7 +4558,12 @@ class AgentNode(Node):
     if self.carpv is None or self.carpv.hint is None:
       return
     s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
-    add = sum(q[0] * float(np.interp(s_c, q[1:], [0.0, 1.0, 1.0, 0.0], left=0.0, right=0.0)) for q in self.sadd)
+    add, lim_ = 0.0, None
+    for q in self.sadd:                             # (the first window the car is in)
+      add = q[0] * float(np.interp(s_c, q[1:5], [0.0, 1.0, 1.0, 0.0], left=0.0, right=0.0))
+      if add != 0.0:
+        lim_ = q[5:] or None
+        break
     if add == 0.0:
       if self.sadd_in:
         self.get_logger().info(f'[rule] steer_add: {self.sadd_hits} of {self.sadd_w} window steps so far, blocked by {self.sadd_blk}')
@@ -4570,12 +4576,15 @@ class AgentNode(Node):
       blk = blk or ['unsafe']
     else:
       P = lambda k: self.get_parameter(k).value
-      v0_, v1_ = (float(q) for q in str(P('steer_lead_v')).split(':'))
-      if abs(float(preview[0])) > float(P('steer_lead_ey')): blk.append('ey')
-      if float(np.degrees(float(preview[1]))) > float(P('steer_lead_epsi')): blk.append('epsi')
+      if lim_:
+        ey_, ep_, v0_, v1_, cl_ = lim_
+      else:
+        ey_, ep_, cl_ = float(P('steer_lead_ey')), float(P('steer_lead_epsi')), float(P('steer_lead_clear'))
+        v0_, v1_ = (float(q) for q in str(P('steer_lead_v')).split(':'))
+      if abs(float(preview[0])) > ey_: blk.append('ey')
+      if float(np.degrees(float(preview[1]))) > ep_: blk.append('epsi')
       if not v0_ <= float(self.odom_speed) <= v1_: blk.append('v')
       if not self.abOn(): blk.append('ab')
-      cl_ = float(P('steer_lead_clear'))
       if cl_ > 0:                                  # left side of the body (+0.4 m ahead), as steerLead
         r_ = np.asarray(scan_msg.ranges, float)
         a_ = scan_msg.angle_min + np.arange(len(r_)) * scan_msg.angle_increment
