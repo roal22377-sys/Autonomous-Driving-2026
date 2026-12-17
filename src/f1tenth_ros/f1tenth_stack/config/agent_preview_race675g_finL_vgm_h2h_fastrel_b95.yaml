@@ -1,5 +1,5 @@
 # 12/17 RUN 95 = RUN 94 + approach_cap A/B (solo laps 2, 5, 6 brake earlier before the hairpin; 3, 4, 7 = RUN 94) + h2h_onset_soft (opponent test). Test build, not the race candidate.
-# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s8 + race_restart_pp (loop only). No steer_add. Revert: run 83.
+# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s8 + race_restart_pp (loop only) + h2h_latch_in_sec + h2h_away_keep. No steer_add. Revert: run 83.
 # 12/17 RUN 84 = RUN 83 + race_wall_h2h '0.35,0.55' (only value that differs). Not tested: hitting a wall right after stopping behind the lead. Revert: run 83.
 # 12/17 RUN 83 = RUN 82 + node stages for following (h2h only, solo commands unchanged): h2h_follow_smooth (the cap of a MOVING target:
 # low-pass 0.5 s, <= 3 m/s^2, no 0 above 0.8 m gap; urgent 2 / static targets raw), h2h_quick_go (the target measured driving away: STOP
@@ -264,6 +264,8 @@ agent_node:
     race_stuck: 'push_gap=1.0,near_r=0.4,free_frac=0.06,free_dist=0.5'   # (b82, restart aeeb0ef8) + near-wall gate: no false 'scan is frozen' HOLD while trailing (car 0853: 3 HOLDs, 13 s); no wheel_vmax (a hand-held car with fast wheels must still HOLD, 0134 t 229); old 'push_gap=1.0'
     race_wall_h2h: '0.35,0.55'   # (b84; h2h-verify bbcfc082) ON: no 1.0 m/s wall cap after a normal H2H stop (creep ~4 s -> 0.3-0.4 s)
     race_restart_pp: '2.5,5.0,30:42'   # (h2h-verify 10abf9ec) line-following steering for the first metres after an AUTOMATIC restart only (loop: re-crashes 5 of 8 -> 0 of 8)
+    h2h_latch_in_sec: true       # (b94) behind a car driving away at s 19-24 the command was pinned to the wheel speed (hand-back ramp restarted every scan)
+    h2h_away_keep: '1.0,2.5'     # (b94) the line steering does not take over from the policy for a target >= 2.5 m ahead and >= 1 m/s faster (S exit s 17 wall contacts)
     h2h_onset_soft: '0.3,2,3,2.0'   # (b95, car 1045 VESC fault 4 at t 339.9) a new H2H limit while the motor pushes: 2 cycles no lower than wheel - 0.3 m/s; only with stopping distance to spare
     race_wall_clear: 0.06
     race_restart_clear: 0.5
