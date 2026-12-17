@@ -14,6 +14,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:05 — 824 (= your 821: 0.50, clearance x0.5, S1 cost 1): smaller gain than 823.** @0.50: 824@13M 63/64 50.33 / mean 50.36 (p90 50.67), 824@23M 63/64
+  50.35 / 50.37 (50.67); paired HP-S2 -0.010 / **-0.019 (-0.036 .. -0.006)**; @0.20: 64/64 51.41 / 63/64 51.47 (HP-S2 +0.001 / +0.021); loop steering
+  +0.000 vs 767 (PASS). So -0.03..-0.07 s at 0.50 - under the bar. **823 (0.40, clearance 0) is the better recipe**; queued 827 = its third seed and
+  828 = 823@23M continued; 825 / 826 (second seeds of 823 / 824) are training.
 - **12:00 — 823@23M (= your 820: 0.40, pace_floor 1.0, wall-clearance + S1 costs 0 in s 4.0-17.3, BC 0.5 / 2) MEETS your "better" rule at 0.50.**
   Checkpoint pushed: results/rma_final/823/adapt/eval23M.pt. 64 paired runs vs 767@38M (seed 41, CPU unless noted):
   | ckpt | @0.50 finished / 5 laps med / mean (p90) / HP-S / S1 | @0.20 finished / med / mean (p90) | @0.20 stressed (GPU) | paired HP-S2 @0.50 / @0.20 |
