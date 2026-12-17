@@ -87,6 +87,8 @@ N[79]="77과 똑같은 노드 + 모델 755 (77 vs 79 = 모델만 다른 공정 �
 M[79]=race675g_finL_vgm_h2h_fastrel_b77_755
 N[80]="78 + 출발 헛돎 제한 (첫 출발만, r 뒤 0.6초: 바퀴 속도 상한 2.0→1.5→1.9 m/s, 그 뒤 +6 m/s^2로 모델 명령까지; 재출발·주행 중엔 안 씀, 나머지 78과 같음). 실차 0610/0716/0811: 출발 0.6초에 바퀴 0.59 m vs 차체 0.26 m (헛돎), 바퀴 돌고 4 m까지 1.64~1.72초. 시뮬은 헛돎이 없어서 4 m까지 0.3초 느림 = 실차로만 판단. 한 번 띄울 때 첫 r만 80 (B), 같은 세션 두 번째 r는 78과 같음 (A) -> 세션마다 B·A 한 쌍, 3세션. 로그 [rule] launch_test 줄 확인"
 M[80]=race675g_finL_vgm_h2h_fastrel_b80
+N[82]="78 + (1) 뒤따라가다 나던 가짜 충돌 정지 수정 (0853에서 3번, 13초 낭비), (2) 멈춘 상대 뒤에서 0.4 m 더 일찍 멈춤 (0811은 범퍼 8 cm까지 붙었음), (3) 저속 정지 때 VESC 전류 줄임 (0853 VESC 오류의 원인). 혼자 달릴 때 명령은 78과 같음"
+M[82]=race675g_finL_vgm_h2h_fastrel_b82
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)

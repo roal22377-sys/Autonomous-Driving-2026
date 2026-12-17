@@ -251,7 +251,7 @@ agent_node:
     grip_guard: 1
     # (12/17 restart, see the header)
     race_reloc: 'crash_relax_s=2.0,crash_loose_s=8.0,last_window=1,crash_head=1.309,win_yaw_max=1.484,win_top=8,win_iters=6,win_per_full=4,win_rev=3,crash_loose_behind=0.15,pt=1,pt_rmax=2.5,pt_grow_s=1.5,pt_weak_s=2.5'
-    race_stuck: 'push_gap=1.0,near_r=0.4,wheel_vmax=2.5,free_frac=0.06,free_dist=0.5'   # (b82, restart aeeb0ef8) + near-wall gate: no false 'scan is frozen' HOLD while trailing (car 0853: 3 HOLDs, 13 s); old 'push_gap=1.0'
+    race_stuck: 'push_gap=1.0,near_r=0.4,free_frac=0.06,free_dist=0.5'   # (b82, restart aeeb0ef8) + near-wall gate: no false 'scan is frozen' HOLD while trailing (car 0853: 3 HOLDs, 13 s); no wheel_vmax (a hand-held car with fast wheels must still HOLD, 0134 t 229); old 'push_gap=1.0'
     race_wall_clear: 0.06
     race_restart_clear: 0.5
     race_restart_mmax: 4.0
