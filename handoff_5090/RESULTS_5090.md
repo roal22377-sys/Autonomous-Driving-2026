@@ -14,6 +14,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **13:29 — 853@23M pushed** (results/rma_final/853/adapt/eval23M.pt; 847 recipe seed 2 = 839@23M + S2 pace x2, BC 0.25 in S2, brake random 0.30-0.50, 767 anchor outside). Gate ~13:34. Check 13:29: keeper / autoh2h up, 854 training, 855 next, stop_at 12-17 15:00.
 - **13:28 — 852@23M gate (256 runs): PASS on both rules.** 0.20 **256/256 51.27 s**, 0.50 **256/256 49.92 s** (767 255/51.46 | 255/50.41).
   - loop steering +0.012 rad vs 767 (it starts from 845, +0.013); S2 mean 0.50 1.530 / 0.20 1.544 (767 1.544 / 1.554) = the S2 pace x2 works on 845 too; S1 wall gap p1 4.7 cm, 17 passes under 5 cm (767 5.3, 8) = squeezes S1 like 845 / 847
   - **Passing models today, 0.20 / 0.50 / loop / S1 gap p1:** 849 51.26 / 49.93 / +0.011 / **5.3** - 847 51.27 / 49.98 / **+0.006** / 4.7 - 852 51.27 / **49.92** / +0.012 / 4.7 - 845 51.40 / 50.01 / +0.013 / 5.0
