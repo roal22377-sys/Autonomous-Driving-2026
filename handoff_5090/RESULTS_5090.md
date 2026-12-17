@@ -14,6 +14,17 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:30 — steer profile verdict: S add NO, pre-hairpin add worth a node check; distilling the pre-hairpin one (800, next launch).**
+  - With the EXECUTED (added) action in the RMA history (= what a distilled model sees) the S +0.025 picture is the same: HP-S2 -0.048 (-0.061 .. -0.038)
+    unstressed / -0.050 stressed, but 5 laps 51.85 / 51.87 vs 51.44 / 51.51. So it is not the history mismatch.
+  - 5-lap totals per run (64 runs): base median 51.41, p90 51.89, 6 runs > 51.9 s | **S +0.025 median 51.75, p90 52.42, 24 runs > 51.9 s, max 53.4** |
+    S + pre: median 51.72, 20 slow runs | **pre-hairpin +0.018 median 51.33, p90 51.66, 1 slow run** (stressed: 51.34, 62/64).
+  - Flying-lap sector medians (slow passes > 2x median dropped) are even ~0.03 s/lap faster with S +0.025, so the loss is **incidents**: in ~1/3 of the
+    runs the S add produces slow passes (S body gap min 0 cm, recoveries) that cost 0.5-2 s. Codex's 32 single flying passes cannot see this. **Do not put
+    the S add on the car, and I do not distil it.**
+  - The **pre-hairpin +0.018 add alone** improves the median 5 laps by -0.08 s and the p90 by -0.23 s with fewer slow runs, at the price of one lost run
+    in 64 in each condition (63/64 unstressed vs 64/64; 62/64 stressed vs 63/64) - worth your node-sim check. **800 (next launch) distils it**: BC 4
+    toward 767@38M + the profile, anchor 2 elsewhere, lr 1e-5, 4M checkpoints to 28M (new h2h_scen hybself / hybadd1).
 - **10:20 — r202 ask 1: Codex steer profile REPRODUCED in HP-S2, but the 5-lap time gets WORSE.** 767@38M, REAL_p50 64 runs seed 41, add at the wheel
   angle through the linkage model, true race-line s, RMA history = raw policy action (node-side add):
   | variant | unstressed: finished / 5 laps | HP-S2 paired vs base (unstr.) | stressed: finished / 5 laps | HP-S2 paired (stressed) |
