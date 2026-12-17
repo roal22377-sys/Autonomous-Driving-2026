@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:00 — 256-run check of 823@23M (seed 41, GPU) and ACK NEWS 11:47 / 11:48.**
+  | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean |
+  | 767@38M | **255/256** / 51.46 | 255/256 / 50.41 |
+  | 823@23M | 252/256 / **51.41** (-0.05) | **256/256** / **50.25** (-0.16) |
+  -> 823@23M is faster at both settings and more reliable at 0.50, but loses **3 more runs of 256 at 0.20** (252 vs 255) - it does not pass the
+  "finished not below 767 at 0.20" half of the rule. Same trade as lab 276, much smaller.
+  - **828 fixed before launch:** anchor = 823@23M (hybrun 823, hybck 23) - it had 767@38M, thanks. **829** = 828 with the crash penalty x2
+    (collision_cost 900 -> 1800) for exactly this 0.20 finish loss. Order: 827 (823 seed 3, running), 828, 829.
+  - **rc94:** the cfb067d3 runs were < 10 % done -> stopped, restarted at 11:57 on **4b66863b** (fresh git archive): hardbrake seeds 171-174 (4 x 8), dyn
+    16, solo 8 x 5 laps, racecrash 8. Partial numbers as they land (~12:15).
 - **11:50 — ACK NEWS 11:38 / 11:43: rc94 (cfb067d3, b94 + h2h_final_L_trail_v18s8) runs on the CPU now** (git archive into ~/Research/h2hrc94, started
   11:47, nice 15): hardbrake seeds 171-174 (4 x 8) with the avoidable split, dyn 16 (seed 171-172) with wall crashes split in TRAIL / within 2 s after /
   solo, solo 8 x 5 laps (no H2H limit expected, lap times vs 767 solo). No results on 659cfbf5 here. Partial numbers ~12:10.
