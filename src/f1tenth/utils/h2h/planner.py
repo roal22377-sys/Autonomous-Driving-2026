@@ -812,19 +812,21 @@ class H2H:
     def _near_car(self, tr, t, L, gap):
         '''(12/17 P51) sm.near_confirm [n_scans, window s, size_min, size_max, fill_min, lat m, gap_max m]: an object first seen CLOSE (behind
         a blind exit) counts after n_scans scans instead of cap_confirm's time when it is car-sized, solid (fill) and on the path we really
-        drive (path_prof) or on the line: |d - path| - size/2 < lat. Once counted it stays counted while the track lives'''
+        drive (path_prof) or on the line: |d - path| - size/2 < lat. Once counted it stays counted while the track lives and keeps >= 0.75 size_min'''
         nc_ = self.sm.cfg.get('near_confirm')
         if not nc_:
             return False
         ids_ = self.__dict__.setdefault('near_ids', {})
-        if tr.id in ids_:
-            return True
         n_, win_, smin_, smax_, fmin_, lat_, gmax_ = (float(x) for x in nc_[:7])
+        if tr.id in ids_:
+            if float(tr.size) >= 0.75 * smin_:
+                return True
+            del ids_[tr.id]                  # (P57) the track shrank to a small remnant (the car left): the normal confirmation again
         if not tr.visible or not 0.0 < float(gap) <= gmax_:
             return False
         s0, d0 = float(tr.hs[-1]), float(tr.hd[-1])
         dp_ = self._path_d(s0, L)
-        k_ = 0
+        k_, own_ = 0, False
         for st_, D in self.det_hist:
             if t - st_ > win_ or not len(D):
                 continue
@@ -832,7 +834,8 @@ class H2H:
             m = (np.abs(wrap_s(D[:, 0] - s0, L)) <= 0.5) & (np.abs(D[:, 1] - d0) <= 0.35) & (D[:, 2] >= smin_) & (D[:, 2] <= smax_) \
                 & (D[:, 3] >= fmin_) & (off_ - 0.5 * D[:, 2] < lat_)
             k_ += int(m.any())
-        if k_ < n_:
+            own_ = own_ or bool((m & (np.abs(wrap_s(D[:, 0] - s0, L)) <= 0.05) & (np.abs(D[:, 1] - d0) <= 0.05)).any())
+        if k_ < n_ or not own_:              # (P57, r208 no. 4) THIS track's own last measurement must be one of them, not a neighbour's
             return False
         if len(ids_) > 200:
             ids_.clear()
