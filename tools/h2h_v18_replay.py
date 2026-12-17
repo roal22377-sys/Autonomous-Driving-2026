@@ -1,11 +1,14 @@
-'''(12/17 v18) car-log H2H replay: detect -> track -> plan on the car's own scans and poses + the node's STOP latch / move hold
-emulated. usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML [sm.key=val]  (env PH_ROWS=out.csv, PH_COURSE=course.npz)
-offline H2H pipeline (detect -> track -> plan) on a car log with the car's poses: phantom cap events
-usage: ph_pipe.py RUN_DIR H2H_YAML [key.sub=val ...]   (env PH_ROWS=csv: write per-step rows)
+'''(12/17 v18) car-log H2H replay: detect -> track -> plan on the car's own scans and poses, the node's STOP latch / move hold emulated.
+usage: h2h_v18_replay.py RUN_DIR H2H_YAML NODE_YAML [sec.key=val ...]
+Uses the planner of the worktree this file is in (env PH_SRC=<worktree>/src/f1tenth: another tree).
+env PH_ROWS=out.csv one row per plan step; PH_COURSE=course.npz (default maps_real/Final1216L_l1207.npz);
+    PH_DETS=out.csv every raw detection; PH_TW="t0:t1" prints the tracks within 9 m ahead at each plan step in that log time.
 poses: the car's logged detection pose (h2h csv det_x/det_y/det_yaw minus the logged alignment) where that scan was detected on the
-car, else the logged localization (driving.csv loc_*) interpolated; detection every 2nd scan (20 Hz), a plan step after each.'''
+car, else the logged localization (driving.csv loc_*) interpolated; elsewhere every 2nd scan (20 Hz), a plan step after each.
+Run with OMP_NUM_THREADS=1. Replaces the scratch copies h2h_v18_replay_local.py / v18_pipe*.py (lost with /tmp 12/17 09:12).'''
 import sys, os, glob, numpy as np, pandas as pd
-sys.path.insert(0, '/home/daehyeok/projects/ad_cn_h2hv/src/f1tenth')
+SRC = os.environ.get('PH_SRC') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'f1tenth')
+sys.path.insert(0, SRC)
 from utils.h2h.planner import H2H, load_cfg
 from utils.preview import TrackPreview, DEFAULT
 run, yml, nyml = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -14,7 +17,7 @@ NP = _y.safe_load(open(nyml))['agent_node']['ros__parameters']
 cfg = load_cfg(yml); cfg['detect']['process'] = False
 for kv in sys.argv[4:]:
     k, v = kv.split('='); b, kk = k.split('.'); cfg[b][kk] = (type(cfg[b][kk])(float(v)) if not isinstance(cfg[b][kk], (tuple, list)) else eval(v)) if kk in cfg[b] and cfg[b][kk] is not None else eval(v)
-CN = os.environ.get('PH_COURSE', '/home/daehyeok/projects/ad_cn_h2hv/src/f1tenth/installation/maps_real/Final1216L_l1207.npz')
+CN = os.environ.get('PH_COURSE') or os.path.join(SRC, 'installation', 'maps_real', 'Final1216L_l1207.npz')
 pl = H2H(CN, mode='active', cfg=cfg, laser_x=0.13)
 tp = TrackPreview(np.load(CN)['raceline'], DEFAULT)
 z = np.load(os.path.join(run, 'scan.npz')); st = z['stamp']; R = z['ranges']; a = float(z['angle_min']) + np.arange(R.shape[1]) * float(z['angle_increment'])
@@ -77,7 +80,8 @@ def emulate(ts, cap, follow_on, cg, mode, cbk=None, cbv=0.0):
         vc = 0.0
     E['prev'] = vc
     return vc
-rows, ev = [], []
+TW = tuple(float(x) for x in os.environ['PH_TW'].split(':')) if os.environ.get('PH_TW') else None
+rows, dets = [], []
 i_hint = None
 n_logged = 0
 dkeys = np.array(sorted(dpose.keys()))
@@ -104,11 +108,21 @@ for k in range(len(st)):
     v = float(np.interp(tb, d.t, d.odom_speed.fillna(0)))
     ts = float(st[k])
     pl.detect(R[k].astype(float), a, pose, ts)
+    if os.environ.get('PH_DETS'):
+        for o_ in (pl.last_det or {}).get('obs', []):
+            dets.append((tb,) + tuple(float(q) for q in o_[:7]) + (float(pose[0]), float(pose[1]), float(pose[2]), v))
     i_hint = tp.project(pose[0], pose[1], i_hint)
     feat = tp.features(pose[0], pose[1], pose[2], hint=i_hint)
     pl.step(feat, tp, i_hint, pose, v, ts + 0.01)
     res = pl.res or {}
     tg = (pl.row or {})
+    if TW and TW[0] <= tb <= TW[1]:
+        se_ = tg.get('ego_s', np.nan)
+        for tr in pl.trk.tracks:
+            g_ = float(pl.lf.gap(tr.x[0], se_)) if se_ is not None and np.isfinite(se_) else np.nan
+            if -1 < g_ < 9:
+                print(f'{tb:7.2f} s_e {se_:5.1f} d_e {tg.get("ego_d", np.nan):+5.2f} v {v:4.2f} id {tr.id:4d} age {ts + 0.01 - tr.t_first:4.2f} n {tr.n:3d} cons {tr.consec:2d} conf {int(tr.confirmed)} '
+                      f'st {tr.static} vis {int(tr.visible)} size {tr.size:4.2f} s {tr.x[0]:5.1f} d {tr.x[2]:+5.2f} gap {g_:4.1f} cap {pl.v_cap}', flush=True)
     cb_ = res.get('cap_by') or {}
     out_ = emulate(ts, pl.v_cap, bool(getattr(pl, 'follow_on', False)), float(cb_.get('gap', 9.0)), res.get('mode'), cb_.get('kind') if cb_ else None, float(cb_.get('vs', 0.0)) if cb_ else 0.0)
     rows.append(dict(t=tb, cbk=cb_.get('kind'), cbv=cb_.get('vs'), cbg=cb_.get('ghost'), vtr=res.get('v_trail'), out=out_, gap=cb_.get('gap'), fvs=getattr(pl, 'f_vs', None), fon=bool(getattr(pl, 'follow_on', False)), cid=cb_.get('id'), ovs=cb_.get('vs'), s=tg.get('ego_s'), v=v, cap=pl.v_cap, kind=tg.get('opp_kind'), opp_s=tg.get('opp_s'), opp_d=tg.get('opp_d'),
@@ -117,3 +131,5 @@ for k in range(len(st)):
 D = pd.DataFrame(rows)
 D.to_csv(os.environ.get('PH_ROWS', '/dev/null'), index=False)
 print(f"{os.path.basename(run)} {os.path.basename(yml)}: steps {len(D)}, cap rows {int(D.cap.notna().sum())}")
+if os.environ.get('PH_DETS'):
+    pd.DataFrame(dets, columns=['t', 'x', 'y', 'size', 'npts', 'rng', 'edt', 'th', 'px', 'py', 'pyaw', 'v']).to_csv(os.environ['PH_DETS'], index=False)

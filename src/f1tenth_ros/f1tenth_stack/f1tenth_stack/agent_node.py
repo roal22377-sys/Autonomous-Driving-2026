@@ -242,6 +242,9 @@ class AgentNode(Node):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
         a[k] = st == 'true'
+    ar_ = float(self.get_parameter('loc_amb_refine').value or 0.0)
+    if ar_ > 0:
+      a['amb_refine'] = ar_                  # (12/17 P49) the first start search decides look-alike places by a full fit (localizer)
     self.get_logger().info(f'[preview] particle filter {a}')
     return a
   def __init__(self):
@@ -636,6 +639,19 @@ class AgentNode(Node):
     self.declare_parameter('ready_min_s', 30.0)
     self.declare_parameter('diag_top', 0)            # (12/17 05:15) [diag]: the N busiest processes of the car (0 = off)
     self.declare_parameter('ready_gaps', 0)          # (12/17 05:15) /drive gaps > ready_gap allowed per good second (0 = old)
+    # (12/17 edge-case audit) PREFLIGHT lines while the keyboard holds the car before the first release (with the [ready] lines, every
+    # preflight_s): battery (the VESC's own /sensors/core voltage reading; nothing is sent to the VESC) with a loud warning below
+    # preflight_bat_min V, and a FOREIGN PUBLISHER check: more publishers than ours on /scan /drive /teleop /odom /ackermann_cmd /key_vel
+    # /initialpose = another car / laptop on the same Wi-Fi with the same ROS_DOMAIN_ID (6) feeding this car (another LiDAR's scans,
+    # another team's /drive or keyboard stop, an RViz pose click). Log only; the battery subscription (raw, no decode) is removed at the
+    # release (nothing while driving). 0 = off
+    # (12/17 P49, car 0849: the start search said 'ambiguous' at the usual start spot, nobody was told a click was needed -> 23 s lost)
+    # > 0: a start the first search calls ambiguous is accepted when the best place leads every other one by this much after a full fit
+    # and explains >= 95 % of the scan. 0 = off (click, as before). Check on 12 car logs (cold search on 1715 driving scans round the
+    # course): >= 0.05 took 3 wrong places of 42, >= 0.08 0 of 11 -> not below 0.08; a loc_gui click always wins
+    self.declare_parameter('loc_amb_refine', 0.0)
+    self.declare_parameter('preflight_s', 5.0)
+    self.declare_parameter('preflight_bat_min', 16.4)
     # (12/17 Codex r190 C) torch intra-op threads for the policy (0 = torch default = all cores; the start-up window 10-24 s after the
     # first /drive is a whole-computer CPU shortage: the H2H detection process and the mux slow down too). Not set in any config yet
     self.declare_parameter('torch_threads', 0)      # no 'OK' before this long after the first /drive (start-up window +10..24 s)
@@ -920,6 +936,16 @@ class AgentNode(Node):
     # dur s from the last OUTPUT ('' = old). h2h_handback_from_out: every hand-back ramp starts at max(wheel, last output) (old: wheel)
     self.declare_parameter('h2h_blip_release', '')
     self.declare_parameter('h2h_handback_from_out', False)
+    # (12/17 r83, car 0853: stop -> go 0.8-1.4 s after the leader left, cap steps 0 <-> 2 m/s while following) three node stages, '' = off:
+    # h2h_follow_smooth 'tau,a_up,a_dn,g_stop,v_move': the cap of a MOVING target (followSmooth): low-pass tau s and <= a_up up, <= a_dn
+    #   down while the physical stop fits; no drop to 0 above g_stop m; urgent 2 and static targets: the planner cap unchanged
+    # h2h_quick_go 'vs_min,rise,t,gap_min': standing behind a target that moves away (vs > vs_min for t s, gap grew rise m, the kick's
+    #   stop fits behind it): STOP latch / crawl hold / start_clear gate released at once. A static target still holds
+    # h2h_away_release 'dist,open,quiet,d,psi': no cap / TRAIL for quiet s and no counted object within dist m (or it opens > open m/s)
+    #   and |d| / |heading error| to the line small: steering latch + curvature ceiling released, policy speed within the blip ramp
+    self.declare_parameter('h2h_follow_smooth', '')
+    self.declare_parameter('h2h_quick_go', '')
+    self.declare_parameter('h2h_away_release', '')
     # (12/17 v17b, Codex r194 6.7) [m] the start kick after a standing hold timed out needs the corridor this far ahead of the bumper
     # free of scan returns (raceFrontClear; 0 = old: no check)
     self.declare_parameter('h2h_kick_clear', 0.0)
@@ -1172,6 +1198,12 @@ class AgentNode(Node):
     # the rest of the run = the car never restarted) after race_wall_block_t s BLOCKED the steering with the LARGEST swept clearance
     # is taken at <= race_wall_v (a touch at walking pace instead of standing forever; every hold must end by itself). 0 = blocked forever (default; 12/17 restart: cherry-picked from h2h-verify e192f646, default off)
     self.declare_parameter('race_wall_block_t', 0.0)
+    # (12/17 P50, car 0853 t 55.9-57.6 / 0720 t 262.6-265.6 + sim dyn s 16.4) race_wall_h2h 'd,psi': a standstill made by the H2H cap / STOP
+    # (normal stop behind the car ahead: localized, within d [m] of the race line and psi [rad] of its heading) arms only the STEERING check:
+    # no speed limit from a wall nearby (in the hairpin the walls are always < race_wall_near -> 1.0 m/s for 2 m + 5 scans after the leader
+    # had gone), and the window ends once the car rolls (>= 0.8 m/s) with the arc of the policy's own steering clear for 3 scans. Every
+    # other standstill and every restart after a crash: as before. '' = old
+    self.declare_parameter('race_wall_h2h', '')
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -1540,6 +1572,7 @@ class AgentNode(Node):
     self.teleop_sub = self.create_subscription(AckermannDriveStamped, self.get_parameter('teleop_topic').value,
                                                self.teleopCallback, 1)
     self.releaseInit()
+    self.preflightInit()
     self.odom_speed, self.odom_time = None, None
     if self.use_speed or self.obs_cfg['preview']['enabled']:
       # (12/16 18:30, Codex r172) newest only: with depth 10 a backlog after an executor stall was processed in a burst and the PF
@@ -2397,6 +2430,11 @@ class AgentNode(Node):
           self.get_logger().error(f'[h2h] hand-back check failed: {e!r}', throttle_duration_sec=5.0)
       bl_ = self.blipRelease(getattr(self, 'pps_ep_t0', None), getattr(self, 'pps_trail_t', None), now_p) \
         if getattr(self, 'pps_latch', False) else False
+      self.away_ok_t = getattr(self, 'away_ok_t', -1e9)
+      if not bl_ and (getattr(self, 'pps_latch', False) or getattr(self, 'tc_latch', False)) and self.awayRelease(now_p, pp_pose_, lost_for):
+        self.away_ok_t = now_p               # (12/17 h2h_away_release) the leader is gone: back to the policy now
+        self.away_n = getattr(self, 'away_n', 0) + 1
+        bl_ = getattr(self, 'pps_latch', False)
       if bl_:                                # (P46) a ghost blip: Stanley handed back without the line / alignment gate
         self.pps_latch = False
         self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
@@ -2916,6 +2954,10 @@ class AgentNode(Node):
           aa_ = scan_msg.angle_min + np.arange(len(rr_)) * scan_msg.angle_increment
           ok_ = (np.abs(aa_) <= cdeg) & np.isfinite(rr_) & (rr_ > 0.05)
           blocked = bool(ok_.any() and float(np.min(rr_[ok_])) < scm)
+        if blocked or float(self.get_parameter('start_clear_go').value or 0.0) > 0:
+          if time.monotonic() - getattr(self, 'fs_go_t', -1e9) < 0.3:      # (12/17 h2h_quick_go) the object ahead is measured driving away
+            blocked, obj_b, self.start_last_block, self.start_block_first = False, False, -1e9, None
+            self.fs_gate_n = getattr(self, 'fs_gate_n', 0) + 1
         now_g = time.monotonic()
         scr_ = float(self.get_parameter('start_clear_reset').value or 0.0)
         if scr_ > 0 and (teleop_active or (not blocked and now_g - getattr(self, 'start_last_block', -1e9) >= scr_)):
@@ -3421,6 +3463,7 @@ class AgentNode(Node):
           R.retries = 0               # drove 10 s after an in-place restart: the next crash may retry again
         return False
       R.state, R.why, R.t0, R.carried, R.crash_scan, R.accepted, R.lost_t0 = 'hold', why, now, False, ranges.copy(), None, None
+      R.acc_log = None                  # (12/17 edge-case audit) the first accepted pose of this hold is logged at once
       R.n_hold += 1
       R.push_wait_log = False
       # (12/16 17:35, P19: the 1714 HOLD cut 3 -> 0 m/s at once -> VESC fault 4) the ramp starts at the command, cut only down to
@@ -3495,6 +3538,27 @@ class AgentNode(Node):
       # (12/16 22:00) the accepted pose belongs to this standing (Relocator.still: carried = motion > 6 cm / 2.5 deg by
       # scan-to-scan ICP; people, hands or a nudge around the standing car do not drop it)
       R.accepted = acc = None         # the scene changed since the accepted scan: search again
+      R.acc_log = None
+      self.get_logger().info('[race] accepted pose dropped: the car moved since that scan (searching again)')
+    if acc is not None and R.get('acc_log') is not acc and (R.get('acc_log') is None or now - R.get('acc_log_t', -1e9) >= 5.0):
+      # (12/17 edge-case audit, car 0720 HOLD 2: 11 s nose-in at a wall, 'prior ok' in the 1-s lines but no restart -- the prior tier
+      # needs pt_n passes IN A ROW and the passes in between failed 'lead 0.01-0.05') a line per accepted pose (<= 1 per 5 s): when / why
+      R.acc_log, R.acc_log_t = acc, now
+      lv_ = R.rel.last or {}
+      ip_ = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving') or R.why.startswith('pushing'))
+      rr_ = int(self.get_parameter('race_retries').value)
+      if teleop_active:
+        eta_ = 'held by the keyboard'
+      elif ip_ and R.retries >= rr_:
+        eta_ = f'no in-place retry left ({R.retries}/{rr_} used, < 10 s since the last one): restarts only after the car is moved'
+      elif ip_:
+        eta_ = (f"in-place restart in {max(0.0, float(self.get_parameter('race_retry_s').value) - (now - R.t0)):.1f} s"
+                + (' (front blocked: waits for a clear corridor)' if R.why.startswith('pushing') else ''))
+      else:
+        eta_ = f"restart in {max(0.0, float(self.get_parameter('race_min_hold').value) - (now - R.t0)):.1f} s"
+      self.get_logger().warn(f"[race] pose accepted after {now - R.t0:.1f} s holding ({lv_.get('tier', '-')} tier: {lv_.get('why', '-')}): "
+                             f"x {acc[0]:.2f} y {acc[1]:.2f} yaw {np.degrees(acc[2]):.0f} deg, standing {standing:.1f} s, "
+                             f"moved {int(R.carried)} -> {eta_}")
     if acc is None or teleop_active or now - R.t0 < float(self.get_parameter('race_min_hold').value):
       return True
     # (12/17 Codex r194 6.4) 'pushing a wall' (race_stuck push_gap) is a stuck reason like 'wheels' / 'driving': in-place retry delay
@@ -3536,7 +3600,27 @@ class AgentNode(Node):
     W = self.__dict__.setdefault('rwg', dict(armed=False, drove=False, st0=None))
     if float(self.get_parameter('race_wall_clear').value or 0.0) <= 0:
       return
-    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False)
+    W.update(armed=True, why=why, p0=None, ok_n=0, warned=False, c_ref=None, blk0=None, esc_warned=False, soft=False, sw_n=0)
+
+  def rwgSoft(self, W, now_t):
+    '''(12/17 P50, race_wall_h2h) this standstill = a normal H2H stop: the H2H cap / STOP held the car when it came to rest, and it is
+    localized, on the race line and aligned with it'''
+    cfg_ = str(self.get_parameter('race_wall_h2h').value or '')
+    W['ed'], W['ep'] = float('nan'), float('nan')
+    if not cfg_ or W.get('h2h_t') is None or W.get('st0') is None or not -1.0 <= W['h2h_t'] - W['st0']:
+      return False
+    lvp = getattr(self, 'last_valid_pose', None) if getattr(self.carpv.loc, 'valid', False) else None
+    if lvp is None or self.carpv.hint is None:
+      return False
+    dm_, pm_ = (float(q) for q in cfg_.split(','))
+    tp_ = self.carpv.tp
+    i_ = int(self.carpv.hint) % int(tp_.n)
+    h_ = float(tp_.heading[i_])
+    dx_, dy_ = float(lvp[0]) - float(tp_.xy[i_][0]), float(lvp[1]) - float(tp_.xy[i_][1])
+    ed_ = -np.sin(h_) * dx_ + np.cos(h_) * dy_
+    ep_ = (float(lvp[2]) - h_ + np.pi) % (2 * np.pi) - np.pi
+    W['ed'], W['ep'] = float(ed_), float(ep_)
+    return bool(abs(ed_) < dm_ and abs(ep_) < pm_)
 
   def raceWallGuard(self, action, scan_msg, now_t, teleop_active):
     '''(12/17 v17b, Codex r194 6.5) see race_wall_clear; action = (steering [rad], speed [policy units]) about to be published'''
@@ -3546,10 +3630,19 @@ class AgentNode(Node):
     if teleop_active or self.odom_speed is None:
       W['st0'] = None
       return
+    hc_ = getattr(self, 'h2h_vc', None)
+    if getattr(self, 'h2h_stopped', False) or (hc_ is not None and float(hc_) <= 1.0):
+      W['h2h_t'] = now_t                             # (P50) the H2H holds / stops the car now
     if wheel < 0.3:
       W['st0'] = W['st0'] if W.get('st0') is not None else now_t
       if W['drove'] and not W['armed'] and now_t - W['st0'] >= float(P('race_wall_stand')):
         self.rwgArm('standstill')
+        if self.rwgSoft(W, now_t):
+          W['soft'], W['why'] = True, 'H2H stop'
+          self.race_wall_soft_n = getattr(self, 'race_wall_soft_n', 0) + 1
+        elif str(P('race_wall_h2h') or ''):
+          self.get_logger().info(f"[wall] guard window (standstill) starts, not an H2H stop on the line: H2H {now_t - W['h2h_t'] if W.get('h2h_t') else -1.0:.1f} s "
+                                 f"ago, {W.get('ed', float('nan')):+.2f} m / {W.get('ep', float('nan')):+.2f} rad from the line")
     else:
       W['st0'] = None
     if wheel >= 1.0:
@@ -3630,7 +3723,7 @@ class AgentNode(Node):
     if blocked:
       action[1] = 0.0
       self.race_wall_hold_n = getattr(self, 'race_wall_hold_n', 0) + 1
-    elif near or changed:
+    elif (near and not W.get('soft')) or changed:
       vmax = float(self.car_to_policy_speed(float(P('race_wall_v'))))
       if wheel < 0.3 and self.kick_cfg:
         vmax = max(vmax, float(self.kick_cfg['speed']))
@@ -3641,6 +3734,13 @@ class AgentNode(Node):
         W['warned'] = True
         self.get_logger().warn(f"[wall] guard ({W.get('why')}): body {c0:.2f} m from a return, steering {d0:+.2f} -> "
                                + ('BLOCKED: speed 0' if blocked else f"{float(action[0]):+.2f} rad, <= {float(P('race_wall_v')):.1f} m/s"))
+    if W.get('soft'):                                # (P50) rolling with the commanded arc clear: the window is over
+      W['sw_n'] = W.get('sw_n', 0) + 1 if (wheel >= 0.8 and float(action[1]) > 0.0 and not changed and not blocked) else 0
+      if W['sw_n'] >= 3:
+        W['armed'] = False
+        self.get_logger().info(f"[wall] guard window (H2H stop) ends: rolling {wheel:.1f} m/s, the arc is clear (body {c0:.2f} m from a "
+                               f"return, {W.get('ed', 0.0):+.2f} m / {W.get('ep', 0.0):+.2f} rad from the line at the stop)")
+        return
     W['ok_n'] = W.get('ok_n', 0) + 1 if not near else 0
     moved = (float(np.hypot(lvp[0] - W['p0'][0], lvp[1] - W['p0'][1])) if (lvp is not None and W.get('p0') is not None) else 0.0)
     if moved >= float(P('race_wall_m')) and W['ok_n'] >= 5:
@@ -5207,6 +5307,7 @@ class AgentNode(Node):
     if not self.teleopActive():
       R['done'] = True
       self.get_logger().warn(f"[ready] released ({'after ' + str(R['ok']) + ' good s in a row' if R['ok'] else 'NOT ready: 0 good s in a row'})")
+      self.preflightEnd()
       return
     now = time.monotonic()
     if R['t0'] is None:
@@ -5253,6 +5354,68 @@ class AgentNode(Node):
       R['said'] = False
       self.get_logger().warn('[ready] NOT ready any more (timing / localization disturbed): wait')
     R.update(t0=now, cmd=0, gap=0, inval=0, pf0=self.pf_res_n)
+    self.preflightTick(now)
+
+  def preflightInit(self):
+    '''(12/17 edge-case audit) battery reading for the preflight lines: raw /sensors/core messages (decoded only for the line)'''
+    self.pfl = dict(t=None, bat=None, sub=None, typ=None, n=0)
+    if float(self.get_parameter('preflight_s').value or 0.0) <= 0 or float(self.get_parameter('preflight_bat_min').value or 0.0) <= 0:
+      return
+    try:
+      from vesc_msgs.msg import VescStateStamped
+      self.pfl['typ'] = VescStateStamped
+      self.pfl['sub'] = self.create_subscription(VescStateStamped, '/sensors/core',
+                                                 lambda m: self.pfl.__setitem__('bat', (m, time.monotonic())), 1, raw=True)
+    except Exception as e:                # noqa: BLE001 (log only: no battery line)
+      self.get_logger().warn(f'[preflight] no battery reading: {e!r}')
+
+  def preflightEnd(self):
+    '''the first release: the battery subscription goes (no callbacks while driving)'''
+    P_ = getattr(self, 'pfl', None)
+    if P_ is not None and P_.get('sub') is not None:
+      try:
+        self.destroy_subscription(P_['sub'])
+      except Exception:                   # noqa: BLE001
+        pass
+      P_['sub'] = None
+
+  def preflightTick(self, now):
+    '''(12/17 edge-case audit) while held before the first release, every preflight_s: battery volts + foreign publishers'''
+    P_ = getattr(self, 'pfl', None)
+    ps_ = float(self.get_parameter('preflight_s').value or 0.0)
+    if P_ is None or ps_ <= 0 or (P_['t'] is not None and now - P_['t'] < ps_):
+      return
+    P_['t'] = now
+    P_['n'] += 1
+    try:
+      bmin_ = float(self.get_parameter('preflight_bat_min').value or 0.0)
+      if bmin_ > 0 and P_.get('typ') is not None:
+        b_ = P_.get('bat')
+        if b_ is None:
+          self.get_logger().warn('[preflight] battery: no /sensors/core message yet (VESC driver up?)')
+        else:
+          from rclpy.serialization import deserialize_message
+          v_ = float(deserialize_message(b_[0], P_['typ']).state.voltage_input)
+          if v_ < bmin_:
+            self.get_logger().error(f'[preflight] BATTERY LOW {v_:.1f} V < {bmin_:.1f} V: change the pack before the race '
+                                    f'(12/17 runs started at 15.9-16.6 V; lower = less punch out of the hairpins)')
+          elif P_['n'] == 1 or P_['n'] % 4 == 0:
+            self.get_logger().info(f'[preflight] battery {v_:.1f} V (>= {bmin_:.1f} V)')
+      exp_ = (('/scan', 1), ('/drive', 1), ('/teleop', 1), ('/odom', 1), ('/ackermann_cmd', 1), ('/key_vel', 1), ('/initialpose', 1))
+      bad_ = []
+      for t_, n_ in (exp_ if callable(getattr(self, 'count_publishers', None)) else ()):   # (PC replay stand-ins: no graph)
+        c_ = int(self.count_publishers(t_))
+        if c_ > n_:
+          bad_.append(f'{t_} {c_} (ours {n_})')
+      if bad_:
+        self.get_logger().error('[preflight] FOREIGN PUBLISHERS on our topics: ' + ', '.join(bad_)
+                                + ' -> another car / laptop on this Wi-Fi with ROS_DOMAIN_ID '
+                                + str(os.environ.get('ROS_DOMAIN_ID', '0')) + ' (or a 2nd keyboard / a leftover process): '
+                                'tell the lab before r (/key_vel 2 = a second key_teleop, e.g. drive_session.sh --teleop)')
+      elif P_['n'] == 1:
+        self.get_logger().info('[preflight] topics: no foreign publishers (one each on /scan /drive /teleop /odom /ackermann_cmd)')
+    except Exception as e:                # noqa: BLE001 (log only)
+      self.get_logger().warn(f'[preflight] check failed: {e!r}', throttle_duration_sec=10.0)
 
   def policy_to_car_speed(self, v):
     '''policy [min_speed, cap] -> car [speed_min, cap], linear; identity when the remap is off'''
@@ -5357,6 +5520,8 @@ class AgentNode(Node):
     dt = time.monotonic() - t0
     self.start_try = time.monotonic()
     self.start_wait = 0.0 if self.carpv.hyps else max(0.5, 2.0 * dt)
+    if msg is not None:
+      self.start_note = (bool(ok), hint is not None, str(msg))     # (12/17 P49) for the operator line (startNote)
     if msg is None:
       return
     if hint is not None and click is not None and self.pose_hint is click:
@@ -5381,8 +5546,28 @@ class AgentNode(Node):
     # one call site per severity: rclpy (Foxy) raises if the same line logs at another severity (11/25 review)
     if ok:
       self.get_logger().info(f'[preview] {msg} ({dt:.2f} s, in the background)')
+      if not (getattr(self, 'rdy', None) or {}).get('done', True):    # (12/17 P49) before the first release only
+        q_ = self.carpv.loc.pose
+        self.get_logger().warn('[ready] POSE FOUND ' + ('from your click' if hint is not None else 'AUTOMATICALLY')
+                               + f': x {q_[0]:.2f} y {q_[1]:.2f} heading {np.degrees(q_[2]):.0f} deg'
+                               + ('' if hint is not None else ' -> check it in loc_gui; wrong = click the right place (the click wins)'))
     else:
       self.get_logger().error(f'[preview] {msg} ({dt:.2f} s, in the background)', throttle_duration_sec=2.0)
+
+  def startNote(self):
+    '''(12/17 P49) without a pose there is no /drive, so no [ready] line: tell the operator every 3 s whether a click is needed'''
+    if (getattr(self, 'rdy', None) or {}).get('done', True):
+      return
+    n_ = getattr(self, 'start_note', None)
+    if getattr(self, 'click_pending', None) is not None:
+      t_ = 'searching near your click'
+    elif n_ is None:
+      t_ = 'searching the start pose (first search, a few s): no click needed yet'
+    elif 'ambiguous' in n_[2]:
+      t_ = 'CLICK NEEDED: several places on the course look like this one -> click where the car stands in loc_gui'
+    else:
+      t_ = 'CLICK NEEDED: the search found no reliable pose -> click where the car stands in loc_gui'
+    self.get_logger().warn(f'[ready] NOT OK: no pose yet. {t_}', throttle_duration_sec=3.0)
 
   def trackPreview(self, scan_msg):
     '''localization + preview features (utils/localizer.CarPreview); None until the start pose is found'''
@@ -5392,6 +5577,7 @@ class AgentNode(Node):
     ranges = np.asarray(scan_msg.ranges, np.float64)
     angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
     if not self.carpv.started:
+      self.startNote()
       # the start search runs in a background thread (12/02: on Qualify1202 one search took 2.4 s on the Jetson and
       # blocked this node: clicks and /odom were not handled, the car could not even start). Meanwhile the LiDAR-only
       # fallback drives (scanCallback); a click (/initialpose) is used by the next search, which starts at once.
@@ -6098,8 +6284,8 @@ class AgentNode(Node):
       self.tc_trail_t = now_
     if h.v_cap is not None and getattr(self, 'tc_latch', False):
       self.tc_cap_t = now_                   # the cap episode keeps the latch's episode alive (no blip release while capped)
-    if getattr(self, 'tc_latch', False) and self.blipRelease(getattr(self, 'tc_ep_t0', None),
-                                                             max(getattr(self, 'tc_trail_t', -1e9), getattr(self, 'tc_cap_t', -1e9)), now_):
+    if getattr(self, 'tc_latch', False) and (now_ - getattr(self, 'away_ok_t', -1e9) < 0.1 or self.blipRelease(getattr(self, 'tc_ep_t0', None),
+                                                             max(getattr(self, 'tc_trail_t', -1e9), getattr(self, 'tc_cap_t', -1e9)), now_)):
       self.tc_latch = False                  # (P46) a ghost blip: released without the hand-back gate, ramp from the last output
       self.blip_rel_n = getattr(self, 'blip_rel_n', 0) + 1
       self.hbRampStart(now_, blip=True)
@@ -6218,6 +6404,15 @@ class AgentNode(Node):
         self.sp_warned = False
       if sb > 0 and not self.sp_on:
         self.h2hMidHold(vc, sb, now_)
+      if not self.sp_on and (self.get_parameter('h2h_follow_smooth').value or self.get_parameter('h2h_quick_go').value):
+        try:
+          fs_ = self.followSmooth(float(h.v_cap), now_)
+        except Exception as e:           # noqa: BLE001 (the planner cap stays)
+          fs_, self.fs = None, None
+          self.get_logger().error(f'[h2h] follow smoothing failed: {e!r}', throttle_duration_sec=2.0)
+        if fs_ is not None:
+          vc = float(self.car_to_policy_speed(fs_)) if fs_ > 0.0 else 0.0
+          self.h2h_stopped, self.h2h_go_since = vc <= 0.0, None
       if getattr(self, 'h2h_stopped', False):
         self.h2hStopLog(now_)
         vc = 0.0
@@ -6315,6 +6510,107 @@ class AgentNode(Node):
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
     h.write_log(before, float(action[1]), applied)
+
+  def followSmooth(self, raw, now_):
+    '''(12/17 r83) h2h_follow_smooth / h2h_quick_go: the node-level cap [car m/s] for a MOVING target, or None (static / unknown target:
+    planner cap + STOP latch unchanged). raw = the planner's cap'''
+    from collections import deque as dq_
+    h = self.h2h
+    sm_ = str(self.get_parameter('h2h_follow_smooth').value or '').strip()
+    qg_ = str(self.get_parameter('h2h_quick_go').value or '').strip()
+    tau, aup, adn, gs, vm_ = (float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(','))
+    o = (h.res or {}).get('cap_by')
+    vw = float(self.odom_speed or 0.0)
+    S = getattr(self, 'fs', None)
+    if o is None:
+      self.fs = None
+      return None
+    gap, kind, vk = float(o['gap']), o.get('kind'), float(o.get('vs', 0.0))
+    if S is None or now_ - S['t'] > 0.5 or abs(gap - S['gap']) > 0.8:
+      S = self.fs = dict(t=now_, gap=gap, vs=0.0, out=S['out'] if S is not None and now_ - S['t'] <= 0.5 else None, hist=dq_(), mv0=None)
+    dt = min(max(now_ - S['t'], 0.0), 0.1)
+    S['t'], S['gap'] = now_, gap
+    # the target's speed: KF and the gap slope (follow law) must agree (the lower one); a static / new label does not end it at once:
+    # the last measured speed decays like a braking car (4 m/s^2)
+    vm = min(vk, float(h.f_vs)) if getattr(h, 'follow_on', False) and getattr(h, 'f_vs', None) is not None else vk
+    if o.get('ghost') or kind != 'dynamic':
+      vm = 0.0
+    S['vs'] = vm if vm > vm_ else max(S['vs'] - 4.0 * dt, max(vm, 0.0))
+    vs = S['vs']
+    urg = int(getattr(self, 'h2h_urgent', 0) or 0)
+    room = gap - gs + min(vs, 3.0) ** 2 / 8.0
+    vph = 3.0 * (np.sqrt(0.16 + 0.6667 * room) - 0.4) if room > 0 else 0.0       # v 0.4 s + v^2 / 6 = room (stop at gs behind its stop)
+    S['hist'].append((now_, gap))
+    while S['hist'] and now_ - S['hist'][0][0] > 1.0:
+      S['hist'].popleft()
+    moving = vs > vm_ and gap >= gs and urg < 2
+    if vw < 0.3 and not (S['out'] is not None and moving):     # standing: planner cap + latch, unless the target is measured driving away
+      if not qg_:
+        S['out'] = None
+        return None
+      q_v, q_r, q_t, q_g = (float(q) for q in qg_.split(','))
+      S['mv0'] = (S['mv0'] if S['mv0'] is not None else now_) if vm > q_v else None
+      ok_ = S['mv0'] is not None and now_ - S['mv0'] >= q_t and gap - min(g for _, g in S['hist']) >= q_r \
+          and gap >= max(q_g, 1.02 - min(vs, 2.0) ** 2 / 8.0) and urg < 2      # the kick (~1.0 m/s) still stops behind its stop
+      if not ok_:
+        S['out'] = None
+        return None
+      if now_ - getattr(self, 'fs_go_t', -1e9) > 1.0:
+        self.fs_go_n = getattr(self, 'fs_go_n', 0) + 1
+        self.get_logger().warn(f'[h2h] quick go: the target drives away (gap {gap:.2f} m, vs {vs:.2f} m/s, moving {now_ - S["mv0"]:.2f} s, '
+                               f'planner cap {raw:.2f})')
+      self.fs_go_t = now_
+      S['out'] = max(min(vs, vph, 1.0), 0.5)         # then up at a_up with the target (the start kick turns the wheels)
+      return S['out']
+    S['mv0'] = None
+    if vw < 0.3 and moving and qg_:
+      self.fs_go_t = now_                # still standing after the go (kick, start gate): the target keeps driving away
+    if not (sm_ or (qg_ and now_ - getattr(self, 'fs_go_t', -1e9) < 0.5)) or urg >= 2 or (not moving and vs <= 0.0):
+      S['out'] = None
+      return None
+    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
+    prev = S['out']
+    if prev is not None:
+      if out > prev:
+        far_ = raw > vs + 1.0 and raw > prev + 1.0      # the planner sees free room (the lead left): no low-pass
+        if far_:
+          out = min(out, prev + 8.0 * dt)
+        elif out - prev > 0.1:
+          out = prev + min((out - prev) * min(dt / max(tau, 1e-3), 1.0), aup * dt)
+        else:
+          out = prev
+      elif moving:                       # down: low-pass / a_dn while the physical stop behind the target fits (vph), else at once
+        lp_ = prev - min((prev - out) * min(dt / max(tau, 1e-3), 1.0), adn * dt) if prev - out > 0.1 else prev
+        out = max(out, min(lp_, vph, max(vw + 0.5, raw)))
+      else:
+        out = max(out, min(prev - adn * dt, vph))
+    if not moving and out <= 0.0:
+      S['out'] = None
+      return None
+    S['out'] = float(out)
+    self.fs_n = getattr(self, 'fs_n', 0) + 1
+    return S['out']
+
+  def awayRelease(self, now_, pose, lost_for):
+    '''(12/17 r83) h2h_away_release: True = the leader is gone and the car is close enough to the line for the policy'''
+    s_ = str(self.get_parameter('h2h_away_release').value or '').strip()
+    h = self.h2h
+    if not s_ or h is None or pose is None or lost_for > 0.0 or self.carpv is None or self.carpv.hint is None:
+      return False
+    dist, op_, quiet, dm_, pm_ = (float(q) for q in s_.split(','))
+    if h.v_cap is not None or (h.res or {}).get('mode') == 'TRAIL' or getattr(self, 'h2h_stopped', False) \
+       or now_ - getattr(self, 'pps_trail_t', now_) < quiet:
+      return False
+    ol_ = getattr(h, 'obs_last', None)
+    vw = float(self.odom_speed or 0.0)
+    if ol_ is None or any(0.0 < float(o.get('gap', 99.0)) <= dist and float(o.get('vs', 0.0)) - vw <= op_ for o in ol_[1]):
+      return False
+    tp = self.carpv.tp
+    i = int(self.carpv.hint) % int(tp.n)
+    hh = float(tp.heading[i])
+    dx, dy = float(pose[0]) - float(tp.xy[i][0]), float(pose[1]) - float(tp.xy[i][1])
+    ep = (float(pose[2]) - hh + np.pi) % (2 * np.pi) - np.pi
+    return abs(-np.sin(hh) * dx + np.cos(hh) * dy) < dm_ and abs(ep) < pm_
 
   def hbRampStart(self, now_t, blip=False):
     '''(12/17) the hand-back ramp (h2h_handback_ramp) starts from the wheel speed now; (P46) h2h_handback_from_out: from max(wheel,
@@ -6884,6 +7180,8 @@ class AgentNode(Node):
     and the gap >= sm.follow_kick_gap (else a crawl cap from standstill holds 0 until the cap reaches the kick speed 2.0 m/s =
     the old restart at a 2.4 m gap); (20:45, P27) also for 1.5 s after a standing hold timed out (h2hMidHold) while the cap >= the STOP level'''
     h = self.h2h
+    if vc is not None and float(vc) > 0.0 and time.monotonic() - getattr(self, 'fs_go_t', -1e9) < 0.3:
+      return True                        # (12/17 h2h_quick_go) the target is measured driving away
     if vc is not None and time.monotonic() - getattr(self, 'h2h_kick_ok_t', -1e9) < 1.5 \
        and float(vc) >= float(self.get_parameter('h2h_stop_below').value or 0.0):
       kc_ = float(self.get_parameter('h2h_kick_clear').value or 0.0)

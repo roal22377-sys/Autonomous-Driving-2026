@@ -165,6 +165,12 @@ class ScanLocalizer:
                    confirm_global=40,   # ... 1 s when found by the course-wide search (a straight looks the same
                                         # a few meters further: one scan cannot tell, the motion through a corner can)
                    ambiguous_gap=0.05,  # start: another pose > 1.5 m away explaining the scan within this -> refuse
+                   amb_refine=0.0,      # (12/17 P49, car 0849 / 0853: the start spot refused as 'ambiguous' on the coarse candidate
+                                        # scores, gap 0.03-0.05; refined by the full ICP the right pose led by 0.05-0.10, 99 / 96 % on the
+                                        # map) > 0: every distinct near-best candidate is refined by the full ICP; the start counts as
+                                        # ambiguous only if one of them comes within amb_refine of the best's refined score
+                                        # (explained - 2 residual), and the best must explain >= amb_refine_ex of the scan. 0 = old
+                   amb_refine_ex=0.95,
                    confirm_cons=0.1,    # ... and only scans that fix both directions count (not along a straight:
                                         # a pose re-found 1 m off along a straight stayed "right" there, sim test 11/25)
                    hyp_gap=0.15,        # ambiguous start: keep the poses scoring within this of the best ...
@@ -274,6 +280,7 @@ class ScanLocalizer:
         if not hyp:
             return None, np.inf, 0.0, None
         hyp.sort(key=lambda h: -h[0])
+        self.hyp_all = hyp
         # distinct poses that explain the scan nearly as well as the best (for multi-hypothesis tracking, 12/02)
         self.last_hyps = []
         for sc, q in hyp:
@@ -289,6 +296,30 @@ class ScanLocalizer:
                 if sc >= hyp[0][0] - self.cfg['ambiguous_gap']:
                     alt = (q, sc)
                 break
+        self.amb_refined = None
+        rg_ = float(self.cfg.get('amb_refine', 0.0) or 0.0)
+        if alt is not None and rg_ > 0 and good and np.isfinite(res) and ex >= float(self.cfg.get('amb_refine_ex', 0.95)):
+            # (12/17 P49) refined ambiguity test: the coarse scores (6 ICP iterations from the candidate grid) left the right pose up
+            # to 0.3 m off and 0.03-0.05 above a look-alike; the full ICP of each distinct near-best candidate decides
+            sb_, worst_, n_, lc_ = ex - 2.0 * res, None, 0, getattr(self, 'last_cons', None)
+            for sc, q in hyp[1:]:
+                if sc < hyp[0][0] - self.cfg['hyp_gap'] or n_ >= 8:
+                    break
+                q = np.asarray(q, float)
+                if np.hypot(*(q[:2] - p[:2])) <= 1.5 and abs(wrap(q[2] - p[2])) <= np.pi / 4:
+                    continue
+                n_ += 1
+                pa_, ra_, _, _ = self.match(src, q)
+                if not np.isfinite(ra_):
+                    continue
+                if np.hypot(*(pa_[:2] - p[:2])) <= 1.5 and abs(wrap(pa_[2] - p[2])) <= np.pi / 4:
+                    continue                    # it converged onto the best pose: not another place
+                g_ = sb_ - (self.explained(src, pa_) - 2.0 * ra_)
+                worst_ = g_ if worst_ is None else min(worst_, g_)
+            self.last_cons = lc_                # (the best pose's ICP consistency, as before)
+            self.amb_refined = (worst_, ex)
+            if worst_ is not None and worst_ >= rg_:
+                alt = None                      # the best pose leads every other place clearly after the full fit
         self.reset(p, odom)
         need = self.cfg['explained_ok'] if prefer is None else self.cfg['explained_hint']
         self.valid = bool(good) and ex >= need and alt is None
