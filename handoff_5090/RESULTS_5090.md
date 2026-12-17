@@ -14,6 +14,7 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:55 — 843@23M pushed** (results/rma_final/843/adapt/eval23M.pt; 836@23M continued at 0.50, wall cost only in s 11.3-12.5, crash x2). My 256-run gate follows ~13:05.
 - **12:52 — 839@23M (832@23M continued, anchor 832, crash x2, seed 2; pushed 12:47)**, 256 runs: @0.20 **256/256 / 51.30 (-0.16)**, @0.50 254/256 / 50.01
   (-0.40); loop +0.008 (PASS); **S1 s 11.5-12.5 p1 body gap 5.3 cm, 8 passes < 5 cm = the same as 767** (832: 4.1 / 43, 836: 4.7 / 25). The fastest
   at 0.20 of all 256/256 models and the widest S1 margin of the fast ones; one run below 767 at 0.50 (254 vs 255). Worth your node gate next to 836.
