@@ -1213,11 +1213,11 @@ class AgentNode(Node):
     # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
-    # h2h_onset_soft 'drop m/s,n cycles' [,level] (e.g. '0.3,2'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
-    # exempt: the car's fault at 1045 t 339.9 WAS level 2). Only softens the first n commands of a new H2H limit
+    # h2h_onset_soft 'drop m/s,n cycles' [,level[,gap m]] (e.g. '0.3,2,3,2.0'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
+    # exempt: the car's fault at 1045 t 339.9 WAS level 2) and below `gap` m (centre gap, default 2.0) / without a measured gap. Only softens the first n commands of a new H2H limit
     self.declare_parameter('h2h_onset_soft', '')
     on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
-    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2])) if on_ else None
+    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2]), float((on_.split(',') + ['2', '2.0'])[3])) if on_ else None
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -6782,6 +6782,9 @@ class AgentNode(Node):
       return
     self.on_left -= 1
     if getattr(self, 'h2h_urgent', 0) >= self.on_cfg[2] or float(action[1]) < float(vc) - 1e-3:
+      return
+    gap = ((getattr(self.h2h, 'res', None) or {}).get('cap_by') or {}).get('gap')
+    if gap is None or float(gap) < self.on_cfg[3]:
       return
     fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
     if float(self.odom_speed) > 1.0 and fl > float(action[1]):
