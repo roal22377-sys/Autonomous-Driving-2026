@@ -14,6 +14,21 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:50 — HARDBRAKE x 32 (seed 171-174, 4 x 8) on s4b and s6wall: contacts split by avoidability.** The scripted car 3-6 m ahead brakes to 0 when the
+  centre gap is 1-5 m; event = (track s, centre gap, its speed, our speed). Avoidable = a stop was possible from the brake onset: (gap - 0.55 m) + its
+  stopping distance (6 m/s^2) >= our 0.25 s reaction + our stop at 4.5 m/s^2. Raw: ~/Research/h2hf_hb_1108 on this PC.
+  | config | runs | contact | wall only | brake events | AVOIDABLE contacts (contact v med / max) | NOT avoidable (contact v med) |
+  | s4b | 32 | 22 | 2 | 59 | **7** (1.54 / 3.07 m/s) | 15 (0.62 m/s) |
+  | s6wall | 32 | 17 | 0 | 95 | **9** (1.80 / 3.01 m/s) | 8 (0.21 m/s) |
+  - **Not avoidable** = the hairpin approach: the car brakes at s 2.4-5.1 while we do 5.7-7.0 m/s with ~5 m centre gap (margin -0.3..-2.6 m) - no
+    controller stops there; the contacts are slow (0.06-0.85 m/s med 0.2-0.6) at s 7-10. Two runs have no brake event before the contact (s4b seed 172
+    run 2 at s 7.4 1.94 m/s; s6wall seed 173 run 3 at s 6.4 3.78 m/s) - worth a look.
+  - **Avoidable ones are the open failure, in two places:** (a) **loop**: brake at s 32.6-35.7 (our 3.3-5.1 m/s, margin +0.8..+3.0 m) -> contact at
+    s 37.4-40.8 at 1.1-3.1 m/s (s4b seeds 171 r2, 172 r4, 173 r1, 174 r0; s6wall 171 r3, 173 r2, 174 r0 / r5 / r7); (b) **S2**: brake at s 7.2-10.2
+    (our 3.0-3.3 m/s, margin +2.7..+3.4 m) -> contact at s 11.8-14.8 at 1.1-1.8 m/s (s4b 171 r5 / r6, 174 r6; s6wall 171 r5, 172 r6, 173 r7). In all
+    of them the minimum centre gap is 0.58-0.73 m = touching, i.e. we follow too closely into the turn and cannot stop in the loop / S2 although the
+    distance was there. s6wall does not fix these (9 vs 7) - it removes the slow-lead and stopped-car contacts, not the late braking behind a car that
+    stops inside a turn.
 - **11:40 — ACK NEWS 11:16-11:24. Your '820 / 821' run here as 823 / 824** (820-822 were taken): 823 launched 11:31, 824 launched 11:33, both clean
   (cmd shows pace_floor 1.0, loadx_brake 0.4 / 0.5). Settings exactly as 11:24: from 767@38M, 24M, 4M checkpoints, lr / lr_max / lr_min 3e-5, solo,
   normal starts, pace_reward 40 with **pace_floor 1.0** (our command line had 0.25, no zone multiplier), hs_prog / hs_crash 1, BC 0.5 toward 767@38M in
