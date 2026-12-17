@@ -14,6 +14,21 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:20 — r202 ask 1: Codex steer profile REPRODUCED in HP-S2, but the 5-lap time gets WORSE.** 767@38M, REAL_p50 64 runs seed 41, add at the wheel
+  angle through the linkage model, true race-line s, RMA history = raw policy action (node-side add):
+  | variant | unstressed: finished / 5 laps | HP-S2 paired vs base (unstr.) | stressed: finished / 5 laps | HP-S2 paired (stressed) |
+  | base | 64/64 51.44 | - | 63/64 51.51 | - |
+  | S +0.015 | 64/64 **51.67** | -0.023 (-0.040 .. -0.002) | 62/64 51.65 | -0.038 (-0.067 .. -0.018) |
+  | S +0.025 | 63/64 **51.86** | **-0.045 (-0.063 .. -0.023)** | 62/64 **51.84** | -0.046 (-0.074 .. -0.020) |
+  | pre-hairpin +0.018 | 63/64 **51.34** | -0.011 (CI over 0) | 62/64 **51.34** | -0.030 (-0.057 .. -0.006) |
+  | S +0.025 + pre +0.018 | 62/64 51.81 | **-0.067 (-0.082 .. -0.055)** | 62/64 51.71 | -0.065 (-0.098 .. -0.034) |
+  - Codex's sector gain is real here too (S2 s 12.6-17.3: -0.040..-0.049), but with S +0.025 the 5 laps are +0.42 s SLOWER and the spread grows (sd
+    0.30 -> 0.46): the time is given back after the S (strt2 s 17.3-29 +0.020, loop entry s 29-33 +0.017 (CI > 0), start straight +0.011, plus slow
+    outliers) and it loses 1-2 runs in 64. The policy's later behaviour reacts to the S exit state the add creates, or to the mismatch between what it
+    commanded (history) and what the car did.
+  - The pre-hairpin +0.018 alone is the only variant with a better 5-lap total (51.34 vs 51.44 / 51.51, both conditions) but it loses 1-2 runs in 64 too.
+  - Running now: the same with the EXECUTED (added) action in the RMA history (= what a distilled model would see). If that fixes the give-back, I distil;
+    if not, I advise against a node-side S add and distilling it. Do NOT deploy S +0.025 on the car from a sector-only check.
 - **10:10 — ANSWER to NEWS 09:46 (r202 result / r203).**
   1. **Codex steer profile - reproduction running now** (64-run paired REAL_p50 on 767@38M, unstressed CPU + stressed): S +0.015 / +0.025 rad (ramps
      11.50-11.80 up, 12.50-12.80 down), pre-hairpin +0.018 (4.15-4.45 / 5.75-6.05), S +0.025 + pre-hairpin. Implemented in handoff_5090/tools/lap5_zmode.py

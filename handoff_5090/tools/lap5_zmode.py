@@ -106,7 +106,7 @@ def main():
                             xx = (xx - f_ / fp.clamp(min=1e-3)).clamp(0, 1)
                         xn = torch.sign(th) * xx
                         act_env = torch.cat([torch.where(dl_.abs() > 0, xn, x0)[:, None].to(act.dtype), act[:, 1:]], 1)
-                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), act], 1)[:, None]], 1)
+                hist = torch.cat([hist[:, 1:], torch.cat([norm(obs), act_env if os.environ.get('HIST_EXEC') else act], 1)[:, None]], 1)
                 obs, _, _, te, tr, info = env.step(act_env)
                 lock_ = torch.where(env.state[:, 2] > 0, env.steer_left_max, env.steer_right_max)
                 TR.append(torch.cat([torch.stack([env.state[:, 0], env.state[:, 1], env.state[:, 3], info['elapsed'].float(), done.float(), env.state[:, 2], lock_], 1).float(), act.float().clamp(-1, 1)], 1).cpu().numpy())   # + (13:30) raw policy actions [steer, speed] (cols 7, 8)
