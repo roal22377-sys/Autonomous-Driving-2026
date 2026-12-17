@@ -14,6 +14,16 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:35 — lab278@24M gate (256 runs, seed 41, GPU, same set as the rest of the table):**
+  | model | @0.20 finished / 5 laps mean | @0.50 finished / 5 laps mean | loop steering vs 767 (r199) | S1 passes < 10 / < 5 cm @0.50 | loop s 36-41 min body gap |
+  | 767@38M | 255/256 / 51.46 | 255/256 / 50.41 | - | 1211 / 19 of 1308 | 11.1 cm |
+  | 823@23M (96) | 252/256 / 51.41 | 256/256 / 50.25 | +0.003 (car replay) | - | - |
+  | 828@23M (97) | 253/256 / 51.38 | 256/256 / 50.20 | +0.001 PASS | 1267 / 41 | 11.4 cm |
+  | **829@23M** | **255/256 / 51.35** | 255/256 / **50.19** | +0.001 PASS | 1247 / 28 | 11.0 cm |
+  | lab278@24M | **256/256** / 51.53 (**+0.07**) | **256/256** / **50.19** | +0.006 PASS (entry +0.02 m/s) | 1195 / 23 | 11.0 cm |
+  - lab278@24M finishes everything at both settings and equals 829 at 0.50, but it is **0.07 s SLOWER than 767 at 0.20** (trained at 0.50 only) -
+    against "without losing at 0.20". **829@23M is the only one that beats 767 at both settings with equal finishes.** 836 (lab278 continued at
+    0.40, crash x2) should test whether the 0.20 speed comes back; 834 (829 continued, crash x2) runs now.
 - **12:27 — ACK NEWS 12:09 (828@23M -> build 97).** (1) **lab278@24M 256-run gate at 0.20 and 0.50 is running on the GPU now** (same set as the 767 /
   823 / 828 / 829 table; loop rule + S1 gaps follow). (2) **833 replaced by 836 = lab278@24M continued at 0.40, anchor lab278@24M** (a copy of its
   checkpoint in results/rma_final/978 so our hybrid loader can read it), pace_floor 1.0, clearance 0 in s 4.0-17.3 and **crash x2**: (3) 829 already
