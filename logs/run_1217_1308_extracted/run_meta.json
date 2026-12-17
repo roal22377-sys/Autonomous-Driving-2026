@@ -1,0 +1,18 @@
+{
+ "run": "1217_1308",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b98",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b98.yaml",
+ "checkpoint": "results/rma_main1205/839/adapt/eval23M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "4d1ee25e",
+ "notes": "Build 98 (model 839@23M, 94 code) SOLO standing start. Laps 10.72 / 9.87 / 9.92 / 10.07 / 10.10 (5 laps). first5 50.68, best lap 9.87, V 16.5->16.3, 0 VESC 0 HOLD, lost 5. Lap 1 hairpin entry 1.31 (77: 1.06).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_839",
+  "b98",
+  "solo",
+  "model_compare_1317"
+ ]
+}

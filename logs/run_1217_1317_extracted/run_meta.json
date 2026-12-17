@@ -1,0 +1,18 @@
+{
+ "run": "1217_1317",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b92",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b92.yaml",
+ "checkpoint": "results/rma_main1205/845/adapt/eval23M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "4d1ee25e",
+ "notes": "Build 92 (model 845@23M, 94 code) SOLO standing start. Laps 10.32 / 10.24 / 10.47 / 10.49 / 10.49 / 10.59 / 10.59 / 10.79 / 10.82. first5 52.01, best lap 10.24, V 16.1->15.9 (low pack, below swap level at the end), laps get slower through the run, 0 VESC 0 HOLD, lost 8. Lap 1 started past s 0 (start straight 0.55). Loop slowest (1.23), S2 1.33.",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_845",
+  "b92",
+  "solo",
+  "model_compare_1317"
+ ]
+}

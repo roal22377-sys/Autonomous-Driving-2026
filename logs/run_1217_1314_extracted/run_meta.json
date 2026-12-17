@@ -1,0 +1,18 @@
+{
+ "run": "1217_1314",
+ "model": "preview_race675g_finL_vgm_h2h_fastrel_b99",
+ "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b99.yaml",
+ "checkpoint": "results/rma_main1205/836/adapt/eval23M.pt",
+ "course": "Final1216L_l1207",
+ "car_commit": "4d1ee25e",
+ "notes": "Build 99 (model 836@23M, 94 code) SOLO standing start. Laps 12.02 / 10.22 / 9.99 / 10.44 / 10.09 / 10.57 / 10.30 / 10.37. first5 52.76, best5 51.31, best lap 9.99, V 16.3->16.1 (below the 16.4 start rule), 0 VESC 0 HOLD, lost 10. Lap 1 hairpin: entry 2.08 + exit 1.25, slowed to 1.23 m/s at s 9 (~1 s lost). Loop slow (1.15).",
+ "labels": [
+  "final_map",
+  "race_mode",
+  "h2h_active",
+  "model_836",
+  "b99",
+  "solo",
+  "model_compare_1317"
+ ]
+}

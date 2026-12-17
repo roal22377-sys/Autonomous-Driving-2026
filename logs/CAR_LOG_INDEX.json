@@ -3671,6 +3671,156 @@
    "auto_stops": 2,
    "c0_wall_x": [],
    "dir": "logs/run_1217_1045_extracted"
+  },
+  {
+   "run": "1217_1308",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b98",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b98.yaml",
+   "checkpoint": "results/rma_main1205/839/adapt/eval23M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "4d1ee25e",
+   "notes": "Build 98 (model 839@23M, 94 code) SOLO standing start. Laps 10.72 / 9.87 / 9.92 / 10.07 / 10.10 (5 laps). first5 50.68, best lap 9.87, V 16.5->16.3, 0 VESC 0 HOLD, lost 5. Lap 1 hairpin entry 1.31 (77: 1.06).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_839",
+    "b98",
+    "solo",
+    "model_compare_1317"
+   ],
+   "laps": [
+    10.74,
+    9.89,
+    9.94,
+    10.09,
+    10.12
+   ],
+   "sum5": 50.78,
+   "fault_t": [],
+   "auto_s": 60.4,
+   "battery_v": [
+    16.4,
+    16.2
+   ],
+   "loc_valid_pct": 99.6,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1308_extracted"
+  },
+  {
+   "run": "1217_1311",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b97",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b97.yaml",
+   "checkpoint": "results/rma_main1205/829/adapt/eval23M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "4d1ee25e",
+   "notes": "Build 97 (model 829@23M, 94 code) SOLO standing start. Laps 11.07 / 10.30 / 9.84 / 9.99 / 9.99 / 10.37. first5 51.19, laps 2-6 50.49, best lap 9.84, V 16.4->16.1, 0 VESC 0 HOLD, lost 8. Lap 1 hairpin entry 1.40, r->wheels 198 ms.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_829",
+    "b97",
+    "solo",
+    "model_compare_1317"
+   ],
+   "laps": [
+    10.32,
+    9.87,
+    10.01,
+    10.02,
+    10.39
+   ],
+   "sum5": 50.61,
+   "fault_t": [],
+   "auto_s": 71.2,
+   "battery_v": [
+    16.3,
+    16.1
+   ],
+   "loc_valid_pct": 99.3,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1311_extracted"
+  },
+  {
+   "run": "1217_1314",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b99",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b99.yaml",
+   "checkpoint": "results/rma_main1205/836/adapt/eval23M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "4d1ee25e",
+   "notes": "Build 99 (model 836@23M, 94 code) SOLO standing start. Laps 12.02 / 10.22 / 9.99 / 10.44 / 10.09 / 10.57 / 10.30 / 10.37. first5 52.76, best5 51.31, best lap 9.99, V 16.3->16.1 (below the 16.4 start rule), 0 VESC 0 HOLD, lost 10. Lap 1 hairpin: entry 2.08 + exit 1.25, slowed to 1.23 m/s at s 9 (~1 s lost). Loop slow (1.15).",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_836",
+    "b99",
+    "solo",
+    "model_compare_1317"
+   ],
+   "laps": [
+    10.24,
+    10.02,
+    10.47,
+    10.11,
+    10.59,
+    10.32,
+    10.39
+   ],
+   "sum5": 51.43,
+   "fault_t": [],
+   "auto_s": 103.0,
+   "battery_v": [
+    16.2,
+    16.1
+   ],
+   "loc_valid_pct": 98.6,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1314_extracted"
+  },
+  {
+   "run": "1217_1317",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b92",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b92.yaml",
+   "checkpoint": "results/rma_main1205/845/adapt/eval23M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "4d1ee25e",
+   "notes": "Build 92 (model 845@23M, 94 code) SOLO standing start. Laps 10.32 / 10.24 / 10.47 / 10.49 / 10.49 / 10.59 / 10.59 / 10.79 / 10.82. first5 52.01, best lap 10.24, V 16.1->15.9 (low pack, below swap level at the end), laps get slower through the run, 0 VESC 0 HOLD, lost 8. Lap 1 started past s 0 (start straight 0.55). Loop slowest (1.23), S2 1.33.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_845",
+    "b92",
+    "solo",
+    "model_compare_1317"
+   ],
+   "laps": [
+    10.35,
+    10.26,
+    10.49,
+    10.52,
+    10.52,
+    10.61,
+    10.62,
+    10.81,
+    10.85
+   ],
+   "sum5": 52.14,
+   "fault_t": [],
+   "auto_s": 106.7,
+   "battery_v": [
+    16.1,
+    15.7
+   ],
+   "loc_valid_pct": 99.2,
+   "auto_stops": 1,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1317_extracted"
   }
  ]
 }
