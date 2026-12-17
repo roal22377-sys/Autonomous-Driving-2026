@@ -242,6 +242,9 @@ class AgentNode(Node):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
         a[k] = st == 'true'
+    ar_ = float(self.get_parameter('loc_amb_refine').value or 0.0)
+    if ar_ > 0:
+      a['amb_refine'] = ar_                  # (12/17 P49) the first start search decides look-alike places by a full fit (localizer)
     self.get_logger().info(f'[preview] particle filter {a}')
     return a
   def __init__(self):
@@ -636,6 +639,19 @@ class AgentNode(Node):
     self.declare_parameter('ready_min_s', 30.0)
     self.declare_parameter('diag_top', 0)            # (12/17 05:15) [diag]: the N busiest processes of the car (0 = off)
     self.declare_parameter('ready_gaps', 0)          # (12/17 05:15) /drive gaps > ready_gap allowed per good second (0 = old)
+    # (12/17 edge-case audit) PREFLIGHT lines while the keyboard holds the car before the first release (with the [ready] lines, every
+    # preflight_s): battery (the VESC's own /sensors/core voltage reading; nothing is sent to the VESC) with a loud warning below
+    # preflight_bat_min V, and a FOREIGN PUBLISHER check: more publishers than ours on /scan /drive /teleop /odom /ackermann_cmd /key_vel
+    # /initialpose = another car / laptop on the same Wi-Fi with the same ROS_DOMAIN_ID (6) feeding this car (another LiDAR's scans,
+    # another team's /drive or keyboard stop, an RViz pose click). Log only; the battery subscription (raw, no decode) is removed at the
+    # release (nothing while driving). 0 = off
+    # (12/17 P49, car 0849: the start search said 'ambiguous' at the usual start spot, nobody was told a click was needed -> 23 s lost)
+    # > 0: a start the first search calls ambiguous is accepted when the best place leads every other one by this much after a full fit
+    # and explains >= 95 % of the scan. 0 = off (click, as before). Check on 12 car logs (cold search on 1715 driving scans round the
+    # course): >= 0.05 took 3 wrong places of 42, >= 0.08 0 of 11 -> not below 0.08; a loc_gui click always wins
+    self.declare_parameter('loc_amb_refine', 0.0)
+    self.declare_parameter('preflight_s', 5.0)
+    self.declare_parameter('preflight_bat_min', 16.4)
     # (12/17 Codex r190 C) torch intra-op threads for the policy (0 = torch default = all cores; the start-up window 10-24 s after the
     # first /drive is a whole-computer CPU shortage: the H2H detection process and the mux slow down too). Not set in any config yet
     self.declare_parameter('torch_threads', 0)      # no 'OK' before this long after the first /drive (start-up window +10..24 s)
@@ -1556,6 +1572,7 @@ class AgentNode(Node):
     self.teleop_sub = self.create_subscription(AckermannDriveStamped, self.get_parameter('teleop_topic').value,
                                                self.teleopCallback, 1)
     self.releaseInit()
+    self.preflightInit()
     self.odom_speed, self.odom_time = None, None
     if self.use_speed or self.obs_cfg['preview']['enabled']:
       # (12/16 18:30, Codex r172) newest only: with depth 10 a backlog after an executor stall was processed in a burst and the PF
@@ -3446,6 +3463,7 @@ class AgentNode(Node):
           R.retries = 0               # drove 10 s after an in-place restart: the next crash may retry again
         return False
       R.state, R.why, R.t0, R.carried, R.crash_scan, R.accepted, R.lost_t0 = 'hold', why, now, False, ranges.copy(), None, None
+      R.acc_log = None                  # (12/17 edge-case audit) the first accepted pose of this hold is logged at once
       R.n_hold += 1
       R.push_wait_log = False
       # (12/16 17:35, P19: the 1714 HOLD cut 3 -> 0 m/s at once -> VESC fault 4) the ramp starts at the command, cut only down to
@@ -3520,6 +3538,27 @@ class AgentNode(Node):
       # (12/16 22:00) the accepted pose belongs to this standing (Relocator.still: carried = motion > 6 cm / 2.5 deg by
       # scan-to-scan ICP; people, hands or a nudge around the standing car do not drop it)
       R.accepted = acc = None         # the scene changed since the accepted scan: search again
+      R.acc_log = None
+      self.get_logger().info('[race] accepted pose dropped: the car moved since that scan (searching again)')
+    if acc is not None and R.get('acc_log') is not acc and (R.get('acc_log') is None or now - R.get('acc_log_t', -1e9) >= 5.0):
+      # (12/17 edge-case audit, car 0720 HOLD 2: 11 s nose-in at a wall, 'prior ok' in the 1-s lines but no restart -- the prior tier
+      # needs pt_n passes IN A ROW and the passes in between failed 'lead 0.01-0.05') a line per accepted pose (<= 1 per 5 s): when / why
+      R.acc_log, R.acc_log_t = acc, now
+      lv_ = R.rel.last or {}
+      ip_ = not R.carried and (R.why.startswith('wheels') or R.why.startswith('driving') or R.why.startswith('pushing'))
+      rr_ = int(self.get_parameter('race_retries').value)
+      if teleop_active:
+        eta_ = 'held by the keyboard'
+      elif ip_ and R.retries >= rr_:
+        eta_ = f'no in-place retry left ({R.retries}/{rr_} used, < 10 s since the last one): restarts only after the car is moved'
+      elif ip_:
+        eta_ = (f"in-place restart in {max(0.0, float(self.get_parameter('race_retry_s').value) - (now - R.t0)):.1f} s"
+                + (' (front blocked: waits for a clear corridor)' if R.why.startswith('pushing') else ''))
+      else:
+        eta_ = f"restart in {max(0.0, float(self.get_parameter('race_min_hold').value) - (now - R.t0)):.1f} s"
+      self.get_logger().warn(f"[race] pose accepted after {now - R.t0:.1f} s holding ({lv_.get('tier', '-')} tier: {lv_.get('why', '-')}): "
+                             f"x {acc[0]:.2f} y {acc[1]:.2f} yaw {np.degrees(acc[2]):.0f} deg, standing {standing:.1f} s, "
+                             f"moved {int(R.carried)} -> {eta_}")
     if acc is None or teleop_active or now - R.t0 < float(self.get_parameter('race_min_hold').value):
       return True
     # (12/17 Codex r194 6.4) 'pushing a wall' (race_stuck push_gap) is a stuck reason like 'wheels' / 'driving': in-place retry delay
@@ -5268,6 +5307,7 @@ class AgentNode(Node):
     if not self.teleopActive():
       R['done'] = True
       self.get_logger().warn(f"[ready] released ({'after ' + str(R['ok']) + ' good s in a row' if R['ok'] else 'NOT ready: 0 good s in a row'})")
+      self.preflightEnd()
       return
     now = time.monotonic()
     if R['t0'] is None:
@@ -5314,6 +5354,68 @@ class AgentNode(Node):
       R['said'] = False
       self.get_logger().warn('[ready] NOT ready any more (timing / localization disturbed): wait')
     R.update(t0=now, cmd=0, gap=0, inval=0, pf0=self.pf_res_n)
+    self.preflightTick(now)
+
+  def preflightInit(self):
+    '''(12/17 edge-case audit) battery reading for the preflight lines: raw /sensors/core messages (decoded only for the line)'''
+    self.pfl = dict(t=None, bat=None, sub=None, typ=None, n=0)
+    if float(self.get_parameter('preflight_s').value or 0.0) <= 0 or float(self.get_parameter('preflight_bat_min').value or 0.0) <= 0:
+      return
+    try:
+      from vesc_msgs.msg import VescStateStamped
+      self.pfl['typ'] = VescStateStamped
+      self.pfl['sub'] = self.create_subscription(VescStateStamped, '/sensors/core',
+                                                 lambda m: self.pfl.__setitem__('bat', (m, time.monotonic())), 1, raw=True)
+    except Exception as e:                # noqa: BLE001 (log only: no battery line)
+      self.get_logger().warn(f'[preflight] no battery reading: {e!r}')
+
+  def preflightEnd(self):
+    '''the first release: the battery subscription goes (no callbacks while driving)'''
+    P_ = getattr(self, 'pfl', None)
+    if P_ is not None and P_.get('sub') is not None:
+      try:
+        self.destroy_subscription(P_['sub'])
+      except Exception:                   # noqa: BLE001
+        pass
+      P_['sub'] = None
+
+  def preflightTick(self, now):
+    '''(12/17 edge-case audit) while held before the first release, every preflight_s: battery volts + foreign publishers'''
+    P_ = getattr(self, 'pfl', None)
+    ps_ = float(self.get_parameter('preflight_s').value or 0.0)
+    if P_ is None or ps_ <= 0 or (P_['t'] is not None and now - P_['t'] < ps_):
+      return
+    P_['t'] = now
+    P_['n'] += 1
+    try:
+      bmin_ = float(self.get_parameter('preflight_bat_min').value or 0.0)
+      if bmin_ > 0 and P_.get('typ') is not None:
+        b_ = P_.get('bat')
+        if b_ is None:
+          self.get_logger().warn('[preflight] battery: no /sensors/core message yet (VESC driver up?)')
+        else:
+          from rclpy.serialization import deserialize_message
+          v_ = float(deserialize_message(b_[0], P_['typ']).state.voltage_input)
+          if v_ < bmin_:
+            self.get_logger().error(f'[preflight] BATTERY LOW {v_:.1f} V < {bmin_:.1f} V: change the pack before the race '
+                                    f'(12/17 runs started at 15.9-16.6 V; lower = less punch out of the hairpins)')
+          elif P_['n'] == 1 or P_['n'] % 4 == 0:
+            self.get_logger().info(f'[preflight] battery {v_:.1f} V (>= {bmin_:.1f} V)')
+      exp_ = (('/scan', 1), ('/drive', 1), ('/teleop', 1), ('/odom', 1), ('/ackermann_cmd', 1), ('/key_vel', 1), ('/initialpose', 1))
+      bad_ = []
+      for t_, n_ in (exp_ if callable(getattr(self, 'count_publishers', None)) else ()):   # (PC replay stand-ins: no graph)
+        c_ = int(self.count_publishers(t_))
+        if c_ > n_:
+          bad_.append(f'{t_} {c_} (ours {n_})')
+      if bad_:
+        self.get_logger().error('[preflight] FOREIGN PUBLISHERS on our topics: ' + ', '.join(bad_)
+                                + ' -> another car / laptop on this Wi-Fi with ROS_DOMAIN_ID '
+                                + str(os.environ.get('ROS_DOMAIN_ID', '0')) + ' (or a 2nd keyboard / a leftover process): '
+                                'tell the lab before r (/key_vel 2 = a second key_teleop, e.g. drive_session.sh --teleop)')
+      elif P_['n'] == 1:
+        self.get_logger().info('[preflight] topics: no foreign publishers (one each on /scan /drive /teleop /odom /ackermann_cmd)')
+    except Exception as e:                # noqa: BLE001 (log only)
+      self.get_logger().warn(f'[preflight] check failed: {e!r}', throttle_duration_sec=10.0)
 
   def policy_to_car_speed(self, v):
     '''policy [min_speed, cap] -> car [speed_min, cap], linear; identity when the remap is off'''
@@ -5418,6 +5520,8 @@ class AgentNode(Node):
     dt = time.monotonic() - t0
     self.start_try = time.monotonic()
     self.start_wait = 0.0 if self.carpv.hyps else max(0.5, 2.0 * dt)
+    if msg is not None:
+      self.start_note = (bool(ok), hint is not None, str(msg))     # (12/17 P49) for the operator line (startNote)
     if msg is None:
       return
     if hint is not None and click is not None and self.pose_hint is click:
@@ -5442,8 +5546,28 @@ class AgentNode(Node):
     # one call site per severity: rclpy (Foxy) raises if the same line logs at another severity (11/25 review)
     if ok:
       self.get_logger().info(f'[preview] {msg} ({dt:.2f} s, in the background)')
+      if not (getattr(self, 'rdy', None) or {}).get('done', True):    # (12/17 P49) before the first release only
+        q_ = self.carpv.loc.pose
+        self.get_logger().warn('[ready] POSE FOUND ' + ('from your click' if hint is not None else 'AUTOMATICALLY')
+                               + f': x {q_[0]:.2f} y {q_[1]:.2f} heading {np.degrees(q_[2]):.0f} deg'
+                               + ('' if hint is not None else ' -> check it in loc_gui; wrong = click the right place (the click wins)'))
     else:
       self.get_logger().error(f'[preview] {msg} ({dt:.2f} s, in the background)', throttle_duration_sec=2.0)
+
+  def startNote(self):
+    '''(12/17 P49) without a pose there is no /drive, so no [ready] line: tell the operator every 3 s whether a click is needed'''
+    if (getattr(self, 'rdy', None) or {}).get('done', True):
+      return
+    n_ = getattr(self, 'start_note', None)
+    if getattr(self, 'click_pending', None) is not None:
+      t_ = 'searching near your click'
+    elif n_ is None:
+      t_ = 'searching the start pose (first search, a few s): no click needed yet'
+    elif 'ambiguous' in n_[2]:
+      t_ = 'CLICK NEEDED: several places on the course look like this one -> click where the car stands in loc_gui'
+    else:
+      t_ = 'CLICK NEEDED: the search found no reliable pose -> click where the car stands in loc_gui'
+    self.get_logger().warn(f'[ready] NOT OK: no pose yet. {t_}', throttle_duration_sec=3.0)
 
   def trackPreview(self, scan_msg):
     '''localization + preview features (utils/localizer.CarPreview); None until the start pose is found'''
@@ -5453,6 +5577,7 @@ class AgentNode(Node):
     ranges = np.asarray(scan_msg.ranges, np.float64)
     angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
     if not self.carpv.started:
+      self.startNote()
       # the start search runs in a background thread (12/02: on Qualify1202 one search took 2.4 s on the Jetson and
       # blocked this node: clicks and /odom were not handled, the car could not even start). Meanwhile the LiDAR-only
       # fallback drives (scanCallback); a click (/initialpose) is used by the next search, which starts at once.
