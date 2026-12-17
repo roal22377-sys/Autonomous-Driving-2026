@@ -157,6 +157,13 @@ class ParticleLocalizer(ScanLocalizer):
                                 # 12/11 logs 1329 / 1336 / 1342 / 1350 on their own map: identical (never lost)
         gate_xy=0.8, gate_xy_per_m=0.12, gate_yaw=0.5, gate_yaw_per_m=0.03, gate_global_m=15.0,
         gate_yaw_scale=0.78,    # dead reckoning above yaw_scale_v: the car turns ~0.78 of the odom yaw (yaw_scale range)
+        offmap_mask=(),         # (12/17 P49, car 0811: 101 'localization lost' bursts with the opponent car close, 1 of 101 with an H2H
+                                # target <= 6 m) (r_near, d_off, min_run, max_span, frac_max): scan points <= r_near m from the laser that
+                                # are > d_off m from every map wall AND > d_off m in front of the map's wall along the beam at the
+                                # pose predicted by the odometry, in runs of >= min_run beams spanning <= max_span m (object-sized,
+                                # not a whole wall seen off by a pose error), are left out of the filter, ICP and the explained share;
+                                # none when more than frac_max of the beams would go (a stale map / wrong prediction) or while lost.
+                                # () = off
         seed=0)
 
     def __init__(self, map_dir, laser_x=0.13, **cfg):
@@ -228,6 +235,8 @@ class ParticleLocalizer(ScanLocalizer):
         n = self.pf['n_beams']
         a_all = np.asarray(angles, float)
         idx = np.linspace(0, len(a_all) - 1, n).round().astype(int)
+        if getattr(self, '_drop_nan', False):    # (P49 offmap_mask) masked beams (NaN) leave the filter, not 'no return'
+            idx = idx[~np.isnan(np.asarray(ranges, float)[idx])]
         r = np.asarray(ranges, float)[idx]
         a = a_all[idx]
         hit = np.isfinite(r) & (r > self.cfg['r_min']) & (r < self.pf['max_range'])
@@ -414,6 +423,48 @@ class ParticleLocalizer(ScanLocalizer):
         syaw = float(np.sqrt(np.sum(w * wrap(self.parts[:, 2] - yaw) ** 2)))
         return np.array([x, y, yaw]), sxy, syaw
 
+    def _offmap(self, ranges, angles, pred):
+        """(P49) bool mask of the beams to leave out (see PF_DEFAULT offmap_mask) at the odometry-predicted pose pred"""
+        r_near, d_off, min_run, max_span, fmax = (float(x) for x in self.pf['offmap_mask'])
+        r = np.asarray(ranges, float)
+        a = np.asarray(angles, float)
+        val = np.isfinite(r) & (r > self.cfg['r_min']) & (r < self.pf['max_range'])
+        near = val & (r <= r_near)
+        if not near.any():
+            return None
+        c, s_ = np.cos(pred[2]), np.sin(pred[2])
+        lx, ly = pred[0] + self.laser_x * c, pred[1] + self.laser_x * s_
+        idx = np.nonzero(near)[0]
+        th = pred[2] + a[idx]
+        P = np.column_stack([lx + r[idx] * np.cos(th), ly + r[idx] * np.sin(th)])
+        d, _ = self.nn.query(P, distance_upper_bound=d_off)
+        cand = idx[~np.isfinite(d)]
+        if not len(cand):
+            return None
+        exp, on = self._expected(np.asarray(pred, float)[None], a[cand])
+        if not on[0]:
+            return None
+        front = r[cand] < exp[0].astype(float) * self.gres - d_off
+        cand = cand[front]
+        if not len(cand):
+            return None
+        out = np.zeros(len(r), bool)
+        # runs of neighbouring candidate beams (gaps of <= 2 beams), object-sized
+        brk = np.nonzero(np.diff(cand) > 3)[0]
+        starts, ends = np.r_[0, brk + 1], np.r_[brk, len(cand) - 1]
+        for i0, i1 in zip(starts, ends):
+            if i1 - i0 + 1 < min_run:
+                continue
+            j0, j1 = cand[i0], cand[i1]
+            p0 = np.array([r[j0] * np.cos(a[j0]), r[j0] * np.sin(a[j0])])
+            p1 = np.array([r[j1] * np.cos(a[j1]), r[j1] * np.sin(a[j1])])
+            if float(np.hypot(*(p1 - p0))) <= max_span:
+                out[cand[i0:i1 + 1]] = True
+        if out.sum() > fmax * max(int(val.sum()), 1):
+            self.pf_stats['offmap_cap'] = self.pf_stats.get('offmap_cap', 0) + 1
+            return None
+        return out
+
     def step(self, ranges, angles, odom):
         '''odom: (x, y, yaw) of the wheel odometry at this scan. returns (pose, valid, info)'''
         if self.pose is None or self.parts is None:
@@ -464,6 +515,18 @@ class ParticleLocalizer(ScanLocalizer):
                     self.w[j] = np.median(self.w)
                     self.w /= self.w.sum()
         self.last_odom_prev = odom.copy()
+        self._drop_nan = False
+        if p['offmap_mask'] and not self.lost and self.pose is not None:
+            try:
+                m_ = self._offmap(ranges, angles, compose(np.asarray(self.pose, float), rel))
+            except Exception:                        # noqa: BLE001 (never break the filter)
+                m_ = None
+            if m_ is not None and m_.any():
+                ranges = np.array(ranges, float, copy=True)
+                ranges[m_] = np.nan
+                self._drop_nan = True
+                info['offmap_n'] = int(m_.sum())
+                self.pf_stats['offmap_scans'] = self.pf_stats.get('offmap_scans', 0) + 1
         self._motion(rel, speed)
         obs, ba = self._beams(ranges, angles, rel * (0.025 / dt))
         logw = self._weigh(obs, ba) + np.log(np.maximum(self.w, 1e-300))

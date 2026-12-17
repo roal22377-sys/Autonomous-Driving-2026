@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+_SDBG = bool(__import__('os').environ.get('AGENT_STAGE_DBG'))   # (12/17 P49) speed-stage trace for the simulator (default off)
 import threading
 sim_path = 'src/f1tenth'
 sys.path.append(sim_path)
@@ -234,6 +235,9 @@ class AgentNode(Node):
       v = float(self.get_parameter('pf_' + k).value)
       if v >= 0:
         a[k] = v
+    om_ = str(self.get_parameter('pf_offmap_mask').value or '').strip()
+    if om_:                                  # (12/17 P49) leave object-sized off-map points near the car out of the filter
+      a['offmap_mask'] = tuple(float(q) for q in om_.split(','))
     for k in ('stuck_test', 'dir_prior', 'ms_check', 'gate'):
       st = str(self.get_parameter('pf_' + k).value).lower()
       if st in ('true', 'false'):
@@ -291,6 +295,9 @@ class AgentNode(Node):
     # (12/13) pf_gate (default true in the code): while lost for < 15 m, re-finds only near the pose dead-reckoned from the
     # last valid one (run 1900: the course-wide search took the 180 deg look-alike pose on a stale map -> wall)
     self.declare_parameter('pf_gate', 'default')
+    # (12/17 P49, car 0811: the opponent car's points pulled the PF, 101 'localization lost' in bursts while it was close)
+    # pf_offmap_mask 'r_near,d_off,min_run,max_span,frac_max' (utils/localizer_pf.py PF_DEFAULT offmap_mask); '' = off
+    self.declare_parameter('pf_offmap_mask', '')
     # (12/13) localization lost longer than lost_cap_after [s] -> speed at most lost_cap [m/s] (the model keeps driving on
     # LiDAR with a zero preview). 0 = off
     self.declare_parameter('lost_cap', 0.0)
@@ -809,6 +816,14 @@ class AgentNode(Node):
     # (12/17 P43, v2 only) while driving (last output > wheels + 0.3) below vesc_shape_vmax the output falls at most this much per
     # message [m/s] (0 = off): a one-message set-point drop >= 0.9 at +30 A = fault 4 in 4 of 40 car cases (0 of 13 at 0.5-0.9)
     self.declare_parameter('vesc_shape_drive_drop', 0.7)
+    # (12/17 P48, car 0853 t 84.86 + all 23 logs of 12/17) LOW-SPEED BRAKE GAP 'v,gap' (v2 only; '' = off): below v m/s wheel speed,
+    # while a NODE stop brakes (race HOLD, the H2H cap / stop, a zeroing stage; never the policy's own braking: solo laps untouched)
+    # and not an H2H emergency (urgent 2 / cap_emerg), the set point stays >= wheel - gap. The VESC speed PID brakes
+    # with a current that grows with (wheel - set point): the 12 low-speed fault-4 cuts of 12/17 all came 0.2-1.2 s into a held brake
+    # with the set point 0.52-1.01 below the wheels (median ~0.9; 0853 race HOLD 2: 2 m/s^2 set-point ramp, wheel 1.35 / set 0.57),
+    # fault-free braking at 1.0-2.5 m/s: p50 0.40, p90 0.72. Solo laps: hairpin braking stays above 2.0 m/s (0 / 0 / 9 messages
+    # touched in 0610 / 0716 / 0454). Slew / rate limits do not bound this gap (0403: 4 faults in the 3 m/s^2 'low' stage)
+    self.declare_parameter('vesc_shape_low_gap', '')
     # (12/17 P44, run 70) H2H CAP RAMP in the VESC shaper v2 (opt-in, default off = 66b): while the H2H cap binds (cap < the command it
     # cuts) the published set point never steps down: it falls at h2h_cap_ramp_a from min(last output, wheel + 0.1) (the drive part
     # above the wheels <= vesc_shape_drive_drop per message), never below h2h_cap_ramp_floor while the wheels turn above
@@ -1050,6 +1065,11 @@ class AgentNode(Node):
     self.declare_parameter('race_start_gate_restart', 0.0)
     self.declare_parameter('race_start_gate_age', 0.0)   # [s] 0 = the validity age gate only (loc_max_age)
     self.declare_parameter('race_start_gate_max', 10.0)
+    # (12/17 P47, car 0811 + user: 'in the final the car must start on r at once') race_start_gate_recent [s]: at the `r` LAUNCH, standing,
+    # with a valid pose seen within this many seconds, the pose hold ends after race_start_gate_recent_max s (a PF that just dropped one
+    # tick near the opponent car does not hold the start up to race_start_gate_max). A pose lost for longer keeps the full hold. 0 = old
+    self.declare_parameter('race_start_gate_recent', 0.0)
+    self.declare_parameter('race_start_gate_recent_max', 1.0)
     # (12/17 P41) LOST HOLD: in the race-line windows lost_hold_win 'a:b,...' [m of s] the speed command may not rise above the last
     # command sent with a valid preview not older than lost_hold_age s, while the preview is invalid or older (0358 lap 1: a 0.3 s
     # PF dropout at s 5.8 -> the PF flickered valid / invalid every other scan and the policy re-accelerated 1.9 -> 4.2 m/s into the
@@ -1097,6 +1117,11 @@ class AgentNode(Node):
     self.declare_parameter('hold_log_s', 2.0)
     self.declare_parameter('lost_stop_max', 5.0)
     self.declare_parameter('race_start_obj_max', 15.0)
+    # (12/17 P47, car 0811 + user: 'in the final the car must start on r at once, even with the opponent nearby') race mode, the `r`
+    # LAUNCH only (the keyboard handed over and the car has not driven yet: start gate armed 'launch'): the forward-clearance hold
+    # (object or not) ends after race_launch_clear_max s; the H2H stop / trailing cap still holds behind a car. Restarts after a crash
+    # and standstills in the race keep start_clear_max / race_start_obj_max. 0 = off (old)
+    self.declare_parameter('race_launch_clear_max', 0.0)
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     # (12/17 restart, car 0403 HOLD 1: stuck next to a box, the pose was found after 2 s, the in-place restart came at 8 s) in place,
@@ -2623,6 +2648,8 @@ class AgentNode(Node):
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
       self.cb_sec = 'speed stages'
+    if _SDBG:
+      self.sdbg = ([] if 'in' == 'in' else getattr(self, 'sdbg', [])) + [('in', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
     if self.pulse_cfg is not None and not fb_now and preview is not None and preview[-1] > 0.5 \
        and self.carpv is not None and self.carpv.hint is not None:
@@ -2700,6 +2727,8 @@ class AgentNode(Node):
           self.get_logger().info(f'[race] gentle restart done after {d_rs:.1f} m')
         else:
           action[1] = min(float(action[1]), float(self.car_to_policy_speed(rc_)))
+    if _SDBG:
+      self.sdbg = ([] if 'race' == 'in' else getattr(self, 'sdbg', [])) + [('race', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/13) no braking below nobrake_below (coast instead; off by default)
     if self.nobrake_below > 0 and self.odom_speed is not None:
       hh = getattr(self, 'h2h', None)
@@ -2738,6 +2767,8 @@ class AgentNode(Node):
         if float(action[1]) < lim:
           action[1] = lim
           self.onset_hits += 1
+    if _SDBG:
+      self.sdbg = ([] if 'guards' == 'in' else getattr(self, 'sdbg', [])) + [('guards', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     v_guard = float(action[1])            # the command after the VESC guards (the stages below may only raise it)
     self.s2_now = False
     if bool(self.get_parameter('s2_trim').value):
@@ -2818,6 +2849,8 @@ class AgentNode(Node):
         self.slip_row = None
         self.slip.cancel('error')
         self.get_logger().error(f'[slip] shaping failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'floors' == 'in' else getattr(self, 'sdbg', [])) + [('floors', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     tc_ = getattr(self, 'tc_vc', None)
     if tc_ is not None:                   # (12/16 r153) no floor / push above the ceiling; a guard-limited brake ramp is left alone
       action[1] = min(float(action[1]), max(tc_, v_guard))
@@ -2913,6 +2946,10 @@ class AgentNode(Node):
         lim_ = float(self.get_parameter('start_clear_max').value)
         if getattr(self, 'start_block_obj', False):
           lim_ = max(lim_, om_) if om_ > 0 else float('inf')
+        lcm_ = float(self.get_parameter('race_launch_clear_max').value or 0.0)
+        sg_ = getattr(self, 'sg', None)
+        if lcm_ > 0 and getattr(self, 'race', None) is not None and sg_ and sg_.get('launch'):
+          lim_ = min(lim_, lcm_)                      # (12/17 P47) the `r` launch: at most race_launch_clear_max s
         if not blocked:
           self.start_block_t0 = None
         elif getattr(self, 'start_block_t0', None) is None:
@@ -2969,6 +3006,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.launch['state'] = 'done'
         self.get_logger().error(f'[rule] launch_test failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'tc_start' == 'in' else getattr(self, 'sdbg', [])) + [('tc_start', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     vc_ = getattr(self, 'h2h_vc', None)
     if vc_ is not None and float(action[1]) > vc_ + 1e-3:
       # (12/16, r131 P0) the slew could hold the command above the H2H cap (a cap of 0 after 1 m/s gave 0.775, then the kick 2 m/s)
@@ -3004,6 +3043,8 @@ class AgentNode(Node):
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.gg_row = None
         self.get_logger().error(f'[grip] guard failed: {e!r}', throttle_duration_sec=2.0)
+    if _SDBG:
+      self.sdbg = ([] if 'h2hvc_grip' == 'in' else getattr(self, 'sdbg', [])) + [('h2hvc_grip', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.prev_speed_cmd, self.prev_cmd_time = float(action[1]), now_t
     if lh_on:
       self.lostHoldPost(float(action[1]), time.monotonic())   # (12/17 P41 lost hold) settled reference / running minimum
@@ -3057,6 +3098,8 @@ class AgentNode(Node):
         # (12/16 P20) no steering swings while held at 0 m/s; (r174 A4) straight, not the last moving steer (a rearstart held
         # 0.457 rad from the last swerve -> the restart would launch sideways); the policy steers again with the first command
         action[0] = 0.0
+    if _SDBG:
+      self.sdbg = ([] if 'kick_gate' == 'in' else getattr(self, 'sdbg', [])) + [('kick_gate', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     self.cb_sec = 'publish'
     # publish drive (low-speed mode: the car gets the stretched speed, the history keeps the policy's)
     msg = AckermannDriveStamped()
@@ -3944,7 +3987,7 @@ class AgentNode(Node):
   def sgArm(self, why):
     '''(12/17 P41) a new start (race RESTART): the gate watches the pose again until the car drives'''
     G = self.__dict__.setdefault('sg', self.sgNew())
-    G.update(armed=True, why=why, h0=None, t_last=None, tripped=False, hold_t0=None, n=0)
+    G.update(armed=True, why=why, h0=None, t_last=None, tripped=False, hold_t0=None, n=0, launch=(why == 'launch'))
 
   def startGate(self, action, preview, lost_for, teleop_active, now_m):
     '''(12/17 P41, Codex r196) see race_start_gate. action = (steering, speed [policy units]) about to be published'''
@@ -3958,6 +4001,12 @@ class AgentNode(Node):
       G['h0'] = None                      # no tick for > 0.3 s (stall / no preview): the valid run starts again (does not close the gate)
     G['t_last'] = now_m
     G['h0'] = (G['h0'] if G['h0'] is not None else now_m) if ok_ else None
+    if ok_:
+      G['ok_last'] = now_m                # (P47) the last tick with a valid, fresh pose
+    if teleop_active:
+      G['launch'] = True                  # (P47) an `r` launch is coming: race_launch_clear_max applies until the car drives
+    elif abs(float(self.odom_speed or 0.0)) >= 0.5:
+      G['launch'] = False
     if not ok_:
       G['bad'] = why_
     if not G['armed']:
@@ -3988,6 +4037,15 @@ class AgentNode(Node):
     if G['hold_t0'] is None:
       G['hold_t0'], G['n'] = now_m, 0
       self.get_logger().warn(f"[race] start gate ({G['why']}): {G['bad']} -> no start until the pose is valid {need:.1f} s in a row")
+    rec_ = float(P('race_start_gate_recent') or 0.0)
+    if rec_ > 0 and G['why'] == 'launch' and abs(float(self.odom_speed or 0.0)) < 0.3 and G.get('ok_last') is not None \
+       and now_m - float(G['ok_last']) <= rec_ and now_m - G['hold_t0'] >= float(P('race_start_gate_recent_max') or 0.0):
+      # (12/17 P47) the pose was valid < race_start_gate_recent s ago and the car stands where it was: start now
+      G['holds'].append((G['why'] + ' (recent pose)', now_m - G['hold_t0']))
+      self.get_logger().warn(f"[race] start gate released after {now_m - G['hold_t0']:.1f} s held ({G['why']}): the pose was valid "
+                             f"{now_m - float(G['ok_last']):.1f} s ago and the car stands ({G['bad']}; race_start_gate_recent)")
+      G.update(armed=False, tripped=False, hold_t0=None)
+      return
     if now_m - G['hold_t0'] > float(P('race_start_gate_max') or 0.0) > 0:
       G['holds'].append((G['why'] + ' (max)', now_m - G['hold_t0']))
       self.get_logger().error(f"[race] start gate released after {now_m - G['hold_t0']:.1f} s held: the pose is still not stable "
@@ -5809,6 +5867,8 @@ class AgentNode(Node):
             pose, valid, info = held
           else:
             pose, valid, info = self.carpv.loc_step(ranges, angles, odom, stamp)
+            if os.environ.get('REPLAY_PF_MS'):       # (tools/agent_replay.py only) the car's slower PF step (Jetson ~60-100 ms)
+              time.sleep(float(os.environ['REPLAY_PF_MS']) * 1e-3)
             st0_, now_l = getattr(self, 'sh_still0', None), time.monotonic()
             res_l = float(info.get('res', np.nan)) if isinstance(info, dict) else np.nan
             good_l = bool(valid) and pose is not None and np.isfinite(res_l) and 0.0 <= res_l < 0.03
@@ -6709,6 +6769,17 @@ class AgentNode(Node):
         self.cr_cap_mono, self.cr_vc = mo_, float(self.h2h_vc)
       if mo_ - (getattr(self, 'cr_cap_mono', None) or -1e9) < 0.15:     # (a one-scan cap gap does not end the ramp: 0537 t 218.81)
         out = self.capRamp(cmd, out, prev, vw, dt, mo_)
+    lg_ = str(gp_('vesc_shape_low_gap') or '').strip()
+    if lg_ and fresh:
+      lgv_, lgg_ = (float(q) for q in lg_.split(',')[:2])
+      rc_ = getattr(self, 'race', None)
+      node_ = ((rc_ is not None and getattr(rc_, 'state', '') == 'hold')                  # race HOLD (stuck / crash / lost)
+               or mo_ - (getattr(self, 'h2h_bind_mono', None) or -1e9) < 0.15            # the H2H cap / stop cut the command
+               or bool(getattr(self, 'zero_why', None)))                                  # a node stage zeroed it (start gate, ...)
+      if node_ and 0.3 < vw < lgv_ and urg_ < 2 and self.vs_stage != 'cap_emerg' and out < vw - lgg_:
+        out = vw - lgg_                            # (12/17 P48) brake with at most lgg_ below the wheels at low speed
+        self.vs_stage = (self.vs_stage + '+' if self.vs_stage else '') + 'lowgap'
+        self.vs_lowgap_n = getattr(self, 'vs_lowgap_n', 0) + 1
     # debounce (any wheel speed below deb_v, also standing): stop / start / stop within deb_t -> the next start waits
     deb_t = float(gp_('vesc_shape_deb_t'))
     if deb_t > 0:

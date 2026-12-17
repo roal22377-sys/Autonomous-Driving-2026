@@ -743,6 +743,8 @@ class H2H:
         gmin_ = q_[6] if len(q_) > 6 else 0.0
         fmin_ = q_[7] if len(q_) > 7 else 0.0
         s0, d0 = float(tr.hs[-1]), float(tr.hd[-1])
+        th_ = self.sm.cfg.get('cap_persist_thin')       # (P49) [size_min thin, radius m] or None
+        thin_ = (float(th_[0]), float(th_[1])) if th_ else None
         lat_ = getattr(self, 'persist_lat', [])
         lat_ = [z for z in lat_ if t - z[2] <= 2.0]
         for k_, z in enumerate(lat_):
@@ -758,6 +760,11 @@ class H2H:
             if t - st_ > win_ or not len(D):
                 continue
             m = (np.abs(wrap_s(D[:, 0] - s0, L)) <= rs_) & (np.abs(D[:, 1] - d0) <= rd_) & (D[:, 2] >= smin_) & (D[:, 3] >= fmin_)
+            if thin_ is not None:
+                # (12/17 P49 person) a thin object (a leg: track size 0.09) counts when it stands STILL: dets thin_[0]..size_min
+                # within thin_[1] m of the track's position (the 0716 loop-entry ghost, size 0.16, jumped 0.3-0.6 m per scan)
+                ds_ = np.abs(wrap_s(D[:, 0] - s0, L))
+                m = m | ((ds_ <= thin_[1]) & (np.abs(D[:, 1] - d0) <= thin_[1]) & (D[:, 2] >= thin_[0]) & (D[:, 3] >= fmin_))
             if m.any():
                 ts_.append(st_)
         ok_ = len(ts_) >= n_ and (max(ts_) - min(ts_)) >= span_ if ts_ else False

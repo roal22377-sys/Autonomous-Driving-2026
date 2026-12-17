@@ -256,6 +256,12 @@ def main():
         np.save(os.environ['REPLAY_DRV_OUT'], np.array([(m.header.stamp, m.drive.steering_angle, m.drive.speed) for m in drv], float))
     if getattr(node, 'mask_side_on', False) or float(getattr(node, 'mask_trail', 0.0) or 0.0) > 0:   # (12/17 P46 / P48) policy-input masking counters
         print(f"[replay] mask: scans {getattr(node, 'mask_n', 0)}, beams {getattr(node, 'mask_beams', 0)}")
+    try:                                              # (12/17 P49) particle-filter counters
+        lc_ = node.carpv.loc
+        print(f"[replay] pf: stats {dict(getattr(lc_, 'stats', {}))}, pf_stats "
+              f"{ {k: v for k, v in dict(getattr(lc_, 'pf_stats', {})).items() if not isinstance(v, list)} }")
+    except Exception:                                 # noqa: BLE001
+        pass
     if getattr(node, 'pp_guard_n', 0):                # (12/17 P48) trail steering guard steps
         print(f"[replay] pp guard: steps {getattr(node, 'pp_guard_n', 0)}")
     if os.environ.get('REPLAY_PP_OUT'):

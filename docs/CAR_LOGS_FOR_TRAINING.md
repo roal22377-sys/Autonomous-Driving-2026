@@ -83,3 +83,5 @@
 - 12/17 06:10 / 06:15: run_1217_0610 (71, 755, 13 laps, best window 49.79 s, H2H ghost caps), run_1217_0615 (72, 753, 56.25 s, 1 VESC, 1 crash, ghost caps); disk-IO files in the extracted dirs.
 - 12/17 07:16 / 07:20: run_1217_0716 (73, b70 + 755, 10 laps, 50.29 standing / 49.71 best window, low pack, topH thread record), run_1217_0720 (70, b70 + 675, 52.23, low pack, H2H object test: loop-exit contact, HOLD x2).
 - 12/17 08:11: run_1217_0811 (73, 755, grid off, solo best 9.82 + H2H with the opponent car; PF loss bursts near the opponent; start gate holds) + run 76 node log.
+- 12/17 08:53: run_1217_0853 (77, 767, real opponent car ahead, following OK, 3 HOLDs on the top straight, loop-exit contact, 1 VESC).
+- 12/17 08:49: run_1217_0849 (77, 767, SOLO, 49.94 s laps 1-5 / 49.52 laps 2-6, 0 ghosts, 0 VESC) = best of the day.
