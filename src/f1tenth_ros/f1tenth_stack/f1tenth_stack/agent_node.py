@@ -1219,7 +1219,7 @@ class AgentNode(Node):
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
     # h2h_onset_soft 'drop m/s,n cycles' [,level[,gap m]] (e.g. '0.3,2,3,2.0'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
-    # exempt: the car's fault at 1045 t 339.9 WAS level 2) and below `gap` m (centre gap, default 2.0) / without a measured gap. Only softens the first n commands of a new H2H limit
+    # exempt: the car's fault at 1045 t 339.9 WAS level 2) and below `gap` m (centre gap, default 2.0; more when the stop from this speed needs more) / without a measured gap. Only softens the first n commands of a new H2H limit
     self.declare_parameter('h2h_onset_soft', '')
     on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
     self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2]), float((on_.split(',') + ['2', '2.0'])[3])) if on_ else None
@@ -2412,7 +2412,9 @@ class AgentNode(Node):
       rv_, rm_p = float(rq_[0]), float(rq_[1])
       if self.rr_dist == 0.0 and len(rq_) > 2:     # 's0:s1': only for a restart inside this part of the lap (sim: loop 4 -> 0 of 6, S no gain)
         s_rr = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds) if self.carpv is not None and self.carpv.hint is not None else -1.0
-        if not float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1]):
+        in_ = float(rq_[2].split(':')[0]) <= s_rr <= float(rq_[2].split(':')[1])
+        self.get_logger().info(f"[race] restart at s {s_rr:.1f}: line-following steering {'ON' if in_ else 'off (outside ' + rq_[2] + ')'}")
+        if not in_:
           self.rr_dist = None
     if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
       self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
@@ -6832,8 +6834,9 @@ class AgentNode(Node):
     if getattr(self, 'h2h_urgent', 0) >= self.on_cfg[2] or float(action[1]) < float(vc) - 1e-3:
       return
     gap = ((getattr(self.h2h, 'res', None) or {}).get('cap_by') or {}).get('gap')
-    if gap is None or float(gap) < self.on_cfg[3]:
-      return
+    v_ = float(self.odom_speed)
+    if gap is None or float(gap) < max(self.on_cfg[3], 0.7 + 0.1 * v_ + v_ * v_ / 9.0):
+      return                                # no room to spare: full braking at once (sim: seen at 2.6 m at 4.5 m/s)
     fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
     if float(self.odom_speed) > 1.0 and fl > float(action[1]):
       self.on_n = getattr(self, 'on_n', 0) + 1

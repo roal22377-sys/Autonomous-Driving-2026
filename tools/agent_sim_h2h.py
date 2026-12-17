@@ -564,7 +564,10 @@ def run_sit(a):
     Scan = AR._msg(header=AR._msg(stamp=0.0), ranges=None, angle_min=float(CAR_A0), angle_increment=float(CAR_INC), range_max=30.0)
     S_LIST = [1.0, 5.0, 7.5, 9.0, 11.0, 13.5, 15.0, 17.0, 22.0, 28.0, 31.0, 34.0, 37.0, 40.0, 43.0, 46.0]
     results = []
+    only_, tag0_ = os.environ.get('RUN_ONLY', ''), a.tag    # (12/17) RUN_ONLY=3: every run repeats placement 3 (tag + _k0, _k1, ...)
     for r in range(a.runs):
+        if only_:
+            a.tag, r = f'{tag0_}_k{r}', int(only_)
         ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[], line=line)
         if a.paired:                                # (12/16) run r starts the same in every config
             rng = np.random.default_rng(a.seed * 1000 + r)
