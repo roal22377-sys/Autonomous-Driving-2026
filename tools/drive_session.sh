@@ -64,13 +64,13 @@ AGENT_PRE=${AGENT_THREAD_ENV:+$AGENT_THREAD_ENV && }
 # (12/17 edge-case audit, LINK LOSS) every car process runs in an `ssh -t` tab; when that ssh session ends (Wi-Fi gone > 15 s and back:
 # the laptop answers the car's next packet with a reset; a tab or the window closed; the laptop crashed) sshd hangs up the tab's
 # terminal and SIGHUP killed bringup (VESC driver, LiDAR, mux, watchdog), the agent, the keyboard and the bag at once = the car
-# stops mid-race, and nobody may press a key again. KEEP_ON_HUP=1 (default): those 4 tabs ignore SIGHUP (`trap "" HUP`, inherited
+# stops mid-race, and nobody may press a key again. KEEP_ON_HUP=1 (NOT the default: the user decides): those 4 tabs ignore SIGHUP (`trap "" HUP`, inherited
 # by every child): they keep running after the laptop link is gone (lab test: a node logging 20 lines/s to the hung-up terminal and
 # ros2 launch + child kept publishing; without the trap all died at once). key_teleop keeps its state: held by s = keeps holding
 # (never released by a lost link), released by r = stays silent. STOP the car: s in the TELEOP tab, or tools/today.sh end
 # (pkill on the car) -- closing the laptop window does NOT stop it any more. After a link loss: tools/drive_session.sh --teleop
-# opens a new keyboard (s = stop). KEEP_ON_HUP=0 = old (everything dies with its tab).
-KEEP_ON_HUP=${KEEP_ON_HUP:-1}
+# opens a new keyboard (s = stop). KEEP_ON_HUP=0 (default) = old: everything dies with its tab, closing the laptop window stops the car.
+KEEP_ON_HUP=${KEEP_ON_HUP:-0}
 HUP_PRE=""
 [ "$KEEP_ON_HUP" = 1 ] && HUP_PRE='trap "" HUP; '
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
