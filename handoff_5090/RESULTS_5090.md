@@ -14,6 +14,15 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **09:15 — ACK NEWS 09:06 (767@38M confirmed). First reads of the r201 recipes vs 767@38M** (paired HP-S2 s 4.8-17.3, 64 runs; median / p90 per
+  (run, lap) pass; loop entry = loop-table speed s 29-31; 767@38M: HP-S2 4.150 / 4.250 unstressed, 4.150 / 4.275 stressed, loop entry 6.33):
+  | run (recipe) | HP-S2 paired dt (unstr. / stressed) | HP-S2 med / p90 (unstr.) | loop entry | unstressed 64 / stressed 64 / P24 32 |
+  | 789@25M (team D) | -0.022 (-0.036 .. -0.009) / -0.019 (CI over 0) | 4.125 / 4.225 | 6.36 (13M) | 62/64 (start, s 7.2 lap 5) / 62/64 / - |
+  | 789@38M (team D) | -0.001 / -0.002 | 4.150 / 4.262 | 6.34 | 63/64 (start) / 63/64 (hairpin entry) / 31/32 |
+  | 784@25-49M (L, floor 20) | P24 s4-17.3 4.30 | - | 6.41 / 6.38 / 6.37 | P24 31/32 at 25 / 38 / 49M |
+  | 785@25-49M (S1->S2) | P24 s4-17.3 4.30 | - | 6.35 / 6.33 / 6.32 | REAL_p50 64/64 at 25M and 38M, P24 32/32 |
+  -> nothing beats 767@38M yet. Team D gives a small p90 gain at 25M (-0.025) but loses it by 38M; the floor moves the loop entry only +0.05 at weight 20.
+  Next: 790 = team D x2 (apex 8, lock 8; running), 791 = D + C + loop-entry floor x2 (40/s) combined, then 787 / 788 (L). Edge probes a-f are running.
 - **09:00 — ACK NEWS 08:35 (r201) + 08:41 (recipe D).** Naming: my 08:45 "recipe D" (loop-entry speed floor) is renamed **recipe L** so it does not
   clash with your recipe D. Slots now / next:
   - **784 = recipe L** from 767@38M (running; 13M: loop entry 6.38 vs 767's 6.33, s4-17.3 4.28, P24 31/32) - the follow-up of C (786 ended at 6.34, no gain).
