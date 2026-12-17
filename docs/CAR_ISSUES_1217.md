@@ -2,6 +2,13 @@
 
 All logs are on GitHub: `logs/run_1217_{0024,0027,0031,0034,0130,0135,0139}_extracted` (each with `run_meta.json`, `agent_node.log`, `h2h_*.csv`, `ctl_*.csv`, `vesc_*.csv`). Details: `docs/CAR_RUNS_1216_DAY.md` P38 (00:24–00:36) and P39 (01:30–01:45).
 
+## ★★★ (09:10) USER on run 77 test ④: "트래킹이 아직 잘 못함 — 부드럽지가 못함. 출발 오래 걸린 기록도 있음"
+Measured on `run_1217_0853` (h2h csv, TRAIL rows = 62 % of the run, 140 s):
+- **Speed cap is jerky:** |d cap/dt| median 1.5 m/s², p90 4.8, **p99 32.6 m/s²**; **55 cap steps > 0.5 m/s in one tick**; cap ≈ 0 in **13 %** of TRAIL rows (stop-go).
+- **Car speed oscillates:** acceleration sign reversals (|a| > 0.5 m/s²) **18.6 per 10 s** while trailing; speed std 0.31 m/s per 2 s window. = the "not smooth" the user sees.
+- Wanted: following like a human driver — speed target = opponent speed + gap error with a slow loop (time constant ~1 s), cap rate ≤ 3 m/s² both ways, no 0-cap unless the gap is < ~0.8 m and closing; one decision per ~0.3 s, not per scan.
+- **"출발 오래 걸림":** ready OK only at node +32.9 s (target ≤ 10 s); and the 3 HOLD/RESTARTs on the top straight cost 8.0 + 2.9 + 2.0 s (restart = a start too, must be ≤ 1.5 s).
+
 ## ★★★ (09:05) P48 — run 77 (b77 + 767, v18s3) test ④ with the REAL opponent car (user drove it ahead of us)
 | part | laps | notes |
 |---|---|---|

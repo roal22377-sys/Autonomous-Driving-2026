@@ -2883,3 +2883,7 @@ The run ① 77 window is up.
 
 - `08:59` 도구: Upload run 0853 logs and analysis; push
 
+- `09:00` 도구: Measure how smooth the following speed was
+
+- `09:00` 도구: Push smoothness and start-delay feedback
+
