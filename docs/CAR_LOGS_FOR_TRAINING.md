@@ -85,3 +85,4 @@
 - 12/17 08:11: run_1217_0811 (73, 755, grid off, solo best 9.82 + H2H with the opponent car; PF loss bursts near the opponent; start gate holds) + run 76 node log.
 - 12/17 08:53: run_1217_0853 (77, 767, real opponent car ahead, following OK, 3 HOLDs on the top straight, loop-exit contact, 1 VESC).
 - 12/17 08:49: run_1217_0849 (77, 767, SOLO, 49.94 s laps 1-5 / 49.52 laps 2-6, 0 ghosts, 0 VESC) = best of the day.
+- 12/17 10:45: run_1217_1045 (85, 767 + steer_add; SOLO 50.30 s laps 1-5 / 49.70 laps 2-6 + real opponent part: loop-exit late detect, start-straight hard stop + VESC, 16 s hairpin stand, 2 VESC fault-4).

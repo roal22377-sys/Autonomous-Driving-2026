@@ -2963,3 +2963,202 @@ The run ① 77 window is up.
 
 - `09:04` 도구: Upload run 77 solo logs and analysis; push
 
+- `09:05` 도구: Save a memory rule about analyzing every new bag
+
+### 09:05 Claude
+네, 분석도 업로드도 다 끝났습니다. 아까 08:49에 혼자 달린 77번 기록을 빼먹고 상대 차 시험만 분석했습니다. 죄송합니다. 그 기록까지 지금 분석해서 올렸습니다(커밋 **4ccf018f**, md5 확인).
+
+## 77번 혼자 주행 (08:49) = 오늘 최고 기록
+| 항목 | 결과 |
+|---|---|
+| 랩 | 10.29 / **9.90 / 9.81 / 10.02 / 9.92 / 9.87** |
+| **출발부터 5랩 (1~5랩)** | **49.94초 ✅ 오늘 처음으로 50초 안** |
+| 연속 5랩 구간 (2~6랩) | **49.52초** |
+| VESC 꺼짐 / 충돌 / 멈춤 | 0 / 0 / 0 |
+| **헛것 감속** | **0번**. 77번에서 고친 게 실차에서도 효과가 있습니다 |
+| 위치 잃음 | 5번 (적음) |
+| 출발 | `r` 누르고 0.08초. 다만 노드 켜고 준비까지 43초 |
+
+**구간별 시간(중앙값):** 헤어핀 진입 1.14 · 헤어핀 출구 0.96 · S1 0.86 · S2 1.22 · 루프 진입 0.71 · 루프 1.04 · 루프 출구 0.79 · 마지막 코너 0.94초
+
+→ **767(77번)이 결선 주력 후보입니다.** 77번을 또 혼자 달릴 필요는 없습니다.
+
+## GitHub에 올라간 것 (5090·학습 PC 둘 다 볼 수 있음)
+- **로그:** 0849 (77 혼자), 0853 (77 상대 차), 0811 (73 + H2H), 0716, 0720, 0610, 0615. 전부 md5 확인했습니다.
+- **분석:** P45~P49
+  - 헛것 감속
+  - 출발 위치 버그
+  - 첫 랩 충돌
+  - 상대 차 따라가기가 부드럽지 않음, 직선에서 3번 멈춤, 루프 출구 접촉
+  - 77번 최고 기록
+- **대화 기록:** 최신으로 올렸고, 이메일은 없습니다.
+
+## 남은 문제
+1. 노드 켜고 준비까지 **33~43초** (목표 10초 이하)
+2. 상대 따라가기가 부드럽지 않음
+3. 루프 출구에서 상대가 늦게 보임
+4. 느린 상대 뒤에서 충돌로 잘못 판단해 멈춤
+
+앞으로는 "주행 끝"이라고 하시면 **마지막 분석 이후의 기록을 빠짐없이** 다 확인하겠습니다. 이 규칙은 메모리에도 적어 두었습니다.
+
+### 10:39 사용자
+주행계획 확인하고 빌드해줘
+
+- `10:39` 도구: Fetch latest branch and list new commits
+
+- `10:39` 도구: Pull and read the run plan
+
+- `10:39` 도구: Check today.sh setup and build 85 configs
+
+### 10:39 Claude
+Car pull first, then build (the fast method).
+
+- `10:39` 도구: Check car state and pull latest code on car
+
+- `10:39` 도구: Compare car clock with laptop clock
+
+- `10:39` 도구: Retry git pull on car
+
+- `10:40` 도구: Build code on the car
+
+- `10:40` 도구: Pull new commits locally and on car
+
+- `10:41` 도구: Read new plan change and build on car
+
+### 10:42 Claude
+네, 잘 하고 있습니다. 차에 최신 코드(85번 빌드)를 받아 두었고, 지금 차에서 빌드하는 중입니다.
+
+- `10:42` 도구: Check build progress output
+
+- `10:42` 도구: Wait and check build progress
+
+- `10:43` 도구: Verify build files, config, model, battery
+
+- `10:44` 도구: Check verification output
+
+- `10:44` 도구: Read verification output
+
+- `10:44` 도구: Quick check build files, config, model on car
+
+### 10:44 Claude
+Build is done. I'm checking the files on the car (about 1 minute).
+
+- `10:44` 도구: Compare built files and check model file
+
+- `10:44` 도구: Locate model path used by config on car
+
+### 10:44 Claude
+The model file is in place, at the same path 77 used. Last step: battery voltage.
+
+- `10:44` 도구: Read battery voltage median on car
+
+### 10:45 Claude
+빌드 끝났습니다. 늦어져서 죄송합니다. 확인할 때 차에서 파일 찾는 명령이 느려서 1~2분 더 걸렸습니다.
+
+## 빌드 결과
+- 차는 **1c9a836b**(85번 빌드 포함)입니다. 빌드한 파일이 소스와 같은 것까지 확인했습니다.
+- 85번 설정 파일과 767 모델 파일도 차에 있습니다.
+- 배터리 전압은 지금 차 노드가 안 떠 있어서 못 읽었습니다. 창 띄울 때 바로 확인하겠습니다 (16.4V 이상이어야 출발).
+
+## 학습컴 최신 주행 계획 (10:40)
+- **다음 주행: 85번** = 77번 모델(767) + 헤어핀 들어가기 전 왼쪽으로 약 1도 + 상대 차 따라가기 수정
+  - 시뮬레이션: 5랩 평균 0.10초 빨라졌고, 충돌은 없었습니다.
+- ① **혼자 5랩 2번** (둘 다 멈춘 상태에서 출발) ← 지금 할 것
+  - 볼 것: 헤어핀 **안쪽(왼쪽) 벽**과의 간격입니다. 벽에 스치거나 두 번 다 느려 보이면 다음 주행은 84번(이 조향만 뺀 빌드)으로 바꿉니다.
+- ② ~~상대 차와 5랩~~ → **보류**
+  - 이유: 시뮬레이션에서 앞차가 1~5m 앞에서 급정거해 완전히 서면 8번 중 8번 닿았습니다.
+  - 고친 빌드가 올라오면 다시 안내가 옵니다.
+
+배터리 갈고 "85번 창 띄워줘" 하시면 바로 띄우겠습니다. 차가 켜지고 1분 30초쯤 지나야 라이다와 VESC가 올라오니, 그 시간에 맞춰 띄우겠습니다.
+
+### 10:45 사용자
+배터리 이거 새거야 창 띄워줘
+
+- `10:45` 도구: Check car uptime and how today.sh launches a build
+
+- `10:45` 도구: Clean up old session and launch build 85 windows
+
+- `10:46` 도구: Verify car nodes, scan, battery voltage
+
+- `10:46` 도구: Close empty tabs and check agent node started
+
+- `10:46` 도구: Check agent node process and log
+
+### 10:47 Claude
+The windows are up. I'm checking that the driving program (agent) has started on the car.
+
+- `10:47` 도구: Inspect agent tab script and its child processes
+
+### 10:47 Claude
+85번 창 띄웠습니다. 차 쪽 상태도 확인했습니다.
+
+**확인한 것**
+- 배터리 **16.6V** (100개 중앙값). 새 배터리 맞습니다.
+- 라이다, 워치독, mux, 주행 기록(bag) 모두 켜져 있고 라이다 값도 들어옵니다.
+- 차 코드는 1c9a836b(85번 빌드 포함)입니다.
+- 창 배치는 평소와 같습니다. 빈 상태창 2개는 닫았습니다.
+- AGENT 탭은 Enter를 기다리는 중입니다. 원래 이렇게 멈춰 있다가 Enter를 누르면 주행 프로그램이 켜집니다.
+
+## 전체 계획 (학습컴 10:40 기준)
+1. **▶ 지금: 85번 혼자 5랩, 1회차** ← 여기
+2. 85번 혼자 5랩, 2회차
+3. ~~85번 + 상대 차~~ 보류 (상대가 급정거하면 시뮬레이션에서 부딪힘, 고친 빌드를 기다리는 중)
+
+## 이번 주행이 뭔지
+- **85번** = 오늘 최고 기록(49.94초)을 낸 77번 모델(767) + 헤어핀 들어가기 전 왼쪽으로 약 1도 + 따라가기와 잘못 멈추는 문제 수정
+- 시뮬레이션: 5랩 평균 0.10초 빨라졌고, 충돌은 없었습니다.
+- **볼 것:** 헤어핀 **안쪽(왼쪽) 벽**과의 간격. 스치거나 느려 보이면 2회차는 84번(이 조향만 뺀 빌드)으로 갑니다.
+
+## 하는 법
+1. TELEOP 탭에서 `s` → 차를 트랙에 놓기 (차는 멈춘 상태에서 출발)
+2. **AGENT 탭에서 Enter** → 주행 프로그램 켜짐
+3. loc_gui 창에서 차를 놓은 자리를 클릭 → `[ready] OK`가 나오면
+4. `r` → 5랩 → `s`
+5. 끝나면 "주행 끝"이라고 말씀해 주세요.
+
+주행할 때 사람은 라인 밖에 있어 주세요. 85번도 사람 다리는 못 봅니다.
+
+### 10:55 사용자
+주행 끝 분석 해 어떤떤지
+
+- `10:55` 도구: List newest bags and logs on car
+
+### 10:55 Claude
+새 기록은 **run_1217_1045 하나**뿐입니다 (0849/0853 뒤로는 이것만). 바로 분석합니다.
+
+- `10:55` 도구: List analysis scripts and their inputs
+
+- `10:55` 도구: Inspect analysis script headers
+
+- `10:55` 도구: Extract new bag and gather logs on car
+
+### 10:56 Claude
+Got it. The logs will be uploaded too. Extraction is running now.
+
+- `10:56` 도구: Wait for extraction output
+
+- `10:56` 도구: Read extraction output
+
+- `10:56` 도구: Check extraction progress
+
+- `10:56` 도구: See how loss script is invoked
+
+- `10:56` 도구: Run lap, VESC fault, slowdown analyses
+
+- `10:57` 도구: Grep key agent events from log
+
+### 10:57 Claude
+Lap times and the slowdown sections are worked out. I'm now splitting the run into its stints (solo / with the opponent car).
+
+- `10:57` 도구: Get lap time stamps and H2H episodes
+
+- `10:57` 도구: Compare solo sector times 85 vs 77 and mode timeline
+
+- `10:57` 도구: Pull latest and view previous run_meta format
+
+- `10:57` 도구: Fetch extracted logs and verify md5
+
+- `10:58` 도구: Write run_meta.json and inspect doc headers
+
+- `10:58` 도구: Insert P51 into docs and rebuild log index
+
