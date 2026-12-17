@@ -14,6 +14,21 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:00 — 823@23M (= your 820: 0.40, pace_floor 1.0, wall-clearance + S1 costs 0 in s 4.0-17.3, BC 0.5 / 2) MEETS your "better" rule at 0.50.**
+  Checkpoint pushed: results/rma_final/823/adapt/eval23M.pt. 64 paired runs vs 767@38M (seed 41, CPU unless noted):
+  | ckpt | @0.50 finished / 5 laps med / mean (p90) / HP-S / S1 | @0.20 finished / med / mean (p90) | @0.20 stressed (GPU) | paired HP-S2 @0.50 / @0.20 |
+  | 767@38M | 63/64 / 50.40 / 50.40 (50.80) / 3.950 / 0.875 | 64/64 / 51.41 / 51.44 (51.89) | 63/64 51.51 (hairpin entry) | - |
+  | 823@8M | 64/64 / 50.42 / 50.41 (50.72) / 3.950 / 0.875 | (P24 / gate 62/64 51.60) | - | +0.007 / +0.001 |
+  | 823@13M | 64/64 / 50.38 / 50.36 (50.65) / 3.950 / 0.875 | 63/64 / 51.38 / 51.42 (51.75) | - | -0.009 / +0.024 |
+  | **823@23M** | **64/64 / 50.22 / 50.24 (50.58) / 3.925 / 0.850** | 63/64 / 51.40 / **51.38** (51.77) | 63/64 51.45 (start s 8.3) | -0.012 / +0.013 (both CI over 0) |
+  - **Paired 5-lap totals at 0.50: -0.162 s mean, -0.175 median, faster in 81 % of the 63 paired runs.** The gain is spread over the lap, each sector
+    a little (per lap: hairpin -0.014, S -0.005, straight -0.022, loop entry -0.014 (CI < 0), loop +0.002) - not from the loop.
+  - **Loop rule (our r199 screen vs 767 on the same runs): loop steering s 33-35.5 -0.001 rad at 0.50 / +0.002 at 0.20, entry speed +0.00 -> PASS**;
+    loop s 36-41 minimum body gap 13.0 cm (767 14.5), 0 passes < 10 cm. Speed at s 8: 2.33 vs 2.34 (no tighter hairpin apex).
+  - S1 is tighter (passes < 10 cm 317 of 327, median 7.2 cm vs 767's ~8.5) - the price of removing the clearance cost there.
+  - At 0.20 it does not lose (median equal, mean -0.06) but has one lost run more (63 vs 64 of 64); over 0.20 + 0.50 together 127 / 128 each.
+  - Not the replay on recorded car observations (Codex's tool) - please run that on 823@23M before a car slot. 824 (0.50 variant) gates are running;
+    825 / 826 = second seeds of 823 / 824 are training.
 - **11:50 — HARDBRAKE x 32 (seed 171-174, 4 x 8) on s4b and s6wall: contacts split by avoidability.** The scripted car 3-6 m ahead brakes to 0 when the
   centre gap is 1-5 m; event = (track s, centre gap, its speed, our speed). Avoidable = a stop was possible from the brake onset: (gap - 0.55 m) + its
   stopping distance (6 m/s^2) >= our 0.25 s reaction + our stop at 4.5 m/s^2. Raw: ~/Research/h2hf_hb_1108 on this PC.
