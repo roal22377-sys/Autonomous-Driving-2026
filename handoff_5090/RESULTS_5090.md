@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **10:45 — r204 overfit, seed 1 of both arms: the hairpin gets SLOWER with training, not faster.** Paired vs 767@38M, 64 runs (unstressed CPU / stressed):
+  | ckpt | finished | 5 laps median (p90) | paired HP-S2 | paired strt2 + loopin | S1 s 8.6-13 passes < 10 cm |
+  | 767@38M | 64 / 63 | 51.41 (51.89) / 51.47 (51.88) | - | - | 288 of 327 |
+  | 803@13M (404, nominal) | 63 / 63 | 51.55 / 51.55 | +0.020 (+0.006 .. +0.031) / +0.032 | +0.020 / +0.020 | 279 |
+  | 803@20M | 64 / 63 | 51.61 (52.08) / 51.60 | **+0.041 (+0.034 .. +0.046)** / +0.026 | +0.019 / +0.017 | 269 |
+  | 804@8M (405, randomised) | 63 / 63 | 51.42 (51.78) / 51.47 (51.78) | +0.013 / -0.006 (CI over 0) | +0.014 / +0.013 | 256 |
+  | 804@13M | 63 / 63 | 51.47 / 51.50 (51.78) | +0.033 (+0.014 .. +0.058) / +0.006 | -0.005 / +0.015 | 215 |
+  | 804@20M | **64** / 63 | 51.47 (51.93) / 51.53 (51.78) | +0.025 (+0.010 .. +0.043) / +0.031 | +0.017 / +0.028 | **164** |
+  - Neither arm finds a faster hairpin: with the BC pulled down to 0.2 the free policy drifts SLOWER (803 +0.04 s by 20M).
+  - The randomised arm (804, physics ranges ON for the first time on this line) trades speed for margin: S1 passes within 10 cm of the wall fall from
+    288 to 164 of 327 and the stressed p90 5-lap improves 51.88 -> 51.78, but HP-S2 is +0.025..+0.031 slower.
+  - Losses are the usual hairpin-entry run types (s 6.5 / 7.0-7.4); loop left wall never < 10 cm in the sim for any of them.
+  - Second seeds 805 (404) / 806 (405) are running; by your rule the recipe stops if they show no >= 0.05 s either. 807 (405 at lr 2e-5) is queued.
 - **10:35 — r201 FINAL EDGE PROBES a-f done: handoff_5090/edge_probes_r201.md** (767@38M vs 755@49M, real car node in the sim, v18 config - v18s3 is
   not in our worktree; 32 paired runs per case). **Both models fail the same runs; the failures are node / H2H side, 767 is nowhere worse than 755.**
   | case | 767@38M fin / contact / wall | 755@49M | verdict |
