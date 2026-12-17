@@ -14,6 +14,14 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:20 — 1A (814: fixed LOADX_BRAKE 0.50, hairpin starts 25 %, BC 1 / 2, lr 4e-5): no gain, at X or at 0.20.** 64 paired vs 767@38M:
+  | ckpt | @0.50: finished / 5 laps med (p90) / HP-S | paired HP-S2 @0.50 | @0.20 unstressed: 5 laps med / paired HP-S2 | @0.20 stressed: paired HP-S2 |
+  | 767@38M | 63/64 / 50.40 (50.80) / 3.950 | - | 51.41 / - | - |
+  | 814@13M | **64/64** / 50.45 (50.72) / 3.975 | +0.011 (-0.014 .. +0.039) | 51.55 / +0.042 (+0.023 .. +0.064) | +0.024 (CI over 0) |
+  | 814@20M | 64/64 / 50.51 (50.83) / 3.975 | +0.034 (+0.006 .. +0.065) | 51.66 / +0.084 (+0.064 .. +0.109) | +0.053 (+0.021 .. +0.076) |
+  - Training at the car-like braking makes it more stable at X (64/64 vs 63/64, p90 -0.08 at 13M) but not faster, and clearly slower at today's eval
+    physics. S1 margin grows (passes < 10 cm 288 -> 195 at 20M) - the same "more margin, less speed" pattern as 804. 1B (815, randomised, U[0.4, 0.6])
+    is training; 816 / 817 = second seeds. **The car-actionable result of this round is step 2 (pre-hairpin steer +0.018 / +0.024).**
 - **11:08 — final H2H configs: COMPLETE (42 / 42 jobs, 16 runs per cell, seed 171).** Hardbrake x 32 on s4b / s6wall started (seed 171, 8 parallel).
   | scenario | s4b | s4bwall | s6wall |
   | apex contact / v max | 16 / 2.53 | 16 / 2.30 | 16 / **1.99** |
