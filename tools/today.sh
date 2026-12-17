@@ -85,6 +85,8 @@ N[78]="77 + 출발 대기 줄임: r 출발 때 앞 물체/벽 대기 최대 1초
 M[78]=race675g_finL_vgm_h2h_fastrel_b78
 N[79]="77과 똑같은 노드 + 모델 755 (77 vs 79 = 모델만 다른 공정 비교)"
 M[79]=race675g_finL_vgm_h2h_fastrel_b77_755
+N[80]="77 + 출발 헛돎 제한 (첫 출발만, r 뒤 0.6초: 바퀴 속도 상한 2.0→1.5→1.9 m/s, 그 뒤 +6 m/s^2로 모델 명령까지; 재출발·주행 중엔 안 씀, 나머지 77과 같음). 실차 0610/0716/0811: 출발 0.6초에 바퀴 0.59 m vs 차체 0.26 m (헛돎), 4 m까지 1.73~1.81초. 시뮬은 헛돎이 없어서 4 m까지 0.3초 느림 = 실차로만 판단. 77과 번갈아 출발 3번씩 (같은 자리·방향, 매번 에이전트 새로 띄움), 로그 [rule] launch_test 줄 확인"
+M[80]=race675g_finL_vgm_h2h_fastrel_b80
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
