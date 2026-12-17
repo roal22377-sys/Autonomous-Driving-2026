@@ -114,8 +114,8 @@ SM_DEFAULT = dict(
     # (12/17 P51, car 0853 t 180.6 loop exit: the car ahead at d -0.39, our real path there d -0.25 .. -0.38, the race line d 0 -> dropped
     # as a wall piece until it moved) path_prof: lateral offset [m] we really drive, uniform bins over the lap (planner._path_d); path_tol:
     # a never-moving object counts when its edge is within this of that path (besides static_line_tol about the line); path_lat: the same for
-    # the trailing cap (besides safe_lat); near_confirm: planner._near_car. None / 0 = old
-    path_prof=None, path_tol=0.0, path_lat=0.0, near_confirm=None,
+    # the trailing cap (besides safe_lat); near_confirm: planner._near_car; launch_confirm (P56): planner._launch_car. None / 0 = old
+    path_prof=None, path_tol=0.0, path_lat=0.0, near_confirm=None, launch_confirm=None,
     follow_strict=False,   # (12/17 h2h-verify, GPT r191 #10A) follow state per target id; a static target gets no follow credit (planner.follow)
 )
 

@@ -840,6 +840,27 @@ class H2H:
         self.stats['near_car'] = self.stats.get('near_car', 0) + 1
         return True
 
+    def _launch_car(self, tr, t, gap, d_e, v):
+        '''(12/17 P56) sm.launch_confirm [v_max, gap_max m, size_min m, n_scans, lat m]: while we stand or drive off slowly (v < v_max) an
+        object this close in front of the body (|d - d_e| - size/2 < lat) or on the line counts after n_scans measurements. cap_confirm's
+        size 0.20 m left a car seen at 0.18 m without a cap for ever, its 0.3 s was too late from a 1.4 m gap. Counted while it lives'''
+        lc_ = self.sm.cfg.get('launch_confirm')
+        if not lc_:
+            return False
+        ids_ = self.__dict__.setdefault('launch_ids', {})
+        if tr.id in ids_:
+            return True
+        vm_, gm_, sm_, n_, lat_ = (float(x) for x in lc_[:5])
+        if v >= vm_ or not tr.visible or not 0.0 < float(gap) <= gm_ or tr.n < n_ or not sm_ <= float(tr.size) <= 0.8:
+            return False
+        if min(abs(float(tr.x[2]) - float(d_e)), abs(float(tr.x[2]))) - 0.5 * float(tr.size) >= lat_:
+            return False
+        if len(ids_) > 200:
+            ids_.clear()
+        ids_[tr.id] = t
+        self.stats['launch_car'] = self.stats.get('launch_car', 0) + 1
+        return True
+
     def step(self, feat, tp, i, ref, v, t):
         t0 = time.perf_counter()
         lf = self.frame(tp)
@@ -916,7 +937,8 @@ class H2H:
                    or not 0.0 < float(lf.gap(tr.x[0], s_e)) <= self.sm.cfg['safe_gap'] + v * self.trk.cfg['near_t'] \
                    + v * v / (2.0 * self.sm.cfg['safe_a_ego']):
                     if not (self.sm.cfg.get('cap_persist') and self._persist_ok(tr, t, lf.L, float(lf.gap(tr.x[0], s_e)))) \
-                       and not self._near_car(tr, t, lf.L, float(lf.gap(tr.x[0], s_e))):
+                       and not self._near_car(tr, t, lf.L, float(lf.gap(tr.x[0], s_e))) \
+                       and not self._launch_car(tr, t, float(lf.gap(tr.x[0], s_e)), d_e, v):
                         continue             # (12/16) else: near fast path, see TRACK_DEFAULT near_n; (P46b) or seen in place
                 else:
                     self.stats['near'] = self.stats.get('near', 0) + 1
@@ -929,7 +951,8 @@ class H2H:
                 # stay out by static_line_tol as before. Third value 0: a confirmed track not voted yet ('new') counts too
                 strict_ = len(cc_) < 3 or bool(cc_[2])
                 if not tr.confirmed or (strict_ and kind == 'new') or t - float(tr.t_first) < float(cc_[0]) or float(tr.size) < float(cc_[1]):
-                    if not self._persist_ok(tr, t, lf.L, float(lf.gap(s, s_e))) and not self._near_car(tr, t, lf.L, float(lf.gap(s, s_e))):
+                    if not self._persist_ok(tr, t, lf.L, float(lf.gap(s, s_e))) and not self._near_car(tr, t, lf.L, float(lf.gap(s, s_e))) \
+                       and not self._launch_car(tr, t, float(lf.gap(s, s_e)), d_e, v):
                         self.stats['unconfirmed'] = self.stats.get('unconfirmed', 0) + 1
                         continue
                     self.stats['persist'] = self.stats.get('persist', 0) + 1
