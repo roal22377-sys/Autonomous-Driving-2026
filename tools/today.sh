@@ -97,6 +97,10 @@ N[81]="[아직 확인 안 됨 - 주행 금지] 83 + 헤어핀 진입 전에 왼�
 M[81]=race675g_finL_vgm_h2h_fastrel_b81
 N[85]="84 + 헤어핀 진입 전에 왼쪽으로 1도 더 꺾기 (혼자 달릴 때만). 시뮬 5랩 18쌍: 평균 -0.10초 (18번 중 14번 빠름), 충돌 0. 헤어핀 안쪽 벽이 2~3 cm 가까워짐. 뒤따라가기·앞차 뒤 재출발 개선(83·84) 포함"
 M[85]=race675g_finL_vgm_h2h_fastrel_b85
+N[94]="[아직 확인 안 됨 - 주행 금지] 83 + 앞차 급정거 때 바로 감속, 상대차 감지 개선(v18s6), 앞차 뒤에서 기어가지 않고 재출발, 루프에서 충돌 뒤 재출발 때 라인 따라 조향. 85의 헤어핀 왼쪽 더 꺾기는 뺌(실차에서 이득 없음). 혼자 달릴 때는 83과 같음"
+M[94]=race675g_finL_vgm_h2h_fastrel_b94
+N[95]="[아직 확인 안 됨 - 주행 금지] 94 + 직선 끝에서 조금 일찍 감속하는 시험 (혼자 달릴 때만, 2·5·6랩 켬 / 3·4·7랩 끔). 비교용이고 결선 후보 아님"
+M[95]=race675g_finL_vgm_h2h_fastrel_b95
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)

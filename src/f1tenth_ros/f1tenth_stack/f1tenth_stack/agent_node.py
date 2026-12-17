@@ -474,6 +474,11 @@ class AgentNode(Node):
     # steer_lead_epsi, steer_lead_v, steer_lead_clear, ab_pattern. An entry may carry its own limits instead: ...:s3:ey:epsi:v0:v1:clear
     # (|e_y| m, heading deg left at most, speed range m/s, left clearance m at least), e.g. for the hairpin approach at 4-6 m/s. '' = off
     self.declare_parameter('steer_add', '')
+    # (12/17 11:10) earlier, gentler braking before the hairpin: 's0:s1:v,...' [m course race-line s, car m/s] speed caps as section_cap, but SOLO
+    # only (ruleClear: no H2H cap / following / restart / hold / lost / teleop) and switched per lap by ab_pattern ('-BAABBA' with ab_gate 20:
+    # lap 1 off, laps 2-7 on off off on on off; no pattern = always on). Only lowers the command, before every speed guard; one [acap] line
+    # per pass. The speed actually sent goes into the model history. '' = off
+    self.declare_parameter('approach_cap', '')
     self.declare_parameter('steer_lead', 0.0)              # [s] lead time (0.015 / 0.025; 0 = off)
     self.declare_parameter('steer_lead_win', '11.90:12.15:12.65:12.90')   # [m] course race-line s
     self.declare_parameter('steer_lead_max', 0.09)         # [rad] largest added angle
@@ -1213,6 +1218,11 @@ class AgentNode(Node):
     # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
+    # h2h_onset_soft 'drop m/s,n cycles' [,level[,gap m]] (e.g. '0.3,2,3,2.0'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
+    # exempt: the car's fault at 1045 t 339.9 WAS level 2) and below `gap` m (centre gap, default 2.0) / without a measured gap. Only softens the first n commands of a new H2H limit
+    self.declare_parameter('h2h_onset_soft', '')
+    on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
+    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2]), float((on_.split(',') + ['2', '2.0'])[3])) if on_ else None
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -1367,6 +1377,13 @@ class AgentNode(Node):
     self.launch_hits = 0
     self.lead_hist, self.lead_on, self.lead_now, self.steer_lead_hits, self.steer_lead_n, self.lead_max = deque(maxlen=40), False, False, 0, 0, 0.0
     self.lead_steer = None
+    self.acap, self.acap_now, self.acap_p = [], False, None
+    for q_ in str(self.get_parameter('approach_cap').value or '').split(','):
+      if q_.strip():
+        v_ = [float(z_) for z_ in q_.split(':')]
+        if len(v_) != 3 or not v_[0] < v_[1] or not 4.0 <= v_[2] <= 8.0:
+          raise RuntimeError(f"approach_cap '{q_}': needs s0:s1:v with s0 < s1 and v 4-8 m/s")
+        self.acap.append(v_)
     self.sadd, self.sadd_hits, self.sadd_blk, self.sadd_in, self.sadd_w = [], 0, {}, False, 0
     for q_ in str(self.get_parameter('steer_add').value or '').split(','):
       if q_.strip():
@@ -2709,6 +2726,12 @@ class AgentNode(Node):
       self.cb_sec = 'h2h clamp'
       self.h2hClamp(action, fb_now, preview)      # (12/10) head-to-head trailing cap (active) + the per-scan log
       self.cb_sec = 'speed stages'
+    self.acap_now = False
+    if self.acap:
+      try:                                # (12/17) solo approach cap with the per-lap A/B, before all speed guards
+        self.approachCap(action, preview, fb_now, teleop_active, lost_for)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[acap] failed: {e!r}', throttle_duration_sec=2.0)
     if _SDBG:
       self.sdbg = ([] if 'in' == 'in' else getattr(self, 'sdbg', [])) + [('in', float(action[1]))]   # (P49 debug, env AGENT_STAGE_DBG)
     # (12/05) low-speed pulse cap: only with the preview model driving and a valid pose
@@ -3102,6 +3125,11 @@ class AgentNode(Node):
           self.h2h_stop_ramps = getattr(self, 'h2h_stop_ramps', 0) + int(vc_ <= 0.0 and fl_ > vc_ + 1e-3)
       action[1] = min(float(action[1]), fl_)
       self.h2h_bind_mono = time.monotonic()   # (12/17 P44 h2h_cap_ramp) the cap cut the command this scan
+    if self.on_cfg:
+      try:
+        self.h2hOnset(action, vc_, teleop_active, time.monotonic())
+      except Exception as e:              # noqa: BLE001 (the cut stays as it is)
+        self.get_logger().error(f'[h2h] onset failed: {e!r}', throttle_duration_sec=2.0)
     if self.gg_mode > 0 and self.odom_speed is not None:
       try:                                # (12/17 Codex r190 B6) grip guard: a ceiling after every other stage, before the slew memory
         self.gripGuard(action, scan_msg, now_t, teleop_active, fb_now)
@@ -3221,7 +3249,7 @@ class AgentNode(Node):
     # remember what was actually sent (after the steering clip and speed cap), normalized like the policy output
     if teleop_active:
       return                    # not executed: the history stays empty until the keyboard lets go
-    s2h_ = self.s2_now and bool(self.get_parameter('s2_trim_hist').value)
+    s2h_ = (self.s2_now and bool(self.get_parameter('s2_trim_hist').value)) or self.acap_now
     if (s2h_ or self.lead_now) and not fb_now and hasattr(pol.actor, 'override_last') \
        and getattr(pol.actor, 'prev_hist', None) is not None:     # (not after a held step's undo_last)
       try:                      # (12/16 r186 A5, r187 4.2) the RMA history gets the speed / steering actually sent on a rule step
@@ -4634,6 +4662,36 @@ class AgentNode(Node):
     action[0] = d / ms_
     self.lead_now, self.lead_steer = True, float(action[0])      # the sent command -> the model history
     self.sadd_hits += 1
+
+  def approachCap(self, action, preview, fb_now, teleop_active, lost_for):
+    '''(12/17) see approach_cap: action[1] = min(action[1], cap(s))'''
+    if self.carpv is None or self.carpv.hint is None:
+      return
+    s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    v_c = min([q[2] for q in self.acap if q[0] <= s_c <= q[1]], default=None)
+    P_ = self.acap_p
+    if v_c is None:
+      if P_ is not None:
+        ab_ = f"segment {getattr(self, 'ab_seg', 0)} arm {self.ab_arm}" if self.get_parameter('ab_pattern').value else 'no A/B'
+        self.get_logger().warn(f"[acap] {'ON' if P_['on'] else 'off'} ({ab_}): {P_['hits']} of {P_['n']} steps capped, wheels {P_['v0']:.2f} -> "
+                               f"{float(self.odom_speed or 0.0):.2f} m/s at s {s_c:.1f}, blocked by {P_['blk']}")
+      self.acap_p = None
+      return
+    if P_ is None:
+      P_ = self.acap_p = dict(n=0, hits=0, on=self.abOn(), v0=float(self.odom_speed or 0.0), blk={})
+    P_['n'] += 1
+    clear, blk = self.ruleClear(preview, fb_now, teleop_active, lost_for)
+    if not clear:
+      for k_ in (blk or ['unsafe']):
+        P_['blk'][k_] = P_['blk'].get(k_, 0) + 1
+      return
+    if not self.abOn():
+      return
+    u = float(self.car_to_policy_speed(v_c))
+    if float(action[1]) > u:
+      action[1] = u
+      self.acap_now = True
+      P_['hits'] += 1
 
   def ruleClear(self, preview, fb_now, teleop_active, lost_for):
     '''(12/16 r186) the solo-clear test of the single-section rules: (clear, reasons) -- nothing else intervenes (H2H cap / trail /
@@ -6608,6 +6666,7 @@ class AgentNode(Node):
           applied = True
           self.hb_ramp_hits = getattr(self, 'hb_ramp_hits', 0) + 1
     self.h2h_out_last = (time.monotonic(), float(action[1]))     # (P46) the last H2H output [policy units]
+    self.on_want = float(before)             # (h2h_onset_soft) what the car wanted before the H2H cut
     h.write_log(before, float(action[1]), applied)
 
   def followSmooth(self, raw, now_):
@@ -6617,7 +6676,9 @@ class AgentNode(Node):
     h = self.h2h
     sm_ = str(self.get_parameter('h2h_follow_smooth').value or '').strip()
     qg_ = str(self.get_parameter('h2h_quick_go').value or '').strip()
-    tau, aup, adn, gs, vm_ = (float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(','))
+    p_ = [float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(',')]
+    tau, aup, adn, gs, vm_ = p_[:5]
+    bp_ = len(p_) > 5 and p_[5] > 0      # (12/17 b88, hardbrake contacts) 6th value 1: a falling limit passes at once when the stop needs it
     o = (h.res or {}).get('cap_by')
     vw = float(self.odom_speed or 0.0)
     S = getattr(self, 'fs', None)
@@ -6634,10 +6695,10 @@ class AgentNode(Node):
     vm = min(vk, float(h.f_vs)) if getattr(h, 'follow_on', False) and getattr(h, 'f_vs', None) is not None else vk
     if o.get('ghost') or kind != 'dynamic':
       vm = 0.0
-    S['vs'] = vm if vm > vm_ else max(S['vs'] - 4.0 * dt, max(vm, 0.0))
+    S['vs'] = vm if vm > vm_ else max(S['vs'] - (8.0 if bp_ else 4.0) * dt, max(vm, 0.0))
     vs = S['vs']
     urg = int(getattr(self, 'h2h_urgent', 0) or 0)
-    room = gap - gs + min(vs, 3.0) ** 2 / 8.0
+    room = gap - gs + min(vs, 3.0) ** 2 / (12.0 if bp_ else 8.0)
     vph = 3.0 * (np.sqrt(0.16 + 0.6667 * room) - 0.4) if room > 0 else 0.0       # v 0.4 s + v^2 / 6 = room (stop at gs behind its stop)
     S['hist'].append((now_, gap))
     while S['hist'] and now_ - S['hist'][0][0] > 1.0:
@@ -6667,8 +6728,11 @@ class AgentNode(Node):
     if not (sm_ or (qg_ and now_ - getattr(self, 'fs_go_t', -1e9) < 0.5)) or urg >= 2 or (not moving and vs <= 0.0):
       S['out'] = None
       return None
-    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     prev = S['out']
+    if bp_ and raw < vw and (not moving or vph < vw) and (prev is None or raw <= prev):      # gap / closing speed ask for braking: planner cap as it is
+      S['out'] = float(raw) if vw >= 0.3 else None      # (the way up again is smoothed from here)
+      return None
+    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     if prev is not None:
       if out > prev:
         far_ = raw > vs + 1.0 and raw > prev + 1.0      # the planner sees free room (the lead left): no low-pass
@@ -6749,6 +6813,33 @@ class AgentNode(Node):
     except Exception:                      # noqa: BLE001
       return False
     return True
+
+  def h2hOnset(self, action, vc, teleop_active, now_):
+    '''(12/17, car 1045 t 339.9) h2h_onset_soft 'drop,n': a NEW H2H limit while the motor still pushes (last command above the wheel
+    speed) was a step 4.87 -> 3.69 m/s at 4.5 m/s in one cycle -> VESC fault 4. The first n cycles go no lower than wheel - drop, then
+    as before. Not at urgency >= the third value (2), never above the last command, never when another stage (below the H2H limit) set the command'''
+    if vc is None or teleop_active or self.odom_speed is None or self.prev_speed_cmd is None:
+      return
+    prev = float(self.prev_speed_cmd)
+    if float(vc) >= prev - 1e-3:
+      return                                # the limit does not cut anything
+    if now_ - getattr(self, 'on_bind', -1e9) > 0.2:
+      self.on_left = self.on_cfg[1] if prev > float(self.car_to_policy_speed(self.odom_speed)) else 0      # a new limit, motor pushing
+    self.on_bind = now_
+    if getattr(self, 'on_left', 0) <= 0:
+      return
+    self.on_left -= 1
+    if getattr(self, 'h2h_urgent', 0) >= self.on_cfg[2] or float(action[1]) < float(vc) - 1e-3:
+      return
+    gap = ((getattr(self.h2h, 'res', None) or {}).get('cap_by') or {}).get('gap')
+    if gap is None or float(gap) < self.on_cfg[3]:
+      return
+    fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
+    if float(self.odom_speed) > 1.0 and fl > float(action[1]):
+      self.on_n = getattr(self, 'on_n', 0) + 1
+      if self.on_left == self.on_cfg[1] - 1:
+        self.get_logger().info(f'[h2h] soft onset: wheel {float(self.odom_speed):.2f}, command {prev:.2f} -> {fl:.2f} (limit {float(vc):.2f})')
+      action[1] = fl
 
   def h2hRamp(self, cmd, cut):
     '''(12/16 r174 E1) an H2H cut (cap > 0 or the trailing ceiling) to `cut`: with h2h_keep_guard and the wheels above
