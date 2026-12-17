@@ -637,7 +637,10 @@ def run_sit(a):
     Scan = AR._msg(header=AR._msg(stamp=0.0), ranges=None, angle_min=float(CAR_A0), angle_increment=float(CAR_INC), range_max=30.0)
     S_LIST = [1.0, 5.0, 7.5, 9.0, 11.0, 13.5, 15.0, 17.0, 22.0, 28.0, 31.0, 34.0, 37.0, 40.0, 43.0, 46.0]
     results = []
+    only_, tag0_ = os.environ.get('RUN_ONLY', ''), a.tag    # (12/17) RUN_ONLY=3: every run repeats placement 3 (tag + _k0, _k1, ...)
     for r in ([int(q) for q in os.environ['RUN_IDX'].split(',')] if os.environ.get('RUN_IDX') else range(a.runs)):
+        if only_:
+            a.tag, r = f'{tag0_}_k{r}', int(only_)
         ctx_ = dict(node=None, drive_pub=None, odom_cb=None, scan_cb=None, off=np.zeros(3), rows=[], line=line)
         if a.paired:                                # (12/16) run r starts the same in every config
             rng = np.random.default_rng(a.seed * 1000 + r)
@@ -1403,6 +1406,8 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
             vmax_after_rm = max(vmax_after_rm, float(st['v']))
             if os.environ.get('OBST_LEAVE') and res.get('leave_v_at') is None and st['opp']['on'] and float(st['opp']['v']) > 0.3:
                 res['leave_v_at'] = round(tt - t_rm, 2)          # the leaving car's own start (sim opponent: ~instant)
+            if res.get('t_3mps') is None and float(st['v']) >= 3.0:
+                res['t_3mps'] = round(tt - t_rm, 2)
             if t_rs is None and float(st['v']) > 0.3:
                 t_rs = round(tt - t_rm, 2)
                 if st['opp']['on']:

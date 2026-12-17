@@ -186,8 +186,10 @@ def main():
     ap.add_argument('--allow_old', action='store_true')
     ap.add_argument('--commit_only', action='store_true')
     ap.add_argument('--no_commit', action='store_true', help='dry run')
+    ap.add_argument('--tip', default=TIP, help='the branch the build goes on')
     ap.add_argument('--base_only', action='store_true', help='only fill the base cache')
     a = ap.parse_args()
+    globals()['TIP'] = a.tip
     T0 = time.time()
     run, st = a.model.split('@')
     since = time.mktime(time.strptime(a.since, '%Y-%m-%d %H:%M'))
@@ -218,9 +220,19 @@ def main():
         if not same or same.split()[2] != git('rev-parse', f'{B90}:{ck}'):
             dest = f'9{run}'                  # the number is taken on car-next by another model
             print(f'[new_model] {run} exists on car-next already -> packaged as {dest}')
+    if not dest.isdigit():                    # lab276 -> 9276 (algo_idx is an integer)
+        dest = '9' + re.sub(r'\D', '', dest)
+        print(f'[new_model] {run} packaged as {dest}')
+        if git('ls-tree', TIP, '--', f'{RES}rma_main1205/{dest}'):
+            raise SystemExit(f'[new_model] {dest} exists on {TIP}')
     D = f'{RES}rma_main1205/{dest}/'
+    sc_ = f'{src}sim2real/agent_obs_scale.pkl'
+    scale = git('show', f'{B90}:{sc_}', raw=True) if git('ls-tree', B90, '--', sc_) else None
+    if scale is None:                          # (lab276: pushed without it; the coordinator states the same scale as the base model)
+        print(f'[new_model] NOTE: no agent_obs_scale.pkl for {name} on {B90}: the one of {bid} is used')
+        scale = git('show', f'{TIP}:{RES}rma_main1205/{bid}/sim2real/agent_obs_scale.pkl', raw=True)
     files = {f'{D}adapt/eval{step}M.pt': git('show', f'{B90}:{ck}', raw=True),
-             f'{D}sim2real/agent_obs_scale.pkl': git('show', f'{B90}:{src}sim2real/agent_obs_scale.pkl', raw=True)}
+             f'{D}sim2real/agent_obs_scale.pkl': scale}
     for f in ('f1tenth.yaml', 'rma_args_adapt.json'):
         files[f'{D}backup/{f}'] = git('show', f'{TIP}:{RES}rma_main1205/{bid}/backup/{f}', raw=True)
     os.makedirs(W, exist_ok=True)
