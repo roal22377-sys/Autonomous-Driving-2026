@@ -3,6 +3,8 @@
 # 0.3 m/s: solo laps (no target) and a moving opponent are unchanged.
 # + PERSON fix (edge tester a1f4ce0b, legs 0.12 m on the line: v18s3 never counted them, 8/8 contacts): sm.cap_confirm size_min 0.2 -> 0.08
 # (the persist path keeps 0.2: with 0.08 there the 0716 loop-entry ghost (size 0.16, jumping 0.3-0.6 m per scan) capped once).
+# + sm.cap_persist_thin [0.08, 0.15]: thin dets count in the persist path only when standing still (within 0.15 m). Edge legs sim (8 runs):
+# 6/8 clean stops like v18q (contacts only at s 30 loop entry: seen 7.8 m at 7.8 m/s, and s 13 behind S1: physics).
 # 12/17 v18s3 = v18q (build 74 / 76) + P46 sm.cap_confirm (user rule 07:45: no cap without a confirmed target) + P46b sm.cap_persist (a static object seen solid in place counts) (h2h-verify). Node keys for the release lock: h2h_blip_release '0.3,0.3,0.5', h2h_handback_from_out true
 # 12/17 v18q = v18p (build 70) + P45 side latch keys sm.side_age 0.5, sm.side_lost_gap 1.0 (code 0b79f1c1). Used by build 74 / 75.
 # 12/17 06:20 v18p = h2h_final_L_trail_v18s.yaml (build 66b: v18 + side_hold) + P44 (h2h-verify 6fd6911d, car 0537 box test):
@@ -100,6 +102,7 @@ sm:
   # ahead; counted positions stay 2 s. Replays: 0 ghost caps 0610 / 0615 / 0716 / 0720 solo / 0534 / 0454; real-object onset vs
   # v18q median +0.07 s, p90 +0.24 s; 0537 173.3 from 6.64 m, 233.3 from 6.08 m
   cap_persist: [3, 0.4, 0.8, 0.45, 0.1, 0.2, 3.0, 0.95]   # [n_scans, window s, rad s, rad d, span s, size m, gap_min m, fill_min] (old none)
+  cap_persist_thin: [0.08, 0.15]   # (v18s4, P49 PERSON) thin dets 0.08-0.2 m count in the persist check only within 0.15 m of the track (a standing leg); far legs counted like v18q (s 23.5 7.0 m, s 36.5 3.7 m) (old none)
   # (12/17 P45, h2h-verify 0b79f1c1; car 0615: a floor return at the loop entry voted 'dynamic' -> side latch held cap 3.0 for 4.4 s on nothing)
   side_age: 0.5           # the latch only for a confirmed track seen >= 0.5 s with a car-like size 0.15-0.8 m (old 0 = any)
   side_lost_gap: 1.0      # lost from view while still > 1.0 m ahead: released at once, no hold / slow rise (old none)
