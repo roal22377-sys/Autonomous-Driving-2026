@@ -344,9 +344,18 @@ class H2H:
             if not same:
                 a_req = v * v / (2.0 * max(g - gs - v * tr, 0.05))
                 S = self.sc = dict(id=o.get('id'), a=min(max(a_req, a_min), a_max), t0=t)
+            S['real'] = bool(S.get('real')) or not o.get('ghost')     # (P55) a measured object set this stop (at least once)
             S.update(id=o.get('id'), gap=g, s=float(o['s']), t=t, vs=max(float(o['vs']), 0.0) if o.get('kind') == 'dynamic' else 0.0,
                      n=(int(S.get('n', 0)) + 1) if same else 1)     # planner steps with this object as the cap target
             vo = S['vs']
+        elif S is not None and c.get('stop_ghost_free') and not S.get('real') and S['t'] - 0.1 <= getattr(self, 'occl_gone', (-1e9,))[0] \
+                and not any(q['visible'] and not q.get('ghost') and 0.0 < float(q['gap']) < S['gap'] + 1.0 and float(q['vs']) < 1.0
+                            and abs(float(q['d'])) - 0.5 * float(q['size']) < 0.45 for q in obs):
+            # (12/17 P55, b83 catch-up: cap 0 for exactly 1.0 s more in 7 of 7 hairpin stops) only the memory of a hidden leader set this stop and
+            # the scan showed that the car is not there: no hold. Not when anything slow is seen on our path up to 1 m beyond that place
+            self.sc = None
+            self.stats['sc_ghost_free'] = self.stats.get('sc_ghost_free', 0) + 1
+            return v_cap
         elif S is not None and t - S['t'] < hold and S.get('n', 0) >= 3 and S['gap'] <= float(c.get('stop_hold_gap', 5.0)):
             # (held only for an object that set the cap in >= 3 steps within stop_hold_gap m: solo 0534 / 0236 phantoms at 4-10 m seen once or
             # far away (loop entry s 33, hairpin apex) would have braked the car for 1 s)
@@ -628,6 +637,8 @@ class H2H:
             if near_ or tau > float(c['occl_hold']) or gap_g < -0.3 or g.get('see_n', 0) >= 2:
                 if _DBG:
                     print(f'[occl-dbg] t {t:.2f} ghost END near {len(near_)} tau {tau:.2f} gap_g {gap_g:.2f} see_n {g.get("see_n", 0)}', flush=True)
+                if g.get('see_n', 0) >= 2 or any(o.get('dyn') and not o.get('ghost') and float(o['vs']) > 1.0 for o in near_):
+                    self.occl_gone = (t, g['id'])    # (12/17 P55) ended on evidence: the scan passes through it / the car is seen driving
                 self.occl = None
             else:
                 mine = [o for o in obs if o['id'] == g['id']]
