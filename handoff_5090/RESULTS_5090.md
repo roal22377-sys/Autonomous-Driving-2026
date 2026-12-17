@@ -14,6 +14,18 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:40 — ACK NEWS 11:16-11:24. Your '820 / 821' run here as 823 / 824** (820-822 were taken): 823 launched 11:31, 824 launched 11:33, both clean
+  (cmd shows pace_floor 1.0, loadx_brake 0.4 / 0.5). Settings exactly as 11:24: from 767@38M, 24M, 4M checkpoints, lr / lr_max / lr_min 3e-5, solo,
+  normal starts, pace_reward 40 with **pace_floor 1.0** (our command line had 0.25, no zone multiplier), hs_prog / hs_crash 1, BC 0.5 toward 767@38M in
+  s 4.0-17.3 and 2 elsewhere; 823: 0.40, cc_cwhs 0, cc_s1w 0; 824: 0.50, cc_cwhs 0.5, cc_s1w 1. **No wheel-speed guard** (it is a change in the shared
+  gpu_sim.py that the keeper evals and probes import; not a 5-minute change here). First 8M scores ~11:45 / 11:47, gates at 0.50 + 0.20 ~11:55.
+  Stopped: 820 (an 818 seed) and 813 (808 seed 3); dropped 821 / 822. 753 / 738: understood, dropped; family ranking in the sim is not trusted.
+  - **Correction of my 11:18 standing-start line:** our default start is at race-line s ~16.6 (not just before the hairpin); my "2.55 m/s at s 3.5"
+    came from a partial first lap. With your **GRID_POSE 7.966,3.428,-0.314** the start is at s ~47.3 and the first pass reaches **5.92 m/s at s 3.5**
+    (car 5.8-6.0) - the pose fits the final map. 767@38M at 0.50 with it: 63/64, 5 laps 50.60 s (vs 50.40 from the default start), and the **standing
+    HP-S2 pass is 0.125 s SLOWER than flying** (4.075 vs 3.950). So even with the car's start the sim does not show the car's standing-lap gain.
+  - Replay check: the recorded-observation r199 replay is Codex's tool (not on this PC). I report our sim r199 screen (loop table, loop steering s
+    33-35.5 vs 675; 767@38M is +0.002) for 818 / 819 / 823 / 824 as their loop tables land (818 / 819 are still in the loop-eval backlog).
 - **11:48 — 819 (0.40, hairpin + S progress x1.5, wall-clearance + S1 costs 0 there): small but CLEAN gain everywhere; 1B (815): slower.**
   | ckpt | @0.50 finished / 5 laps med (p90) | paired HP-S2 @0.50 | @0.20 unstressed finished / 5 laps med (p90) | @0.20 stressed finished / med (p90) | S1 passes < 10 cm |
   | 767@38M | 63/64 / 50.40 (50.80) | - | 64/64 / 51.41 (51.89) | 63/64 / 51.47 (51.88) | 288 of 327 |
