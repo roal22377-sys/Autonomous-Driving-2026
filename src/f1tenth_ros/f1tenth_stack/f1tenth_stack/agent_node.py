@@ -1213,10 +1213,11 @@ class AgentNode(Node):
     # AUTOMATIC restart the race-line Stanley steers below v m/s for the first m metres (= restart_pp_below / _dist, which also act on the
     # race start and H2H stops). At 1.1 m/s on the line at the loop exit the policy steered full RIGHT. '' = off
     self.declare_parameter('race_restart_pp', '')
-    # h2h_onset_soft 'drop m/s,n cycles' (e.g. '0.3,2'; '' = off): see h2hOnset. Only softens the first n commands of a new H2H limit
+    # h2h_onset_soft 'drop m/s,n cycles' [,level] (e.g. '0.3,2'; '' = off): see h2hOnset. Exempt from urgency `level` on (default 2; 3 = never
+    # exempt: the car's fault at 1045 t 339.9 WAS level 2). Only softens the first n commands of a new H2H limit
     self.declare_parameter('h2h_onset_soft', '')
     on_ = str(self.get_parameter('h2h_onset_soft').value or '').strip()
-    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1])) if on_ else None
+    self.on_cfg = (float(on_.split(',')[0]), int(on_.split(',')[1]), int((on_.split(',') + ['2'])[2])) if on_ else None
     self.declare_parameter('race_map_dir', '')         # the global search on this map (same frame as map_dir, e.g. made from a lap
                                                        # on today's walls); '' = map_dir. The PF keeps map_dir
     self.declare_parameter('h2h_log', '')       # per-scan CSV; '' = logs/h2h_<date>_<time>.csv, 'none' = no log
@@ -6754,7 +6755,7 @@ class AgentNode(Node):
   def h2hOnset(self, action, vc, teleop_active, now_):
     '''(12/17, car 1045 t 339.9) h2h_onset_soft 'drop,n': a NEW H2H limit while the motor still pushes (last command above the wheel
     speed) was a step 4.87 -> 3.69 m/s at 4.5 m/s in one cycle -> VESC fault 4. The first n cycles go no lower than wheel - drop, then
-    as before. Not at urgency 2, never above the last command, never when another stage (below the H2H limit) set the command'''
+    as before. Not at urgency >= the third value (2), never above the last command, never when another stage (below the H2H limit) set the command'''
     if vc is None or teleop_active or self.odom_speed is None or self.prev_speed_cmd is None:
       return
     prev = float(self.prev_speed_cmd)
@@ -6766,7 +6767,7 @@ class AgentNode(Node):
     if getattr(self, 'on_left', 0) <= 0:
       return
     self.on_left -= 1
-    if getattr(self, 'h2h_urgent', 0) >= 2 or float(action[1]) < float(vc) - 1e-3:
+    if getattr(self, 'h2h_urgent', 0) >= self.on_cfg[2] or float(action[1]) < float(vc) - 1e-3:
       return
     fl = min(float(self.car_to_policy_speed(max(float(self.odom_speed) - self.on_cfg[0], 0.0))), prev, float(getattr(self, 'on_want', prev)))
     if float(self.odom_speed) > 1.0 and fl > float(action[1]):

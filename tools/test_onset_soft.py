@@ -8,7 +8,7 @@ ns = {}; exec(compile(ast.Module([fn], []), 'onset', 'exec'), ns)
 bad = 0
 
 
-def run(seq, urg=1, teleop=False, cfg=(0.3, 2)):
+def run(seq, urg=1, teleop=False, cfg=(0.3, 2, 2)):
     '''seq: (wheel, wanted, limit or None, command after the H2H cut); 27 ms per cycle -> commands sent'''
     n = types.SimpleNamespace(on_cfg=cfg, prev_speed_cmd=None, h2h_urgent=urg, car_to_policy_speed=lambda v: v,
                               get_logger=lambda: types.SimpleNamespace(info=lambda *a, **k: None))
@@ -29,7 +29,8 @@ def check(name, ok, info=''):
 car = [(3.59, 5.68, None, 4.57), (4.15, 6.2, None, 4.87), (4.53, 6.10, 3.69, 3.69), (4.85, 4.59, 3.62, 3.62), (4.40, 4.06, 3.61, 3.61), (3.76, 4.0, 3.55, 3.55)]
 o = run(car); check('car 1045 t 339.9: 4.87 -> 4.23 -> 4.23 -> as before', o == [4.57, 4.87, 4.23, 4.23, 3.61, 3.55], o)
 raw = [q[3] for q in car]
-check('urgency 2: unchanged', run(car, urg=2) == raw)
+check('urgency 2: unchanged (the car event was level 2: only with the third value 3 it is softened)', run(car, urg=2) == raw)
+check('urgency 2 with level 3: softened', run(car, urg=2, cfg=(0.3, 2, 3)) == o)
 check('keyboard: unchanged', run(car, teleop=True) == raw)
 brk = [(5.0, 4.5, None, 4.6), (4.8, 4.2, 3.0, 3.0), (4.6, 4.0, 2.9, 2.9)]
 check('already braking (command below the wheels): unchanged', run(brk) == [q[3] for q in brk])
