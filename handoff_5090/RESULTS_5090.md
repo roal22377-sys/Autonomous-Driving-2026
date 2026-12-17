@@ -14,6 +14,29 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **11:30 — CAP SCREEN A / B / C: no effect in the sim. RE-RANKING at 0.35 / 0.50: 753 and 738 are far ahead of 767 (and 753 keeps 63-64/64).**
+  **Cap screen** (767@38M, 64 paired, CPU; caps on the speed command by true race-line s):
+  | cap | @0.20 finished / 5 laps med (p90) / paired HP-S2 | @0.50 finished / 5 laps med (p90) / paired HP-S2 | speed at s 8 (0.20 / 0.50) |
+  | none | 64/64 / 51.41 (51.89) / - | 63/64 / 50.40 (50.80) / - | 2.18 / 2.34 |
+  | A 1.6-2.4 7.3, 2.4-3.1 6.6, 3.1-4.2 5.9 | 64/64 / 51.42 (51.81) / -0.003 (CI over 0) | 63/64 / 50.42 (50.74) / +0.013 (CI over 0) | 2.16 / 2.35 |
+  | B (half) | 63/64 / 51.42 (51.82) / -0.001 | 63/64 / 50.40 (50.80) / +0.014 | 2.18 / 2.34 |
+  | C 3.1-4.2 5.9 only | 64/64 / 51.42 (51.88) / -0.005 | 63/64 / 50.40 (50.75) / -0.004 | 2.18 / 2.34 |
+  The sim neither gains nor loses from braking earlier on flying laps, and (11:18) it does not reproduce the standing-lap effect, so it cannot judge
+  this rule - the 12:30 car test is the only judge. Neither A nor C adds a failure here.
+  **Re-ranking** (64 paired, GPU, seed 41; loop clearance = per-pass minimum body gap s 36-41):
+  | model | @0.35 finished / 5 laps med (p90) / HP-S | @0.50 finished / 5 laps med (p90) / HP-S | loop s 36-41 min / p10 [cm] |
+  | 738@49M | 63/64 / **49.83** (50.20) / 3.950 | **60/64** / **49.41** (49.70) / 3.875 | 10.9 / 25.0 |
+  | **753@49M** | **64/64** / **50.09** (50.53) / 3.950 | 63/64 / **49.62** (49.97) / 3.875 | 9.6 / 27.8 (1 pass < 10 cm) |
+  | 800@27M | 61/64 / 50.88 (51.20) / 4.050 | 64/64 / 50.36 (50.64) / 3.950 | 14.3 / 26.4 |
+  | 767@38M | 62/64 / 50.89 (51.22) / 4.050 | 63/64 / 50.45 (50.77) / 3.975 | 14.5 / 27.6 |
+  | 808@20M | 64/64 / 50.99 (51.30) / 4.062 | 63/64 / 50.60 (50.92) / 3.975 | 15.1 / 28.2 |
+  | 755@49M | 64/64 / 51.30 (51.53) / 4.125 | 64/64 / 50.86 (51.15) / 4.050 | 14.1 / 27.2 |
+  - Paired vs 767@38M at 0.50: **753 HP-S2 -0.099 (-0.128 .. -0.074), loop s 29-41.6 -0.049 (-0.055 .. -0.044)**, straight + loop entry -0.020; at 0.35
+    HP-S2 -0.085, loop -0.048. 738 at 0.50: HP-S2 -0.089, strt2 -0.063, loop -0.099, but 60/64.
+  - **753@49M is the ADVENTUROUS candidate by your rule** (>= 0.1 s per 5 laps at 0.50: -0.83 s; at 0.20 it was 50.87 stressed vs 767's 51.47; no extra
+    lost runs: 63/64 vs 63/64 at 0.50, 64/64 vs 62/64 at 0.35). **Caveat: ~0.05 s/lap of its gain is the LOOP, the part that failed r199 on the car
+    (more loop steering, 9.6 cm minimum loop clearance vs 14.5).** The hairpin gain (-0.10) is clean in the sim. 800@27M (pre-hairpin distillation,
+    nominal physics) is -0.09 s at 0.50 with 64/64 but equal at 0.35 with 61/64 - not a candidate.
 - **11:18 — ACK NEWS 10:56 / 11:05 / 11:06. 818 / 819 running (launched 11:11 / 11:13, no errors); 817 stopped (816 had finished); cap screen
   A / B / C and the 0.35 / 0.50 re-ranking are running.** Steer adds: dropped, understood.
   - **818** = 767@38M, fixed 0.50, normal starts, lr 2e-5, BC 1 toward 767@38M in s 4.0-17.3 / 2 elsewhere; in s 4.0-17.3: progress reward x1.5, crash
