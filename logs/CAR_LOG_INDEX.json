@@ -3622,6 +3622,55 @@
    "auto_stops": 1,
    "c0_wall_x": [],
    "dir": "logs/run_1217_0853_extracted"
+  },
+  {
+   "run": "1217_1045",
+   "model": "preview_race675g_finL_vgm_h2h_fastrel_b85",
+   "config": "src/f1tenth_ros/f1tenth_stack/config/agent_preview_race675g_finL_vgm_h2h_fastrel_b85.yaml",
+   "checkpoint": "results/rma_main1205/767/adapt/eval38M.pt",
+   "course": "Final1216L_l1207",
+   "car_commit": "1c9a836b",
+   "notes": "Build 85 (767 + pre-hairpin steer_add), one session, 2 releases, 16.6 V start (min 15.8, end 16.1). STINT 1 (release 1, driving t 176.7): SOLO laps 10.64 / 9.92 / 9.77 / 9.95 / 10.02 / 10.04 / 10.07 -> laps 1-5 = 50.30 s, laps 2-6 = 49.70 s. Then the user's real opponent car joined (driving t ~247): laps 21.54 (following a 1.4 m/s target, gap med 2.5 m) / 12.35 / 10.32 / 14.97; loop-exit object first seen at 0.37 m at 5.8 m/s (did not stop, s 40.9, t 267.5); start-straight STOP needing 7.2 m/s^2 (t 291.7) + VESC fault-4 (t 293.0, cmd 1.89->0.85); HOLD 1 'driving command, no motion' at (15.49, 2.72), restart after 7.3 s; follow at s 40 with cap 0 share 28 %; VESC fault-4 at t 339.9 while following (s 16); stood ~16 s at the hairpin entry (6.70, 3.55) behind an object 0.22 m away (h2h STOP held 22 s) until the user took over at t 350.4. STINT 2 (release 2, start search 'near the given pose' 97 %): SOLO 10.84 / 10.05 / 9.92 / 10.07 (4 laps). Solo sector medians 85 vs 77(0849): hairpin entry 1.10 vs 1.15 (-0.05), S2 1.15 vs 1.20 (-0.05), hairpin exit +0.03, S1 +0.05, straight +0.05, loop exit +0.03 -> net same lap. steer_add applied in ~1/3 of window steps (blocked mostly by ey / epsi / h2h). Ready OK at node +19 s (3 s after the first command), was 33-43 s. 27 'localization lost' msgs. r -> wheels 109 / 100 ms.",
+   "labels": [
+    "final_map",
+    "race_mode",
+    "h2h_active",
+    "model_767",
+    "b85",
+    "steer_add",
+    "solo",
+    "h2h_real_opponent"
+   ],
+   "laps": [
+    10.66,
+    9.94,
+    9.79,
+    9.97,
+    10.04,
+    10.07,
+    10.09,
+    12.37,
+    10.35,
+    15.0,
+    10.86,
+    10.07,
+    9.94,
+    10.09
+   ],
+   "sum5": 50.4,
+   "fault_t": [
+    293.0,
+    339.9
+   ],
+   "auto_s": 268.0,
+   "battery_v": [
+    16.5,
+    16.0
+   ],
+   "loc_valid_pct": 97.6,
+   "auto_stops": 2,
+   "c0_wall_x": [],
+   "dir": "logs/run_1217_1045_extracted"
   }
  ]
 }
