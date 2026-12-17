@@ -879,7 +879,8 @@ def run_sit(a):
         pa.send(dict(cmd='reset_at', s=s_spawn, d=d_spawn, dyaw_deg=y_spawn, reseed=(a.seed * 1000 + r) if a.paired else None))
         st = pa.recv()
         if sc_ == 'rearstart':
-            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=0.0, static=True))
+            rsd_ = [float(q) for q in (os.environ.get('RS_D') or '0').split(',')]     # (12/17) the stopped car's lateral offset (beside a wall)
+            pa.send(dict(cmd='set_opp', gap=float(rng.uniform(0.8, 2.0)), d=rsd_[r % len(rsd_)], static=True))
             st = pa.recv()
         if sc_ == 'slowlead' and a.lead_v == 'replay2002':        # a real car (the simulator's opponent body)
             pa.send(dict(cmd='set_opp', gap=2.3, d=0.0, static=False, scale=0.0, v=0.0))

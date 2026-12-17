@@ -2422,7 +2422,10 @@ class AgentNode(Node):
         if not in_:
           self.rr_dist = None
     if rrp_ and self.odom_speed is not None and getattr(self, 'rr_dist', None) is not None:
-      self.rr_dist += max(abs(float(self.odom_speed)) * 0.025, 1e-6)
+      now_rr = time.monotonic()              # (r208 no. 6) the real step time: a fixed 25 ms made 5 m 6.7 m at 30 Hz
+      dt_rr = min(max(now_rr - getattr(self, 'rr_t', now_rr), 0.0), 0.2) if self.rr_dist > 0.0 else 0.0
+      self.rr_t = now_rr
+      self.rr_dist += max(abs(float(self.odom_speed)) * dt_rr, 1e-6)
       if self.rr_dist >= rm_p:
         self.rr_dist = None                # done until the next automatic restart
       elif float(self.odom_speed) < rv_ + 0.5:
@@ -3831,6 +3834,8 @@ class AgentNode(Node):
     moved = (float(np.hypot(lvp[0] - W['p0'][0], lvp[1] - W['p0'][1])) if (lvp is not None and W.get('p0') is not None) else 0.0)
     if moved >= float(P('race_wall_m')) and W['ok_n'] >= 5:
       W['armed'] = False
+      if W.get('free_m') is not None:
+        W['free_m'] = 5.0                    # (r208 no. 5) the crash guard ended clear of the wall: the next H2H stop is a normal one again
       self.get_logger().info(f"[wall] guard window ({W.get('why')}) ends after {moved:.1f} m")
 
   def raceFrontClear(self, ranges, scan_msg, length=None, half=None):
