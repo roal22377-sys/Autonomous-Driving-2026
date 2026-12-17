@@ -395,6 +395,14 @@ def run(a):
             scan_cb(s)
             return drive_pub.msgs[-1] if len(drive_pub.msgs) > n0 else None
 
+        def node_pose(st, node=node):               # (12/17) (pose error against the truth [m], valid)
+            try:
+                p_ = np.asarray(node.carpv.loc.pose, float)
+                return (float(math.hypot(p_[0] - st['x'] - LXO * math.cos(st['yaw']), p_[1] - st['y'] - LXO * math.sin(st['yaw']))),
+                        float(bool(getattr(node.carpv, 'was_valid', False))))
+            except Exception:      # noqa: BLE001
+                return float('nan'), 0.0
+
         if a.paired:
             rng = np.random.default_rng(a.seed * 1000 + r)
         pa.send(dict(cmd='reset', reseed=(a.seed * 1000 + r) if a.paired else None))
@@ -483,7 +491,7 @@ def run(a):
                        row.get('opp_id') if row.get('opp_id') is not None else -1,
                        int(row.get('n_tracks') or 0), int(st['contact']), st['lap_count'],
                        row.get('opp_d') if row.get('opp_d') is not None else np.nan, st['opp']['d'] if st['opp']['on'] else np.nan,
-                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan))
+                       float(row.get('ego_d') or np.nan) if row.get('valid') else np.nan, st['yaw'], *node_pose(st)))
             last = st
             if os.environ.get('PC_DEBUG'):            # (12/16) passage-controller debug trace (default off)
                 pp = getattr(node, 'pc_pose', None); pr = getattr(node, 'pc_dbg', {}) or {}
@@ -1604,7 +1612,7 @@ def install_ztrace(node):
 
 
 COLS = ('t x y v s gap o_v o_x o_y cmd_v cmd_steer mode v_cap act_before act_after trk_vs trk_gap opp_id n_tracks contact '
-        'laps trk_d o_d ego_d').split()
+        'laps trk_d o_d ego_d yaw perr lvalid').split()      # (12/17) + true yaw, node pose error [m], node pose valid (tools/wall_shift_track.py)
 
 
 def summarize(T, last, dt, L, scenario, done):
