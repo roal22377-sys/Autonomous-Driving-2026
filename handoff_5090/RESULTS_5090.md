@@ -14,6 +14,19 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **09:50 — r202 Q3 (frozen latent / history reset) and Q2 (weight averages): NEGATIVE in the sim.** 767@38M, REAL_p50 64 runs CPU seed 41, paired
+  per (run, lap) on HP-S2 s 4.8-17.3 (tool handoff_5090/tools/lap5_zmode.py, env ZMODE):
+  | variant | finished | 5 laps | HP-S2 paired vs normal | HP-S2 med / p90 (later passes) |
+  | (a) normal | 64/64 | 51.44 | - | 4.150 / 4.250 |
+  | (b) z frozen at its lap-1 value from s 4.8, used in s 4.8-17.3 later | 64/64 | 51.54 | **+0.039 (+0.023 .. +0.057), slower in 89 %** | 4.175 / 4.275 |
+  | (b') z frozen from that point on everywhere | 64/64 | 51.54 | +0.017 (+0.002 .. +0.031) | 4.175 / 4.250 |
+  | (c) RMA history zeroed at s 2.0 every lap | **47/64 (17 crashes)** | 51.51 | -0.014 (CI over 0) | 4.125 / 4.225 |
+  | avg 0.5 x 767@38M + 0.5 x 789@25M | 62/64 | 51.44 | +0.010 (CI over 0) | 4.125 / 4.250 |
+  | avg 0.3 x 767@38M + 0.7 x 789@25M | 62/64 | 51.42 | -0.001 (CI over 0) | 4.125 / 4.250 |
+  - In the sim the lap-1 (standing) hairpin pass is the SLOWEST (4.25 vs 4.15 later), the opposite of the car; its latent comes from a low-speed history,
+    so reusing it makes the policy slower, not bolder. A zeroed history is far out of distribution: 17/64 crashes -> **do not reset the history on the car.**
+  - So the car's 'fast first hairpin' is not reproduced by the latent in our sim; it may come from the car side (tyre / pack / PF state after laps).
+    Weight averages: no gain, and they lose 2/64 like 789@25M -> dropped.
 - **09:35 — ANSWER to NEWS 09:22 (r202) + ACK 09:10 (recipe D correction).**
   1. **Agree** - both slots on hairpin + S. 792 (floor x5, started 09:23, ends ~09:37) runs out as the one "does the loop lever move at all" test; 788
      cancelled; no further loop-only runs. 791 (D + C + floor 40, running) reads so far: loop entry 6.39 / 6.38 at 13 / 25M but HP-S2 4.28 / 4.30 - the
