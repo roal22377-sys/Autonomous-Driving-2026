@@ -976,6 +976,17 @@ def run_sit(a):
                 good = np.where(ea < 0.15)[0]
                 res['t_pose_ok_after'] = round(float(good[0] * dt), 2) if len(good) else None
                 res['pose_err_after_max_while_valid'] = round(float(np.nanmax(np.where(va > 0.5, ea, np.nan))), 3) if (va > 0.5).any() else None
+            # (12/17 edge) STOP->GO delay: the opponent starts moving away ('go' / 'opp leaves' events) while we stand (< 0.1 m/s):
+            # seconds until our wheels pass 0.3 m/s (None = not within 10 s)
+            sg_ = []
+            for e in events:
+                if e[0] in ('go', 'opp leaves') and len(T):
+                    k0 = int(np.searchsorted(T[:, 0], float(e[1])))
+                    if k0 < len(T) and float(T[k0, 3]) < 0.1:
+                        w_ = (T[:, 0] >= float(e[1])) & (T[:, 0] <= float(e[1]) + 10.0) & (T[:, 3] > 0.3)
+                        sg_.append(round(float(T[w_, 0][0] - float(e[1])), 2) if w_.any() else None)
+            if sg_:
+                res['stopgo'] = sg_
             if sc_ in ('rearstart', 'grid'):
                 k_ = np.where(v > 0.3)[0]
                 res['t_first_move'] = round(float(T[k_[0], 0]), 2) if len(k_) else None
@@ -1270,7 +1281,13 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                     t_stop, stop_clear, stop_gap = tt, round(cg, 3), round(gap_true, 2)
             else:
                 still = 0.0
-            if t_stop is not None and t_rm is None and tt - t_stop >= res['rm_after']:
+            if t_stop is not None and t_rm is None and tt - t_stop >= res['rm_after'] and os.environ.get('OBST_LEAVE'):
+                # (12/17 edge) OBST_LEAVE=scale: the stopped car DRIVES AWAY (scale x the plan speed) instead of vanishing: stop->go delay
+                pa.send(dict(cmd='opp_mod', static=False, pin=False, scale=float(os.environ['OBST_LEAVE'])))
+                st = dict(pa.recv(), done=st['done'], success=st['success'])
+                t_rm = tt
+                res['leave_v_at'] = None
+            elif t_stop is not None and t_rm is None and tt - t_stop >= res['rm_after']:
                 pa.send(dict(cmd='opp_mod', on=False))
                 st = dict(pa.recv(), done=st['done'], success=st['success'])
                 t_rm = tt
@@ -1278,10 +1295,14 @@ def obst_episode(a, r, pa, rng, ctx_, feed, dt, L, line, st, t, vmid, vhalf, car
                     P_['off_t'] = tt + float(os.environ.get('LEGS_STAY', '1.0'))
                 else:
                     P_['on'] = False
-        if t_rm is not None and not st['opp']['on']:
+        if t_rm is not None and (not st['opp']['on'] or os.environ.get('OBST_LEAVE')):
             vmax_after_rm = max(vmax_after_rm, float(st['v']))
+            if os.environ.get('OBST_LEAVE') and res.get('leave_v_at') is None and st['opp']['on'] and float(st['opp']['v']) > 0.3:
+                res['leave_v_at'] = round(tt - t_rm, 2)          # the leaving car's own start (sim opponent: ~instant)
             if t_rs is None and float(st['v']) > 0.3:
                 t_rs = round(tt - t_rm, 2)
+                if st['opp']['on']:
+                    res['gap_at_go'] = round(float(st['gap']), 2)
         if t_reach is None and -12.0 < gap_true < -3.0:
             t_reach = round(tt, 2)
             passed = t_rm is None and not ref
