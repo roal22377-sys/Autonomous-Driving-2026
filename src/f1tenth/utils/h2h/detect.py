@@ -92,6 +92,13 @@ DETECT_DEFAULT = dict(
     # off the wall -> 'touch', and the intrude_d run (0.12 m) was longer than max_size) the run is taken again with this stricter
     # distance [m] when the intrude_d run is too long. 0 = off
     intrude_d2=0.0,
+    # (12/17 13:00, build 94: a car standing AGAINST a wall was seen only at 1-4 m: dropped as 'wall' (s 29.5), 'touch' / 'big' (its cluster
+    # runs into the wall: s 10.8, 36.5, 39.5); contacts at 2.6-6.4 m/s in 4 of 8 places). intrude_win [[s0, s1], ...]:
+    # the intrusion test ONLY for parts AT these race-line stations (s0 > s1 wraps): >= intrude_win_n consecutive points >= intrude_win_d [m]
+    # off the mapped walls (0.20: a wall moved by 15 cm stays out), fitted side intrude_win_size .. max_size, inside the corridor. Counts only when
+    # seen at the same map place (+- intrude_win_fix [m]) in >= intrude_win_conf of the last 5 scans before: a wall seen with a pose that
+    # slips (car 0130, braking into the hairpin: 0.3 m in 0.2 s) does not stay in place. () = off
+    intrude_win=(), intrude_win_d=0.20, intrude_win_n=5, intrude_win_size=0.10, intrude_win_conf=3, intrude_win_fix=0.12,
 )
 
 
@@ -190,6 +197,7 @@ class Detector:
         self.laser_x = float(laser_x)
         self.cfg = dict(DETECT_DEFAULT, **(cfg or {}))
         self._ang = None
+        self._iw = []                                        # intrude_win: candidate places of the last scans
 
     def _align(self, x, y, lx, ly, yaw):
         '''scan (laser frame points) -> small correction (dx, dy, dth) of the laser pose onto the map walls'''
@@ -267,6 +275,51 @@ class Detector:
             gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
             obs.append([gx, gy, size, len(P), float(np.hypot(P[:, 0], P[:, 1]).mean()), float(self.cmap.dist(gx, gy)), wrap(th + yaw)])
             n_int += 1
+        return n_int
+
+    def _intrude_win(self, c, x, y, cand_, lx, ly, cs, sn, yaw, obs):
+        '''(12/17 13:00) intrude_win: the part of a wall-bound cluster that stands off the mapped walls, inside station windows'''
+        new = []
+        d_, n_, smin = float(c['intrude_win_d']), int(c['intrude_win_n']), float(c['intrude_win_size'])
+        for a0, a1 in cand_:
+            xs, ys = x[a0:a1 + 1], y[a0:a1 + 1]
+            gx_, gy_ = lx + cs * xs - sn * ys, ly + sn * xs + cs * ys
+            ew_ = self.cmap.dist(gx_, gy_)
+            for s0, s1 in c['intrude_win']:
+                f_ = ew_ >= d_
+                if f_.sum() < n_:
+                    continue
+                kf = np.flatnonzero(f_)
+                _, ins = self.cmap.corridor(gx_[kf], gy_[kf], c['corridor_tol'])
+                kf = kf[ins]
+                if len(kf) < n_:
+                    continue
+                for run in np.split(kf, np.flatnonzero(np.diff(kf) > 1) + 1):      # consecutive points
+                    if len(run) < n_:
+                        continue
+                    P = np.column_stack([xs[run], ys[run]])
+                    if np.hypot(*(P[-1] - P[0])) > c['max_size'] or np.hypot(*np.diff(P, axis=0).T).max() > 0.25:
+                        continue
+                    s_q = self.cmap.station(gx_[run].mean(), gy_[run].mean())
+                    if s_q is None or not ((s0 <= s_q <= s1) if s0 <= s1 else (s_q >= s0 or s_q <= s1)):
+                        continue
+                    th, a1_, b1_, a2_, b2_ = _rect_fit(P, c['n_theta'], c['min_2pt'])
+                    size = max(b1_ - a1_, b2_ - a2_)
+                    if not smin <= size <= c['max_size']:
+                        continue
+                    h = 0.5 * size
+                    u = a1_ + h if a1_ > 0 else (b1_ - h if b1_ < 0 else 0.5 * (a1_ + b1_))
+                    v = a2_ + h if a2_ > 0 else (b2_ - h if b2_ < 0 else 0.5 * (a2_ + b2_))
+                    ox, oy = u * np.cos(th) - v * np.sin(th), u * np.sin(th) + v * np.cos(th)
+                    gx, gy = lx + cs * ox - sn * oy, ly + sn * ox + cs * oy
+                    new.append([gx, gy, size, len(P), float(np.hypot(P[:, 0], P[:, 1]).mean()), float(self.cmap.dist(gx, gy)), wrap(th + yaw)])
+        n_int = 0
+        for o in new:
+            seen = sum(any(np.hypot(q[0] - o[0], q[1] - o[1]) <= float(c['intrude_win_fix']) for q in h_) for h_ in self._iw)
+            if seen >= int(c['intrude_win_conf']):
+                obs.append(o)
+                n_int += 1
+        self._iw = (self._iw + [[(o[0], o[1]) for o in new]])[-5:]
         return n_int
 
     def detect(self, ranges, angles, pose, keep_cand=8):
@@ -373,6 +426,13 @@ class Detector:
                 if n_int:
                     drops['intrude'] = n_int
                     out['obs'] = np.array(obs, float).reshape(-1, 7)
+            if len(c.get('intrude_win') or ()):
+                obs = []
+                n_iw = self._intrude_win(c, x, y, [(start[q], end[q]) for q in np.flatnonzero(np.isin(reason, ['touch', 'big']))],
+                                         lx, ly, cs, sn, yaw, obs)
+                if n_iw:
+                    drops['intwin'] = n_iw
+                    out['obs'] = np.array(obs, float).reshape(-1, 7)
             out['drops'] = drops
             return out
         S, n_s, rs = np.column_stack([start[k_], end[k_]]), cnt[k_], rm[k_]
@@ -427,6 +487,12 @@ class Detector:
             n_int = self._intrude(c, ind, x, y, cand_, lx, ly, cs, sn, yaw, obs)
             if n_int:
                 drops['intrude'] = n_int
+        if len(c.get('intrude_win') or ()):
+            cand_ = [(start[q], end[q]) for q in np.flatnonzero(np.isin(reason, ['touch', 'big']))]
+            cand_ += [(S[q, 0], S[q, 1]) for q in range(len(S)) if why[q] in ('wall', 'off')]
+            n_iw = self._intrude_win(c, x, y, cand_, lx, ly, cs, sn, yaw, obs)
+            if n_iw:
+                drops['intwin'] = n_iw
         out['obs'] = np.array(obs, float).reshape(-1, 7)
         out['soft'] = np.array(sob, float).reshape(-1, 7)
         out['cand'] = logc

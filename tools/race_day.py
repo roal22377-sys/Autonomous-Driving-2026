@@ -188,7 +188,8 @@ LINE_KEYS = {'passage_line': 'a race line npz of the old map (the controller tra
              'hsc_tab': 'its offsets d / headings e are measured against the old course line (only its s column moved)'}
 H2H_STATION_KEYS = (('sm', 'ot_sectors'),    # utils/h2h/state_machine.py: [[a, b], ...], a > b = wraps through the start
                     ('detect', 'far_win'),   # (12/17 h2h-verify) utils/h2h/detect.py: the same form (laser stations with far_view)
-                    ('detect', 'far_obj'))   # (12/17 P52) ... object stations counted beyond max_view
+                    ('detect', 'intrude_win'),   # (12/17 13:00) ... stations of the stick-out test (car against a wall)
+                   ('detect', 'far_obj'))   # (12/17 P52) ... object stations counted beyond max_view
 SNAP = 0.005                         # [m] stations this close to the lap end are the start (0)
 WIN_TOL = (0.10, 0.10)               # window / gap length change above max(10 %, 0.10 m) -> PROBLEM
 LINE_TOL = 0.5                       # [m] endpoint farther from the new line -> PROBLEM; median of the whole line -> no config
