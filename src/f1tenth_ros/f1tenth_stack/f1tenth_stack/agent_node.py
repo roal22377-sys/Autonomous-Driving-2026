@@ -469,6 +469,10 @@ class AgentNode(Node):
     # (12/17 00:00, Codex r187 4.2) S1 -> S2 STEERING LEAD, off by default (steer_lead 0): on a right -> left steering transition in the
     # window the policy's steering angle d0 [rad] becomes d0 + w(s) x min(steer_lead_max, steer_lead x rate), rate = max(0, (d0 -
     # d0 70 ms ago) / 0.07) from the UNMODIFIED policy steering; w = 0 -> 1 -> 1 -> 0 over the 4 window points
+    # (12/17 r202 sec. 2) additive steering 'rad:s0:s1:s2:s3[,...]' [rad physical, + = left; course race-line s: ramp s0 -> s1, full, ramp
+    # s2 -> s3], at most 0.04 rad, the sent command goes into the model history. Same checks as steer_lead: solo clear, steer_lead_ey,
+    # steer_lead_epsi, steer_lead_v, steer_lead_clear, ab_pattern. '' = off
+    self.declare_parameter('steer_add', '')
     self.declare_parameter('steer_lead', 0.0)              # [s] lead time (0.015 / 0.025; 0 = off)
     self.declare_parameter('steer_lead_win', '11.90:12.15:12.65:12.90')   # [m] course race-line s
     self.declare_parameter('steer_lead_max', 0.09)         # [rad] largest added angle
@@ -1358,6 +1362,13 @@ class AgentNode(Node):
     self.launch_hits = 0
     self.lead_hist, self.lead_on, self.lead_now, self.steer_lead_hits, self.steer_lead_n, self.lead_max = deque(maxlen=40), False, False, 0, 0, 0.0
     self.lead_steer = None
+    self.sadd, self.sadd_hits, self.sadd_blk, self.sadd_in, self.sadd_w = [], 0, {}, False, 0
+    for q_ in str(self.get_parameter('steer_add').value or '').split(','):
+      if q_.strip():
+        v_ = [float(z_) for z_ in q_.split(':')]
+        if len(v_) != 5 or abs(v_[0]) > 0.04 or not v_[1] < v_[2] <= v_[3] < v_[4]:
+          raise RuntimeError(f"steer_add '{q_}': needs rad:s0:s1:s2:s3 with |rad| <= 0.04 and rising s")
+        self.sadd.append(v_)
     self.ab_seg, self.ab_prev_s, self.ab_arm = 0, None, '-'
     self.s2_latch = None
     for k_, on_ in (('s2_trim', bool(self.get_parameter('s2_trim').value)), ('loop_trim', bool(self.get_parameter('loop_trim').value)),
@@ -2602,6 +2613,11 @@ class AgentNode(Node):
         self.steerLead(action, preview, fb_now, teleop_active, lost_for, scan_msg, pol)
       except Exception as e:              # noqa: BLE001 (never stop driving)
         self.get_logger().error(f'[rule] steer_lead failed: {e!r}', throttle_duration_sec=2.0)
+    if self.sadd:
+      try:                                # (12/17 r202) additive steering window
+        self.steerAdd(action, preview, fb_now, teleop_active, lost_for, scan_msg, pol)
+      except Exception as e:              # noqa: BLE001 (never stop driving)
+        self.get_logger().error(f'[rule] steer_add failed: {e!r}', throttle_duration_sec=2.0)
     # transform action
     raw_steer = float(np.clip(action[0], -1.0, 1.0))     # (12/15) policy steering in [-1, 1] for the full-lock floor
     # policy angle [rad] -> servo command: calibration says command = angle * steer_cmd_gain
@@ -4535,6 +4551,48 @@ class AgentNode(Node):
       if not self.lead_on:
         self.steer_lead_n += 1
       self.lead_on = True
+
+  def steerAdd(self, action, preview, fb_now, teleop_active, lost_for, scan_msg, pol):
+    '''(12/17 r202 sec. 2) see steer_add: action[0] (normalized) + w(s) x rad, clipped to +-0.499 rad'''
+    if self.carpv is None or self.carpv.hint is None:
+      return
+    s_c = (int(self.carpv.hint) % int(self.carpv.tp.n)) * float(self.carpv.tp.ds)
+    add = sum(q[0] * float(np.interp(s_c, q[1:], [0.0, 1.0, 1.0, 0.0], left=0.0, right=0.0)) for q in self.sadd)
+    if add == 0.0:
+      if self.sadd_in:
+        self.get_logger().info(f'[rule] steer_add: {self.sadd_hits} of {self.sadd_w} window steps so far, blocked by {self.sadd_blk}')
+      self.sadd_in = False
+      return
+    self.sadd_in = True
+    self.sadd_w += 1
+    clear, blk = self.ruleClear(preview, fb_now, teleop_active, lost_for)
+    if not clear:
+      blk = blk or ['unsafe']
+    else:
+      P = lambda k: self.get_parameter(k).value
+      v0_, v1_ = (float(q) for q in str(P('steer_lead_v')).split(':'))
+      if abs(float(preview[0])) > float(P('steer_lead_ey')): blk.append('ey')
+      if float(np.degrees(float(preview[1]))) > float(P('steer_lead_epsi')): blk.append('epsi')
+      if not v0_ <= float(self.odom_speed) <= v1_: blk.append('v')
+      if not self.abOn(): blk.append('ab')
+      cl_ = float(P('steer_lead_clear'))
+      if cl_ > 0:                                  # left side of the body (+0.4 m ahead), as steerLead
+        r_ = np.asarray(scan_msg.ranges, float)
+        a_ = scan_msg.angle_min + np.arange(len(r_)) * scan_msg.angle_increment
+        ok_ = np.isfinite(r_) & (r_ > 0.05) & (a_ > 0.0)
+        px, py = r_[ok_] * np.cos(a_[ok_]), r_[ok_] * np.sin(a_[ok_])
+        m_ = (px > -0.44) & (px < 0.56)
+        if m_.any() and float(py[m_].min()) - 0.15 < cl_: blk.append('clear')
+    for k_ in blk:
+      self.sadd_blk[k_] = self.sadd_blk.get(k_, 0) + 1
+    if blk:
+      return
+    ms_ = float(pol.args.max_steer)
+    d0 = float(np.clip(action[0], -1.0, 1.0)) * ms_
+    d = float(np.clip(d0 + add, min(d0, -0.499), max(d0, 0.499)))
+    action[0] = d / ms_
+    self.lead_now, self.lead_steer = True, float(action[0])      # the sent command -> the model history
+    self.sadd_hits += 1
 
   def ruleClear(self, preview, fb_now, teleop_active, lost_for):
     '''(12/16 r186) the solo-clear test of the single-section rules: (clear, reasons) -- nothing else intervenes (H2H cap / trail /
