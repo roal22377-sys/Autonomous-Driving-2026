@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-# 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s8 + race_restart_pp (loop only) + h2h_onset_soft. No steer_add. Revert: run 83.
-=======
 # 12/17 RUN 94 = RUN 83 + race_wall_h2h + corrected h2h_follow_smooth + H2H v18s8 + race_restart_pp (loop only). No steer_add. Revert: run 83.
->>>>>>> claude/1217-after83
 # 12/17 RUN 84 = RUN 83 + race_wall_h2h '0.35,0.55' (only value that differs). Not tested: hitting a wall right after stopping behind the lead. Revert: run 83.
 # 12/17 RUN 83 = RUN 82 + node stages for following (h2h only, solo commands unchanged): h2h_follow_smooth (the cap of a MOVING target:
 # low-pass 0.5 s, <= 3 m/s^2, no 0 above 0.8 m gap; urgent 2 / static targets raw), h2h_quick_go (the target measured driving away: STOP
