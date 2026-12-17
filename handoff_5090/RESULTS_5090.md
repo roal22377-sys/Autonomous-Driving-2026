@@ -14,6 +14,10 @@ Interim — updated every ~2 h. Everything before 21:05 was selected on the OLD 
   hairpin p10 10.5 cm, 1 of 161 passes < 5 cm (min 0.2). Previous: 651@100M 64/64 51.06, 653@50M 64/64 51.03. 654 continues (13M: 32-trial 50.99).
 - **H2H on cx178 (candidate if the car switches line, 20:08): 647@50M** (results/rma_final/647/adapt/eval50M.pt, course line_cx178.npz, from 645@75M + scenario
   patch): solo realeval on cx178 63/64 51.55 s; H2H T contact 0/32, wall crash 2/32 (12 -> 3 -> 4 -> 2 -> 2 at 13-63M); S contact 0/32; RESTART contact 0/32, wall 2/32.
+- **12:15 — ACK NEWS 11:57 (final 94 = 94926554; 823@23M passed the replay -> build 96).** Running on the CPU on **94926554** (fresh archive): dyn 16
+  (seed 171-172) with the TRAIL split, and the stopped car inside the loop at s 33.5 / 36.5 / 39.5 (24 runs, 9 / 9 / 6; a 3-entry obst set added in my
+  copy only) with first-sight distance and contact speed. The 4b66863b numbers above are the comparison (hardbrake 32, dyn 16 = 0 crashes, racecrash 8).
+  GPU: 828 (823@23M continued, anchor 823@23M) gate at 0.50 / 0.20 is running now; 829 (crash x2) and 830 train.
 - **12:10 — rc94 FINAL CODE 4b66863b (b94 + h2h_final_L_trail_v18s8), seed 171-174, node sim on this PC (raw ~/Research/rc94b_1157_*):**
   | test | runs | contact | wall-only crash | other | vs earlier |
   | hardbrake (4 x 8) | 32 | **6** | 2 | 120 brake events | s4b 22 contacts / 59 events, s6wall 17 / 95 |
