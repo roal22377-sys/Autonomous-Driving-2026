@@ -105,8 +105,8 @@ N[88]="[아직 확인 안 됨 - 주행 금지] 85 + 앞차가 급정거하면 �
 M[88]=race675g_finL_vgm_h2h_fastrel_b88
 N[89]="[아직 확인 안 됨 - 주행 금지] 88 + 상대차 감지 개선(v18s6) + 사라진 앞차 때문에 1초 더 서 있던 것 제거. 혼자 달릴 때는 85와 같음"
 M[89]=race675g_finL_vgm_h2h_fastrel_b89
-N[90]="[아직 확인 안 됨 - 주행 금지] 89에서 앞차 뒤 재출발 때 벽 제한 해제(84에서 넣은 것)만 끔"
-M[90]=race675g_finL_vgm_h2h_fastrel_b90
+N[91]="[아직 확인 안 됨 - 주행 금지] 89에서 앞차 뒤 재출발 때 벽 제한 해제(84에서 넣은 것)만 끔"
+M[91]=race675g_finL_vgm_h2h_fastrel_b91
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)

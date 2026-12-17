@@ -247,6 +247,7 @@ def main():
         own = {int(q) for q in re.findall(r'^M\[(\d+)\]=', git('show', f'{b}:tools/today.sh'), re.M)} - used
         num = num or (min(own) if b == branch and own else 0)
         used |= own if b != branch else set()
+    used.add(90)          # 90 = the final (today.sh race), never a test build
     num = num or next(k for k in range(86, 200) if k not in used)
     if num in used:
         raise SystemExit(f'[new_model] build {num} is taken')
