@@ -6585,7 +6585,9 @@ class AgentNode(Node):
     h = self.h2h
     sm_ = str(self.get_parameter('h2h_follow_smooth').value or '').strip()
     qg_ = str(self.get_parameter('h2h_quick_go').value or '').strip()
-    tau, aup, adn, gs, vm_ = (float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(','))
+    p_ = [float(q) for q in (sm_ or '0.5,3.0,3.0,0.8,0.3').split(',')]
+    tau, aup, adn, gs, vm_ = p_[:5]
+    bp_ = len(p_) > 5 and p_[5] > 0      # (12/17 b88, hardbrake contacts) 6th value 1: a falling limit passes at once when the stop needs it
     o = (h.res or {}).get('cap_by')
     vw = float(self.odom_speed or 0.0)
     S = getattr(self, 'fs', None)
@@ -6602,10 +6604,10 @@ class AgentNode(Node):
     vm = min(vk, float(h.f_vs)) if getattr(h, 'follow_on', False) and getattr(h, 'f_vs', None) is not None else vk
     if o.get('ghost') or kind != 'dynamic':
       vm = 0.0
-    S['vs'] = vm if vm > vm_ else max(S['vs'] - 4.0 * dt, max(vm, 0.0))
+    S['vs'] = vm if vm > vm_ else max(S['vs'] - (8.0 if bp_ else 4.0) * dt, max(vm, 0.0))
     vs = S['vs']
     urg = int(getattr(self, 'h2h_urgent', 0) or 0)
-    room = gap - gs + min(vs, 3.0) ** 2 / 8.0
+    room = gap - gs + min(vs, 3.0) ** 2 / (12.0 if bp_ else 8.0)
     vph = 3.0 * (np.sqrt(0.16 + 0.6667 * room) - 0.4) if room > 0 else 0.0       # v 0.4 s + v^2 / 6 = room (stop at gs behind its stop)
     S['hist'].append((now_, gap))
     while S['hist'] and now_ - S['hist'][0][0] > 1.0:
@@ -6635,8 +6637,11 @@ class AgentNode(Node):
     if not (sm_ or (qg_ and now_ - getattr(self, 'fs_go_t', -1e9) < 0.5)) or urg >= 2 or (not moving and vs <= 0.0):
       S['out'] = None
       return None
-    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     prev = S['out']
+    if bp_ and raw < vw and (not moving or vph < vw) and (prev is None or raw <= prev):      # gap / closing speed ask for braking: planner cap as it is
+      S['out'] = float(raw) if vw >= 0.3 else None      # (the way up again is smoothed from here)
+      return None
+    out = max(raw, min(max(vs + 0.5 * (gap - 1.5), 0.0), vs + 0.5, vph)) if moving else raw
     if prev is not None:
       if out > prev:
         far_ = raw > vs + 1.0 and raw > prev + 1.0      # the planner sees free room (the lead left): no low-pass

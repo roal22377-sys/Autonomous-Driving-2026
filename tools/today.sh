@@ -99,6 +99,14 @@ N[85]="84 + 헤어핀 진입 전에 왼쪽으로 1도 더 꺾기 (혼자 달릴 
 M[85]=race675g_finL_vgm_h2h_fastrel_b85
 N[86]="[아직 확인 안 됨 - 주행 금지] 85 + 상대차 감지 개선 (루프 입구에 선 차를 더 일찍 봄, 우리 실제 경로 위의 가까운 차에도 멈춤). 혼자 달릴 때는 85와 같음"
 M[86]=race675g_finL_vgm_h2h_fastrel_b86
+N[87]="[아직 확인 안 됨 - 주행 금지] 85에서 앞차 따라갈 때 속도 부드럽게 하는 기능만 끔 (앞차 급정거 때 부딪히는 원인으로 의심). 혼자 달릴 때는 85와 같음"
+M[87]=race675g_finL_vgm_h2h_fastrel_b87
+N[88]="[아직 확인 안 됨 - 주행 금지] 85 + 앞차가 급정거하면 속도 제한이 바로 내려가게 고침 (올라갈 때만 부드럽게). 혼자 달릴 때는 85와 같음"
+M[88]=race675g_finL_vgm_h2h_fastrel_b88
+N[89]="[아직 확인 안 됨 - 주행 금지] 88 + 상대차 감지 개선(v18s6) + 사라진 앞차 때문에 1초 더 서 있던 것 제거. 혼자 달릴 때는 85와 같음"
+M[89]=race675g_finL_vgm_h2h_fastrel_b89
+N[90]="[아직 확인 안 됨 - 주행 금지] 89에서 앞차 뒤 재출발 때 벽 제한 해제(84에서 넣은 것)만 끔"
+M[90]=race675g_finL_vgm_h2h_fastrel_b90
 case "${1:-}" in
   setup) [ -f "$(git rev-parse --git-path race_freeze)" ] && echo "[freeze] 고정 중: git pull 안 함" || git pull --no-rebase --no-edit; exec tools/deploy_car.sh --build ;;
   freeze)
