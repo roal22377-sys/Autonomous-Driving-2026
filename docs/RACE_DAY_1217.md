@@ -16,7 +16,25 @@
 - [ ] 확인: `maps/run_1217_HHMM/preview.png` 벽 한 겹 · `maps_real/Final1217L_check.png` 통로만 흰색 · expert 완주.
 - [ ] 맵·코스 파일 커밋·푸시 → 연구실 PC에 알리기.
 
-## 2. 설정 만들기 (연구실 PC, 약 10분)
+## 2a. (12/17 08:50 추가, 기본 경로) 새 벽만 바꾸기 — 모든 빌드, 레이스라인 그대로 (연구실 PC, 약 10분)
+코스 모양이 같으면(벽·판이 조금 옮겨진 정도) 이것만 함. 레이스라인·구간 값·H2H 구간·재출발 창은 **레이스 좌표계**(maps/run_1216_1335)에
+있으므로, 새 맵을 그 좌표계로 옮기고 벽만 바꿈 (12/16 17:50과 같은 방식: 옛 벽이면 PF가 직선에서 2 m 앞에 있었음 → 루프 충돌).
+```bash
+git pull --no-rebase
+~/venv/f1tenth/bin/python tools/remap_race.py maps/run_1217_HHMM --name Final1217L --builds 77,78,79   # (80, 81 생기면 추가)
+```
+- 하는 일: align(새 맵 → 레이스 좌표계, 회전 탐색 + ICP) → `maps/run_1217_HHMM_r/` (레이스 좌표계 맵 + PF 표) →
+  `maps_real/Final1217L_l1207(_rev).npz` (라인·중심선·폭은 Final1216L_l1207 그대로, 벽 = 새 맵: H2H 벽 / 시뮬 벽) →
+  라인·통로 여유 확인 → 각 빌드 설정의 `course` / `map_dir` / `race_map_dir`를 새 파일로 (그 자리에서 바꿈) →
+  빌드마다 실제 노드 솔로 시뮬 1번 (새 벽, 2랩).
+- [ ] `race_day/Final1217L_remap/report.md` 맨 끝 **`Result: OK`**. 확인할 숫자: align `new within 10 cm` 70 % 이상(보통 85-95 %),
+      `race line ... new min` 0.20 m 이상, 빌드마다 `crash False, contact False`, 랩타임이 옛 벽과 비슷.
+- [ ] `remap.png`: 회색(새 벽)과 주황(옛 벽)이 겹치는지, 빨간 라인이 통로 안인지.
+- [ ] PROBLEM이면: align 실패 → `python3 tools/map_diff.py maps/run_1216_1335 maps/run_1217_HHMM`로 그림 확인 /
+      라인이 벽에 0.20 m 미만 또는 통로가 0.30 m 넘게 바뀜 → 2. (race_day.py, `--map maps/run_1217_HHMM_r`)로 새 라인.
+- [ ] 커밋·푸시 (report.md 끝의 git 명령) → 주행컴 `tools/today.sh setup` → loc_gui 창에 새 맵이 보이는지.
+
+## 2. 설정 만들기 (연구실 PC, 약 10분) — 코스 모양이 바뀌었을 때만 (2a가 PROBLEM)
 ```bash
 git pull --no-rebase
 ~/venv/f1tenth/bin/python tools/race_day.py Final1217L --map maps/run_1217_HHMM \

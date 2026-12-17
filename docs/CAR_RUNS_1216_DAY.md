@@ -5,6 +5,31 @@ Logs: `logs/run_1216_{1320,1328,1331,1335,1342}_extracted/` (each has `run_meta.
 H2H log of 1342: `logs/run_1216_1342_extracted/h2h_1216_134314.csv`.
 Battery 16.4–16.5 V at the start. **VESC fault_code 0 in all five runs.**
 
+## ★★★★ (09:20) P49 — run 77 SOLO (08:49, b77 + 767) = TODAY'S BEST: laps 1–5 **49.94 s**, laps 2–6 **49.52 s** (driving PC missed this run at first, sorry)
+| laps | 10.29 / **9.90 / 9.81 / 10.02 / 9.92 / 9.87** |
+|---|---|
+| 5 laps (1–5, standing start) | **49.94 s** (0236: 50.21, 0716: 50.29) |
+| best window (2–6) | **49.52 s** |
+| VESC / crash / HOLD | 0 / 0 / 0 |
+| **H2H ghost caps** | **0** (cap active 0 % — the v18s3 fix works on the real car) |
+| localization lost | 5 msgs |
+| start | r → wheels 76 ms; but `[ready] OK` only at node **+43.4 s** (target ≤ 10 s) |
+Sector medians (s): hairpin entry 1.14 · hairpin exit 0.96 · S1 0.86 · S2 1.22 · loop entry 0.71 · loop 1.04 · loop exit 0.79 · last 0.94. Pack 16.4 → 16.2 V.
+→ 767 (77) is the race candidate; 79 (755) comparison still open in the plan. Remaining: ready time, following smoothness (P48), loop-exit blind corner, lap 1.
+
+## ★★★ (09:05) P48 — run 77 (b77 + 767, v18s3) test ④ with the REAL opponent car (user drove it ahead of us)
+| part | laps | notes |
+|---|---|---|
+| solo (start / after) | 10.69 / 10.92 | not a lap-time run |
+| following the opponent | 27.12 / 18.63 / 21.32 / 22.94 / 21.56 | opponent only 0.9–2.5 m/s (slower than the 2–4 planned) |
+**Good:** following is stable — 12 episodes, gap median **1.9–4.3 m**, speed error 0.45–1.5 m/s, no stop-go on the straights; 'localization lost' only **20** (0811 with the opponent: 101) → the CPU cuts / PF help; r → wheels 79 ms.
+**Problems:**
+1. **3 HOLDs right after each other on the top straight** (+59.4 at (10.15, 7.69), +68.4 at (9.48, 7.59), +73.2 at (6.01, 6.93)), reason **"wheels turn, the scan is frozen"** → RESTART after **8.0 / 2.9 / 2.0 s**. While creeping behind a slow opponent (1–2 m/s) the scan changes little → is this a FALSE crash detection? (PF had dropped to 9.9 steps/s just before.) If it was real contact the logs should show it; please check `logs/run_1217_0853_extracted/` around +55…75 s. Either way 13 s lost.
+2. **Contact at the loop exit again:** t 180.6 (bag time) s 41.4 — opponent first seen at **0.73 m** at 4.7 m/s → min gap −0.31 m. Plus close passes 0.26–0.50 m at s 39–44. = the blind loop exit (P46): the car comes out of the loop at 4–5 m/s with the opponent just behind the corner.
+3. **VESC fault-4** t 84.9: cmd 1.17 → 0.37 at 2.1 m/s while trailing (a low-speed cap step) — the ramp still allows this.
+4. PF while driving 10–16 steps/s, p95 82–125 ms, agent CPU 120–132 % — still marginal.
+Where lap time is lost today (solo runs 0716 / 0811 / 0610): lap 1 (start + PF starvation, 0.3–0.7 s), hairpin~S x 13–15 (≈ 0.2–0.4 s/lap vs best), straight-end ghosts (0.3–0.9 s per hit, fixed in 77 — needs a solo 77 run to confirm), low packs (15.4–15.9 V: +0.2–0.5 s/lap).
+
 ## ★★★ (08:35) P47 — run 73 (b70 + 755, `_g0` grid OFF) incl. a real H2H test with the opponent car; USER: "스타트 포인트 아직 모름 → 내가 지정해 준 곳 근처로 로컬 잡아야 함"
 **Start spot is NOT known yet (user).** So: no fixed start spot anywhere. Driving PC now uses `_g0` configs (`race_grid: ''`) and loc_gui no longer draws a START mark. With the grid off the click works: "initial pose x 7.96 y 6.77 → start at x 7.77 y 6.85 (99 %) (near the given pose)". **Please make this the default in the next builds: user click (/initialpose) wins, the start search runs near it, no grid prior / `auto` / fixed start spots.**
 | part | laps | notes |

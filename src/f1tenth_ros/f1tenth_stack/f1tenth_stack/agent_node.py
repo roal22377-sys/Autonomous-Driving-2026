@@ -1034,6 +1034,11 @@ class AgentNode(Node):
     self.declare_parameter('race_start_gate_restart', 0.0)
     self.declare_parameter('race_start_gate_age', 0.0)   # [s] 0 = the validity age gate only (loc_max_age)
     self.declare_parameter('race_start_gate_max', 10.0)
+    # (12/17 P47, car 0811 + user: 'in the final the car must start on r at once') race_start_gate_recent [s]: at the `r` LAUNCH, standing,
+    # with a valid pose seen within this many seconds, the pose hold ends after race_start_gate_recent_max s (a PF that just dropped one
+    # tick near the opponent car does not hold the start up to race_start_gate_max). A pose lost for longer keeps the full hold. 0 = old
+    self.declare_parameter('race_start_gate_recent', 0.0)
+    self.declare_parameter('race_start_gate_recent_max', 1.0)
     # (12/17 P41) LOST HOLD: in the race-line windows lost_hold_win 'a:b,...' [m of s] the speed command may not rise above the last
     # command sent with a valid preview not older than lost_hold_age s, while the preview is invalid or older (0358 lap 1: a 0.3 s
     # PF dropout at s 5.8 -> the PF flickered valid / invalid every other scan and the policy re-accelerated 1.9 -> 4.2 m/s into the
@@ -1081,6 +1086,11 @@ class AgentNode(Node):
     self.declare_parameter('hold_log_s', 2.0)
     self.declare_parameter('lost_stop_max', 5.0)
     self.declare_parameter('race_start_obj_max', 15.0)
+    # (12/17 P47, car 0811 + user: 'in the final the car must start on r at once, even with the opponent nearby') race mode, the `r`
+    # LAUNCH only (the keyboard handed over and the car has not driven yet: start gate armed 'launch'): the forward-clearance hold
+    # (object or not) ends after race_launch_clear_max s; the H2H stop / trailing cap still holds behind a car. Restarts after a crash
+    # and standstills in the race keep start_clear_max / race_start_obj_max. 0 = off (old)
+    self.declare_parameter('race_launch_clear_max', 0.0)
     self.declare_parameter('race_retry_s', 8.0)        # after a crash: not lifted / moved by the marshals -> restart in place after this [s]
     self.declare_parameter('race_retries', 1)          # ... at most this many times in a row (then only after being moved)
     # (12/17 restart, car 0403 HOLD 1: stuck next to a box, the pose was found after 2 s, the in-place restart came at 8 s) in place,
@@ -2896,6 +2906,10 @@ class AgentNode(Node):
         lim_ = float(self.get_parameter('start_clear_max').value)
         if getattr(self, 'start_block_obj', False):
           lim_ = max(lim_, om_) if om_ > 0 else float('inf')
+        lcm_ = float(self.get_parameter('race_launch_clear_max').value or 0.0)
+        sg_ = getattr(self, 'sg', None)
+        if lcm_ > 0 and getattr(self, 'race', None) is not None and sg_ and sg_.get('launch'):
+          lim_ = min(lim_, lcm_)                      # (12/17 P47) the `r` launch: at most race_launch_clear_max s
         if not blocked:
           self.start_block_t0 = None
         elif getattr(self, 'start_block_t0', None) is None:
@@ -3900,7 +3914,7 @@ class AgentNode(Node):
   def sgArm(self, why):
     '''(12/17 P41) a new start (race RESTART): the gate watches the pose again until the car drives'''
     G = self.__dict__.setdefault('sg', self.sgNew())
-    G.update(armed=True, why=why, h0=None, t_last=None, tripped=False, hold_t0=None, n=0)
+    G.update(armed=True, why=why, h0=None, t_last=None, tripped=False, hold_t0=None, n=0, launch=(why == 'launch'))
 
   def startGate(self, action, preview, lost_for, teleop_active, now_m):
     '''(12/17 P41, Codex r196) see race_start_gate. action = (steering, speed [policy units]) about to be published'''
@@ -3914,6 +3928,12 @@ class AgentNode(Node):
       G['h0'] = None                      # no tick for > 0.3 s (stall / no preview): the valid run starts again (does not close the gate)
     G['t_last'] = now_m
     G['h0'] = (G['h0'] if G['h0'] is not None else now_m) if ok_ else None
+    if ok_:
+      G['ok_last'] = now_m                # (P47) the last tick with a valid, fresh pose
+    if teleop_active:
+      G['launch'] = True                  # (P47) an `r` launch is coming: race_launch_clear_max applies until the car drives
+    elif abs(float(self.odom_speed or 0.0)) >= 0.5:
+      G['launch'] = False
     if not ok_:
       G['bad'] = why_
     if not G['armed']:
@@ -3944,6 +3964,15 @@ class AgentNode(Node):
     if G['hold_t0'] is None:
       G['hold_t0'], G['n'] = now_m, 0
       self.get_logger().warn(f"[race] start gate ({G['why']}): {G['bad']} -> no start until the pose is valid {need:.1f} s in a row")
+    rec_ = float(P('race_start_gate_recent') or 0.0)
+    if rec_ > 0 and G['why'] == 'launch' and abs(float(self.odom_speed or 0.0)) < 0.3 and G.get('ok_last') is not None \
+       and now_m - float(G['ok_last']) <= rec_ and now_m - G['hold_t0'] >= float(P('race_start_gate_recent_max') or 0.0):
+      # (12/17 P47) the pose was valid < race_start_gate_recent s ago and the car stands where it was: start now
+      G['holds'].append((G['why'] + ' (recent pose)', now_m - G['hold_t0']))
+      self.get_logger().warn(f"[race] start gate released after {now_m - G['hold_t0']:.1f} s held ({G['why']}): the pose was valid "
+                             f"{now_m - float(G['ok_last']):.1f} s ago and the car stands ({G['bad']}; race_start_gate_recent)")
+      G.update(armed=False, tripped=False, hold_t0=None)
+      return
     if now_m - G['hold_t0'] > float(P('race_start_gate_max') or 0.0) > 0:
       G['holds'].append((G['why'] + ' (max)', now_m - G['hold_t0']))
       self.get_logger().error(f"[race] start gate released after {now_m - G['hold_t0']:.1f} s held: the pose is still not stable "
