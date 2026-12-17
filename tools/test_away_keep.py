@@ -8,8 +8,8 @@ fn = next(f for c in ast.parse(src).body if isinstance(c, ast.ClassDef) for f in
 ns = dict(time=time, np=np); exec(compile(ast.Module([fn], []), 'away', 'exec'), ns)
 
 
-def run(key='1.0,2.5', vw=1.9, gap=5.9, vs=4.7, kind='dynamic', latch=False, age=0.0, stopped=False):
-    n = types.SimpleNamespace(h2h=types.SimpleNamespace(res=dict(cap_by=dict(gap=gap, vs=vs, kind=kind))), odom_speed=vw, pps_latch=latch, h2h_stopped=stopped,
+def run(key='1.0,2.5', vw=1.9, gap=5.9, vs=4.7, kind='dynamic', latch=False, age=0.0, stopped=False, urg=0):
+    n = types.SimpleNamespace(h2h=types.SimpleNamespace(res=dict(cap_by=dict(gap=gap, vs=vs, kind=kind))), odom_speed=vw, pps_latch=latch, h2h_stopped=stopped, h2h_urgent=urg,
                               pps_latch_t=time.monotonic() - age, get_parameter=lambda k: types.SimpleNamespace(value=key),
                               get_logger=lambda: types.SimpleNamespace(info=lambda *a, **k: None))
     return bool(ns['leadAway'](n)), n.pps_latch

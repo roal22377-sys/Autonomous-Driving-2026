@@ -6778,7 +6778,7 @@ class AgentNode(Node):
     crept through the S at 1.9 m/s took the steering from the policy (full left) to the line tracker (half left) for 2 s -> wide)'''
     s_ = str(self.get_parameter('h2h_away_keep').value or '').strip()
     o = (self.h2h.res or {}).get('cap_by') if s_ and self.h2h is not None else None
-    if not o or self.odom_speed is None or getattr(self, 'h2h_stopped', False):
+    if not o or self.odom_speed is None or getattr(self, 'h2h_stopped', False) or int(getattr(self, 'h2h_urgent', 0) or 0) >= 2:
       return False
     latched_ = bool(getattr(self, 'pps_latch', False))
     if latched_ and time.monotonic() - getattr(self, 'pps_latch_t', -1e9) > 0.4:
